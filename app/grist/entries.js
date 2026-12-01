@@ -93,9 +93,58 @@ export function addAction(tableId, { debut, titre }, { mapping, columns }) {
   return ['AddRecord', tableId, null, { [title.id]: name, [start.id]: toGrist(debut, start.type) }];
 }
 
+// La bulle de création (lot C) : une ligne neuve avec son titre, son début, sa fin quand Fin est reliée et que le geste donne une durée, et la valeur choisie d'une colonne Choix
+// (`choice` : { colId, value }, une des valeurs de la colonne). Rien d'autre n'est écrit ; le reste de la fiche se remplit dans Grist (« Plus d'options »).
+export function createAction(tableId, { titre, debut, fin, choice = null }, { mapping, columns }) {
+  assertUsable(mapping, columns);
+  const name = typeof titre === 'string' ? titre.trim() : '';
+  if (!name) throw new Error('écriture refusée : titre vide');
+  const title = writableColumn(mapping, columns, 'title');
+  const start = writableColumn(mapping, columns, 'start');
+  const values = { [title.id]: name, [start.id]: toGrist(debut, start.type) };
+  if (mapping.end && !EMPTY(fin) && fin !== debut) {
+    const end = writableColumn(mapping, columns, 'end');
+    values[end.id] = toGrist(fin, end.type);
+  }
+  if (choice) {
+    const column = columns.find(c => c.id === choice.colId);
+    if (!column || column.isFormula || baseType(column.type) !== 'Choice') throw new Error(`écriture refusée : ${choice.colId} (colonne absente)`);
+    if (!column.choices.some(c => c.value === choice.value)) throw new Error(`écriture refusée : ${choice.colId} (valeur hors de la liste)`);
+    values[column.id] = choice.value;
+  }
+  return ['AddRecord', tableId, null, values];
+}
+
+// De quoi défaire une mise à jour : les mêmes colonnes, avec les valeurs que la ligne avait avant (`previous`, telle que Grist la rendait).
+export function undoOfUpdate(previous, [, tableId, rowId, values]) {
+  return ['UpdateRecord', tableId, rowId, Object.fromEntries(Object.keys(values).map(colId => [colId, previous?.[colId] ?? null]))];
+}
+
+// Défaire et refaire une création : retirer la ligne, puis la rajouter avec le même identifiant (comme le fait l'annulation de Grist), pour que les gestes suivants la retrouvent.
+export function creationSteps([, tableId, , values], rowId) {
+  return { undo: ['RemoveRecord', tableId, rowId], redo: ['AddRecord', tableId, rowId, values] };
+}
+
+// Défaire ou refaire sans jamais écraser ce qui a été écrit depuis dans Grist : la ligne doit être telle que le geste l'a laissée. `opposite` est l'action qui l'y a mise : pour un
+// déplacement, ses colonnes ont encore ces valeurs ; pour retirer une ligne créée, elle a encore ses valeurs et ses autres colonnes de données sont restées vides (les formules,
+// les formules déclenchées et les colonnes `GFS_` de GFS ne comptent pas). `rows` : la table relue juste avant. Rend null quand on peut rejouer, sinon 'changed'.
+const untouched = value => value === null || value === undefined || value === '' || value === false || value === 0 || (Array.isArray(value) && (value.length === 0 || (value[0] === 'L' && value.length === 1)));
+const same = (a, b) => a === b || (untouched(a) && untouched(b));
+export function replayConflict(action, opposite, rows, columns = []) {
+  const [kind, , rowId] = action;
+  if (kind !== 'UpdateRecord' && kind !== 'RemoveRecord') return null;
+  const row = (rows ?? []).find(r => r.id === rowId);
+  const expected = opposite?.[3] ?? {};
+  if (!row || !Object.entries(expected).every(([colId, value]) => same(row[colId], value))) return 'changed';
+  if (kind === 'UpdateRecord') return null;
+  const others = columns.filter(c => !c.isFormula && !c.trigger && !(c.id in expected) && !c.id.startsWith('GFS_'));
+  return others.every(c => untouched(row[c.id])) ? null : 'changed';
+}
+
 // Un refus de Grist en clé de message : la personne lit pourquoi, jamais le texte brut de l'erreur.
 export function refusalReason(error) {
   const text = String(error?.message ?? error ?? '');
+  if (/ligne changée/i.test(text)) return 'refusal.changed';
   if (/formula|formule/i.test(text)) return 'refusal.formula';
   if (/access|permission|denied|read-only|readonly|blocked by access rules/i.test(text)) return 'refusal.rights';
   if (/table introuvable|column .* not found|KeyError|Invalid column|absente/i.test(text)) return 'refusal.column';

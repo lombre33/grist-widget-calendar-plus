@@ -38,6 +38,18 @@ const evenements = {
   },
 };
 const gens = { id: 'Gens', colonnes: [{ id: 'Nom', type: 'Text' }], lignes: { Nom: ['Ada'] } };
+// Le lot C : une table à heures (DateTime au fuseau de Paris, Début et Fin), pour la grille, la bulle de création, étirer et Annuler / Rétablir.
+const decalageParis = s => { const d = new Date(s * 1000); return (new Date(d.toLocaleString('en-US', { timeZone: 'Europe/Paris' })) - new Date(d.toLocaleString('en-US', { timeZone: 'UTC' }))) / 1000; };
+const paris = (jour, h, m = 0) => jour + h * 3600 + m * 60 - decalageParis(jour + h * 3600);
+const rdv = {
+  id: 'Rdv',
+  colonnes: [
+    { id: 'Titre', type: 'Text' }, { id: 'Debut', type: 'DateTime:Europe/Paris' }, { id: 'Fin', type: 'DateTime:Europe/Paris' },
+    { id: 'Type', type: 'Choice', widgetOptions: { choices: ['Réunion', 'Congé'], choiceOptions: { 'Réunion': { fillColor: '#C8E6C9', textColor: '#1B5E20' } } } },
+    { id: 'Note', type: 'Text' },
+  ],
+  lignes: { Titre: ['Point', 'Bilan'], Debut: [paris(lundi + JOUR, 10), paris(lundi + 2 * JOUR, 15)], Fin: [paris(lundi + JOUR, 11), paris(lundi + 2 * JOUR, 16)], Type: ['Réunion', null], Note: ['garder', 'garder'] },
+};
 // Le volet de gauche : une rubrique par colonne à liste de valeurs (Choix, Choix multiple, Référence, Liste de références, Oui / non).
 const equipe = { id: 'Equipe', colonnes: [{ id: 'Nom', type: 'Text' }], lignes: { Nom: ['Lin', 'Ada'] } };
 const agenda = {
@@ -66,14 +78,30 @@ const agenda = {
   const ouvrirCal = async (options = {}) => {
     const doc = await creerDocument(labo, { tables: [gens, evenements], tableWidget: 'Evenements', ...options });
     const cadre = await ouvrir(labo, doc);
-    await cadre.waitForSelector('.cal-barre');
+    await cadre.waitForSelector('.app-bar');
     return { doc, cadre };
+  };
+  // Une ligne lue dans Grist jusqu'à ce qu'elle ait la forme attendue (les écritures passent par l'API des widgets, un temps après le geste).
+  const attendreLigne = async (doc, table, trouver, forme = ligne => Boolean(ligne)) => {
+    let ligne;
+    for (let i = 0; i < 40; i++) {
+      ligne = (await doc.api.table(doc.id, table)).find(trouver);
+      if (forme(ligne)) return ligne;
+      await page.waitForTimeout(250);
+    }
+    return ligne;
+  };
+  const vueSemaine = async cadre => {
+    await cadre.click('#app-views');
+    await cadre.locator('#app-views-menu [role="menuitem"]', { hasText: 'Semaine' }).click();
+    await cadre.waitForSelector('.cal-colonne');
   };
   const enregistrer = async cadre => {
     await cadre.waitForSelector('#app-columns-window .pp-modal-box', { state: 'visible' });
     await cadre.click('#app-columns-window .pp-modal-primary');
     await cadre.waitForSelector('#app-columns-window .pp-modal-box', { state: 'hidden' });
-    await cadre.waitForSelector('.cal-evt');
+    // Une pastille (Mois) ou un bloc (Semaine, Jour) : la vue choisie reste d'une ouverture à l'autre (cal_view).
+    await cadre.waitForSelector('.cal-evt, .cal-bloc');
   };
   // Grist garde les réglages du widget en attente : son bouton « Enregistrer » de la vue les écrit dans le document.
   const garderDansGrist = async () => {
@@ -108,7 +136,7 @@ const agenda = {
     const fond = await atelier.evaluate(e => getComputedStyle(e).getPropertyValue('--cal-fond').trim());
     assert.equal(fond.toLowerCase(), '#c8e6c9');
     assert.ok(await cadre.locator('.cal-evt', { hasText: 'Congés' }).count() > 0);
-    assert.ok((await cadre.locator('body').innerText()).includes('Sans date'));
+    assert.equal(await cadre.locator('#app-undated .app-bar-count').innerText(), '1', '« Sans date » : une ligne sans date');
     await shot('mois');
     const cadre2 = await ouvrir(labo, doc);
     await cadre2.waitForSelector('.cal-evt');
@@ -130,16 +158,24 @@ const agenda = {
     assert.equal(ligne.fields.Fin, lundi + 5 * JOUR);
     assert.equal(ligne.fields.Note, 'garder');
     assert.equal(ligne.fields.Type, 'Réunion');
+    // Annuler rend Début et Fin d'avant ; Rétablir refait le déplacement.
+    await cadre.locator('.app-notice', { hasText: /« Atelier » déplacé au/ }).waitFor();
+    await cadre.click('#app-undo');
+    ligne = await attendreLigne(doc, 'Evenements', r => r.fields.Titre === 'Atelier', r => r.fields.Debut === lundi + JOUR);
+    assert.deepEqual([ligne.fields.Debut, ligne.fields.Fin], [lundi + JOUR, lundi + 2 * JOUR]);
+    await cadre.click('#app-redo');
+    ligne = await attendreLigne(doc, 'Evenements', r => r.fields.Titre === 'Atelier', r => r.fields.Debut === lundi + 4 * JOUR);
+    assert.deepEqual([ligne.fields.Debut, ligne.fields.Fin], [lundi + 4 * JOUR, lundi + 5 * JOUR]);
   });
 
-  await essai('saisie rapide : une ligne neuve avec son titre et son jour', async () => {
+  await essai('créer depuis le Mois : la bulle écrit une ligne neuve avec son titre et son jour, rien d\'autre', async () => {
     const { doc, cadre } = await ouvrirCal();
     await enregistrer(cadre);
     await cadre.locator(`.cal-fond[data-jour="${iso(lundi + 3 * JOUR)}"]`).click({ position: { x: 20, y: 60 } });
-    await cadre.locator('input').last().fill('Revue');
-    await cadre.locator('input').last().press('Enter');
-    let ligne;
-    for (let i = 0; i < 40 && !ligne; i++) { ligne = (await doc.api.table(doc.id, 'Evenements')).find(r => r.fields.Titre === 'Revue'); if (!ligne) await page.waitForTimeout(250); }
+    await cadre.locator('.app-create-title').fill('Revue');
+    assert.match(await cadre.locator('.app-create-note').innerText(), /table Evenements/);
+    await cadre.locator('.app-create-title').press('Enter');
+    const ligne = await attendreLigne(doc, 'Evenements', r => r.fields.Titre === 'Revue');
     assert.ok(ligne, 'la ligne est créée');
     assert.equal(ligne.fields.Debut, lundi + 3 * JOUR);
     assert.equal(ligne.fields.Fin, null);
@@ -166,6 +202,8 @@ const agenda = {
     const { cadre } = await ouvrirCal({ acces: 'read table' });
     await cadre.waitForSelector('.app-notice:not([hidden])');
     assert.match(await cadre.locator('.app-notice').innerText(), /accès complet/i);
+    assert.equal(await cadre.locator('#app-create').getAttribute('aria-disabled'), 'true', '« + » grisé, jamais masqué');
+    assert.match(await cadre.locator('#app-create').getAttribute('title'), /accès complet/i);
     await shot('acces');
   });
 
@@ -196,7 +234,7 @@ const agenda = {
     await cadre.locator('.side-section[data-key="attr:Public"] .side-row', { hasText: 'Étudiants' }).click();
     assert.equal(await cadre.locator('.cal-evt', { hasText: 'Congés' }).count(), 0);
     assert.ok(await cadre.locator('.cal-evt', { hasText: 'Atelier' }).count() > 0);
-    assert.equal(await cadre.locator('.cal-plateau-bouton .cal-compte').innerText(), '0');
+    assert.equal(await cadre.locator('#app-undated .app-bar-count').innerText(), '0');
     await cadre.locator('.side-section[data-key="attr:Membres"] .side-row', { hasText: 'Lin' }).click();
     assert.ok(await cadre.locator('.cal-evt', { hasText: 'Atelier' }).count() > 0, 'ET entre rubriques : Atelier a Lin et Étudiants');
     await cadre.locator('.side-section[data-key="attr:Valide"] .side-row', { hasText: 'Non' }).click();
@@ -273,6 +311,93 @@ const agenda = {
     const gardees = sections.map(x => String(x.fields.options || '')).find(o => o.includes('cal_attributes'));
     assert.ok(gardees, 'la liste des rubriques est écrite au clic « Enregistrer » de Grist');
     assert.ok(gardees.includes('Accessible') && !gardees.includes('Membres'), gardees.slice(0, 300));
+  });
+
+  // Lot C, sur une table à heures (DateTime au fuseau de Paris).
+  const ouvrirRdv = async () => {
+    const doc = await creerDocument(labo, { tables: [rdv] });
+    const cadre = await ouvrir(labo, doc);
+    await cadre.waitForSelector('.app-bar');
+    await enregistrer(cadre);
+    await vueSemaine(cadre);
+    return { doc, cadre };
+  };
+
+  await essai('créer dans la grille : 14 h jeudi, 30 min, « Réunion » ; Début et Fin au fuseau de la colonne, Type écrit, rien d\'autre ; Annuler retire la ligne, Rétablir la rend sous le même id', async () => {
+    const { doc, cadre } = await ouvrirRdv();
+    const jeudi = cadre.locator(`.cal-colonne[data-jour="${iso(lundi + 3 * JOUR)}"]`);
+    // La grille va de 8 h à 20 h : 14 h est à la moitié ; on la fait défiler jusque-là avant de cliquer.
+    await cadre.locator('.cal-heures').evaluate(e => { e.scrollTop = e.scrollHeight / 2 - e.clientHeight / 2; });
+    const boite = await jeudi.boundingBox();
+    await jeudi.click({ position: { x: boite.width / 2, y: (6.1 / 12) * boite.height } });
+    const bulle = cadre.locator('.app-create');
+    await bulle.waitFor();
+    assert.equal(await cadre.locator('.cal-fantome').count(), 1);
+    assert.match(await bulle.locator('.app-bubble-row').first().innerText(), /14\sh\s–\s15\sh/);
+    await bulle.locator('.app-chip', { hasText: /^30 min$/ }).click();
+    await bulle.locator('.app-chip', { hasText: 'Réunion' }).click();
+    await cadre.locator('.app-create-title').fill('Revue labo');
+    await shot('creation');
+    await cadre.locator('.app-create-title').press('Enter');
+    let ligne = await attendreLigne(doc, 'Rdv', r => r.fields.Titre === 'Revue labo');
+    assert.ok(ligne, 'la ligne est créée');
+    assert.equal(ligne.fields.Debut, paris(lundi + 3 * JOUR, 14), 'Début : 14 h à Paris');
+    assert.equal(ligne.fields.Fin, paris(lundi + 3 * JOUR, 14, 30), 'Fin : 14 h 30 à Paris');
+    assert.equal(ligne.fields.Type, 'Réunion');
+    assert.ok([null, ''].includes(ligne.fields.Note), 'Note n\'est pas écrite');
+    await cadre.locator('.cal-bloc', { hasText: 'Revue labo' }).waitFor();
+    await cadre.locator('.app-notice', { hasText: /« Revue labo » ajouté dans la table Rdv/ }).waitFor();
+    const id = ligne.id;
+    await cadre.click('#app-undo');
+    ligne = await attendreLigne(doc, 'Rdv', r => r.fields.Titre === 'Revue labo', r => !r);
+    assert.equal(ligne, undefined, 'Annuler retire la ligne créée');
+    await cadre.click('#app-redo');
+    ligne = await attendreLigne(doc, 'Rdv', r => r.fields.Titre === 'Revue labo');
+    assert.equal(ligne?.id, id, 'Rétablir la rend sous le même id');
+    assert.equal(ligne.fields.Debut, paris(lundi + 3 * JOUR, 14));
+  });
+
+  await essai('étirer au clavier : Maj+↓ écrit la Fin un quart d\'heure plus tard, Début inchangé ; Annuler rend la Fin, mais jamais une Fin changée depuis dans Grist', async () => {
+    const { doc, cadre } = await ouvrirRdv();
+    await cadre.locator('.cal-bloc', { hasText: 'Point' }).focus();
+    await cadre.locator('.cal-bloc', { hasText: 'Point' }).press('Shift+ArrowDown');
+    let ligne = await attendreLigne(doc, 'Rdv', r => r.id === 1, r => r.fields.Fin !== paris(lundi + JOUR, 11));
+    assert.deepEqual([ligne.fields.Debut, ligne.fields.Fin], [paris(lundi + JOUR, 10), paris(lundi + JOUR, 11, 15)]);
+    await cadre.locator('.app-notice', { hasText: /« Point » finit le .*11\sh\s15/ }).waitFor();
+    await cadre.click('#app-undo');
+    ligne = await attendreLigne(doc, 'Rdv', r => r.id === 1, r => r.fields.Fin === paris(lundi + JOUR, 11));
+    assert.equal(ligne.fields.Fin, paris(lundi + JOUR, 11));
+    assert.equal(ligne.fields.Note, 'garder');
+    // Une Fin changée depuis dans Grist n'est jamais écrasée par Annuler : rien ne s'écrit, l'avis dit pourquoi.
+    await cadre.locator('.cal-bloc', { hasText: 'Point' }).press('Shift+ArrowDown');
+    await attendreLigne(doc, 'Rdv', r => r.id === 1, r => r.fields.Fin === paris(lundi + JOUR, 11, 15));
+    await doc.api.actions(doc.id, [['UpdateRecord', 'Rdv', 1, { Fin: paris(lundi + JOUR, 11, 45) }]]);
+    await cadre.locator('.cal-bloc', { hasText: 'Point' }).locator('.cal-heure', { hasText: /11\sh\s45/ }).waitFor();
+    await cadre.click('#app-undo');
+    await cadre.locator('.app-notice', { hasText: 'La ligne a changé depuis dans Grist' }).waitFor();
+    await page.waitForTimeout(500);
+    assert.equal((await doc.api.table(doc.id, 'Rdv')).find(r => r.id === 1).fields.Fin, paris(lundi + JOUR, 11, 45), 'la Fin écrite dans Grist reste');
+  });
+
+  await essai('la fiche en bulle : titre, heures au fuseau de la colonne, agenda et sorte ; « Afficher dans Grist » sélectionne la ligne et ferme la bulle', async () => {
+    const { cadre } = await ouvrirRdv();
+    // Les lignes que Grist dit sélectionnées au widget (l'API des widgets envoie `rowId` quand le curseur bouge) : un écouteur de plus, celui de l'app reste.
+    await cadre.evaluate(() => { window.labSelection = []; grist.on('message', m => { if (m.rowId) window.labSelection.push(m.rowId); }); });
+    await cadre.locator('.cal-bloc', { hasText: 'Bilan' }).click();
+    await cadre.locator('.app-bubble[role="dialog"]').waitFor();
+    assert.equal(await cadre.locator('.app-bubble-title').innerText(), 'Bilan');
+    await cadre.locator('.app-bubble [data-tool="x"]').click();
+    await cadre.locator('.cal-bloc', { hasText: 'Point' }).click();
+    const bulle = cadre.locator('.app-bubble[role="dialog"]');
+    await bulle.waitFor();
+    assert.equal(await bulle.locator('.app-bubble-title').innerText(), 'Point');
+    assert.match(await bulle.locator('.app-bubble-when').innerText(), /10\sh\s–\s11\sh$/);
+    assert.match(await bulle.innerText(), /Rdv · Réunion/);
+    await shot('fiche');
+    await bulle.locator('[data-tool="table"]').click();
+    await bulle.waitFor({ state: 'detached' });
+    await cadre.waitForFunction(() => window.labSelection.at(-1) === 1);
+    assert.ok((await cadre.evaluate(() => window.labSelection)).includes(2), 'la ligne ouverte est sélectionnée dans Grist');
   });
 
   await essai('aucune violation de la politique de sécurité, aucune erreur de page', async () => {

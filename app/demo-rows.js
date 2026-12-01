@@ -11,7 +11,7 @@ const CHOICES = {
 
 export const DEMO_ATTRIBUTES = [{ id: 'Categorie', label: 'Catégorie', type: 'Choice', choices: Object.entries(CHOICES).map(([value, style]) => ({ value, ...style })) }];
 
-const colorOf = choice => (CHOICES[choice] ? { fond: CHOICES[choice].fill, texte: CHOICES[choice].text } : undefined);
+export const demoColor = choice => (CHOICES[choice] ? { fond: CHOICES[choice].fill, texte: CHOICES[choice].text } : undefined);
 
 export function demoRows(now) {
   const monday = debutDeSemaine(aujourdhui(now));
@@ -27,5 +27,5 @@ export function demoRows(now) {
     { id: 8, titre: 'À planifier : revue de contenu', Categorie: 'Projet' },
     { id: 9, titre: 'À planifier : sauvegarde' },
   ];
-  return rows.map(row => (CHOICES[row.Categorie] ? { ...row, couleur: colorOf(row.Categorie) } : row));
+  return rows.map(row => (CHOICES[row.Categorie] ? { ...row, couleur: demoColor(row.Categorie) } : row));
 }

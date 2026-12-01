@@ -1,12 +1,9 @@
 /* La page de l'app autonome : le cadre, le logo Grist Factory et la roue des Réglages dans le coin haut droit (charte, section 1 « Marque »), la gouttière de la barre de GFS. */
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: var(--font-ui); }
 #app { position: relative; box-sizing: border-box; height: 100%; min-height: 100vh;
-  padding: var(--app-gutter-top, 0px) var(--app-gutter-right, 0px) var(--app-gutter-bottom, 0px) var(--app-gutter-left, 0px);
-  --app-reserve-right: 64px; }
-/* Le module (kit/css/calendrier.css) ne sait rien du logo ni de la roue : c'est l'hôte qui réserve leur place à droite de la barre du calendrier. */
-#app .cal-barre { padding-right: calc(12px + var(--app-reserve-right, 0px)); }
+  padding: var(--app-gutter-top, 0px) var(--app-gutter-right, 0px) var(--app-gutter-bottom, 0px) var(--app-gutter-left, 0px); }
 #calendar { height: 100%; }
-/* Le logo : un rond de 20 px, opacité .85, à 10 px du coin ; la roue juste avant lui. Ils se calent sur la ligne de la barre du calendrier (28 px de haut, 8 px de marge). */
+/* Le logo : un rond de 20 px, opacité .85, à 10 px du coin ; la roue juste avant lui. Au bout de la barre de l'app (css/bar.css les y pose) ; ici, leur dessin et leur place de secours. */
 #app-logo { position: absolute; z-index: var(--z-floating-toolbar); top: calc(12px + var(--app-gutter-top, 0px)); right: calc(10px + var(--app-gutter-right, 0px)); width: 20px; height: 20px; border-radius: 50%; opacity: .85; }
 #app-settings { position: absolute; z-index: var(--z-floating-toolbar); top: calc(8px + var(--app-gutter-top, 0px)); right: calc(36px + var(--app-gutter-right, 0px)); width: 28px; height: 28px; padding: 0; border: 1px solid transparent; border-radius: var(--radius-sm, 7px); background: transparent; color: var(--text-muted); cursor: pointer; }
 #app-settings:hover { background: var(--surface-sunken); color: var(--text); }
@@ -29,14 +26,9 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .columns-error { margin: 8px 0 0; font-size: 12px; color: var(--danger-ink); }
 .columns-notice { margin: 8px 0 0; font-size: 12px; color: var(--text-muted); }
 /* Le volet de gauche (app/side/) : mini-mois, agenda relié, période, une rubrique par attribut. À 900 px et plus il pousse le calendrier ; dessous, il passe par-dessus.
-   Le bouton ☰ reste en haut à gauche ; la barre du calendrier lui laisse sa place quand le volet est fermé ou passe par-dessus. */
+   Le bouton ☰ est le premier de la barre de l'app (css/bar.css). */
 #app { display: flex; }
 #main { position: relative; flex: 1 1 auto; min-width: 0; height: 100%; }
-#app[data-side="closed"] .cal-barre { padding-left: 48px; }
-/* Sous 900 px, la barre du module n'a que quelques pixels de libres en français (« Septembre 2026 ») : on resserre ses écarts pour garder une seule ligne avec le bouton ☰.
-   À retirer quand la barre compacte de la maquette (lot B, menu des vues) sera dans le kit. */
-#app[data-side-mode="over"] .cal-barre { gap: 4px; padding-left: 40px; }
-#app[data-side-mode="over"] .cal-titre { margin: 0 2px; }
 #app-side-toggle { position: absolute; z-index: var(--z-menu); top: calc(8px + var(--app-gutter-top, 0px)); left: calc(8px + var(--app-gutter-left, 0px)); width: 28px; height: 28px; padding: 0; border: 1px solid transparent; border-radius: var(--radius-sm, 7px); background: transparent; color: var(--text-muted); cursor: pointer; }
 #app-side-toggle:hover { background: var(--surface-sunken); color: var(--text); }
 #app-side-toggle:focus-visible, .side button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

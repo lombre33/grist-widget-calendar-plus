@@ -36,13 +36,20 @@ async function ouvrir({ largeur = 700, hauteur = 400, langue = 'fr', contexte = 
   page.on('pageerror', erreur => erreurs.push(String(erreur)));
   page.on('console', message => { if (['error', 'warning'].includes(message.type())) erreurs.push(message.text()); });
   await page.goto(`${adresse}/index.html`);
-  await page.waitForSelector('.cal-barre');
+  await page.waitForSelector('.app-bar');
   page.erreurs = erreurs;
   page.contexte = ctx;
   return page;
 }
 
-const sansDate = page => page.locator('.cal-plateau-bouton .cal-compte').innerText();
+const sansDate = page => page.locator('#app-undated .app-bar-count').innerText();
+const titre = page => page.locator('#app-period').innerText();
+// Passer en vue Semaine par le menu des vues de la barre (le volet par-dessus se ferme au clic à côté : on le rouvre).
+async function semaine(page) {
+  await page.locator('#app-views').click();
+  await page.locator('#app-views-menu [role="menuitem"]', { hasText: 'Semaine' }).click();
+  if (!await page.locator('#side').isVisible()) await page.locator('#app-side-toggle').click();
+}
 const etat = page => page.evaluate(() => ({ side: document.getElementById('app').dataset.side, mode: document.getElementById('app').dataset.sideMode }));
 
 test('700 × 400 : le volet commence fermé, le bouton ☰ est en haut à gauche, et la barre du calendrier tient sur une ligne en français', async () => {
@@ -51,15 +58,16 @@ test('700 × 400 : le volet commence fermé, le bouton ☰ est en haut à gauche
   assert.equal(await page.locator('#side').isVisible(), false);
   const bouton = page.locator('#app-side-toggle');
   const boite = await bouton.boundingBox();
-  assert.deepEqual([Math.round(boite.x), Math.round(boite.y), Math.round(boite.width)], [8, 8, 28]);
+  // Le premier bouton de la barre de l'app, centré sur sa hauteur (44 px en panneau).
+  const barre = await page.locator('.app-bar').boundingBox();
+  assert.ok(boite.x <= 8 && Math.abs(boite.y + boite.height / 2 - (barre.y + barre.height / 2)) < 2, JSON.stringify(boite));
+  assert.equal(await page.locator('.app-bar-start #app-side-toggle').count(), 1);
   assert.equal(await bouton.getAttribute('aria-expanded'), 'false');
   assert.match(await bouton.getAttribute('aria-label'), /Ouvrir le volet/);
-  const premier = await page.locator('.cal-barre > *').first().boundingBox();
-  assert.ok(premier.x >= boite.x + boite.width, 'rien de la barre ne passe sous le bouton');
   // Les mois au titre le plus long : la barre garde une seule ligne (44 px et des poussières).
   for (let mois = 0; mois < 12; mois += 1) {
-    assert.ok((await page.locator('.cal-barre').boundingBox()).height < 50, await page.locator('.cal-titre').innerText());
-    await page.locator('.cal-fleche').nth(1).click();
+    assert.ok((await page.locator('.app-bar').boundingBox()).height < 50, await titre(page));
+    await page.locator('#app-next').click();
   }
   assert.deepEqual(page.erreurs, []);
   await page.contexte.close();
@@ -78,7 +86,7 @@ test('700 × 400 : ouvert, le volet passe par-dessus le calendrier et tient dans
   await page.locator('.side-scroll').evaluate(e => { e.scrollTop = e.scrollHeight; });
   const bouton = await page.locator('#app-side-toggle').boundingBox();
   assert.ok((await page.locator('.side-scroll').boundingBox()).y >= bouton.y + bouton.height, 'la partie qui défile commence sous le bouton');
-  assert.equal(Math.round((await page.locator('.side-search').boundingBox()).y), Math.round(bouton.y), 'la recherche reste à côté du bouton');
+  assert.ok((await page.locator('.side-search').boundingBox()).y >= bouton.y + bouton.height, 'la recherche du volet est sous la barre');
   await page.locator('.side-search-input').focus();
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('#side').isVisible(), false);
@@ -94,13 +102,13 @@ test('le mini-mois : changer de mois puis choisir un jour y mène le calendrier,
   const page = await ouvrir();
   await page.locator('#app-side-toggle').click();
   await page.locator('.side-arrow-next').click();
-  const titre = await page.locator('.side-month-title').innerText();
+  const mois = await page.locator('.side-month-title').innerText();
   await page.locator('.side-day:not(.side-day-out)').nth(10).click();
-  assert.equal(await page.locator('.cal-titre').innerText(), titre);
+  assert.equal(await titre(page), mois);
   assert.equal(await page.locator('#side').isVisible(), false);
   await page.locator('#app-side-toggle').click();
   assert.equal(await page.locator('.side-day-shown').count(), 1, 'en vue Mois, le jour courant est souligné');
-  await page.locator('.cal-vue', { hasText: 'Semaine' }).click();
+  await semaine(page);
   assert.equal(await page.locator('.side-day-shown').count(), 7, 'en vue Semaine, toute la semaine');
   assert.ok(await page.locator('.side-week').count() >= 5, 'les numéros de semaine');
   await page.contexte.close();
@@ -166,8 +174,9 @@ test('1200 × 700 : le volet est ouvert et pousse le calendrier ; fermé par la 
   assert.deepEqual(await etat(page), { side: 'open', mode: 'push' });
   assert.equal(Math.round((await page.locator('#side').boundingBox()).width), 240);
   assert.equal(Math.round((await page.locator('.cal').boundingBox()).x), 240);
-  const recherche = await page.locator('.side-search').boundingBox();
-  assert.ok(recherche.x >= 36, 'la recherche laisse sa place au bouton ☰');
+  // La recherche est dans la barre de l'app ; celle du volet s'efface (elle revient sous 1150 px).
+  assert.equal(await page.locator('.side-search').isVisible(), false);
+  assert.equal(await page.locator('#app-search').isVisible(), true);
   await page.locator('#app-side-toggle').click();
   assert.equal(Math.round((await page.locator('.cal').boundingBox()).x), 0);
   await page.close();

@@ -2,7 +2,7 @@
 // États : 'loading' (premier chargement), 'access' (l'accès complet n'est pas donné), 'setup' (aucune correspondance valable enregistrée), 'ready', 'error'.
 import { columnOf, docModel, rowsOf } from './model.js';
 import { abilities, cleanMapping, recognize, verify } from './mapping.js';
-import { addAction, moveAction, toLines } from './entries.js';
+import { addAction, createAction, creationSteps, moveAction, replayConflict, toLines, undoOfUpdate } from './entries.js';
 import { baseType } from './dates.js';
 import { createPending } from './pending.js';
 import { OPTION_ATTRIBUTES, attributeColumns, cleanAttributes } from '../side/attributes.js';
@@ -148,6 +148,13 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
 
   const savedAttributes = () => cleanAttributes(options?.[OPTION_ATTRIBUTES]);
 
+  // Une ligne neuve : Grist rend son identifiant, qui sert à la retirer (Annuler) puis à la rajouter telle quelle (Rétablir).
+  async function created(action) {
+    const [rowId] = await write(action);
+    if (typeof rowId !== 'number') return { id: null };
+    return { id: rowId, ...creationSteps(action, rowId) };
+  }
+
   return {
     state,
     pending,
@@ -171,13 +178,26 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
       return check;
     },
     ...attributeGestures({ state, port, pending, columns, reload, saveOption, savedAttributes }),
+    // Les gestes du calendrier rendent de quoi se défaire et se refaire ({ undo, redo } : des actions de Grist), que l'hôte garde pour Annuler / Rétablir.
     async move(id, dates) {
       const previous = state.rows?.find(r => r.id === id);
       if (!previous) throw new Error('ligne introuvable');
-      await write(moveAction(state.tableId, previous, dates, { mapping: state.mapping, columns: columns() }));
+      const action = moveAction(state.tableId, previous, dates, { mapping: state.mapping, columns: columns() });
+      await write(action);
+      return { undo: undoOfUpdate(previous, action), redo: action };
     },
     async add(request) {
-      await write(addAction(state.tableId, request, { mapping: state.mapping, columns: columns() }));
+      return created(addAction(state.tableId, request, { mapping: state.mapping, columns: columns() }));
+    },
+    async create(request) {
+      return created(createAction(state.tableId, request, { mapping: state.mapping, columns: columns() }));
+    },
+    // Annuler ou Rétablir : l'action gardée, seulement si la ligne est encore telle que le geste l'a laissée (`opposite`, relue dans Grist juste avant) ; sinon rien ne s'écrit et
+    // l'hôte dit pourquoi. Grist refuse le reste (droits, colonne disparue), l'hôte le dit aussi.
+    async replay(action, opposite = null) {
+      const tableId = action[1];
+      if (replayConflict(action, opposite, rowsOf(await port.fetchTable(tableId)), state.model.tables[tableId]?.columns ?? [])) throw new Error('écriture refusée : ligne changée');
+      return write(action);
     },
   };
 }

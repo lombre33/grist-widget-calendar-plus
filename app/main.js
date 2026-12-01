@@ -34,7 +34,8 @@ async function start() {
     : startDemo({ root, main, slot, I18n, storage, creerCalendrier });
 
   const settings = createSettings({ I18n, Theme, hosted, host: host.menu ?? {} });
-  const corner = mountCorner(root, { t: I18n.t, openSettings: gear => settings.open(gear) });
+  // La roue et le logo : au bout de la barre de l'hôte quand elle est là (lot C), sinon dans le coin du cadre.
+  const corner = mountCorner(host.barEnd ?? root, { t: I18n.t, openSettings: gear => settings.open(gear) });
   I18n.onChange(() => { host.refresh(); corner.retranslate(); settings.retranslate(); });
   keepClear(root, GfsLink.bar());
   GfsLink.onBar(bar => keepClear(root, bar));

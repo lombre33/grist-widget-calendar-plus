@@ -27,14 +27,16 @@ export function createSidePanel({ I18n, storage, onFilters = () => {}, onGoTo = 
   // Les rubriques ouvertes ou repliées par la personne ({ clé: true | false } ; sans choix, plus de huit cases commencent repliées), et celles qu'elle a masquées.
   const choices = readStore(storage, SECTIONS_KEY, isPlainObject, {});
   const hidden = new Set(readStore(storage, HIDDEN_KEY, isTextList, []));
-  let data = { table: null, rowCount: 0, attributes: [], rows: [], labels: new Map(), view: 'mois', current: null, today: null };
+  let data = { table: null, rowCount: 0, attributes: [], rows: [], labels: new Map(), view: 'mois', current: null, today: null, create: null };
   let month = null;
   // Le champ de recherche est construit une fois : le redessiner ferait perdre la frappe en cours.
   const searchField = h('input', { type: 'search', class: 'side-search-input', on: { input: () => { filters = { ...filters, query: searchField.value }; onFilters(filters); renderSections(); } } });
+  // « Créer » en tête du volet quand la barre de l'hôte est là (lot C) : grisé avec sa raison en lecture seule.
+  const createSlot = h('div', { class: 'side-create-slot' });
   const monthSlot = h('div', { class: 'side-month-slot' });
   const body = h('div', { class: 'side-sections' });
   // La recherche reste en haut, à côté du bouton ☰ ; le reste défile dessous.
-  element.append(h('label', { class: 'side-search' }, h('span', { class: 'side-icon side-icon-search', 'aria-hidden': 'true' }), searchField), h('div', { class: 'side-scroll' }, monthSlot, body));
+  element.append(h('label', { class: 'side-search' }, h('span', { class: 'side-icon side-icon-search', 'aria-hidden': 'true' }), searchField), h('div', { class: 'side-scroll' }, createSlot, monthSlot, body));
 
   const changeFilters = next => { filters = next; onFilters(filters); render(); };
   const shown = () => data.attributes.filter(column => !hidden.has(column.id));
@@ -75,8 +77,22 @@ export function createSidePanel({ I18n, storage, onFilters = () => {}, onGoTo = 
     redraw(body, [agendaSection(), periodSection(), ...shown().map(attributeSection), ...extra, clear]);
   }
 
+  function createButton() {
+    const create = data.create;
+    if (!create) return null;
+    const button = h('button', { type: 'button', class: 'side-create', id: 'side-create', 'aria-disabled': create.disabled ? 'true' : 'false', title: create.disabled ? create.reason : create.title,
+      on: { click: () => (create.disabled ? reason.show(create.reason) : create.onClick(button)) } }, h('span', { class: 'side-icon side-icon-plus', 'aria-hidden': 'true' }), create.label);
+    return button;
+  }
+  const reason = (() => {
+    const line = h('p', { class: 'side-hint side-create-why', role: 'status' });
+    line.hidden = true;
+    return { line, show: text => { line.textContent = text ?? ''; line.hidden = !text; } };
+  })();
+
   function render() {
     element.setAttribute('aria-label', t('side.label'));
+    redraw(createSlot, [createButton(), data.create?.disabled ? reason.line : null]);
     searchField.placeholder = t('side.search');
     searchField.setAttribute('aria-label', t('side.searchLabel'));
     if (searchField.value !== filters.query) searchField.value = filters.query;
@@ -88,6 +104,15 @@ export function createSidePanel({ I18n, storage, onFilters = () => {}, onGoTo = 
   return {
     element,
     get filters() { return filters; },
+    // La recherche de la barre de l'hôte (lot C) : la même que celle du volet.
+    get query() { return filters.query; },
+    setQuery(text) {
+      if (text === filters.query) return;
+      filters = { ...filters, query: String(text ?? '') };
+      if (searchField.value !== filters.query) searchField.value = filters.query;
+      onFilters(filters);
+      renderSections();
+    },
     // L'hôte donne ce qu'il sait ; les cases d'une colonne qui n'est plus une rubrique tombent (et l'hôte en est prévenu).
     update(next) {
       data = { ...data, ...next };

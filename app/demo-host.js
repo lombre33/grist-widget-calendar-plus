@@ -1,30 +1,91 @@
 // L'hôte hors de Grist : le module sur des lignes de démonstration, qui bougent en mémoire seulement. Rien n'est écrit nulle part, et le bandeau le dit.
-// Le volet de gauche y marche comme dans Grist, sur une colonne « Catégorie » de démonstration.
+// Le volet de gauche y marche comme dans Grist, sur une colonne « Catégorie » de démonstration ; la coquille du lot C aussi (barre, bulles, Annuler / Rétablir), en mémoire.
 import { h } from '../kit/js/dom.js';
-import { DEMO_ATTRIBUTES, demoRows } from './demo-rows.js';
+import { creationChoices, eventDetails } from './bubble/details.js';
+import { DEMO_ATTRIBUTES, demoColor, demoRows } from './demo-rows.js';
+import { createFlash, createNotice } from './notice.js';
+import { createShell } from './shell.js';
 import { attachSide } from './side/attach.js';
 
+// Les lignes de démonstration et leurs gestes, en mémoire : chaque geste rend de quoi se défaire et se refaire.
+export function createDemoRows(initial = demoRows()) {
+  let rows = initial;
+  let nextId = Math.max(0, ...rows.map(row => row.id)) + 1;
+  const put = row => { rows = [...rows.filter(r => r.id !== row.id), row]; };
+  const drop = id => { rows = rows.filter(r => r.id !== id); };
+  return {
+    get rows() { return rows; },
+    find: id => rows.find(row => row.id === id) ?? null,
+    move(id, { debut, fin }) {
+      const before = rows.find(row => row.id === id);
+      if (!before) throw new Error('ligne introuvable');
+      const after = { ...before, debut, fin };
+      put(after);
+      return { undo: async () => put(before), redo: async () => put(after) };
+    },
+    create({ titre, debut, fin, choice = null }) {
+      const name = String(titre ?? '').trim();
+      if (!name) throw new Error('écriture refusée : titre vide');
+      const row = { id: nextId++, titre: name, debut, fin: fin && fin !== debut ? fin : undefined };
+      if (choice?.value) Object.assign(row, { Categorie: choice.value, couleur: demoColor(choice.value) });
+      put(row);
+      return { id: row.id, undo: async () => drop(row.id), redo: async () => put(row) };
+    },
+  };
+}
+
 export function startDemo({ root, main, slot, I18n, storage, creerCalendrier }) {
-  let rows = demoRows();
+  const t = (key, vars) => I18n.t(key, vars);
+  const data = createDemoRows();
   let calendar = null;
-  const side = attachSide({ app: root, I18n, storage, goTo: day => calendar.aller(day), onFilters: () => draw() });
-  const draw = () => calendar.definir({ lignes: side.shown(rows, { columns: DEMO_ATTRIBUTES }), options: { langue: I18n.language } });
+  const notice = createNotice(main, t);
+  const flasher = createFlash(() => showNotice());
+  const banner = h('div', { class: 'demo-banner', role: 'status' }, t('app.demo'));
+  const side = attachSide({ app: root, I18n, storage, goTo: day => shell.onState(calendar.aller(day)), onFilters: () => { draw(); shell.onState(); } });
+  const draw = () => calendar.definir({ lignes: side.shown(data.rows, { columns: DEMO_ATTRIBUTES }), options: { ...shell.options(), langue: I18n.language } });
   const refresh = () => {
     draw();
-    side.panel.update({ table: I18n.t('app.demoTable'), rowCount: rows.length, attributes: DEMO_ATTRIBUTES, rows, today: side.today() });
+    side.panel.update({ table: t('app.demoTable'), rowCount: data.rows.length, attributes: DEMO_ATTRIBUTES, rows: data.rows, today: side.today() });
+    shell.onState();
   };
+  // Chaque retour (Annuler, Rétablir) redessine aussi.
+  const steps = made => ({ undo: async () => { await made.undo(); refresh(); }, redo: async () => { await made.redo(); refresh(); } });
+  const shell = createShell({
+    root, I18n, storage, side, flash: flasher.flash, redraw: () => draw(),
+    adapter: {
+      demo: true,
+      readOnly: () => null,
+      tableName: () => t('app.demoTable'),
+      lineOf: id => data.find(id),
+      detailsOf: id => eventDetails({ table: t('app.demoTable'), row: data.find(id), attributes: DEMO_ATTRIBUTES, colorColumn: DEMO_ATTRIBUTES[0], words: { yes: t('side.yes'), no: t('side.no') } }),
+      showInGrist: null,
+      creationInfo: () => ({ table: t('app.demoTable'), timed: true, withEnd: true, choices: creationChoices({ colorColumn: DEMO_ATTRIBUTES[0] }), demo: true }),
+      create: async demand => { const made = data.create(demand); refresh(); return steps(made); },
+      refusal: () => 'refusal.other',
+      query: () => side.panel.query,
+      setQuery: text => side.panel.setQuery(text),
+      today: () => side.today(),
+    },
+  });
   calendar = creerCalendrier({
-    onOuvrir: () => {},
-    onDeplacer: async ({ id, debut, fin }) => { rows = rows.map(row => (row.id === id ? { ...row, debut, fin } : row)); refresh(); },
-    onAjouter: async ({ debut, titre }) => { rows = [...rows, { id: Date.now(), titre, debut }]; refresh(); },
-    onEtat: ({ vue, jourCourant }) => side.panel.update({ view: vue, current: jourCourant }),
+    onOuvrir: (id, details) => shell.openEvent(id, details?.ancre),
+    onDeplacer: async ({ id, debut, fin }) => { const line = data.find(id); const made = data.move(id, { debut, fin }); refresh(); shell.recordMove(line, { debut, fin }, steps(made)); },
+    onAjouter: async ({ debut, titre }) => { const made = data.create({ titre, debut }); refresh(); shell.record({ key: 'done.create', vars: { title: titre.trim(), table: t('app.demoTable') }, ...steps(made) }); },
+    onCreer: request => shell.create(request),
+    onEtat: next => { side.panel.update({ view: next.vue, current: next.jourCourant }); shell.onState(next); },
   });
   slot.append(calendar.element);
+  shell.attach(calendar);
   refresh();
-  const banner = h('div', { class: 'demo-banner', role: 'status' }, I18n.t('app.demo'));
   main.append(banner);
+  // Un avis passager (un geste fait, Annuler) prend la place du bandeau le temps de sa lecture.
+  function showNotice() {
+    notice.show(flasher.current);
+    banner.hidden = Boolean(flasher.current);
+  }
   return {
     menu: {},
-    refresh() { refresh(); side.retranslate(); banner.textContent = I18n.t('app.demo'); },
+    barEnd: shell.barEnd,
+    refresh() { refresh(); side.retranslate(); banner.textContent = t('app.demo'); showNotice(); shell.refresh(); },
   };
 }

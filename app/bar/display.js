@@ -1,0 +1,48 @@
+// Les choix d'affichage du menu des vues (maquette v4.1, « Affichage ») : les week-ends dans la Semaine, les numéros de semaine, l'heure dans le Mois, le début et la fin de la journée.
+// Ils restent dans le navigateur de la personne (`cal_display`, par le stockage du kit, chez GFS quand il est là), jamais dans la vue de Grist. Pur, sauf la lecture et l'écriture.
+import { isPlainObject, readStore, writeStore } from '../side/store.js';
+
+export const DISPLAY_KEY = 'cal_display';
+// La journée de la maquette : de 8 h à 20 h ; ce qui tombe avant ou après reste marqué en haut ou en bas de la grille (module, `plageHoraire`).
+export const DEFAULT_DISPLAY = Object.freeze({ weekEnds: true, weekNumbers: true, hourInMonth: true, dayStart: 8, dayEnd: 20 });
+const MIN_SPAN = 2;
+const FLAGS = ['weekEnds', 'weekNumbers', 'hourInMonth'];
+
+const isHour = value => Number.isInteger(value) && value >= 0 && value <= 24;
+
+// Une valeur lue (abîmée, ancienne, d'une autre version) devient des choix valables : chaque case manquante prend sa valeur par défaut, une journée impossible reprend 8 h – 20 h.
+export function cleanDisplay(raw) {
+  const value = isPlainObject(raw) ? raw : {};
+  const display = { ...DEFAULT_DISPLAY };
+  for (const flag of FLAGS) if (typeof value[flag] === 'boolean') display[flag] = value[flag];
+  if (isHour(value.dayStart) && isHour(value.dayEnd) && value.dayEnd - value.dayStart >= MIN_SPAN) {
+    display.dayStart = value.dayStart;
+    display.dayEnd = value.dayEnd;
+  }
+  return display;
+}
+
+export const readDisplay = storage => cleanDisplay(readStore(storage, DISPLAY_KEY, isPlainObject, {}));
+export const writeDisplay = (storage, display) => writeStore(storage, DISPLAY_KEY, cleanDisplay(display));
+
+export const toggleFlag = (display, flag) => (FLAGS.includes(flag) ? { ...display, [flag]: !display[flag] } : display);
+
+// Les boutons − et + de « Journée » : une heure de plus ou de moins, au moins deux heures de journée, jamais avant 0 h ni après 24 h.
+export function stepDay(display, which, step) {
+  if (which === 'start') return { ...display, dayStart: Math.max(0, Math.min(display.dayEnd - MIN_SPAN, display.dayStart + step)) };
+  return { ...display, dayEnd: Math.max(display.dayStart + MIN_SPAN, Math.min(24, display.dayEnd + step)) };
+}
+
+export const canStep = (display, which, step) => {
+  const next = stepDay(display, which, step);
+  return next.dayStart !== display.dayStart || next.dayEnd !== display.dayEnd;
+};
+
+// Les options du module (correctif 0002) qui suivent ces choix ; les heures s'écrivent comme dans la maquette (« 9 h 30 », « 9:30 AM »).
+export const moduleOptions = display => ({
+  weekEnds: display.weekEnds,
+  numerosSemaine: display.weekNumbers,
+  heureDansLeMois: display.hourInMonth,
+  plageHoraire: { debut: display.dayStart, fin: display.dayEnd },
+  formatHeure: 'lisible',
+});

@@ -100,3 +100,74 @@ test('fermer : une écriture refusée ne retient pas l\'app, et son refus reste 
   await assert.rejects(tracked, /refusé/);
   assert.equal(await answerClose(pending, 50), true);
 });
+
+// Lot C : la bulle de création, et de quoi défaire et refaire les gestes (Annuler / Rétablir).
+test('createAction : titre, début et fin d\'un créneau ; la valeur d\'une colonne Choix', async () => {
+  const { createAction } = await import('../app/grist/entries.js');
+  const m = { title: 'Titre', start: 'Heure', end: 'HeureFin', color: 'Type' };
+  const cols = [...columns, col('HeureFin', 'DateTime:Europe/Paris')];
+  assert.deepEqual(createAction('E', { titre: '  Point DSI ', debut: '2026-07-01T16:00', fin: '2026-07-01T17:00', choice: { colId: 'Type', value: 'Réunion' } }, { mapping: m, columns: cols }),
+    ['AddRecord', 'E', null, { Titre: 'Point DSI', Heure: utc(2026, 7, 1, 14, 0), HeureFin: utc(2026, 7, 1, 15, 0), Type: 'Réunion' }]);
+});
+
+test('createAction : une journée n\'écrit pas de Fin ; sans Fin reliée, jamais de Fin', async () => {
+  const { createAction } = await import('../app/grist/entries.js');
+  assert.deepEqual(createAction('E', { titre: 'Congé', debut: '2026-11-25', fin: '2026-11-25' }, { mapping, columns })[3], { Titre: 'Congé', Debut: utc(2026, 11, 25) });
+  assert.deepEqual(createAction('E', { titre: 'Congé', debut: '2026-11-25', fin: '2026-11-27' }, { mapping: { ...mapping, end: null }, columns })[3], { Titre: 'Congé', Debut: utc(2026, 11, 25) });
+  assert.deepEqual(createAction('E', { titre: 'Congé', debut: '2026-11-25', fin: '2026-11-27' }, { mapping, columns })[3], { Titre: 'Congé', Debut: utc(2026, 11, 25), Fin: utc(2026, 11, 27) });
+});
+
+test('createAction : refuse un titre vide, une colonne à formule, une colonne Choix absente ou une valeur hors de sa liste', async () => {
+  const { createAction } = await import('../app/grist/entries.js');
+  assert.throws(() => createAction('E', { titre: '   ', debut: '2026-11-25' }, { mapping, columns }), /titre vide/);
+  assert.throws(() => createAction('E', { titre: 'A', debut: '2026-11-25' }, { mapping: { ...mapping, start: 'Calcul' }, columns }), /formule/);
+  assert.throws(() => createAction('E', { titre: 'A', debut: '2026-11-25', choice: { colId: 'Absente', value: 'x' } }, { mapping, columns }), /absente/);
+  assert.throws(() => createAction('E', { titre: 'A', debut: '2026-11-25', choice: { colId: 'Noms', value: 'Ada' } }, { mapping, columns }), /absente/, 'un Choix multiple n\'est pas une colonne Choix');
+  assert.throws(() => createAction('E', { titre: 'A', debut: '2026-11-25', choice: { colId: 'Type', value: 'Inventé' } }, { mapping, columns }), /hors de la liste/);
+});
+
+test('undoOfUpdate : les mêmes colonnes, avec les valeurs d\'avant (vide quand il n\'y en avait pas)', async () => {
+  const { undoOfUpdate } = await import('../app/grist/entries.js');
+  const previous = { id: 2, Titre: 'Atelier', Debut: utc(2026, 11, 3), Fin: null };
+  const action = moveAction('E', previous, { debut: '2026-11-04', fin: '2026-11-06' }, { mapping, columns });
+  assert.deepEqual(undoOfUpdate(previous, action), ['UpdateRecord', 'E', 2, { Debut: utc(2026, 11, 3), Fin: null }]);
+});
+
+test('replayConflict : défaire un déplacement demande les valeurs écrites par le geste ; refaire, celles d\'avant', async () => {
+  const { replayConflict } = await import('../app/grist/entries.js');
+  const undo = ['UpdateRecord', 'E', 2, { Debut: 100, Fin: null }];
+  const redo = ['UpdateRecord', 'E', 2, { Debut: 200, Fin: 300 }];
+  assert.equal(replayConflict(undo, redo, [{ id: 2, Debut: 200, Fin: 300, Note: 'x' }]), null);
+  assert.equal(replayConflict(undo, redo, [{ id: 2, Debut: 250, Fin: 300 }]), 'changed', 'Début changé depuis dans Grist');
+  assert.equal(replayConflict(undo, redo, []), 'changed', 'ligne supprimée');
+  assert.equal(replayConflict(redo, undo, [{ id: 2, Debut: 100, Fin: 0 }]), null, 'une Fin vide se lit 0 ou null');
+  assert.equal(replayConflict(redo, undo, [{ id: 2, Debut: 200, Fin: 300 }]), 'changed');
+});
+
+test('replayConflict : retirer une ligne créée seulement si elle a ses valeurs et que ses autres colonnes de données sont restées vides', async () => {
+  const { replayConflict } = await import('../app/grist/entries.js');
+  const undo = ['RemoveRecord', 'E', 41];
+  const redo = ['AddRecord', 'E', 41, { Titre: 'A', Debut: 100, Type: 'Réunion' }];
+  const cols = [
+    { id: 'Titre' }, { id: 'Debut' }, { id: 'Type' }, { id: 'Note' }, { id: 'Nombre' }, { id: 'Fait' }, { id: 'Qui' },
+    { id: 'Calcul', isFormula: true }, { id: 'CreeLe', trigger: true }, { id: 'GFS_Auteur' },
+  ];
+  const fresh = { id: 41, Titre: 'A', Debut: 100, Type: 'Réunion', Note: '', Nombre: 0, Fait: false, Qui: 0, Calcul: 'A!', CreeLe: 1700000000, GFS_Auteur: 'quelqu\'un' };
+  assert.equal(replayConflict(undo, redo, [fresh], cols), null, 'les formules, les formules déclenchées et les colonnes GFS_ ne comptent pas');
+  assert.equal(replayConflict(undo, redo, [{ ...fresh, Note: 'écrit dans Grist' }], cols), 'changed');
+  assert.equal(replayConflict(undo, redo, [{ ...fresh, Qui: 3 }], cols), 'changed');
+  assert.equal(replayConflict(undo, redo, [{ ...fresh, Titre: 'Renommé' }], cols), 'changed');
+  assert.equal(replayConflict(undo, redo, [], cols), 'changed');
+  assert.equal(replayConflict(redo, undo, [], cols), null, 'rajouter une ligne : Grist refuse lui-même un identifiant pris');
+});
+
+test('refusalReason : une ligne changée depuis a sa raison à elle', async () => {
+  const { refusalReason } = await import('../app/grist/entries.js');
+  assert.equal(refusalReason(new Error('écriture refusée : ligne changée')), 'refusal.changed');
+});
+
+test('creationSteps : défaire retire la ligne créée, refaire la rajoute avec le même identifiant et les mêmes valeurs', async () => {
+  const { creationSteps } = await import('../app/grist/entries.js');
+  const action = ['AddRecord', 'E', null, { Titre: 'A', Debut: utc(2026, 11, 25) }];
+  assert.deepEqual(creationSteps(action, 41), { undo: ['RemoveRecord', 'E', 41], redo: ['AddRecord', 'E', 41, { Titre: 'A', Debut: utc(2026, 11, 25) }] });
+});

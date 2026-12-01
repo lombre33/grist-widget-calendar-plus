@@ -1,7 +1,9 @@
 // Un petit menu flottant de l'app (la roue des Réglages, une rubrique du volet) : ancré sous son bouton, au-dessus des autres couches (Layers du kit), fermé à Échap (le clavier revient
 // au bouton), d'un clic à côté, à Tab ou au choix d'une ligne. Les flèches vont d'une ligne à l'autre. Une ligne indisponible reste visible et atteignable, grisée : la choisir montre
 // sa raison au pied du menu (charte : grisé jamais masqué, raison en infobulle et après un clic). Un seul menu ouvert à la fois.
-// items : { label, sub, disabled, reason, onPick } · { radios: { label, value, options: [{ value, label, title }], disabled, reason, onPick } } · { separator: true } · { note }
+// items : { label, sub, key, current, disabled, reason, onPick } · { radios: { label, value, options: [{ value, label, title }], disabled, reason, onPick } }
+//   · { check: { label, sub, on, disabled, reason, onPick } } (la case suit, le menu reste ouvert) · { stepper: { label, steps: [{ joiner, value, dec, inc }] } } (dec et inc :
+//   { label, disabled, onPick }, onPick rend { value, decDisabled, incDisabled }) · { separator: true } · { note }
 import { h } from '../kit/js/dom.js';
 import { Layers } from '../kit/js/layers.js';
 
@@ -22,10 +24,49 @@ export function closeMenu({ focusAnchor = false } = {}) {
 export const isMenuOpen = () => Boolean(current);
 
 function actionRow(item, showReason) {
+  const text = h('span', { class: 'app-menu-text' }, h('span', { class: 'app-menu-label' }, item.label), item.sub ? h('small', { class: 'app-menu-sub' }, item.sub) : null);
   return h('button', {
-    type: 'button', class: 'app-menu-item', role: 'menuitem', 'aria-disabled': item.disabled ? 'true' : undefined, title: item.disabled ? item.reason : item.title, dataset: { id: item.id ?? '' },
+    type: 'button', class: `app-menu-item${item.key ? ' app-menu-keyed' : ''}`, role: 'menuitem', 'aria-disabled': item.disabled ? 'true' : undefined, 'aria-current': item.current ? 'true' : undefined,
+    'aria-keyshortcuts': item.key || undefined, title: item.disabled ? item.reason : item.title, dataset: { id: item.id ?? '' },
     on: { click: () => { if (item.disabled) { showReason(item.reason); return; } closeMenu(); item.onPick?.(); } },
-  }, h('span', { class: 'app-menu-label' }, item.label), item.sub ? h('small', { class: 'app-menu-sub' }, item.sub) : null);
+  }, text, item.key ? h('kbd', { class: 'app-menu-key' }, item.key) : null);
+}
+
+// Une case à cocher (les choix d'affichage) : elle suit le clic, le menu reste ouvert.
+function checkRow({ label, sub, on, disabled, reason, onPick, id }, showReason) {
+  const row = h('button', {
+    type: 'button', class: 'app-menu-check', role: 'menuitemcheckbox', 'aria-checked': String(Boolean(on)), 'aria-disabled': disabled ? 'true' : undefined, title: disabled ? reason : undefined, dataset: { id: id ?? '' },
+    on: { click: () => {
+      if (disabled) { showReason(reason); return; }
+      row.setAttribute('aria-checked', String(row.getAttribute('aria-checked') !== 'true'));
+      onPick();
+    } },
+  }, h('span', { class: 'app-menu-box', 'aria-hidden': 'true' }), h('span', { class: 'app-menu-text' }, h('span', { class: 'app-menu-label' }, label), sub ? h('small', { class: 'app-menu-sub' }, sub) : null));
+  return row;
+}
+
+// « Journée » : deux réglettes − valeur + (le début et la fin de la journée, par exemple), qui se mettent à jour sans fermer le menu.
+function stepperRow({ label, sub, steps }) {
+  const parts = steps.map(step => {
+    const value = h('span', { class: 'app-menu-step-value', 'aria-live': 'polite' }, step.value);
+    const button = (side, sign) => h('button', {
+      type: 'button', class: 'app-menu-step-button', role: 'menuitem', 'aria-label': step[side].label, title: step[side].label, 'aria-disabled': step[side].disabled ? 'true' : undefined, dataset: { id: step[side].id ?? '' },
+      on: { click: () => {
+        if (step[side].disabled) return;
+        const next = step[side].onPick();
+        value.textContent = next.value;
+        dec.setAttribute('aria-disabled', next.decDisabled ? 'true' : 'false');
+        inc.setAttribute('aria-disabled', next.incDisabled ? 'true' : 'false');
+        Object.assign(step.dec, { disabled: next.decDisabled });
+        Object.assign(step.inc, { disabled: next.incDisabled });
+      } },
+    }, sign);
+    const dec = button('dec', '\u2212');
+    const inc = button('inc', '+');
+    return h('span', { class: 'app-menu-stepper' }, dec, value, inc);
+  });
+  const joined = parts.flatMap((part, i) => (i ? [h('span', { class: 'app-menu-step-join' }, steps[i].joiner ?? ''), part] : [part]));
+  return h('div', { class: 'app-menu-steps', role: 'group', 'aria-label': label }, h('span', { class: 'app-menu-text' }, h('span', { class: 'app-menu-label' }, label), sub ? h('small', { class: 'app-menu-sub' }, sub) : null), joined);
 }
 
 // Un choix parmi quelques-uns (la langue, le thème) : le menu reste ouvert, la case cochée suit.
@@ -46,6 +87,8 @@ function row(item, showReason) {
   if (item.separator) return h('div', { class: 'app-menu-sep', role: 'separator' });
   if (item.note) return h('div', { class: 'app-menu-note' }, item.note);
   if (item.radios) return radiosRow(item.radios, showReason);
+  if (item.check) return checkRow(item.check, showReason);
+  if (item.stepper) return stepperRow(item.stepper);
   return actionRow(item, showReason);
 }
 
@@ -86,6 +129,6 @@ export function openMenu({ anchor, items, label, id, align = 'start', host = doc
   element.addEventListener('keydown', onKey);
   document.addEventListener('pointerdown', onPointer, true);
   current = { element, anchor, cleanup: () => document.removeEventListener('pointerdown', onPointer, true) };
-  element.querySelector('[role^="menuitem"]:not([aria-disabled="true"])')?.focus();
+  (element.querySelector('[role^="menuitem"][aria-current="true"]') ?? element.querySelector('[role^="menuitem"]:not([aria-disabled="true"])'))?.focus();
   return { element, close: closeMenu };
 }

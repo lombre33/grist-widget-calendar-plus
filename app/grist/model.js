@@ -48,7 +48,8 @@ export function docModel(tablesMeta, columnsMeta) {
     const options = parseOptions(c.widgetOptions);
     const visible = c.visibleCol ? byId.get(c.visibleCol) : null;
     tables[tableId].columns.push({
-      id: c.colId, label: c.label || c.colId, type: c.type || 'Any', isFormula: Boolean(c.isFormula) && Boolean(c.formula),
+      // trigger : une colonne de données à formule déclenchée (remplie par Grist à la création ou à un changement).
+      id: c.colId, label: c.label || c.colId, type: c.type || 'Any', isFormula: Boolean(c.isFormula) && Boolean(c.formula), trigger: !c.isFormula && Boolean(c.formula),
       choices: ['Choice', 'ChoiceList'].includes(baseType(c.type)) ? choicesOf(options) : [],
       target: targetTable(c.type), visible: visible ? visible.colId : null, position: c.parentPos ?? 0,
     });

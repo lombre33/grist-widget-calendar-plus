@@ -80,6 +80,50 @@ test('réglage enregistré : prêt tout de suite ; un glisser écrit Début et F
   await assert.rejects(source.move(99, { debut: '2026-11-10', fin: '2026-11-10' }), /introuvable/);
 });
 
+test('lot C : chaque geste rend de quoi se défaire et se refaire, et replay écrit l\'action gardée telle quelle', async () => {
+  const port = withAnswer(fakePort({ options: { cal_table: 'Evenements', cal_mapping: { title: 'Titre', start: 'Debut', end: 'Fin' } } }), [41]);
+  const source = await start(port);
+  const moved = await source.move(1, { debut: '2026-11-10', fin: '2026-11-11' });
+  assert.deepEqual(moved.undo, ['UpdateRecord', 'Evenements', 1, { Debut: utc(2026, 11, 3), Fin: utc(2026, 11, 4) }]);
+  assert.deepEqual(moved.redo, ['UpdateRecord', 'Evenements', 1, { Debut: utc(2026, 11, 10), Fin: utc(2026, 11, 11) }]);
+  const made = await source.create({ titre: 'Point DSI', debut: '2026-11-25', fin: '2026-11-25' });
+  assert.deepEqual(made, { id: 41, undo: ['RemoveRecord', 'Evenements', 41], redo: ['AddRecord', 'Evenements', 41, { Titre: 'Point DSI', Debut: utc(2026, 11, 25) }] });
+  const quick = await source.add({ debut: '2026-11-20', titre: 'Revue' });
+  assert.deepEqual(quick.undo, ['RemoveRecord', 'Evenements', 41]);
+  // Grist après les gestes : la ligne 1 déplacée, la ligne 41 créée (le port d'essai n'applique rien de lui-même).
+  port.data.Evenements = { id: [1, 2, 41], Titre: ['Atelier', 'Congé', 'Point DSI'], Debut: [utc(2026, 11, 10), null, utc(2026, 11, 25)], Fin: [utc(2026, 11, 11), null, null], Qui: [1, 0, 0] };
+  port.applied.length = 0;
+  await source.replay(made.undo, made.redo);
+  await source.replay(moved.undo, moved.redo);
+  assert.deepEqual(port.applied, [made.undo, moved.undo]);
+  assert.deepEqual(port.saved, []);
+});
+
+test('lot C : Annuler et Rétablir ne touchent jamais une ligne changée depuis dans Grist (relue juste avant) ; rien ne s\'écrit, la raison est « ligne changée »', async () => {
+  const port = withAnswer(fakePort({ options: { cal_table: 'Evenements', cal_mapping: { title: 'Titre', start: 'Debut', end: 'Fin' } } }), [41]);
+  const source = await start(port);
+  const moved = await source.move(1, { debut: '2026-11-10', fin: '2026-11-11' });
+  const made = await source.create({ titre: 'Point DSI', debut: '2026-11-25', fin: '2026-11-25' });
+  port.applied.length = 0;
+  // Quelqu'un a changé le Début de la ligne déplacée, et rempli « Qui » sur la ligne créée.
+  port.data.Evenements = { id: [1, 2, 41], Titre: ['Atelier', 'Congé', 'Point DSI'], Debut: [utc(2026, 11, 12), null, utc(2026, 11, 25)], Fin: [utc(2026, 11, 11), null, null], Qui: [1, 0, 1] };
+  await assert.rejects(source.replay(moved.undo, moved.redo), /ligne changée/);
+  await assert.rejects(source.replay(made.undo, made.redo), /ligne changée/);
+  // La ligne créée a été supprimée dans Grist : rien à retirer.
+  port.data.Evenements = { id: [1, 2], Titre: ['Atelier', 'Congé'], Debut: [utc(2026, 11, 10), null], Fin: [utc(2026, 11, 11), null], Qui: [1, 0] };
+  await assert.rejects(source.replay(made.undo, made.redo), /ligne changée/);
+  assert.deepEqual(port.applied, [], 'rien n\'est écrit');
+  // Rétablir une création rajoute la ligne : Grist refuse lui-même un identifiant déjà pris.
+  await source.replay(made.redo, made.undo);
+  assert.deepEqual(port.applied, [made.redo]);
+});
+
+test('lot C : sans identifiant rendu par Grist, la création n\'a rien à défaire (jamais un retrait au hasard)', async () => {
+  const port = withAnswer(fakePort({ options: { cal_table: 'Evenements', cal_mapping: { title: 'Titre', start: 'Debut' } } }), [null]);
+  const source = await start(port);
+  assert.deepEqual(await source.create({ titre: 'A', debut: '2026-11-25' }), { id: null });
+});
+
 test('une colonne enregistrée qui a disparu : retour à « setup », jamais une écriture dans une colonne absente', async () => {
   const port = fakePort({ options: { cal_table: 'Evenements', cal_mapping: { title: 'Titre', start: 'Supprimee' } } });
   const source = await start(port);

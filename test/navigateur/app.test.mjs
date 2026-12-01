@@ -28,6 +28,10 @@ before(async () => {
 });
 after(async () => { await navigateur?.close(); serveur?.close(); });
 
+// Le dernier bouton de la barre avant la roue (« + », la barre étant celle de l'app : lot C), et le bouton Aujourd'hui.
+const dernierBouton = page => page.locator('#app-create');
+const aujourdhui = page => page.locator('#app-today');
+
 async function ouvrir({ langue = 'fr' } = {}) {
   const contexte = await navigateur.newContext({ viewport: { width: 700, height: 400 }, locale: langue });
   const page = await contexte.newPage();
@@ -37,7 +41,7 @@ async function ouvrir({ langue = 'fr' } = {}) {
   page.on('pageerror', erreur => erreurs.push(String(erreur)));
   page.on('console', message => { if (['error', 'warning'].includes(message.type())) erreurs.push(message.text()); });
   await page.goto(`${adresse}/index.html`);
-  await page.waitForSelector('.cal-barre');
+  await page.waitForSelector('.app-bar');
   page.erreurs = erreurs;
   page.contexte = contexte;
   return page;
@@ -71,8 +75,8 @@ test('la roue des Réglages est juste avant le logo, sur la même ligne, et rien
   assert.ok(roue.x + roue.width <= logo.x + 1, 'la roue est à gauche du logo');
   assert.ok(logo.x - (roue.x + roue.width) < 12, 'juste avant le logo');
   assert.ok(Math.abs((roue.y + roue.height / 2) - (logo.y + logo.height / 2)) < 3, 'même ligne');
-  const dernier = await page.locator('.cal-plateau-bouton').boundingBox();
-  assert.ok(dernier.x + dernier.width <= roue.x, `le bouton « Sans date » finit à ${dernier.x + dernier.width}, la roue commence à ${roue.x}`);
+  const dernier = await dernierBouton(page).boundingBox();
+  assert.ok(dernier.x + dernier.width <= roue.x, `le dernier bouton de la barre finit à ${dernier.x + dernier.width}, la roue commence à ${roue.x}`);
   assert.equal(await page.locator('#app-settings').getAttribute('aria-label'), 'Réglages');
   await page.contexte.close();
 });
@@ -143,7 +147,7 @@ test('choisir l\'anglais retraduit le calendrier, la roue et le menu sans rechar
   const page = await ouvrir();
   await page.locator('#app-settings').click();
   await page.locator('#app-settings-menu .app-menu-radio', { hasText: 'English' }).click();
-  assert.equal(await page.locator('.cal-aujourdhui').innerText(), 'Today');
+  assert.equal(await aujourdhui(page).innerText(), 'Today');
   assert.equal(await page.locator('#app-settings').getAttribute('aria-label'), 'Settings');
   assert.match(await page.locator('#app-settings-menu').innerText(), /Table and columns…/);
   assert.equal(await page.locator('#app-settings-menu .app-menu-radio', { hasText: 'English' }).getAttribute('aria-checked'), 'true');
@@ -155,7 +159,7 @@ test('choisir l\'anglais retraduit le calendrier, la roue et le menu sans rechar
 
 test('le navigateur en anglais ouvre la page en anglais', async () => {
   const page = await ouvrir({ langue: 'en-GB' });
-  assert.equal(await page.locator('.cal-aujourdhui').innerText(), 'Today');
+  assert.equal(await aujourdhui(page).innerText(), 'Today');
   await page.contexte.close();
 });
 
@@ -176,7 +180,7 @@ test('la barre de GFS : une gouttière du côté qu\'elle recouvre, le logo et l
   await page.evaluate(async () => { const { keepClear } = await import('/app/chrome.js'); keepClear(document.getElementById('app'), { bord: 'droite', epaisseur: 48, zone: { x: 652, y: 0, largeur: 48, hauteur: 400 } }); });
   const droite = await page.locator('#app-logo').boundingBox();
   assert.equal(Math.round(droite.x - avant.x), -48);
-  assert.ok(await page.locator('.cal-plateau-bouton').evaluate(b => b.getBoundingClientRect().right) <= (await page.locator('#app-settings').boundingBox()).x);
+  assert.ok(await dernierBouton(page).evaluate(b => b.getBoundingClientRect().right) <= (await page.locator('#app-settings').boundingBox()).x);
   await page.evaluate(async () => { const { keepClear } = await import('/app/chrome.js'); keepClear(document.getElementById('app'), { bord: 'gauche', epaisseur: 40, zone: { x: 0, y: 100, largeur: 40, hauteur: 200 } }); });
   const gauche = await page.locator('#app-logo').boundingBox();
   assert.equal(Math.round(gauche.x - avant.x), 0);

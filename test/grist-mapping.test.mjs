@@ -115,6 +115,14 @@ test('docModel : tables, colonnes dans leur ordre, choix colorés, références 
   assert.equal(qui.visible, 'Nom');
 });
 
+test('docModel : une colonne de données à formule déclenchée est marquée `trigger` (Grist la remplit lui-même), une formule reste une formule', () => {
+  const tables = { id: [1], tableId: ['E'], summarySourceTable: [0] };
+  const columns = { id: [10, 11, 12], parentId: [1, 1, 1], colId: ['Titre', 'CreeLe', 'Calcul'], label: ['', '', ''], type: ['Text', 'DateTime:UTC', 'Text'],
+    isFormula: [false, false, true], formula: ['', 'NOW()', '$Titre'], widgetOptions: ['', '', ''], visibleCol: [0, 0, 0], parentPos: [1, 2, 3] };
+  const cols = docModel(tables, columns).tables.E.columns;
+  assert.deepEqual(cols.map(c => [c.id, c.isFormula, c.trigger]), [['Titre', false, false], ['CreeLe', false, true], ['Calcul', true, false]]);
+});
+
 test('isHidden, targetTable, parseOptions', () => {
   assert.ok(isHidden('GFS_Auteur') && isHidden('manualSort') && isHidden('gristHelper_X'));
   assert.ok(!isHidden('Titre'));

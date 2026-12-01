@@ -1,0 +1,84 @@
+// La barre unique de l'hôte (maquette v4.1, lot C), quand le module la lui laisse (`barre: false`) : ☰, la table, Aujourd'hui, ‹ ›, la période, la recherche, Annuler et Rétablir,
+// Heures | Événements, « Sans date », le menu des vues, Créer, puis la roue et le logo (posés par main.js dans `end`). Elle ne décide rien : l'hôte lui donne de quoi s'afficher (`update`) et
+// reçoit les gestes (`actions`). Un bouton indisponible reste visible, grisé, avec sa raison en infobulle et au clic (charte : grisé jamais masqué).
+import { h } from '../../kit/js/dom.js';
+
+export const icon = name => h('span', { class: `app-icon app-icon-${name}`, 'aria-hidden': 'true' });
+
+// Un bouton de la barre : `state` ({ disabled, reason, title }) décide de son infobulle et de ce que fait le clic.
+function barButton({ id, className, content, run, explain }) {
+  let state = {};
+  const button = h('button', { type: 'button', id, class: className, on: { click: event => (state.disabled ? explain(state.reason) : run(event.currentTarget)) } }, content);
+  return {
+    button,
+    set(next, label) {
+      state = next;
+      button.setAttribute('aria-disabled', next.disabled ? 'true' : 'false');
+      if (label !== undefined) button.setAttribute('aria-label', label);
+      button.title = next.disabled ? next.reason ?? '' : next.title ?? label ?? '';
+    },
+  };
+}
+
+// actions : { today, prev, next, search(texte), undo, redo, undated, views(ancre), create(ancre), explain(raison) }.
+export function createBar({ t, actions }) {
+  const explain = actions.explain;
+  const start = h('div', { class: 'app-bar-start' });
+  const end = h('div', { class: 'app-bar-end' });
+  const table = h('span', { class: 'app-bar-table' });
+  const period = h('span', { class: 'app-bar-period', id: 'app-period', 'aria-live': 'polite', 'aria-atomic': 'true' });
+  const today = barButton({ id: 'app-today', className: 'app-bar-pill', content: '', run: actions.today, explain });
+  const prev = barButton({ id: 'app-prev', className: 'app-bar-icon', content: icon('left'), run: actions.prev, explain });
+  const next = barButton({ id: 'app-next', className: 'app-bar-icon', content: icon('right'), run: actions.next, explain });
+  const undo = barButton({ id: 'app-undo', className: 'app-bar-icon', content: icon('undo'), run: actions.undo, explain });
+  const redo = barButton({ id: 'app-redo', className: 'app-bar-icon', content: icon('redo'), run: actions.redo, explain });
+  const hours = barButton({ id: 'app-mode-hours', className: 'app-bar-mode-button', content: '', run: () => {}, explain });
+  const cards = barButton({ id: 'app-mode-events', className: 'app-bar-mode-button', content: '', run: () => {}, explain });
+  // « Sans date » : le plateau des lignes sans date, comme la barre du module (grisé quand il n'y en a aucune). La maquette n'a pas de place pour lui : l'icône et le nombre
+  // seulement, le nom en infobulle et pour les lecteurs d'écran.
+  const undatedCount = h('span', { class: 'app-bar-count' });
+  const undated = barButton({ id: 'app-undated', className: 'app-bar-pill app-bar-undated', content: [icon('tray'), undatedCount], run: actions.undated, explain });
+  const viewLabel = h('span', { class: 'app-bar-view-label' });
+  const views = barButton({ id: 'app-views', className: 'app-bar-pill app-bar-views', content: [viewLabel, icon('down')], run: actions.views, explain });
+  const create = barButton({ id: 'app-create', className: 'app-bar-create', content: icon('plus'), run: actions.create, explain });
+  const input = h('input', { type: 'search', class: 'app-bar-search-input', id: 'app-search', on: { input: () => actions.search(input.value) } });
+  const search = h('label', { class: 'app-bar-search' }, icon('search'), input);
+  const mode = h('div', { class: 'app-bar-mode', role: 'group' }, hours.button, cards.button);
+  views.button.setAttribute('aria-haspopup', 'menu');
+  views.button.setAttribute('aria-expanded', 'false');
+  const element = h('header', { class: 'app-bar', id: 'app-bar' }, start, table, today.button, prev.button, next.button, period, h('span', { class: 'app-bar-grow' }),
+    search, undo.button, redo.button, mode, undated.button, views.button, create.button, end);
+
+  // model : { table, period, viewLabel, timeView, query, undated: { count, open }, undo, redo, create } (undo, redo, create : { disabled, reason, title }).
+  function update(model) {
+    table.textContent = model.table ?? '';
+    table.hidden = !model.table;
+    period.textContent = model.period;
+    period.title = model.period;
+    viewLabel.textContent = model.viewLabel;
+    mode.hidden = !model.timeView;
+    if (document.activeElement !== input && input.value !== model.query) input.value = model.query ?? '';
+    undo.set(model.undo, t('bar.undo'));
+    redo.set(model.redo, t('bar.redo'));
+    create.set(model.create, t('bar.create'));
+    undatedCount.textContent = String(model.undated.count);
+    undated.button.setAttribute('aria-pressed', String(model.undated.open));
+    undated.set(model.undated.count ? { title: t('bar.undatedTip', { count: model.undated.count }) } : { disabled: true, reason: t('bar.undatedNone') }, `${t('bar.undated')} (${model.undated.count})`);
+    today.button.textContent = t('bar.today');
+    today.set({ title: t('bar.todayTip') });
+    prev.set({ title: t('bar.prevTip') }, t('bar.prev'));
+    next.set({ title: t('bar.nextTip') }, t('bar.next'));
+    views.set({ title: t('bar.viewsTip') });
+    hours.button.textContent = t('bar.hours');
+    hours.button.setAttribute('aria-pressed', 'true');
+    hours.set({ title: t('bar.hoursTip') });
+    cards.button.textContent = t('bar.events');
+    cards.button.setAttribute('aria-pressed', 'false');
+    cards.set({ disabled: true, reason: t('bar.soon') });
+    mode.setAttribute('aria-label', t('bar.mode'));
+    input.placeholder = t('side.search');
+    input.setAttribute('aria-label', t('side.searchLabel'));
+  }
+
+  return { element, start, end, views: views.button, create: create.button, search: input, update };
+}

@@ -1,0 +1,76 @@
+// La bulle de création (maquette v4.1, capture 29) : le titre, la date, les pastilles de durée (30 min, 1 h, 1 h 30, 2 h, Journée), celles d'une colonne Choix, la table où la ligne
+// s'écrit, « Plus d'options » (la ligne est créée puis sélectionnée dans Grist, où le reste se remplit) et « Enregistrer ». Entrée enregistre, Échap ferme. Rien ne s'écrit sans titre.
+import { h } from '../../kit/js/dom.js';
+import { icon } from '../bar/bar.js';
+import { DURATIONS, draftFrom, draftWhen, isPicked, pickDuration, requestOf } from './draft.js';
+import { openBubble } from './popover.js';
+
+const durationLabel = (t, minutes) => (minutes ? t(`create.min${minutes}`) : t('create.allDay'));
+
+function chip({ label, on, disabled, reason, dot, onPick, explain }) {
+  const button = h('button', {
+    type: 'button', class: 'app-chip', 'aria-pressed': String(Boolean(on)), 'aria-disabled': disabled ? 'true' : 'false', title: disabled ? reason : label,
+    on: { click: () => (disabled ? explain(reason) : onPick()) },
+  }, dot ? h('span', { class: 'app-chip-dot', 'aria-hidden': 'true' }) : null, label);
+  if (dot) button.style.setProperty('--chip-dot', dot);
+  return button;
+}
+
+// info : { table, timed, withEnd, choices, demo } ; save(demande) et more(demande) : des promesses (refusées : la bulle reste ouverte, avec la raison).
+export function createBubbleContent({ t, language, request, info, save, more, close }) {
+  let draft = draftFrom(request, { timed: info.timed });
+  let choice = null;
+  const title = h('input', { type: 'text', class: 'app-create-title', 'aria-label': t('create.titleLabel'), placeholder: t('create.title'), autocomplete: 'off' });
+  const when = h('span');
+  const durations = h('div', { class: 'app-chips app-chips-indent' });
+  const choices = h('div', { class: 'app-chips' });
+  const reason = h('p', { class: 'app-bubble-reason', role: 'status' });
+  reason.hidden = true;
+  const explain = text => { reason.textContent = text ?? ''; reason.hidden = !text; };
+  // Une durée demande une colonne Début qui garde l'heure et une colonne Fin ; « Journée » marche toujours.
+  const durationReason = !info.timed ? t('create.dateOnly') : (!info.withEnd ? t('create.noEnd') : null);
+
+  function render() {
+    when.textContent = draftWhen(draft, language, { allDay: t('create.allDayWord') }, { withEnd: info.withEnd });
+    durations.replaceChildren(...[...DURATIONS, 0].map(minutes => chip({
+      label: durationLabel(t, minutes), on: isPicked(draft, minutes), explain, disabled: Boolean(minutes && durationReason), reason: durationReason,
+      onPick: () => { draft = pickDuration(draft, minutes); render(); },
+    })));
+    if (info.choices) choices.replaceChildren(...info.choices.options.map(option => chip({ label: option.value, on: choice === option.value, dot: option.text || option.fill, explain, onPick: () => { choice = choice === option.value ? null : option.value; render(); } })));
+  }
+
+  async function submit(run) {
+    if (!title.value.trim()) { explain(t('create.needTitle')); title.focus(); return; }
+    explain('');
+    try {
+      await run({ titre: title.value, ...requestOf(draft), choice: choice && info.choices ? { colId: info.choices.colId, value: choice } : null });
+      close();
+    } catch (error) {
+      explain(error?.reasonText ?? t('refusal.other'));
+    }
+  }
+
+  title.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); submit(save); } });
+  render();
+  const kind = h('div', { class: 'app-create-head' }, h('span', { class: 'app-create-kind' }, t('create.kind')),
+    h('button', { type: 'button', class: 'app-bubble-tool', 'aria-label': t('card.close'), title: t('card.close'), on: { click: () => close({ focusAnchor: true }) } }, icon('x')));
+  const moreButton = h('button', { type: 'button', class: 'app-link-button', 'aria-disabled': info.demo ? 'true' : 'false', title: info.demo ? t('create.moreDemo') : t('create.moreTip'),
+    on: { click: () => (info.demo ? explain(t('create.moreDemo')) : submit(more)) } }, t('create.more'));
+  const foot = h('div', { class: 'app-create-foot' }, moreButton, h('button', { type: 'button', class: 'app-primary', on: { click: () => submit(save) } }, t('create.save')));
+  return {
+    title,
+    content: [kind, title, h('div', { class: 'app-bubble-row' }, icon('clock'), when), durations,
+      info.choices ? h('div', { class: 'app-bubble-row app-bubble-row-top', title: info.choices.label }, icon('tag'), choices) : null,
+      h('p', { class: 'app-create-note' }, info.demo ? t('create.noteDemo') : t('create.note', { table: info.table })), reason, foot].filter(Boolean),
+  };
+}
+
+// Rend une promesse tenue quand la bulle se ferme (enregistrée ou non) : le module garde la case marquée, ou le bloc fantôme, jusque-là.
+export function openCreateBubble({ host, anchor, minTop, point, t, language, request, info, save, more }) {
+  return new Promise(resolve => {
+    let bubble = null;
+    const close = options => bubble?.close(options);
+    const { title, content } = createBubbleContent({ t, language, request, info, save, more, close });
+    bubble = openBubble({ host, anchor, minTop, point, label: t('create.kind'), className: 'app-create', content, focus: title, onClose: () => resolve() });
+  });
+}

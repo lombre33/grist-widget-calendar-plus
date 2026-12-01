@@ -52,6 +52,7 @@ export function mountSide({ app, panel, I18n, storage, media = globalThis.matchM
   apply();
 
   return {
+    toggle,
     get open() { return open; },
     // Un jour choisi dans le mini-mois : par-dessus le calendrier, le volet laisse voir le résultat.
     afterGoTo() { if (overOpen()) set(false); },
