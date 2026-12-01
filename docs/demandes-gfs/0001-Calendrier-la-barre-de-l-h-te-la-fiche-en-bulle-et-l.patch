@@ -1,0 +1,838 @@
+From c619ac9b3778af0fad9ad68aee76eaa5b4b8183f Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 1 Dec 2026 13:57:32 +0000
+Subject: [PATCH] =?UTF-8?q?Calendrier=20:=20la=20barre=20de=20l'h=C3=B4te,?=
+ =?UTF-8?q?=20la=20fiche=20en=20bulle=20et=20la=20cr=C3=A9ation=20par=20l'?=
+ =?UTF-8?q?h=C3=B4te=20;=20additif?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Demande de Calendar+ (maquette v4.1, lots B et C de son plan) : l'hôte dessine une barre
+unique, ouvre la fiche d'un événement dans une bulle près de lui et crée dans sa propre bulle.
+Un hôte qui ne change rien (Tuesday) garde la barre, la saisie rapide et les rappels d'avant.
+
+- options.barre: false ; etat() ; naviguer, changerVue, basculerPlateau (et aller, aujourdhui)
+  rendent l'état d'après ; onEtat porte l'état complet (vue, jourCourant, titre, debut, fin,
+  sansDate, plateau).
+- onOuvrir(id, { ancre }).
+- options.saisie: 'hote' et onCreer({ debut, fin, ancre }) : la case du jour marquée, ou un bloc
+  fantôme dans la grille horaire, tant que la promesse rendue n'est pas tenue.
+- Noyau : periodeDe, titreDeLaPeriode, creneau. Feuille : .cal-en-creation, .cal-fantome.
+- Essais : navigation et horaire sous Node (trois fuseaux) ; 17 essais dans le navigateur
+  (scenarios-calendrier-hote.mjs) ; trois essais des gestes lisent l'état complet de onEtat.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01TbSoW1whVp7ERn8ocpGBv6
+---
+ CHANGELOG.md                               |  12 ++
+ README.md                                  |  10 +-
+ css/calendrier.css                         |   4 +
+ js/calendrier/index.js                     |  53 ++++--
+ js/calendrier/noyau/format.js              |   9 +-
+ js/calendrier/noyau/horaire.js             |   6 +
+ js/calendrier/noyau/navigation.js          |  12 +-
+ js/calendrier/vue/barre.js                 |   8 +-
+ js/calendrier/vue/heures.js                |   4 +-
+ js/calendrier/vue/horaire.js               |  24 ++-
+ js/calendrier/vue/liste-jour.js            |   3 +-
+ js/calendrier/vue/plateau.js               |   2 +-
+ js/calendrier/vue/saisie.js                |  24 ++-
+ js/calendrier/vue/semaines.js              |   6 +-
+ navigateur/calendrier.js                   |  13 +-
+ navigateur/essais.mjs                      |   2 +
+ navigateur/scenarios-calendrier-gestes.mjs |   6 +-
+ navigateur/scenarios-calendrier-hote.mjs   | 193 +++++++++++++++++++++
+ test/calendrier-horaire.test.mjs           |   9 +-
+ test/calendrier-navigation.test.mjs        |  24 ++-
+ 20 files changed, 379 insertions(+), 45 deletions(-)
+ create mode 100644 navigateur/scenarios-calendrier-hote.mjs
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index e09f96a..74c5f79 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -2,6 +2,18 @@
+ 
+ Une version = une étiquette Git (`v0.1.0`). Une app avance sa référence au kit quand elle le décide ; chaque ligne ci-dessous dit ce qui change pour elle.
+ 
++## Prochaine version : le calendrier laisse à l'hôte sa barre, sa fiche en bulle et sa bulle de création (demande de Calendar+, 01/12/2026)
++
++Demande de Calendar+ (maquette v4.1 validée par son porteur le 01/12, lots B et C de son `docs/plan.md`, section 8) : l'hôte dessine **une barre unique** (la sienne, avec sa recherche, Annuler / Rétablir et ses menus), ouvre la fiche d'un événement **dans une bulle près de lui**, et crée dans **sa propre bulle**. Tout est additif : un hôte qui ne change rien (Tuesday) garde la barre, la saisie rapide et les rappels d'avant ; le numéro de version est à choisir par GFS.
++
++- **`options.barre: false`** : le module ne dessine plus sa barre. **`etat()`** rend `{ vue, jourCourant, titre, debut, fin, sansDate, plateau }` ; **`naviguer(sens)`**, **`changerVue(vue)`**, **`basculerPlateau(ouvert?)`** (et `aller`, `aujourdhui`) rendent l'état d'après. Une vue inconnue, un sens nul ou un jour illisible ne changent rien.
++- **`onEtat`** porte l'état complet (avant : `{ vue, jourCourant }` seulement ; les deux champs restent). Il est toujours appelé au seul changement de vue ou de jour.
++- **`onOuvrir(id, { ancre })`** : l'élément cliqué (barre, bloc, puce), ou la case du jour depuis la liste « +n ». Un hôte qui ne lit que `id` ne voit rien changer.
++- **`options.saisie: 'hote'`** et **`onCreer({ debut, fin, ancre })`** : à la place de la saisie rapide. Un jour : ce jour, sa case pour ancre ; une heure : le quart d'heure et une heure de durée, un bloc fantôme (`.cal-fantome`) pour ancre, gardé tant que la promesse rendue n'est pas tenue.
++- **Noyau** : `periodeDe(vue, jour, premier)` (`noyau/navigation.js`), `titreDeLaPeriode(vue, jour, langue, premier)` (`noyau/format.js`, désormais la source du titre de la barre du module), `creneau(jour, minute, duree)` (`noyau/horaire.js`).
++- **Feuille** : `.cal-en-creation` et `.cal-fantome`, des jetons seulement.
++- **Essais** : `test/calendrier-navigation.test.mjs` et `test/calendrier-horaire.test.mjs` (la période, son titre en français et en anglais, le créneau à cheval sur minuit, sous les trois fuseaux) ; dans le navigateur, `navigateur/scenarios-calendrier-hote.mjs` (17 essais : la grille sans barre, la porte et ce qu'elle ignore, le plateau, l'état complet depuis la barre du module, l'ancre de chaque ouverture, la création par l'hôte au clic, au clavier, dans la grille horaire et la bande des jours entiers, la marque qui suit la promesse, la lecture seule, la saisie rapide gardée sans l'option). Trois essais des gestes lisaient `onEtat` à l'égalité stricte : ils lisent maintenant l'état complet.
++
+ ## 0.32.0 : choisir une personne de l'annuaire, recevoir une personne, et savoir si l'on est propriétaire (01/12/2026)
+ 
+ Trois manques que les apps de GFS attendaient du kit (consignes de GFS : Publipostage+ 109 et 113, Grist-BI 030 et 031). Tout est additif : une app qui n'adopte rien ne change pas.
+diff --git a/README.md b/README.md
+index 17c25c0..615edec 100644
+--- a/README.md
++++ b/README.md
+@@ -209,16 +209,18 @@ Un calendrier que Tuesday et Calendar+ montent chacun chez eux : un mois, une se
+ ```js
+ import { creerCalendrier } from './kit/js/calendrier/index.js';
+ 
+-const calendrier = creerCalendrier({ onOuvrir, onDeplacer, onAjouter, onEtat });
++const calendrier = creerCalendrier({ onOuvrir, onDeplacer, onAjouter, onCreer, onEtat });
+ conteneur.append(calendrier.element);        // le module rend son élément, l'hôte le pose (le cadre donne la hauteur : l'élément remplit son parent)
+ calendrier.definir({ lignes, options });     // à rappeler à chaque changement de données
+ ```
+ 
+-`creerCalendrier(rappels)` rend `{ element, definir({ lignes, options }), aller(jour), aujourdhui(), detruire() }`.
++`creerCalendrier(rappels)` rend `{ element, definir({ lignes, options }), aller(jour), aujourdhui(), naviguer(sens), changerVue(vue), basculerPlateau(ouvert?), etat(), detruire() }`.
+ 
+ - **Les lignes** : `{ id, titre, debut, fin, avecHeure, statut, couleur, responsables, modifiable }`. `debut` et `fin` sont des **jours civils en texte**, `AAAA-MM-JJ` ou `AAAA-MM-JJTHH:mm`, **sans fuseau** (l'hôte convertit les secondes de Grist) ; `fin` est inclusive pour un jour sans heure ; un début seul ou une fin seule est un événement d'un jour ; ni l'un ni l'autre : le plateau « Sans date ». Une date illisible ou une fin avant le début n'est jamais réparée en silence : la ligne est écartée et un avis le dit. `couleur` est `{ fond, texte }` tels que Grist les donne (une donnée de la personne, posée par le CSSOM : `--cal-fond` et `--cal-texte`) ; absente, un jeton du kit. `modifiable: false` grise le glisser, avec sa raison.
+-- **Les options** : `debutSemaine` (1 = lundi, par défaut), `vue` (`mois`, `semaine` ou `jour`), `jourCourant`, `langue` (`fr` ou `en`, celle que l'hôte affiche : le module n'a pas de réglage de langue à lui), `maintenant` (une horloge injectée), `lectureSeule`, `maxPistes`. Une vue ou un jour demandés ne comptent qu'à la première fois et quand la demande change : le calendrier s'ouvre sur aujourd'hui, jamais sur la date de la première ligne.
+-- **Les rappels** : `onOuvrir(id)` ; `onDeplacer({ id, debut, fin })` rend une promesse (refusée, ou `false` : l'événement **revient à sa place**) ; `onAjouter({ debut, titre })` rend une promesse (refusée, le champ garde son titre) ; `onEtat({ vue, jourCourant })`, pour que l'hôte retienne la vue. Un rappel absent grise le geste (pas de `onDeplacer` : lecture seule).
++- **Les options** : `debutSemaine` (1 = lundi, par défaut), `vue` (`mois`, `semaine` ou `jour`), `jourCourant`, `langue` (`fr` ou `en`, celle que l'hôte affiche : le module n'a pas de réglage de langue à lui), `maintenant` (une horloge injectée), `lectureSeule`, `maxPistes`, `barre` (`false` : l'hôte dessine sa propre barre, voir plus bas), `saisie` (`'hote'` : l'hôte ouvre sa propre bulle de création, par `onCreer`). Une vue ou un jour demandés ne comptent qu'à la première fois et quand la demande change : le calendrier s'ouvre sur aujourd'hui, jamais sur la date de la première ligne.
++- **Les rappels** : `onOuvrir(id, { ancre })` (`ancre` : l'élément cliqué ou choisi au clavier, la barre, le bloc ou la puce ; depuis la liste « +n », qui se ferme, la case du jour) ; `onDeplacer({ id, debut, fin })` rend une promesse (refusée, ou `false` : l'événement **revient à sa place**) ; `onAjouter({ debut, titre })` rend une promesse (refusée, le champ garde son titre) ; `onCreer({ debut, fin, ancre })`, avec `saisie: 'hote'` seulement (voir plus bas) ; `onEtat({ vue, jourCourant, titre, debut, fin, sansDate, plateau })` à chaque changement de vue ou de jour, d'où qu'il vienne, pour que l'hôte retienne la vue et suive la période. Un rappel absent grise le geste (pas de `onDeplacer` : lecture seule ; avec `saisie: 'hote'`, pas de `onCreer` : pas de création). L'ancre est remplacée au prochain dessin du calendrier : l'hôte lit sa position tout de suite.
++- **La barre de l'hôte** (`barre: false`) : le module ne dessine plus la sienne ; l'hôte lit `etat()`, qui rend `{ vue, jourCourant, titre, debut, fin, sansDate, plateau }` (`titre` : celui de la barre du module, dans la langue de l'hôte ; `debut` et `fin` : le mois entier, la semaine ou le jour, sans les jours des mois voisins que la grille complète ; `sansDate` : le nombre de lignes sans date ; `plateau` : le plateau « Sans date » est-il ouvert), et agit par `naviguer(-1 | 1)`, `changerVue('mois' | 'semaine' | 'jour')`, `aller(jour)`, `aujourdhui()` et `basculerPlateau(ouvert?)`, qui rendent l'état d'après. Une vue inconnue, un sens nul ou un jour illisible ne changent rien. Le plateau n'appelle pas `onEtat` (ce n'est pas un réglage que l'hôte retient). Sa barre dit elle-même le titre aux lecteurs d'écran (`aria-live`), et grise « Sans date » quand `sansDate` vaut 0.
++- **La bulle de création de l'hôte** (`saisie: 'hote'`) : un clic sur un jour (ou Entrée sur son numéro), dans la bande des jours entiers ou dans la grille horaire n'ouvre plus la saisie rapide ; le module appelle `onCreer({ debut, fin, ancre })`. Un jour : `debut` et `fin` valent ce jour, `ancre` est sa case ; une heure : le quart d'heure cliqué et une heure de durée (quitte à finir le lendemain), `ancre` est un **bloc fantôme** posé dans la grille à cette place. Tant que la promesse rendue par `onCreer` n'est pas tenue (la bulle reste ouverte), la case reste marquée (`.cal-en-creation`) et le fantôme reste là ; tenue ou refusée, la marque part. Une nouvelle demande efface la marque de la précédente.
+ - **Le module ne parle jamais à Grist**, ni à la fenêtre : l'hôte écrit, et garde Annuler / Rétablir. Il ne prend au kit que `h` et `createI18n` (`js/calendrier/lien-kit.js`).
+ - **Les événements qui glissent sont des `<div role="button" draggable="true">`**, jamais des `<button>` : un `<button draggable>` ne glisse pas sous Firefox avant la 147.
+ - **La feuille** ne porte que des jetons (couleurs, formes avec leur valeur d'origine en repli, `--z-menu`) : l'ambiance de GFS la suit, en clair et en sombre.
+diff --git a/css/calendrier.css b/css/calendrier.css
+index 08f117c..c92aad2 100644
+--- a/css/calendrier.css
++++ b/css/calendrier.css
+@@ -98,3 +98,7 @@
+   padding: 2px 6px; overflow: hidden; font-size: 12px; font-weight: 600; background: var(--cal-fond, var(--accent-soft)); color: var(--cal-texte, var(--accent-ink));
+   border-left: 3px solid var(--cal-texte, var(--accent)); border-radius: var(--radius-xs, 4px); outline: 1px solid var(--surface); cursor: grab; }
+ .cal-bloc:hover { filter: brightness(.96); }
++
++/* La création demandée à l'hôte (options.saisie : 'hote') : la case du jour reste marquée, et la grille horaire montre un bloc fantôme d'une heure, le temps que la bulle de l'hôte reste ouverte. */
++.cal-fond.cal-en-creation, .cal-bande-jour.cal-en-creation { background: var(--accent-soft); outline: 2px solid var(--accent); outline-offset: -2px; }
++.cal-fantome { background: var(--accent-soft); color: var(--accent-ink); border: 1px dashed var(--accent); border-left: 3px solid var(--accent); pointer-events: none; cursor: default; }
+diff --git a/js/calendrier/index.js b/js/calendrier/index.js
+index 6c37a6c..f829714 100644
+--- a/js/calendrier/index.js
++++ b/js/calendrier/index.js
+@@ -1,18 +1,21 @@
+ // La porte d'entrée du module de calendrier, accordée avec Tuesday (consigne 006 de GFS) :
+-//   const calendrier = creerCalendrier({ onOuvrir, onDeplacer, onAjouter, onEtat });
++//   const calendrier = creerCalendrier({ onOuvrir, onDeplacer, onAjouter, onCreer, onEtat });
+ //   conteneur.append(calendrier.element);
+ //   calendrier.definir({ lignes, options });     // à rappeler à chaque changement de données
+-// Rend { element, definir, aller, aujourdhui, detruire }. Le module ne parle jamais à Grist : il reçoit des lignes ({ id, titre, debut, fin, avecHeure, statut, couleur, responsables,
+-// modifiable }, dates en AAAA-MM-JJ ou AAAA-MM-JJTHH:mm) et rend des gestes par les rappels, que l'hôte exécute (docs/plan.md, section 3).
+-//   onOuvrir(id) · onDeplacer({ id, debut, fin }) -> promesse (refusée ou `false` : l'événement revient) · onAjouter({ debut, titre }) -> promesse · onEtat({ vue, jourCourant })
+-// options : debutSemaine (1 = lundi), vue ('mois' | 'semaine' | 'jour'), jourCourant, langue ('fr' | 'en'), maintenant (horloge injectée), lectureSeule, maxPistes.
++// Rend { element, definir, aller, aujourdhui, naviguer, changerVue, basculerPlateau, etat, detruire }. Le module ne parle jamais à Grist : il reçoit des lignes ({ id, titre, debut, fin,
++// avecHeure, statut, couleur, responsables, modifiable }, dates en AAAA-MM-JJ ou AAAA-MM-JJTHH:mm) et rend des gestes par les rappels, que l'hôte exécute (docs/plan.md, section 3).
++//   onOuvrir(id, { ancre }) · onDeplacer({ id, debut, fin }) -> promesse (refusée ou `false` : l'événement revient) · onAjouter({ debut, titre }) -> promesse
++//   onCreer({ debut, fin, ancre }) -> promesse (options.saisie : 'hote') · onEtat({ vue, jourCourant, titre, debut, fin, sansDate, plateau })
++// options : debutSemaine (1 = lundi), vue ('mois' | 'semaine' | 'jour'), jourCourant, langue ('fr' | 'en'), maintenant (horloge injectée), lectureSeule, maxPistes,
++//   barre (false : l'hôte dessine la barre), saisie ('hote' : l'hôte ouvre sa propre bulle de création, par onCreer).
+ import { h } from './lien-kit.js';
+ import { creerTraduction } from './textes.js';
+ import { aujourdhui as aujourdhuiDe, estJour } from './noyau/dates.js';
+ import { deplacer } from './noyau/deplacement.js';
+ import { deplacerHoraire } from './noyau/horaire.js';
+ import { normaliser } from './noyau/evenements.js';
+-import { jourInitial, lignesDeLaVue, vueValide, voisin } from './noyau/navigation.js';
++import { titreDeLaPeriode } from './noyau/format.js';
++import { jourInitial, lignesDeLaVue, periodeDe, VUES, vueValide, voisin } from './noyau/navigation.js';
+ import { construireBarre } from './vue/barre.js';
+ import { HEURE_AU_DEFILEMENT } from './vue/horaire.js';
+ import { construirePlateau } from './vue/plateau.js';
+@@ -86,7 +89,7 @@ function creerRendu(element, ctx) {
+   function dessiner() {
+     const { etat, modele } = ctx;
+     const lignesDeVue = lignesDeLaVue(etat.vue, etat.jour, premierJourValide(ctx.options.debutSemaine));
+-    const barre = construireBarre(ctx, { jours: lignesDeVue[0].map(cellule => cellule.jour) });
++    const barre = ctx.options.barre === false ? null : construireBarre(ctx, { titre: ctx.etatComplet().titre });
+     const defile = element.querySelector('.cal-heures');
+     const hautDefile = defile ? defile.scrollTop : null;
+     const principal = etat.vue === 'mois' ? construireGrille(ctx, lignesDeVue) : construireVueHoraire(ctx, lignesDeVue[0]);
+@@ -122,6 +125,25 @@ function creerRendu(element, ctx) {
+   };
+ }
+ 
++// L'état que l'hôte lit pour dessiner sa barre : la vue, le jour, le titre et les bornes de la période, le nombre de lignes sans date et si leur plateau est ouvert.
++function etatDe({ etat, options, modele, langue }) {
++  const premier = premierJourValide(options.debutSemaine);
++  const sansDate = modele.sansDate.length;
++  return { vue: etat.vue, jourCourant: etat.jour, titre: titreDeLaPeriode(etat.vue, etat.jour, langue, premier), ...periodeDe(etat.vue, etat.jour, premier), sansDate, plateau: Boolean(etat.plateau && sansDate) };
++}
++
++// Ce que l'hôte peut faire depuis sa propre barre (options.barre : false). Chaque geste rend l'état d'après ; un changement de vue ou de jour appelle aussi onEtat, comme depuis la barre du module.
++function porteDeLaBarre(ctx, lire) {
++  return {
++    aller: jour => { ctx.aller(jour); return lire(); },
++    aujourdhui: () => { ctx.aller(ctx.aujourdhui()); return lire(); },
++    naviguer: sens => { const pas = Math.sign(Number(sens)); if (pas) ctx.naviguer(pas); return lire(); },
++    changerVue: vue => { if (VUES.includes(vue)) ctx.changerVue(vue); return lire(); },
++    basculerPlateau: ouvert => { ctx.basculerPlateau(ouvert); return lire(); },
++    etat: lire,
++  };
++}
++
+ export function creerCalendrier(rappels = {}) {
+   let options = {};
+   const etat = { vue: 'mois', jour: jourInitial(undefined, undefined), plateau: false };
+@@ -143,31 +165,37 @@ export function creerCalendrier(rappels = {}) {
+     remodeler();
+     rendu.rendre();
+   };
+-  const notifier = () => { if (typeof rappels.onEtat === 'function') rappels.onEtat({ vue: etat.vue, jourCourant: etat.jour }); };
++  const lire = () => etatDe({ etat, options, modele, langue: traduction.language });
++  const notifier = () => { if (typeof rappels.onEtat === 'function') rappels.onEtat(lire()); };
+   const lectureSeule = () => Boolean(options.lectureSeule) || typeof rappels.onDeplacer !== 'function';
++  const parHote = () => options.saisie === 'hote';
+   const deplacements = creerDeplacements({ rappels, glisse, lectureSeule, lire: () => modele, surcharger });
+ 
+   const ctx = {
+     etat,
+     glisse,
++    creation: { finir: null },
+     get options() { return options; },
+     get modele() { return modele; },
+     get langue() { return traduction.language; },
+     get flottant() { return rendu.flottant; },
+     capacite: () => rendu.capacite(),
+     get lectureSeule() { return lectureSeule(); },
++    get parHote() { return parHote(); },
+     t: (cle, variables) => traduction.t(cle, variables),
+     aujourdhui: () => aujourdhuiDe(options.maintenant),
+-    peutAjouter: () => typeof rappels.onAjouter === 'function' && !options.lectureSeule,
+-    ouvrir: id => { if (typeof rappels.onOuvrir === 'function') rappels.onOuvrir(id); },
++    etatComplet: lire,
++    peutAjouter: () => typeof (parHote() ? rappels.onCreer : rappels.onAjouter) === 'function' && !options.lectureSeule,
++    ouvrir: (id, ancre) => { if (typeof rappels.onOuvrir === 'function') rappels.onOuvrir(id, { ancre }); },
+     ajouter: async demandeAjout => { if (await rappels.onAjouter(demandeAjout) === false) throw new Error('refusé'); },
++    creer: demandeCreation => rappels.onCreer(demandeCreation),
+     deposer: deplacements.deposer,
+     deposerHoraire: deplacements.deposerHoraire,
+     appliquerCouleur,
+     naviguer(sens) { ctx.aller(voisin(etat.vue, etat.jour, sens)); },
+     aller(jour) { if (estJour(jour)) { etat.jour = jour; notifier(); rendu.rendre(); } },
+     changerVue(vue) { etat.vue = vueValide(vue); notifier(); rendu.rendre(); },
+-    basculerPlateau() { etat.plateau = !etat.plateau; rendu.rendre(); },
++    basculerPlateau(ouvert) { etat.plateau = typeof ouvert === 'boolean' ? ouvert : !etat.plateau; rendu.rendre(); },
+   };
+ 
+   rendu = creerRendu(element, ctx);
+@@ -183,8 +211,7 @@ export function creerCalendrier(rappels = {}) {
+       remodeler();
+       rendu.rendre();
+     },
+-    aller: jour => ctx.aller(jour),
+-    aujourdhui: () => ctx.aller(ctx.aujourdhui()),
++    ...porteDeLaBarre(ctx, lire),
+     detruire() { rendu.arreter(); element.remove(); element.replaceChildren(); surcharges.clear(); },
+   };
+ }
+diff --git a/js/calendrier/noyau/format.js b/js/calendrier/noyau/format.js
+index 5afef64..7df3452 100644
+--- a/js/calendrier/noyau/format.js
++++ b/js/calendrier/noyau/format.js
+@@ -1,5 +1,5 @@
+ // Les noms des jours et des mois, par Intl, sur des jours civils (lus en UTC pour qu'aucun fuseau ne décale un jour).
+-import { numeroDeJour } from './dates.js';
++import { joursDeSemaine, numeroDeJour } from './dates.js';
+ 
+ const MS_PAR_JOUR = 86400000;
+ const date = jour => new Date(numeroDeJour(jour) * MS_PAR_JOUR);
+@@ -17,3 +17,10 @@ export const nomCourt = (jour, langue) => majuscule(formateur(langue, { weekday:
+ export const libelleJour = (jour, langue) => formateur(langue, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(date(jour));
+ export const numeroDuJour = jour => String(Number(jour.slice(8, 10)));
+ export const premierDuMoisAffiche = (jour, langue) => formateur(langue, { month: 'short' }).format(date(jour)).replace(/\.$/, '');
++
++// Le titre de la période, celui de la barre : « Novembre 2026 », « 2 – 8 nov. 2026 », « Mercredi 4 novembre 2026 ». L'hôte qui dessine sa barre le reçoit tel quel (onEtat, etat()).
++export function titreDeLaPeriode(vue, jour, langue, premier = 1) {
++  if (vue === 'jour') return majuscule(libelleJour(jour, langue));
++  if (vue === 'semaine') return titreDeSemaine(joursDeSemaine(jour, premier), langue);
++  return titreDuMois(jour, langue);
++}
+diff --git a/js/calendrier/noyau/horaire.js b/js/calendrier/noyau/horaire.js
+index 805e1b0..8274b03 100644
+--- a/js/calendrier/noyau/horaire.js
++++ b/js/calendrier/noyau/horaire.js
+@@ -62,6 +62,12 @@ function depuisAbsolu(total) {
+   return `${jourDepuisNumero(jour)}T${enHeure(total - jour * MINUTES_PAR_JOUR)}`;
+ }
+ 
++// Le créneau d'une création dans la grille horaire (options.saisie : 'hote') : de la minute cliquée, une heure par défaut, quitte à finir le lendemain. Rend { debut, fin }.
++export function creneau(jour, minute, duree = DUREE_PAR_DEFAUT) {
++  const debut = absolu(jour, minute);
++  return { debut: depuisAbsolu(debut), fin: depuisAbsolu(debut + duree) };
++}
++
+ // Déplacer un événement avec heure : le point saisi (jour, minute) va au point déposé ; début et fin se décalent du même nombre de minutes, arrondi au pas. Rend { id, debut, fin } ou null.
+ // Un événement sans heure déposé dans la grille horaire reçoit l'heure déposée et une heure de durée.
+ export function deplacerHoraire(evenement, saisi, depose) {
+diff --git a/js/calendrier/noyau/navigation.js b/js/calendrier/noyau/navigation.js
+index 25e52d0..bee9695 100644
+--- a/js/calendrier/noyau/navigation.js
++++ b/js/calendrier/noyau/navigation.js
+@@ -1,5 +1,5 @@
+ // Où est le calendrier : s'ouvrir sur aujourd'hui (et non sur la date du premier enregistrement, le défaut du calendrier officiel), avancer et reculer d'un mois ou d'une semaine.
+-import { ajouterJours, ajouterMois, aujourdhui, estJour, grilleDuMois, joursDeSemaine } from './dates.js';
++import { ajouterJours, ajouterMois, aujourdhui, dernierDuMois, estJour, grilleDuMois, joursDeSemaine, premierDuMois } from './dates.js';
+ 
+ export const VUES = Object.freeze(['mois', 'semaine', 'jour']);
+ 
+@@ -20,3 +20,13 @@ export function lignesDeLaVue(vue, jour, premier = 1) {
+   if (vue === 'semaine') return [joursDeSemaine(jour, premier).map(j => ({ jour: j, dansLeMois: true }))];
+   return grilleDuMois(jour, premier);
+ }
++
++// La période montrée, du premier au dernier jour : le mois entier (sans les jours des mois voisins que la grille complète), la semaine, ou le jour. Rend { debut, fin } (AAAA-MM-JJ).
++export function periodeDe(vue, jour, premier = 1) {
++  if (vue === 'jour') return { debut: jour, fin: jour };
++  if (vue === 'semaine') {
++    const jours = joursDeSemaine(jour, premier);
++    return { debut: jours[0], fin: jours[6] };
++  }
++  return { debut: premierDuMois(jour), fin: dernierDuMois(jour) };
++}
+diff --git a/js/calendrier/vue/barre.js b/js/calendrier/vue/barre.js
+index d3dd2f2..2f370c9 100644
+--- a/js/calendrier/vue/barre.js
++++ b/js/calendrier/vue/barre.js
+@@ -1,6 +1,6 @@
+-// La barre du haut : précédent / suivant, le titre de la période, « Aujourd'hui », le choix de la vue, le plateau « Sans date ».
++// La barre du haut : précédent / suivant, le titre de la période, « Aujourd'hui », le choix de la vue, le plateau « Sans date ». Un hôte qui dessine la sienne (options.barre : false)
++// reçoit le même titre et le même état par onEtat et etat().
+ import { h } from '../lien-kit.js';
+-import { libelleJour, majuscule, titreDeSemaine, titreDuMois } from '../noyau/format.js';
+ 
+ function bouton(classe, texte, { aria, actif, desactive, titre, action, pressed }) {
+   return h('button', {
+@@ -21,9 +21,7 @@ function choixDeVue(ctx) {
+   return h('div', { class: 'cal-vues', role: 'group', 'aria-label': ctx.t('cal.vues') }, vue('mois'), vue('semaine'), vue('jour'));
+ }
+ 
+-export function construireBarre(ctx, { jours }) {
+-  const titres = { semaine: () => titreDeSemaine(jours, ctx.langue), jour: () => majuscule(libelleJour(ctx.etat.jour, ctx.langue)), mois: () => titreDuMois(ctx.etat.jour, ctx.langue) };
+-  const titre = titres[ctx.etat.vue]();
++export function construireBarre(ctx, { titre }) {
+   const nombre = ctx.modele.sansDate.length;
+   return h('div', { class: 'cal-barre' },
+     fleche(-1, ctx),
+diff --git a/js/calendrier/vue/heures.js b/js/calendrier/vue/heures.js
+index 306a72d..c31812f 100644
+--- a/js/calendrier/vue/heures.js
++++ b/js/calendrier/vue/heures.js
+@@ -4,7 +4,7 @@ import { semaineDeLaLigne } from '../noyau/dates.js';
+ import { toutesLaJournee } from '../noyau/horaire.js';
+ import { construireHoraire } from './horaire.js';
+ import { accepterDepots } from './glisser.js';
+-import { ouvrirSaisie } from './saisie.js';
++import { demanderCreation } from './saisie.js';
+ import { construireEvenement, construireZone } from './semaines.js';
+ 
+ const BARRES_DE_LA_BANDE = 3;
+@@ -24,7 +24,7 @@ function bandeJour(ctx, jour) {
+     const segment = { evenement, colDebut: 0, colFin: 0, piste: 0, prolongeAvant: false, prolongeApres: false };
+     bande.append(construireEvenement(ctx, segment, jours, bande));
+   }
+-  bande.addEventListener('click', clic => { if (clic.target === bande && ctx.peutAjouter()) ouvrirSaisie(ctx, { jour, cellule: bande, decalage: 0 }); });
++  bande.addEventListener('click', clic => { if (clic.target === bande && ctx.peutAjouter()) demanderCreation(ctx, { jour, cellule: bande, decalage: 0 }); });
+   accepterDepots(bande, jours, ctx.glisse, { survol: cible => bande.classList.toggle('cal-survol', Boolean(cible)), depose: () => ctx.deposer(jour) });
+   return h('div', { class: 'cal-ligne cal-bande' }, h('div', { class: 'cal-sem' }), bande);
+ }
+diff --git a/js/calendrier/vue/horaire.js b/js/calendrier/vue/horaire.js
+index 6f28f38..bef961b 100644
+--- a/js/calendrier/vue/horaire.js
++++ b/js/calendrier/vue/horaire.js
+@@ -1,9 +1,11 @@
+ // La grille horaire des vues Semaine et Jour : 24 heures de haut, une colonne par jour, des blocs placés à leur heure (côte à côte quand ils se chevauchent), glisser pour changer le
+-// jour et l'heure (au quart d'heure), clic dans une colonne vide pour ajouter à cette heure.
++// jour et l'heure (au quart d'heure), clic dans une colonne vide pour ajouter à cette heure (dans la saisie rapide, ou dans la bulle de l'hôte, ancrée à un bloc fantôme d'une heure).
+ import { h } from '../lien-kit.js';
+-import { arrondir, blocsDuJour, enHeure, MINUTES_PAR_JOUR } from '../noyau/horaire.js';
++import { arrondir, blocsDuJour, creneau, enHeure, MINUTES_PAR_JOUR } from '../noyau/horaire.js';
+ import { accepterLeDepot, rendreGlissable } from './glisser.js';
+-import { ouvrirSaisie } from './saisie.js';
++import { demanderCreation } from './saisie.js';
++
++const DUREE_DU_FANTOME = 60;
+ 
+ export const HEURE_AU_DEFILEMENT = 7;
+ const HEURES = Array.from({ length: 24 }, (_, i) => i);
+@@ -17,7 +19,7 @@ function minuteSousLeCurseur(colonne, y) {
+ function construireBloc(ctx, bloc, jour, colonne) {
+   const evenement = bloc.evenement;
+   const modifiable = !ctx.lectureSeule && evenement.modifiable;
+-  const ouvrir = () => ctx.ouvrir(evenement.id);
++  const ouvrir = () => ctx.ouvrir(evenement.id, element);
+   const element = h('div', {
+     class: `cal-bloc${modifiable ? '' : ' cal-grise'}`, role: 'button', tabindex: '0', dataset: { id: String(evenement.id) },
+     title: modifiable ? evenement.titre : `${evenement.titre} · ${ctx.t(ctx.lectureSeule ? 'cal.lectureSeule' : 'cal.nonModifiable')}`,
+@@ -32,6 +34,17 @@ function construireBloc(ctx, bloc, jour, colonne) {
+   return element;
+ }
+ 
++// Le bloc fantôme d'une création demandée à l'hôte : où l'événement prendra place, le temps que sa bulle reste ouverte. Rien à cliquer : l'ancre de la bulle, et un repère.
++function construireFantome(ctx, colonne, minute) {
++  const duree = Math.min(DUREE_DU_FANTOME, MINUTES_PAR_JOUR - minute);
++  const fantome = h('div', {
++    class: 'cal-bloc cal-fantome', 'aria-hidden': 'true',
++    vars: { '--cal-debut': (minute / MINUTES_PAR_JOUR) * 100, '--cal-duree': (duree / MINUTES_PAR_JOUR) * 100, '--cal-rang': 0, '--cal-rangs': 1 },
++  }, h('span', { class: 'cal-heure' }, enHeure(minute)), ' ', ctx.t('cal.sansTitre'));
++  colonne.append(fantome);
++  return fantome;
++}
++
+ function construireColonne(ctx, jour) {
+   const aujourdhui = jour === ctx.aujourdhui();
+   const colonne = h('div', { class: `cal-colonne${aujourdhui ? ' cal-aujourdhui-fond' : ''}`, dataset: { jour } });
+@@ -41,7 +54,8 @@ function construireColonne(ctx, jour) {
+     const minute = Math.floor(minuteSousLeCurseur(colonne, clic.clientY) / 15) * 15;
+     const rect = colonne.getBoundingClientRect();
+     const pointe = { getBoundingClientRect: () => ({ left: rect.left, top: clic.clientY, width: rect.width, height: 0, bottom: clic.clientY }) };
+-    ouvrirSaisie(ctx, { jour, cellule: pointe, debut: `${jour}T${enHeure(minute)}`, decalage: 0 });
++    const { debut, fin } = creneau(jour, minute);
++    demanderCreation(ctx, { jour, cellule: pointe, debut, fin, decalage: 0, fantome: () => construireFantome(ctx, colonne, minute) });
+   });
+   colonne.addEventListener('dragover', glisser => {
+     if (!ctx.glisse.courant) return;
+diff --git a/js/calendrier/vue/liste-jour.js b/js/calendrier/vue/liste-jour.js
+index 388f90f..a116c54 100644
+--- a/js/calendrier/vue/liste-jour.js
++++ b/js/calendrier/vue/liste-jour.js
+@@ -8,7 +8,8 @@ export function ouvrirListeDuJour(ctx, { jour, cellule }) {
+   const couche = ctx.flottant;
+   couche.querySelectorAll('.cal-liste').forEach(liste => liste.remove());
+   const lignes = evenementsDuJour(ctx.modele.evenements, jour).map(evenement => {
+-    const ouvrir = () => { fermer(); ctx.ouvrir(evenement.id); };
++    // La liste se ferme : l'ancre donnée à l'hôte est la case du jour, qui reste.
++    const ouvrir = () => { fermer(); ctx.ouvrir(evenement.id, cellule); };
+     const ligne = h('div', { class: 'cal-liste-ligne', role: 'button', tabindex: '0', on: { click: ouvrir, keydown: touche => { if (touche.key === 'Enter' || touche.key === ' ') { touche.preventDefault(); ouvrir(); } } } },
+       evenement.heureDebut ? [h('span', { class: 'cal-heure' }, evenement.heureDebut), ' '] : null, evenement.titre || ctx.t('cal.sansTitre'));
+     ctx.appliquerCouleur(ligne, evenement);
+diff --git a/js/calendrier/vue/plateau.js b/js/calendrier/vue/plateau.js
+index 031a797..01b87d3 100644
+--- a/js/calendrier/vue/plateau.js
++++ b/js/calendrier/vue/plateau.js
+@@ -9,7 +9,7 @@ export function construirePlateau(ctx) {
+     const puce = h('div', {
+       class: `cal-puce${modifiable ? '' : ' cal-grise'}`, role: 'button', tabindex: '0', title: modifiable ? undefined : ctx.t(peutGlisser ? 'cal.nonModifiable' : 'cal.lectureSeule'),
+       'aria-disabled': modifiable ? undefined : 'true', dataset: { id: String(evenement.id) },
+-      on: { click: () => ctx.ouvrir(evenement.id), keydown: touche => { if (touche.key === 'Enter' || touche.key === ' ') { touche.preventDefault(); ctx.ouvrir(evenement.id); } } },
++      on: { click: () => ctx.ouvrir(evenement.id, puce), keydown: touche => { if (touche.key === 'Enter' || touche.key === ' ') { touche.preventDefault(); ctx.ouvrir(evenement.id, puce); } } },
+     }, evenement.titre || ctx.t('cal.sansTitre'));
+     if (modifiable) rendreGlissable(puce, { id: evenement.id, jours: null, zone: null, glisse: ctx.glisse });
+     ctx.appliquerCouleur(puce, evenement);
+diff --git a/js/calendrier/vue/saisie.js b/js/calendrier/vue/saisie.js
+index cfa0b6f..734dd67 100644
+--- a/js/calendrier/vue/saisie.js
++++ b/js/calendrier/vue/saisie.js
+@@ -1,4 +1,5 @@
+-// La saisie rapide : un champ de titre ouvert sur place dans un jour. Entrée envoie, Échap annule, un titre vide n'envoie rien.
++// La saisie rapide : un champ de titre ouvert sur place dans un jour. Entrée envoie, Échap annule, un titre vide n'envoie rien. Avec options.saisie : 'hote', le module ne l'ouvre pas :
++// il demande la création à l'hôte (onCreer), qui ouvre sa propre bulle près de l'ancre.
+ import { h } from '../lien-kit.js';
+ import { libelleJour } from '../noyau/format.js';
+ import { poserPres } from './flottant.js';
+@@ -36,6 +37,27 @@ export function ouvrirSaisie(ctx, { jour, cellule, debut = jour, decalage }) {
+   champ.focus();
+ }
+ 
++// Créer à un jour (ou à une heure, `debut` et `fin` donnés par la grille horaire) : la saisie rapide du module, ou la demande à l'hôte. Tant que la promesse rendue par onCreer n'est pas
++// tenue, l'ancre reste marquée : la case du jour, ou le bloc fantôme que `fantome()` pose dans la grille horaire (retiré ensuite). Une nouvelle demande efface la marque de la précédente.
++export function demanderCreation(ctx, { jour, cellule, debut = jour, fin = jour, decalage, fantome }) {
++  if (!ctx.parHote) { ouvrirSaisie(ctx, { jour, cellule, debut, decalage }); return; }
++  fermerSaisie(ctx.flottant);
++  if (ctx.creation.finir) ctx.creation.finir();
++  const ancre = fantome ? fantome() : cellule;
++  ancre.classList.add('cal-en-creation');
++  let finie = false;
++  const finir = () => {
++    if (finie) return;
++    finie = true;
++    if (ctx.creation.finir === finir) ctx.creation.finir = null;
++    if (fantome) ancre.remove(); else ancre.classList.remove('cal-en-creation');
++  };
++  ctx.creation.finir = finir;
++  let reponse = null;
++  try { reponse = ctx.creer({ debut, fin, ancre }); } catch (erreur) { reponse = null; }
++  Promise.resolve(reponse).then(finir, finir);
++}
++
+ export function fermerSaisie(couche) {
+   couche.querySelectorAll('.cal-saisie').forEach(boite => boite.remove());
+ }
+diff --git a/js/calendrier/vue/semaines.js b/js/calendrier/vue/semaines.js
+index b8af666..bf118c7 100644
+--- a/js/calendrier/vue/semaines.js
++++ b/js/calendrier/vue/semaines.js
+@@ -7,7 +7,7 @@ import { libelleJour, nomCourt, numeroDuJour, premierDuMoisAffiche } from '../no
+ import { placerSemaine } from '../noyau/placement.js';
+ import { accepterDepots, rendreGlissable } from './glisser.js';
+ import { ouvrirListeDuJour } from './liste-jour.js';
+-import { ouvrirSaisie } from './saisie.js';
++import { demanderCreation } from './saisie.js';
+ 
+ const surTouche = action => touche => {
+   if (touche.key === 'Enter' || touche.key === ' ') { touche.preventDefault(); action(); }
+@@ -21,7 +21,7 @@ export function construireEvenement(ctx, segment, jours, zone) {
+     class: classes.filter(Boolean).join(' '), role: 'button', tabindex: '0', dataset: { id: String(evenement.id) },
+     title: modifiable ? evenement.titre : `${evenement.titre} · ${ctx.t(ctx.lectureSeule ? 'cal.lectureSeule' : 'cal.nonModifiable')}`,
+     vars: { '--cal-col': segment.colDebut + 1, '--cal-span': segment.colFin - segment.colDebut + 1, '--cal-piste': segment.piste + 2 },
+-    on: { click: () => ctx.ouvrir(evenement.id), keydown: surTouche(() => ctx.ouvrir(evenement.id)) },
++    on: { click: () => ctx.ouvrir(evenement.id, element), keydown: surTouche(() => ctx.ouvrir(evenement.id, element)) },
+   }, !segment.prolongeAvant && evenement.heureDebut ? [h('span', { class: 'cal-heure' }, evenement.heureDebut), ' '] : null, evenement.titre || ctx.t('cal.sansTitre'));
+   if (modifiable) rendreGlissable(element, { id: evenement.id, jours, zone, glisse: ctx.glisse });
+   ctx.appliquerCouleur(element, evenement);
+@@ -31,7 +31,7 @@ export function construireEvenement(ctx, segment, jours, zone) {
+ function construireJour(ctx, { jour, dansLeMois }, colonne) {
+   const aujourdhui = jour === ctx.aujourdhui();
+   const peutAjouter = ctx.peutAjouter();
+-  const ajouter = () => { if (peutAjouter) ouvrirSaisie(ctx, { jour, cellule: fond }); };
++  const ajouter = () => { if (peutAjouter) demanderCreation(ctx, { jour, cellule: fond }); };
+   const nom = ctx.etat.vue === 'semaine' ? `${nomCourt(jour, ctx.langue)} ` : '';
+   const debutDeMois = jour.endsWith('-01') && ctx.etat.vue === 'mois' ? ` ${premierDuMoisAffiche(jour, ctx.langue)}` : '';
+   const fond = h('div', {
+diff --git a/navigateur/calendrier.js b/navigateur/calendrier.js
+index 4deb19f..e8033b0 100644
+--- a/navigateur/calendrier.js
++++ b/navigateur/calendrier.js
+@@ -1,15 +1,22 @@
+ // La page d'essai du calendrier : monte le module comme le ferait un hôte (une app) et garde les appels reçus dans `kit.appels`, pour que les essais les relisent. Les essais choisissent les
+-// lignes, les options et la réponse de l'hôte (`kit.reponse` : 'ok', 'refus' ou 'erreur'). Rien ici n'est du kit.
++// lignes, les options et la réponse de l'hôte (`kit.reponse` : 'ok', 'refus' ou 'erreur'). L'ancre d'une ouverture ou d'une création est gardée dans `kit.ancres` ; une création reste
++// ouverte jusqu'à `kit.finirCreation()`, comme la bulle d'un hôte. `kit.creerCalendrier` monte un second calendrier, sans rappels. Rien ici n'est du kit.
+ import { I18n } from '../js/i18n.js';
+ import { creerCalendrier } from '../js/calendrier/index.js';
+ 
+ I18n.init({ storageKey: 'kit_lang' });   // la langue de la page : celle du navigateur, que l'hôte passe au module (options.langue)
+-const kit = { I18n, appels: [], reponse: 'ok', calendrier: null };
++const kit = { I18n, appels: [], ancres: [], reponse: 'ok', calendrier: null, creerCalendrier, finirCreation: () => {} };
+ const noter = (nom, valeur) => { kit.appels.push({ nom, valeur }); };
+ kit.calendrier = creerCalendrier({
+-  onOuvrir: id => noter('ouvrir', id),
++  onOuvrir: (id, { ancre } = {}) => { noter('ouvrir', id); kit.ancres.push(ancre); },
+   onDeplacer: async resultat => { noter('deplacer', resultat); if (kit.reponse === 'refus') return false; if (kit.reponse === 'erreur') throw new Error('non'); return true; },
+   onAjouter: async demande => { noter('ajouter', demande); if (kit.reponse === 'refus') throw new Error('non'); return true; },
++  onCreer: ({ debut, fin, ancre }) => {
++    noter('creer', { debut, fin });
++    kit.ancres.push(ancre);
++    if (kit.reponse === 'erreur') throw new Error('non');
++    return new Promise(tenir => { kit.finirCreation = tenir; });
++  },
+   onEtat: etat => noter('etat', etat),
+ });
+ document.getElementById('cadre').append(kit.calendrier.element);
+diff --git a/navigateur/essais.mjs b/navigateur/essais.mjs
+index 7d176c0..2935b33 100644
+--- a/navigateur/essais.mjs
++++ b/navigateur/essais.mjs
+@@ -10,6 +10,7 @@ import { gfsLink } from './scenarios-gfs.mjs';
+ import { colorPalette, colorDialog } from './scenarios-couleur.mjs';
+ import { gestes } from './scenarios-calendrier-gestes.mjs';
+ import { rendu } from './scenarios-calendrier-rendu.mjs';
++import { hote } from './scenarios-calendrier-hote.mjs';
+ import { namesUpdate } from './scenarios-noms.mjs';
+ 
+ const shots = process.env.KIT_CAPTURES || join(ROOT, 'navigateur', 'captures');
+@@ -35,6 +36,7 @@ await run('langue', () => language(env));
+ await run('double chargement', () => loadedTwice(env));
+ await run('lien avec GFS, dans un cadre isolé', () => gfsLink(env));
+ await run('calendrier : gestes', () => gestes(env));
++await run('calendrier : ce que l\'hôte prend en main', () => hote(env));
+ for (const system of ['light', 'dark']) {
+   for (const locale of ['fr-FR', 'en-US']) {
+     await run(`saisies et confirmations (${system}, ${locale})`, () => dialogs(env, system, locale));
+diff --git a/navigateur/scenarios-calendrier-gestes.mjs b/navigateur/scenarios-calendrier-gestes.mjs
+index a66bec0..3234ec1 100644
+--- a/navigateur/scenarios-calendrier-gestes.mjs
++++ b/navigateur/scenarios-calendrier-gestes.mjs
+@@ -210,7 +210,7 @@ const ESSAIS = [
+     assert.equal(await page.locator('.cal-fond').last().getAttribute('data-jour'), '2026-11-08');
+     assert.equal(await page.locator('.cal-colonne').count(), 7);
+     assert.match(await titre(page), /2.*8 nov.*2026/);
+-    assert.deepEqual((await appels(page, 'etat')).at(-1), { vue: 'semaine', jourCourant: '2026-11-03' });
++    assert.deepEqual((await appels(page, 'etat')).at(-1), { vue: 'semaine', jourCourant: '2026-11-03', titre: await titre(page), debut: '2026-11-02', fin: '2026-11-08', sansDate: 2, plateau: false });
+     assert.equal(await page.locator('.cal-bande .cal-evt[data-id="1"]').count(), 1);
+     await page.getByRole('button', { name: 'Suivant' }).click();
+     assert.equal(await page.locator('.cal-fond').first().getAttribute('data-jour'), '2026-11-09');
+@@ -224,7 +224,7 @@ const ESSAIS = [
+     await page.getByRole('button', { name: 'Suivant' }).click();
+     assert.equal(await titre(page), 'Mercredi 4 novembre 2026');
+     assert.equal(await page.locator('.cal-colonne').getAttribute('data-jour'), '2026-11-04');
+-    assert.deepEqual((await appels(page, 'etat')).at(-1), { vue: 'jour', jourCourant: '2026-11-04' });
++    assert.deepEqual((await appels(page, 'etat')).at(-1), { vue: 'jour', jourCourant: '2026-11-04', titre: 'Mercredi 4 novembre 2026', debut: '2026-11-04', fin: '2026-11-04', sansDate: 2, plateau: false });
+   }],
+   ['les blocs horaires : à leur heure, de leur durée, côte à côte quand ils se chevauchent', async ({ ouvrir }) => {
+     const page = await ouvrir({ lignes: HEURES, options: { vue: 'semaine' } });
+@@ -316,7 +316,7 @@ const ESSAIS = [
+     assert.equal(await titre(page), 'Octobre 2026');
+     await page.getByRole('button', { name: 'Aujourd\'hui' }).click();
+     assert.equal(await titre(page), 'Novembre 2026');
+-    assert.deepEqual((await appels(page, 'etat')).at(-1), { vue: 'mois', jourCourant: '2026-11-03' });
++    assert.deepEqual((await appels(page, 'etat')).at(-1), { vue: 'mois', jourCourant: '2026-11-03', titre: 'Novembre 2026', debut: '2026-11-01', fin: '2026-11-30', sansDate: 2, plateau: false });
+   }],
+   ['en anglais : les textes, les noms des jours et les numéros de semaine suivent', async ({ ouvrir }) => {
+     const page = await ouvrir({ options: { langue: 'en' } });
+diff --git a/navigateur/scenarios-calendrier-hote.mjs b/navigateur/scenarios-calendrier-hote.mjs
+new file mode 100644
+index 0000000..fce7728
+--- /dev/null
++++ b/navigateur/scenarios-calendrier-hote.mjs
+@@ -0,0 +1,193 @@
++// Les essais de ce que l'hôte prend en main, dans un vrai navigateur (Chromium, Playwright) au format du panneau de Grist (700 × 400) : sa propre barre (options.barre : false, l'état
++// complet par etat() et onEtat, la porte naviguer / changerVue / basculerPlateau), sa fiche en bulle (l'ancre que reçoit onOuvrir) et sa bulle de création (options.saisie : 'hote',
++// onCreer({ debut, fin, ancre }), la case marquée ou le bloc fantôme de la grille horaire tant que la bulle reste ouverte). Demande de Calendar+ (maquette v4.1, lots B et C).
++import assert from 'node:assert/strict';
++import { check } from './aide.mjs';
++import { HEURES, LIGNES, ouvrirCalendrier } from './scenarios-calendrier-gestes.mjs';
++
++const appels = (page, nom) => page.evaluate(n => kit.appels.filter(a => a.nom === n).map(a => a.valeur), nom);
++const porte = (page, nom, ...args) => page.evaluate(([n, a]) => kit.calendrier[n](...a), [nom, args]);
++// L'ancre reçue en dernier : est-elle dans la page, et répond-elle au sélecteur ?
++const derniereAncre = (page, selecteur) => page.evaluate(s => { const ancre = kit.ancres.at(-1); return Boolean(ancre && ancre.isConnected && ancre.matches(s)); }, selecteur);
++const marques = page => page.locator('.cal-en-creation').count();
++
++const ESSAIS = [
++  ['sans la barre du module (barre : false), le calendrier se dessine seul et etat() dit tout ce qu\'une barre montre', async ({ ouvrir }) => {
++    const page = await ouvrir({ lignes: LIGNES.filter(ligne => ligne.debut !== 'demain'), options: { barre: false } });   // sans l'avis de la date cassée, qui se pose en haut
++    assert.equal(await page.locator('.cal-barre').count(), 0);
++    assert.equal(await page.locator('.cal-corps .cal-ligne').count(), 6);
++    const [cal, entete] = [await page.locator('.cal').boundingBox(), await page.locator('.cal-entete').boundingBox()];
++    assert.ok(entete.y - cal.y < 4, `la grille commence en haut : ${entete.y - cal.y} px`);
++    assert.deepEqual(await porte(page, 'etat'), { vue: 'mois', jourCourant: '2026-11-03', titre: 'Novembre 2026', debut: '2026-11-01', fin: '2026-11-30', sansDate: 2, plateau: false });
++    assert.deepEqual(page.erreurs, []);
++  }],
++  ['la porte de la barre : naviguer, changerVue, aller et aujourdhui rendent l\'état d\'après et appellent onEtat avec le même', async ({ ouvrir }) => {
++    const page = await ouvrir({ options: { barre: false } });
++    const suivant = await porte(page, 'naviguer', 1);
++    assert.deepEqual(suivant, { vue: 'mois', jourCourant: '2026-12-03', titre: 'Décembre 2026', debut: '2026-12-01', fin: '2026-12-31', sansDate: 2, plateau: false });
++    assert.deepEqual((await appels(page, 'etat')).at(-1), suivant);
++    const semaine = await porte(page, 'changerVue', 'semaine');
++    assert.equal(semaine.vue, 'semaine');
++    assert.deepEqual([semaine.debut, semaine.fin], ['2026-11-30', '2026-12-06']);
++    assert.match(semaine.titre, /^30 nov\.\s*–\s*6 déc\. 2026$/, semaine.titre);
++    assert.equal(await page.locator('.cal-colonne').count(), 7);
++    assert.equal((await porte(page, 'naviguer', -1)).debut, '2026-11-23');
++    assert.equal((await porte(page, 'aller', '2027-02-10')).jourCourant, '2027-02-10');
++    assert.deepEqual(await porte(page, 'aujourdhui'), { vue: 'semaine', jourCourant: '2026-11-03', titre: (await porte(page, 'etat')).titre, debut: '2026-11-02', fin: '2026-11-08', sansDate: 2, plateau: false });
++    assert.equal((await porte(page, 'changerVue', 'jour')).titre, 'Mardi 3 novembre 2026');
++    assert.deepEqual((await appels(page, 'etat')).at(-1), await porte(page, 'etat'));
++  }],
++  ['la porte ignore ce qu\'elle ne connaît pas : une vue inconnue, un sens nul ou illisible, un jour illisible (ni changement ni onEtat)', async ({ ouvrir }) => {
++    const page = await ouvrir({ options: { barre: false, vue: 'semaine' } });
++    const avant = await porte(page, 'etat');
++    for (const [nom, valeur] of [['changerVue', 'annee'], ['changerVue', ''], ['naviguer', 0], ['naviguer', 'loin'], ['aller', 'demain']]) assert.deepEqual(await porte(page, nom, valeur), avant, `${nom}(${valeur})`);
++    assert.deepEqual(await appels(page, 'etat'), []);
++    assert.equal((await porte(page, 'naviguer', 3)).debut, '2026-11-09', 'un sens positif avance d\'une période, jamais de trois');
++  }],
++  ['le plateau « Sans date » s\'ouvre et se ferme par la porte ; sans ligne sans date, il reste fermé', async ({ ouvrir }) => {
++    const page = await ouvrir({ options: { barre: false } });
++    assert.equal((await porte(page, 'basculerPlateau')).plateau, true);
++    assert.equal(await page.locator('.cal-plateau .cal-puce').count(), 2);
++    assert.equal((await porte(page, 'basculerPlateau', true)).plateau, true);
++    assert.equal((await porte(page, 'basculerPlateau', false)).plateau, false);
++    assert.equal(await page.locator('.cal-plateau').count(), 0);
++    assert.deepEqual(await appels(page, 'etat'), [], 'le plateau n\'est pas un réglage que l\'hôte retient : pas d\'onEtat');
++    await page.evaluate(lignes => kit.calendrier.definir({ lignes, options: { barre: false } }), LIGNES.filter(l => l.debut));
++    const vide = await porte(page, 'basculerPlateau', true);
++    assert.deepEqual([vide.sansDate, vide.plateau], [0, false]);
++    assert.equal(await page.locator('.cal-plateau').count(), 0);
++  }],
++  ['avec la barre du module, onEtat porte aussi l\'état complet, dans la langue de l\'hôte', async ({ ouvrir }) => {
++    const page = await ouvrir({ options: { langue: 'en' } });
++    await page.getByRole('button', { name: 'Next' }).click();
++    assert.deepEqual((await appels(page, 'etat')).at(-1), { vue: 'mois', jourCourant: '2026-12-03', titre: 'December 2026', debut: '2026-12-01', fin: '2026-12-31', sansDate: 2, plateau: false });
++    assert.equal(await page.locator('.cal-titre').innerText(), 'December 2026', 'la barre du module et l\'état ont le même titre');
++  }],
++  ['onOuvrir reçoit l\'ancre : la barre cliquée, ou choisie au clavier', async ({ ouvrir }) => {
++    const page = await ouvrir();
++    await page.locator('.cal-evt[data-id="2"]').click();
++    assert.deepEqual(await appels(page, 'ouvrir'), [2]);
++    assert.ok(await derniereAncre(page, '.cal-evt[data-id="2"]'));
++    await page.locator('.cal-evt[data-id="4"]').focus();
++    await page.keyboard.press('Enter');
++    assert.ok(await derniereAncre(page, '.cal-evt[data-id="4"]'));
++  }],
++  ['onOuvrir reçoit l\'ancre : le bloc de la grille horaire et la puce du plateau', async ({ ouvrir }) => {
++    const page = await ouvrir({ lignes: HEURES, options: { vue: 'semaine' } });
++    await page.locator('.cal-bloc[data-id="22"]').click();
++    assert.ok(await derniereAncre(page, '.cal-bloc[data-id="22"]'));
++    await page.locator('.cal-plateau-bouton').click();
++    await page.locator('.cal-puce[data-id="24"]').click();
++    assert.deepEqual(await appels(page, 'ouvrir'), [22, 24]);
++    assert.ok(await derniereAncre(page, '.cal-puce[data-id="24"]'));
++  }],
++  ['depuis la liste d\'un jour (« +n »), l\'ancre est la case du jour, qui reste quand la liste se ferme', async ({ ouvrir }) => {
++    const page = await ouvrir();
++    await page.locator('.cal-plus').click();
++    await page.locator('.cal-liste-ligne', { hasText: 'Bilan' }).click();
++    assert.deepEqual(await appels(page, 'ouvrir'), [6]);
++    assert.equal(await page.locator('.cal-liste').count(), 0);
++    assert.ok(await derniereAncre(page, '.cal-fond[data-jour="2026-11-13"]'));
++  }],
++  ['saisie : \'hote\' — un clic sur un jour demande la création à l\'hôte, sans champ du module ; la case reste marquée tant que la bulle est ouverte', async ({ ouvrir }) => {
++    const page = await ouvrir({ options: { saisie: 'hote' } });
++    await page.locator('.cal-fond[data-jour="2026-11-11"]').click({ position: { x: 40, y: 30 } });
++    assert.deepEqual(await appels(page, 'creer'), [{ debut: '2026-11-11', fin: '2026-11-11' }]);
++    assert.equal(await page.locator('.cal-saisie').count(), 0);
++    assert.deepEqual(await appels(page, 'ajouter'), []);
++    assert.ok(await derniereAncre(page, '.cal-fond[data-jour="2026-11-11"].cal-en-creation'));
++    await page.evaluate(() => kit.finirCreation());
++    await page.waitForFunction(() => !document.querySelector('.cal-en-creation'));
++    assert.deepEqual(page.erreurs, []);
++  }],
++  ['saisie : \'hote\' — au clavier, Entrée sur le numéro du jour fait de même, l\'ancre est la case', async ({ ouvrir }) => {
++    const page = await ouvrir({ options: { saisie: 'hote' } });
++    await page.locator('.cal-num[data-jour="2026-11-12"]').focus();
++    await page.keyboard.press('Enter');
++    assert.deepEqual(await appels(page, 'creer'), [{ debut: '2026-11-12', fin: '2026-11-12' }]);
++    assert.ok(await derniereAncre(page, '.cal-fond[data-jour="2026-11-12"].cal-en-creation'));
++  }],
++  ['saisie : \'hote\' — un second clic remplace la première demande : une seule case marquée à la fois', async ({ ouvrir }) => {
++    const page = await ouvrir({ options: { saisie: 'hote' } });
++    await page.locator('.cal-fond[data-jour="2026-11-11"]').click({ position: { x: 40, y: 30 } });
++    await page.locator('.cal-fond[data-jour="2026-11-19"]').click({ position: { x: 40, y: 30 } });
++    assert.deepEqual(await appels(page, 'creer'), [{ debut: '2026-11-11', fin: '2026-11-11' }, { debut: '2026-11-19', fin: '2026-11-19' }]);
++    assert.equal(await marques(page), 1);
++    assert.equal(await page.locator('.cal-fond[data-jour="2026-11-19"].cal-en-creation').count(), 1);
++  }],
++  ['saisie : \'hote\' — un clic dans la grille horaire pose un bloc fantôme d\'une heure, ancre de la bulle, retiré à la fermeture', async ({ ouvrir }) => {
++    const page = await ouvrir({ lignes: HEURES, options: { vue: 'semaine', saisie: 'hote' } });
++    await page.locator('.cal-colonne[data-jour="2026-11-04"]').click({ position: { x: 20, y: 14 * 40 + 5 } });
++    assert.deepEqual(await appels(page, 'creer'), [{ debut: '2026-11-04T14:00', fin: '2026-11-04T15:00' }]);
++    assert.equal(await page.locator('.cal-saisie').count(), 0);
++    const fantome = page.locator('.cal-colonne[data-jour="2026-11-04"] .cal-fantome');
++    assert.equal(await fantome.count(), 1);
++    assert.match(await fantome.innerText(), /^14:00\s+Sans titre$/);
++    assert.equal(await fantome.getAttribute('aria-hidden'), 'true');
++    assert.ok(await derniereAncre(page, '.cal-fantome'));
++    const [colonne, boite] = [await page.locator('.cal-colonne[data-jour="2026-11-04"]').boundingBox(), await fantome.boundingBox()];
++    assert.ok(Math.abs(boite.y - colonne.y - 14 * 40) < 2 && Math.abs(boite.height - 40) < 2, JSON.stringify({ haut: boite.y - colonne.y, hauteur: boite.height }));
++    await page.evaluate(() => kit.finirCreation());
++    await page.waitForFunction(() => !document.querySelector('.cal-fantome'));
++  }],
++  ['saisie : \'hote\' — à 23 h 30, le créneau finit le lendemain et le fantôme s\'arrête à minuit', async ({ ouvrir }) => {
++    const page = await ouvrir({ lignes: HEURES, options: { vue: 'semaine', saisie: 'hote' } });
++    await page.locator('.cal-heures').evaluate(defile => { defile.scrollTop = defile.scrollHeight; });
++    await page.locator('.cal-colonne[data-jour="2026-11-04"]').click({ position: { x: 20, y: 23.5 * 40 + 5 } });
++    assert.deepEqual(await appels(page, 'creer'), [{ debut: '2026-11-04T23:30', fin: '2026-11-05T00:30' }]);
++    const boite = await page.locator('.cal-fantome').boundingBox();
++    assert.ok(Math.abs(boite.height - 20) < 2, String(boite.height));
++  }],
++  ['saisie : \'hote\' — en vue Jour, un clic dans la bande des jours entiers demande un jour entier', async ({ ouvrir }) => {
++    const page = await ouvrir({ lignes: HEURES, options: { vue: 'jour', jourCourant: '2026-11-04', saisie: 'hote' } });
++    await page.locator('.cal-bande-jour').click({ position: { x: 300, y: 28 } });
++    assert.deepEqual(await appels(page, 'creer'), [{ debut: '2026-11-04', fin: '2026-11-04' }]);
++    assert.ok(await derniereAncre(page, '.cal-bande-jour.cal-en-creation'));
++  }],
++  ['saisie : \'hote\' — une création que l\'hôte refuse tout de suite (erreur levée) ne laisse aucune marque', async ({ ouvrir }) => {
++    const page = await ouvrir({ lignes: HEURES, options: { vue: 'semaine', saisie: 'hote' } });
++    await page.evaluate(() => { kit.reponse = 'erreur'; });
++    await page.locator('.cal-colonne[data-jour="2026-11-04"]').click({ position: { x: 20, y: 14 * 40 + 5 } });
++    assert.equal((await appels(page, 'creer')).length, 1);
++    await page.waitForFunction(() => !document.querySelector('.cal-fantome, .cal-en-creation'));
++    assert.deepEqual(page.erreurs, []);
++  }],
++  ['saisie : \'hote\' — en lecture seule, ou sans onCreer, rien ne se crée et le jour est grisé', async ({ ouvrir }) => {
++    const page = await ouvrir({ options: { saisie: 'hote', lectureSeule: true } });
++    await page.locator('.cal-fond[data-jour="2026-11-11"]').click({ position: { x: 40, y: 30 } });
++    assert.deepEqual(await appels(page, 'creer'), []);
++    assert.equal(await page.locator('.cal-num[data-jour="2026-11-11"]').getAttribute('aria-disabled'), 'true');
++    const nu = await page.evaluate(() => {
++      const second = kit.creerCalendrier({ onAjouter: async () => true });
++      document.getElementById('cadre').replaceChildren(second.element);
++      second.definir({ lignes: [], options: { saisie: 'hote' } });
++      const numero = second.element.querySelector('.cal-num');
++      numero.click();
++      return { grise: numero.getAttribute('aria-disabled'), saisies: second.element.querySelectorAll('.cal-saisie').length, marques: second.element.querySelectorAll('.cal-en-creation').length };
++    });
++    assert.deepEqual(nu, { grise: 'true', saisies: 0, marques: 0 }, 'onAjouter ne remplace pas onCreer quand l\'hôte a demandé sa bulle');
++  }],
++  ['sans saisie : \'hote\', la saisie rapide du module reste et onCreer n\'est jamais appelé', async ({ ouvrir }) => {
++    const page = await ouvrir();
++    await page.locator('.cal-fond[data-jour="2026-11-11"]').click({ position: { x: 40, y: 30 } });
++    await page.keyboard.type('Revue de projet');
++    await page.keyboard.press('Enter');
++    assert.deepEqual(await appels(page, 'ajouter'), [{ debut: '2026-11-11', titre: 'Revue de projet' }]);
++    assert.deepEqual(await appels(page, 'creer'), []);
++    assert.equal(await marques(page), 0);
++  }],
++];
++
++// Chaque essai rend sa propre page (les siennes sont fermées à la fin) ; un essai qui échoue dit où, et les suivants se jouent quand même.
++export async function hote(env) {
++  for (const [nom, essai] of ESSAIS) {
++    const ouvertes = [];
++    try {
++      await essai({ ouvrir: options => ouvrirCalendrier(env, ouvertes, options) });
++      check(`calendrier, hôte : ${nom}`, true);
++    } catch (erreur) {
++      check(`calendrier, hôte : ${nom}`, false, String(erreur && erreur.message || erreur).slice(0, 700));
++    }
++    for (const page of ouvertes) await page.context().close();
++  }
++}
+diff --git a/test/calendrier-horaire.test.mjs b/test/calendrier-horaire.test.mjs
+index cc57d2a..05555cc 100644
+--- a/test/calendrier-horaire.test.mjs
++++ b/test/calendrier-horaire.test.mjs
+@@ -1,6 +1,6 @@
+ import { test } from 'node:test';
+ import assert from 'node:assert/strict';
+-import { enMinutes, enHeure, arrondir, blocDuJour, toutesLaJournee, blocsDuJour, deplacerHoraire, PAS } from '../js/calendrier/noyau/horaire.js';
++import { enMinutes, enHeure, arrondir, blocDuJour, toutesLaJournee, blocsDuJour, creneau, deplacerHoraire, PAS } from '../js/calendrier/noyau/horaire.js';
+ import { normaliser } from '../js/calendrier/noyau/evenements.js';
+ 
+ const evenements = lignes => normaliser(lignes).evenements;
+@@ -124,3 +124,10 @@ test('deplacerHoraire : sans fin, une heure de durée est écrite ; sans heure o
+ test('deplacerHoraire : une ligne non modifiable ne bouge pas', () => {
+   assert.equal(deplacerHoraire(e({ id: 1, debut: '2026-11-03T09:00', modifiable: false }), saisi('2026-11-03', 540), saisi('2026-11-03', 600)), null);
+ });
++
++test('creneau : la création dans la grille horaire, une heure par défaut, quitte à finir le lendemain', () => {
++  assert.deepEqual(creneau('2026-11-04', 14 * 60), { debut: '2026-11-04T14:00', fin: '2026-11-04T15:00' });
++  assert.deepEqual(creneau('2026-11-04', 9 * 60 + 45, 30), { debut: '2026-11-04T09:45', fin: '2026-11-04T10:15' });
++  assert.deepEqual(creneau('2026-11-04', 0), { debut: '2026-11-04T00:00', fin: '2026-11-04T01:00' });
++  assert.deepEqual(creneau('2026-12-31', 23 * 60 + 30), { debut: '2026-12-31T23:30', fin: '2027-01-01T00:30' });
++});
+diff --git a/test/calendrier-navigation.test.mjs b/test/calendrier-navigation.test.mjs
+index 51105e0..44539ba 100644
+--- a/test/calendrier-navigation.test.mjs
++++ b/test/calendrier-navigation.test.mjs
+@@ -1,6 +1,7 @@
+ import { test } from 'node:test';
+ import assert from 'node:assert/strict';
+-import { jourInitial, voisin, lignesDeLaVue, vueValide, VUES } from '../js/calendrier/noyau/navigation.js';
++import { jourInitial, voisin, lignesDeLaVue, periodeDe, vueValide, VUES } from '../js/calendrier/noyau/navigation.js';
++import { titreDeLaPeriode } from '../js/calendrier/noyau/format.js';
+ 
+ test('le calendrier s\'ouvre sur aujourd\'hui, pas sur la date du premier enregistrement', () => {
+   assert.equal(jourInitial(undefined, new Date(2026, 10, 3, 10)), '2026-11-03');
+@@ -37,3 +38,24 @@ test('lignesDeLaVue : un mois en lignes, une semaine en une ligne qui commence l
+   assert.equal(lignesDeLaVue('semaine', '2026-11-04', 0)[0][0].jour, '2026-11-01');
+   assert.deepEqual(lignesDeLaVue('jour', '2026-11-04'), [[{ jour: '2026-11-04', dansLeMois: true }]]);
+ });
++
++test('periodeDe : le mois entier (sans les jours voisins de la grille), la semaine selon son premier jour, le jour', () => {
++  assert.deepEqual(periodeDe('mois', '2026-11-03'), { debut: '2026-11-01', fin: '2026-11-30' });
++  assert.deepEqual(periodeDe('mois', '2028-02-15'), { debut: '2028-02-01', fin: '2028-02-29' });
++  assert.deepEqual(periodeDe('mois', '2026-12-31'), { debut: '2026-12-01', fin: '2026-12-31' });
++  assert.deepEqual(periodeDe('semaine', '2026-11-04'), { debut: '2026-11-02', fin: '2026-11-08' });
++  assert.deepEqual(periodeDe('semaine', '2026-11-04', 0), { debut: '2026-11-01', fin: '2026-11-07' });
++  assert.deepEqual(periodeDe('semaine', '2026-12-30'), { debut: '2026-12-28', fin: '2027-01-03' });
++  assert.deepEqual(periodeDe('jour', '2026-11-04'), { debut: '2026-11-04', fin: '2026-11-04' });
++});
++
++test('titreDeLaPeriode : le titre de la barre, en français et en anglais, que l\'hôte reçoit pour dessiner la sienne', () => {
++  assert.equal(titreDeLaPeriode('mois', '2026-11-03', 'fr'), 'Novembre 2026');
++  assert.equal(titreDeLaPeriode('mois', '2026-11-03', 'en'), 'November 2026');
++  assert.equal(titreDeLaPeriode('jour', '2026-11-04', 'fr'), 'Mercredi 4 novembre 2026');
++  assert.equal(titreDeLaPeriode('jour', '2026-11-04', 'en'), 'Wednesday, November 4, 2026');
++  const semaine = titreDeLaPeriode('semaine', '2026-11-04', 'fr');
++  assert.match(semaine, /^2\s*–\s*8 nov\. 2026$/, semaine);
++  assert.match(titreDeLaPeriode('semaine', '2026-11-04', 'fr', 0), /^1\s*–\s*7 nov\. 2026$/);
++  assert.match(titreDeLaPeriode('semaine', '2026-12-30', 'fr'), /^28 déc\. 2026\s*–\s*3 janv\. 2027$/);
++});
+-- 
+2.43.0
+
