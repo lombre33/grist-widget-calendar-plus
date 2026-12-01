@@ -1,0 +1,1170 @@
+From 55d6a57de480aca06fdf85ea774950814ace0b22 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 1 Dec 2026 14:11:51 +0000
+Subject: [PATCH] =?UTF-8?q?Calendrier=20:=20la=20grille=20des=20heures=20v?=
+ =?UTF-8?q?4=20et=20les=20r=C3=A9glages=20d'affichage=20;=20additif?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Deuxième demande de Calendar+ (maquette v4.1). Options : plageHoraire, weekEnds: false,
+formatHeure: 'lisible', numerosSemaine: false, heureDansLeMois: false ; sans elles, la grille
+garde ses 24 heures, ses heures « 09:30 », ses sept jours et ses numéros de semaine.
+
+Pour tous les hôtes : lignes de demi-heure, ligne de l'heure (aujourd'hui), heure de fin dans
+un bloc d'au moins 45 minutes, étirer un bloc (poignée ou Maj + flèches, par onDeplacer, refusé
+il revient), le clavier gardé sur l'événement après un redessin.
+
+Noyau : estWeekEnd, minuteActuelle, joursDeSemaine avec weekEnds, plageValide, dansLaPlage,
+etirerHoraire, formatHeure ; placement et dépôt sur une ligne de cinq jours. Vue : etirer.js.
+Essais : Node (trois fuseaux) et 14 essais dans le navigateur (scenarios-calendrier-grille.mjs).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01TbSoW1whVp7ERn8ocpGBv6
+---
+ CHANGELOG.md                               |  10 ++
+ README.md                                  |   3 +-
+ css/calendrier.css                         |  26 ++-
+ js/calendrier/index.js                     |  56 ++++--
+ js/calendrier/noyau/dates.js               |  16 +-
+ js/calendrier/noyau/format.js              |  18 +-
+ js/calendrier/noyau/horaire.js             |  26 +++
+ js/calendrier/noyau/navigation.js          |  12 +-
+ js/calendrier/noyau/placement.js           |   8 +-
+ js/calendrier/vue/etirer.js                |  47 +++++
+ js/calendrier/vue/glisser.js               |   8 +-
+ js/calendrier/vue/horaire.js               | 117 +++++++++----
+ js/calendrier/vue/liste-jour.js            |   3 +-
+ js/calendrier/vue/semaines.js              |  12 +-
+ navigateur/essais.mjs                      |   2 +
+ navigateur/scenarios-calendrier-gestes.mjs |   2 +-
+ navigateur/scenarios-calendrier-grille.mjs | 191 +++++++++++++++++++++
+ test/calendrier-dates.test.mjs             |  21 ++-
+ test/calendrier-horaire.test.mjs           |  38 +++-
+ test/calendrier-navigation.test.mjs        |  28 ++-
+ test/calendrier-placement.test.mjs         |  15 ++
+ 21 files changed, 582 insertions(+), 77 deletions(-)
+ create mode 100644 js/calendrier/vue/etirer.js
+ create mode 100644 navigateur/scenarios-calendrier-grille.mjs
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 74c5f79..4b79e3f 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -2,6 +2,16 @@
+ 
+ Une version = une étiquette Git (`v0.1.0`). Une app avance sa référence au kit quand elle le décide ; chaque ligne ci-dessous dit ce qui change pour elle.
+ 
++## Prochaine version, suite : la grille des heures v4 et les réglages d'affichage du calendrier (demande de Calendar+, 01/12/2026)
++
++Deuxième correctif de Calendar+ pour la maquette v4.1 (`docs/demandes-gfs/0002-*.patch` de son dépôt, à appliquer après le 0001). Les réglages sont des options : sans elles, la grille garde ses 24 heures, ses heures « 09:30 », ses sept jours et ses numéros de semaine.
++
++- **Options** : `plageHoraire: { debut, fin }` (heures entières, la journée entière sinon ; un bloc tout entier hors de la plage est posé contre le bord, jamais caché), `weekEnds: false` (la Semaine du lundi au vendredi ; `etat()` et le titre suivent), `formatHeure: 'lisible'` (« 9 h 30 », « 9:30 AM »), `numerosSemaine: false`, `heureDansLeMois: false`.
++- **Pour tous les hôtes, Tuesday compris** (ce qui se voit sans rien demander) : les lignes de demi-heure, plus claires ; la ligne de l'heure dans la colonne d'aujourd'hui ; l'heure de fin dans un bloc d'au moins trois quarts d'heure (sur sa propre ligne, coupée par « … » si le bloc est étroit) ; **étirer un bloc** par sa poignée ou par Maj + ↓ / Maj + ↑, qui passe par `onDeplacer` comme un déplacement (refusé, le bloc revient) ; l'événement qui a le clavier le garde quand le calendrier se redessine.
++- **Noyau** : `estWeekEnd`, `minuteActuelle`, `joursDeSemaine(jour, premier, { weekEnds })` (`noyau/dates.js`) ; `plageValide`, `dansLaPlage`, `etirerHoraire` (`noyau/horaire.js`) ; `formatHeure` (`noyau/format.js`) ; `placerSemaine` et `jourSousLeCurseur` acceptent une ligne de cinq jours. Vue : `vue/etirer.js` (neuf).
++- **Feuille** : `--cal-n` (le nombre de jours d'une ligne) et `--cal-heures-n` (les heures de la plage) remplacent les 7 et 24 écrits en dur ; `.cal-maintenant` (jeton `--danger`), `.cal-hors-plage`, `.cal-poignee`, `.cal-etire`, `.cal-heure-ligne`, `.cal-sans-semaines`.
++- **Essais** : sous Node, les week-ends, l'horloge, la ligne de cinq jours, la période et le titre sans week-end, `formatHeure`, la plage, le bloc hors plage, étirer (trois fuseaux) ; dans le navigateur, `navigateur/scenarios-calendrier-grille.mjs` (14 essais, dont la souris qui étire, le refus, le clavier, la lecture seule, et le défaut de Tuesday). L'essai des blocs horaires lit maintenant « 09:30 – 10:30 » avant le titre.
++
+ ## Prochaine version : le calendrier laisse à l'hôte sa barre, sa fiche en bulle et sa bulle de création (demande de Calendar+, 01/12/2026)
+ 
+ Demande de Calendar+ (maquette v4.1 validée par son porteur le 01/12, lots B et C de son `docs/plan.md`, section 8) : l'hôte dessine **une barre unique** (la sienne, avec sa recherche, Annuler / Rétablir et ses menus), ouvre la fiche d'un événement **dans une bulle près de lui**, et crée dans **sa propre bulle**. Tout est additif : un hôte qui ne change rien (Tuesday) garde la barre, la saisie rapide et les rappels d'avant ; le numéro de version est à choisir par GFS.
+diff --git a/README.md b/README.md
+index 615edec..9c2ae85 100644
+--- a/README.md
++++ b/README.md
+@@ -217,10 +217,11 @@ calendrier.definir({ lignes, options });     // à rappeler à chaque changement
+ `creerCalendrier(rappels)` rend `{ element, definir({ lignes, options }), aller(jour), aujourdhui(), naviguer(sens), changerVue(vue), basculerPlateau(ouvert?), etat(), detruire() }`.
+ 
+ - **Les lignes** : `{ id, titre, debut, fin, avecHeure, statut, couleur, responsables, modifiable }`. `debut` et `fin` sont des **jours civils en texte**, `AAAA-MM-JJ` ou `AAAA-MM-JJTHH:mm`, **sans fuseau** (l'hôte convertit les secondes de Grist) ; `fin` est inclusive pour un jour sans heure ; un début seul ou une fin seule est un événement d'un jour ; ni l'un ni l'autre : le plateau « Sans date ». Une date illisible ou une fin avant le début n'est jamais réparée en silence : la ligne est écartée et un avis le dit. `couleur` est `{ fond, texte }` tels que Grist les donne (une donnée de la personne, posée par le CSSOM : `--cal-fond` et `--cal-texte`) ; absente, un jeton du kit. `modifiable: false` grise le glisser, avec sa raison.
+-- **Les options** : `debutSemaine` (1 = lundi, par défaut), `vue` (`mois`, `semaine` ou `jour`), `jourCourant`, `langue` (`fr` ou `en`, celle que l'hôte affiche : le module n'a pas de réglage de langue à lui), `maintenant` (une horloge injectée), `lectureSeule`, `maxPistes`, `barre` (`false` : l'hôte dessine sa propre barre, voir plus bas), `saisie` (`'hote'` : l'hôte ouvre sa propre bulle de création, par `onCreer`). Une vue ou un jour demandés ne comptent qu'à la première fois et quand la demande change : le calendrier s'ouvre sur aujourd'hui, jamais sur la date de la première ligne.
++- **Les options** : `debutSemaine` (1 = lundi, par défaut), `vue` (`mois`, `semaine` ou `jour`), `jourCourant`, `langue` (`fr` ou `en`, celle que l'hôte affiche : le module n'a pas de réglage de langue à lui), `maintenant` (une horloge injectée), `lectureSeule`, `maxPistes`, `barre` (`false` : l'hôte dessine sa propre barre, voir plus bas), `saisie` (`'hote'` : l'hôte ouvre sa propre bulle de création, par `onCreer`), `plageHoraire` (`{ debut: 8, fin: 20 }` : les heures entières que montre la grille des vues Semaine et Jour ; la journée entière par défaut), `weekEnds` (`false` : la Semaine va du lundi au vendredi), `formatHeure` (`'lisible'` : « 9 h 30 » en français, « 9:30 AM » en anglais ; « 09:30 » par défaut), `numerosSemaine` (`false` : sans la colonne des numéros de semaine) et `heureDansLeMois` (`false` : les barres du mois sans l'heure devant le titre). Une vue ou un jour demandés ne comptent qu'à la première fois et quand la demande change : le calendrier s'ouvre sur aujourd'hui, jamais sur la date de la première ligne.
+ - **Les rappels** : `onOuvrir(id, { ancre })` (`ancre` : l'élément cliqué ou choisi au clavier, la barre, le bloc ou la puce ; depuis la liste « +n », qui se ferme, la case du jour) ; `onDeplacer({ id, debut, fin })` rend une promesse (refusée, ou `false` : l'événement **revient à sa place**) ; `onAjouter({ debut, titre })` rend une promesse (refusée, le champ garde son titre) ; `onCreer({ debut, fin, ancre })`, avec `saisie: 'hote'` seulement (voir plus bas) ; `onEtat({ vue, jourCourant, titre, debut, fin, sansDate, plateau })` à chaque changement de vue ou de jour, d'où qu'il vienne, pour que l'hôte retienne la vue et suive la période. Un rappel absent grise le geste (pas de `onDeplacer` : lecture seule ; avec `saisie: 'hote'`, pas de `onCreer` : pas de création). L'ancre est remplacée au prochain dessin du calendrier : l'hôte lit sa position tout de suite.
+ - **La barre de l'hôte** (`barre: false`) : le module ne dessine plus la sienne ; l'hôte lit `etat()`, qui rend `{ vue, jourCourant, titre, debut, fin, sansDate, plateau }` (`titre` : celui de la barre du module, dans la langue de l'hôte ; `debut` et `fin` : le mois entier, la semaine ou le jour, sans les jours des mois voisins que la grille complète ; `sansDate` : le nombre de lignes sans date ; `plateau` : le plateau « Sans date » est-il ouvert), et agit par `naviguer(-1 | 1)`, `changerVue('mois' | 'semaine' | 'jour')`, `aller(jour)`, `aujourdhui()` et `basculerPlateau(ouvert?)`, qui rendent l'état d'après. Une vue inconnue, un sens nul ou un jour illisible ne changent rien. Le plateau n'appelle pas `onEtat` (ce n'est pas un réglage que l'hôte retient). Sa barre dit elle-même le titre aux lecteurs d'écran (`aria-live`), et grise « Sans date » quand `sansDate` vaut 0.
+ - **La bulle de création de l'hôte** (`saisie: 'hote'`) : un clic sur un jour (ou Entrée sur son numéro), dans la bande des jours entiers ou dans la grille horaire n'ouvre plus la saisie rapide ; le module appelle `onCreer({ debut, fin, ancre })`. Un jour : `debut` et `fin` valent ce jour, `ancre` est sa case ; une heure : le quart d'heure cliqué et une heure de durée (quitte à finir le lendemain), `ancre` est un **bloc fantôme** posé dans la grille à cette place. Tant que la promesse rendue par `onCreer` n'est pas tenue (la bulle reste ouverte), la case reste marquée (`.cal-en-creation`) et le fantôme reste là ; tenue ou refusée, la marque part. Une nouvelle demande efface la marque de la précédente.
++- **La grille des heures** (vues Semaine et Jour) : des lignes à l'heure et, plus claires, à la demi-heure ; la ligne de l'heure dans la colonne d'aujourd'hui (elle avance toutes les 30 secondes, et le calendrier se redessine quand le jour change) ; un bloc d'au moins trois quarts d'heure dit son heure de début et de fin ; un bloc tout entier hors de `plageHoraire` est posé contre le bord, en pointillés, avec sa vraie heure en infobulle (jamais caché). **Étirer un bloc** : la poignée au pied d'un bloc modifiable, au dernier jour de l'événement, se tire au quart d'heure ; au clavier, Maj + ↓ ou Maj + ↑ sur le bloc. La nouvelle fin passe par `onDeplacer({ id, debut, fin })` (le début ne change pas) : refusée, le bloc revient. Un événement qui a le clavier le garde quand le calendrier se redessine.
+ - **Le module ne parle jamais à Grist**, ni à la fenêtre : l'hôte écrit, et garde Annuler / Rétablir. Il ne prend au kit que `h` et `createI18n` (`js/calendrier/lien-kit.js`).
+ - **Les événements qui glissent sont des `<div role="button" draggable="true">`**, jamais des `<button>` : un `<button draggable>` ne glisse pas sous Firefox avant la 147.
+ - **La feuille** ne porte que des jetons (couleurs, formes avec leur valeur d'origine en repli, `--z-menu`) : l'ambiance de GFS la suit, en clair et en sombre.
+diff --git a/css/calendrier.css b/css/calendrier.css
+index c92aad2..e081dbb 100644
+--- a/css/calendrier.css
++++ b/css/calendrier.css
+@@ -26,7 +26,7 @@
+ .cal-principal { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; min-height: 0; }
+ .cal-entete, .cal-ligne { display: flex; }
+ .cal-entete { border-bottom: 1px solid var(--border); background: var(--surface-sunken); color: var(--text-muted); font-size: 11px; font-weight: 600; }
+-.cal-noms { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); flex: 1 1 auto; }
++.cal-noms { display: grid; grid-template-columns: repeat(var(--cal-n, 7), minmax(0, 1fr)); flex: 1 1 auto; }
+ .cal-nom { padding: 4px 6px; }
+ .cal-sem { flex: 0 0 34px; padding: 6px 2px 0 6px; color: var(--text-muted); font-size: 10px; }
+ .cal-corps { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow: auto; }
+@@ -36,13 +36,13 @@
+ .cal-zone { position: relative; flex: 1 1 auto; min-width: 0; }
+ 
+ /* Le fond (cellules cliquables et déposables), la grille des barres par-dessus, la couche des saisies et des listes */
+-.cal-fonds { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
++.cal-fonds { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(var(--cal-n, 7), minmax(0, 1fr)); }
+ .cal-fond { border-left: 1px solid var(--border); cursor: cell; }
+ .cal-fond:first-child { border-left: 0; }
+ .cal-hors-mois { background: var(--surface-sunken); }
+ .cal-aujourdhui-fond { background: var(--accent-soft); }
+ .cal-survol { background: var(--accent-soft); outline: 2px dashed var(--accent); outline-offset: -2px; }
+-.cal-jours { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: auto repeat(var(--cal-pistes, 2), auto) auto; align-content: start; pointer-events: none; padding-bottom: 2px; }
++.cal-jours { position: relative; display: grid; grid-template-columns: repeat(var(--cal-n, 7), minmax(0, 1fr)); grid-template-rows: auto repeat(var(--cal-pistes, 2), auto) auto; align-content: start; pointer-events: none; padding-bottom: 2px; }
+ .cal-jours > * { pointer-events: auto; }
+ .cal-flottant { position: absolute; inset: 0; pointer-events: none; z-index: var(--z-menu); }
+ .cal-flottant > * { pointer-events: auto; }
+@@ -91,8 +91,9 @@
+ .cal-etiquettes { flex: 0 0 40px; }
+ .cal-etiquette { height: var(--cal-heure-h); padding: 0 4px 0 0; text-align: right; font-size: 10px; color: var(--text-muted); font-variant-numeric: tabular-nums; transform: translateY(-6px); }
+ .cal-colonnes { display: grid; grid-template-columns: repeat(var(--cal-n, 7), minmax(0, 1fr)); flex: 1 1 auto; }
+-.cal-colonne { position: relative; height: calc(24 * var(--cal-heure-h)); border-left: 1px solid var(--border); cursor: cell;
+-  background-image: linear-gradient(to bottom, var(--border) 1px, transparent 1px); background-size: 100% var(--cal-heure-h); }
++.cal-colonne { position: relative; height: calc(var(--cal-heures-n, 24) * var(--cal-heure-h)); border-left: 1px solid var(--border); cursor: cell;
++  background-image: linear-gradient(to bottom, var(--border) 1px, transparent 1px), linear-gradient(to bottom, var(--surface-sunken) 1px, transparent 1px);
++  background-size: 100% var(--cal-heure-h), 100% calc(var(--cal-heure-h) / 2); }
+ .cal-colonne:first-child { border-left: 0; }
+ .cal-bloc { position: absolute; top: calc(var(--cal-debut) * 1%); height: calc(var(--cal-duree) * 1%); left: calc(var(--cal-rang) / var(--cal-rangs) * 100%); width: calc(100% / var(--cal-rangs));
+   padding: 2px 6px; overflow: hidden; font-size: 12px; font-weight: 600; background: var(--cal-fond, var(--accent-soft)); color: var(--cal-texte, var(--accent-ink));
+@@ -102,3 +103,18 @@
+ /* La création demandée à l'hôte (options.saisie : 'hote') : la case du jour reste marquée, et la grille horaire montre un bloc fantôme d'une heure, le temps que la bulle de l'hôte reste ouverte. */
+ .cal-fond.cal-en-creation, .cal-bande-jour.cal-en-creation { background: var(--accent-soft); outline: 2px solid var(--accent); outline-offset: -2px; }
+ .cal-fantome { background: var(--accent-soft); color: var(--accent-ink); border: 1px dashed var(--accent); border-left: 3px solid var(--accent); pointer-events: none; cursor: default; }
++
++/* La grille horaire v4 : la ligne de l'heure (aujourd'hui), le bloc hors de la plage posé contre le bord, la poignée pour étirer un bloc, la colonne des numéros de semaine que l'hôte
++   retire (dans le mois ; gardée vide dans la bande de la Semaine et du Jour, pour que les jours restent au-dessus de leurs colonnes). */
++.cal-heure-ligne { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
++.cal-maintenant { position: absolute; left: 0; right: 0; top: calc(var(--cal-debut) * 1%); border-top: 2px solid var(--danger); pointer-events: none; }
++.cal-maintenant::before { content: ""; position: absolute; left: -5px; top: -6px; width: 10px; height: 10px; border-radius: 50%; background: var(--danger); }
++.cal-hors-plage { border-style: dashed; border-width: 1px 1px 1px 3px; border-color: var(--cal-texte, var(--accent)); }
++.cal-hors-plage[data-hors="avant"] { border-top-width: 2px; }
++.cal-hors-plage[data-hors="apres"] { border-bottom-width: 2px; }
++.cal-poignee { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; cursor: ns-resize; touch-action: none; }
++.cal-poignee::after { content: ""; position: absolute; left: 50%; bottom: 2px; width: 18px; margin-left: -9px; border-top: 2px solid var(--cal-texte, var(--accent)); border-radius: 1px; opacity: 0; }
++.cal-bloc:hover .cal-poignee::after, .cal-bloc:focus-visible .cal-poignee::after, .cal-etire .cal-poignee::after { opacity: 1; }
++.cal-etire { cursor: ns-resize; box-shadow: var(--shadow-float); }
++.cal-sans-semaines .cal-entete .cal-sem, .cal-sans-semaines .cal-corps .cal-sem { display: none; }
++.cal-sans-semaines .cal-bande .cal-sem { visibility: hidden; }
+diff --git a/js/calendrier/index.js b/js/calendrier/index.js
+index f829714..46e21ca 100644
+--- a/js/calendrier/index.js
++++ b/js/calendrier/index.js
+@@ -7,17 +7,18 @@
+ //   onOuvrir(id, { ancre }) · onDeplacer({ id, debut, fin }) -> promesse (refusée ou `false` : l'événement revient) · onAjouter({ debut, titre }) -> promesse
+ //   onCreer({ debut, fin, ancre }) -> promesse (options.saisie : 'hote') · onEtat({ vue, jourCourant, titre, debut, fin, sansDate, plateau })
+ // options : debutSemaine (1 = lundi), vue ('mois' | 'semaine' | 'jour'), jourCourant, langue ('fr' | 'en'), maintenant (horloge injectée), lectureSeule, maxPistes,
+-//   barre (false : l'hôte dessine la barre), saisie ('hote' : l'hôte ouvre sa propre bulle de création, par onCreer).
++//   barre (false : l'hôte dessine la barre), saisie ('hote' : l'hôte ouvre sa propre bulle de création, par onCreer), plageHoraire ({ debut: 8, fin: 20 }), weekEnds (false : la
++//   Semaine du lundi au vendredi), formatHeure ('lisible' : « 9 h 30 »), numerosSemaine (false), heureDansLeMois (false).
+ import { h } from './lien-kit.js';
+ import { creerTraduction } from './textes.js';
+ import { aujourdhui as aujourdhuiDe, estJour } from './noyau/dates.js';
+ import { deplacer } from './noyau/deplacement.js';
+-import { deplacerHoraire } from './noyau/horaire.js';
++import { deplacerHoraire, etirerHoraire, plageValide } from './noyau/horaire.js';
+ import { normaliser } from './noyau/evenements.js';
+-import { titreDeLaPeriode } from './noyau/format.js';
++import { formatHeure, titreDeLaPeriode } from './noyau/format.js';
+ import { jourInitial, lignesDeLaVue, periodeDe, VUES, vueValide, voisin } from './noyau/navigation.js';
+ import { construireBarre } from './vue/barre.js';
+-import { HEURE_AU_DEFILEMENT } from './vue/horaire.js';
++import { HEURE_AU_DEFILEMENT, placerMaintenant } from './vue/horaire.js';
+ import { construirePlateau } from './vue/plateau.js';
+ import { construireVueHoraire } from './vue/heures.js';
+ import { construireGrille } from './vue/semaines.js';
+@@ -26,6 +27,8 @@ import { construireGrille } from './vue/semaines.js';
+ const HAUTEUR_NUMERO = 27;
+ const HAUTEUR_BARRE = 20;
+ const premierJourValide = valeur => (Number.isInteger(valeur) && valeur >= 0 && valeur <= 6 ? valeur : 1);
++const AVEC_LES_WEEK_ENDS = options => ({ weekEnds: options.weekEnds !== false });
++const REGARD_DE_L_HEURE = 30000;   // la ligne de l'heure avance toutes les 30 secondes
+ 
+ // La couleur que Grist donne à un événement (une donnée de la personne) : posée par le CSSOM, lue par la feuille (--cal-fond, --cal-texte).
+ function appliquerCouleur(cible, evenement) {
+@@ -44,9 +47,10 @@ function appliquerDemande(etat, demande, nouvelles) {
+   return { vu: true, vue: nouvelles.vue, jourCourant: nouvelles.jourCourant };
+ }
+ 
+-// Déplacer ce que la personne tient (glisse.courant) sur un jour ou à une heure : le calcul est celui du noyau, l'effet est immédiat, et si l'hôte refuse l'événement revient à sa place.
++// Déplacer ce que la personne tient (glisse.courant) sur un jour ou à une heure, ou étirer un bloc par son bas : le calcul est celui du noyau, l'effet est immédiat, et si l'hôte refuse
++// l'événement revient à sa place.
+ // `lire()` rend le modèle d'à présent ; `surcharger(id, dates)` pose un déplacement (dates) ou l'annule (null) et redessine : celui du calendrier.
+-function creerDeplacements({ rappels, glisse, lectureSeule, lire, surcharger }) {
++function creerDeplacements({ rappels, glisse, lectureSeule, lire, surcharger, redessiner }) {
+   async function avecRetour(resultat) {
+     surcharger(resultat.id, { debut: resultat.debut, fin: resultat.fin });
+     try {
+@@ -63,12 +67,26 @@ function creerDeplacements({ rappels, glisse, lectureSeule, lire, surcharger })
+     const resultat = evenement ? calculer(evenement, enCours) : null;
+     if (resultat) avecRetour(resultat);
+   };
++  const etirer = (id, jour, minuteFin) => {
++    if (lectureSeule()) return;
++    const evenement = lire().evenements.find(e => String(e.id) === String(id));
++    const resultat = evenement ? etirerHoraire(evenement, jour, minuteFin) : null;
++    if (resultat) avecRetour(resultat); else redessiner();
++  };
+   return {
++    etirer,
+     deposer: jour => deposerAvec((evenement, enCours) => deplacer(evenement, enCours.jourSaisi, jour)),
+     deposerHoraire: (jour, minute) => deposerAvec((evenement, enCours) => deplacerHoraire(evenement, enCours.saisi || { jour: enCours.jourSaisi || jour, minute: 0 }, { jour, minute })),
+   };
+ }
+ 
++// Un événement qui a le clavier (une barre, un bloc, une puce) le garde quand le calendrier se redessine : après un geste au clavier (étirer), ou quand l'hôte redonne ses lignes.
++function selecteurDuFocus(element) {
++  const actif = element.ownerDocument.activeElement;
++  if (!actif || !element.contains(actif) || !actif.dataset.id || typeof CSS === 'undefined') return null;
++  return `.${actif.classList[0]}[data-id="${CSS.escape(actif.dataset.id)}"]`;
++}
++
+ // Dessiner le calendrier dans son élément : la barre, la grille du mois ou les heures, le plateau, l'avis, et la couche flottante des saisies et des listes ; mesurer une ligne pour savoir
+ // combien de barres tiennent (et redessiner si la mesure change le compte), et suivre la taille de l'élément. Tout ce que les vues lisent passe par `ctx`.
+ function creerRendu(element, ctx) {
+@@ -88,7 +106,8 @@ function creerRendu(element, ctx) {
+ 
+   function dessiner() {
+     const { etat, modele } = ctx;
+-    const lignesDeVue = lignesDeLaVue(etat.vue, etat.jour, premierJourValide(ctx.options.debutSemaine));
++    const lignesDeVue = lignesDeLaVue(etat.vue, etat.jour, premierJourValide(ctx.options.debutSemaine), AVEC_LES_WEEK_ENDS(ctx.options));
++    element.classList.toggle('cal-sans-semaines', ctx.options.numerosSemaine === false);
+     const barre = ctx.options.barre === false ? null : construireBarre(ctx, { titre: ctx.etatComplet().titre });
+     const defile = element.querySelector('.cal-heures');
+     const hautDefile = defile ? defile.scrollTop : null;
+@@ -96,11 +115,14 @@ function creerRendu(element, ctx) {
+     const plateau = etat.plateau && modele.sansDate.length ? construirePlateau(ctx) : null;
+     const avis = modele.invalides.length ? h('div', { class: 'cal-avis', role: 'status' }, ctx.t('cal.ecartees', { n: modele.invalides.length })) : null;
+     flottant = h('div', { class: 'cal-flottant' });
++    const retrouver = selecteurDuFocus(element);
+     element.replaceChildren(...[barre, avis, h('div', { class: 'cal-milieu' }, h('div', { class: `cal-principal cal-vue-${etat.vue}` }, principal), plateau), flottant].filter(Boolean));
++    if (retrouver) { const cible = element.querySelector(retrouver); if (cible) cible.focus(); }
+     const heures = element.querySelector('.cal-heures');
+     if (heures) {
+       const etiquette = element.querySelector('.cal-etiquette');
+-      heures.scrollTop = hautDefile === null ? HEURE_AU_DEFILEMENT * (etiquette ? etiquette.offsetHeight : 40) - 8 : hautDefile;
++      const avant = Math.max(0, HEURE_AU_DEFILEMENT - ctx.plage().debut);
++      heures.scrollTop = hautDefile === null ? Math.max(0, avant * (etiquette ? etiquette.offsetHeight : 40) - 8) : hautDefile;
+     }
+   }
+ 
+@@ -117,11 +139,16 @@ function creerRendu(element, ctx) {
+ 
+   const observateur = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (mesurer() && mesurer() !== hauteurLigne) rendre(); }) : null;
+   if (observateur) observateur.observe(element);
++  // L'heure avance : la ligne suit ; le jour change (minuit passé) : le calendrier se redessine, pour que la colonne et la case d'aujourd'hui suivent aussi.
++  let jourVu = ctx.aujourdhui();
++  const minuterie = setInterval(() => {
++    if (ctx.aujourdhui() !== jourVu) { jourVu = ctx.aujourdhui(); rendre(); } else placerMaintenant(ctx, element);
++  }, REGARD_DE_L_HEURE);
+   return {
+     rendre,
+     capacite: () => capaciteDe(hauteurLigne),
+     get flottant() { return flottant; },
+-    arreter() { if (observateur) observateur.disconnect(); },
++    arreter() { if (observateur) observateur.disconnect(); clearInterval(minuterie); },
+   };
+ }
+ 
+@@ -129,7 +156,11 @@ function creerRendu(element, ctx) {
+ function etatDe({ etat, options, modele, langue }) {
+   const premier = premierJourValide(options.debutSemaine);
+   const sansDate = modele.sansDate.length;
+-  return { vue: etat.vue, jourCourant: etat.jour, titre: titreDeLaPeriode(etat.vue, etat.jour, langue, premier), ...periodeDe(etat.vue, etat.jour, premier), sansDate, plateau: Boolean(etat.plateau && sansDate) };
++  const semaine = AVEC_LES_WEEK_ENDS(options);
++  return {
++    vue: etat.vue, jourCourant: etat.jour, titre: titreDeLaPeriode(etat.vue, etat.jour, langue, premier, semaine), ...periodeDe(etat.vue, etat.jour, premier, semaine),
++    sansDate, plateau: Boolean(etat.plateau && sansDate),
++  };
+ }
+ 
+ // Ce que l'hôte peut faire depuis sa propre barre (options.barre : false). Chaque geste rend l'état d'après ; un changement de vue ou de jour appelle aussi onEtat, comme depuis la barre du module.
+@@ -169,7 +200,7 @@ export function creerCalendrier(rappels = {}) {
+   const notifier = () => { if (typeof rappels.onEtat === 'function') rappels.onEtat(lire()); };
+   const lectureSeule = () => Boolean(options.lectureSeule) || typeof rappels.onDeplacer !== 'function';
+   const parHote = () => options.saisie === 'hote';
+-  const deplacements = creerDeplacements({ rappels, glisse, lectureSeule, lire: () => modele, surcharger });
++  const deplacements = creerDeplacements({ rappels, glisse, lectureSeule, lire: () => modele, surcharger, redessiner: () => rendu.rendre() });
+ 
+   const ctx = {
+     etat,
+@@ -185,6 +216,9 @@ export function creerCalendrier(rappels = {}) {
+     t: (cle, variables) => traduction.t(cle, variables),
+     aujourdhui: () => aujourdhuiDe(options.maintenant),
+     etatComplet: lire,
++    plage: () => plageValide(options.plageHoraire),
++    ecrireHeure: minutes => formatHeure(minutes, traduction.language, options.formatHeure),
++    etirer: deplacements.etirer,
+     peutAjouter: () => typeof (parHote() ? rappels.onCreer : rappels.onAjouter) === 'function' && !options.lectureSeule,
+     ouvrir: (id, ancre) => { if (typeof rappels.onOuvrir === 'function') rappels.onOuvrir(id, { ancre }); },
+     ajouter: async demandeAjout => { if (await rappels.onAjouter(demandeAjout) === false) throw new Error('refusé'); },
+diff --git a/js/calendrier/noyau/dates.js b/js/calendrier/noyau/dates.js
+index 6e47506..f7ea063 100644
+--- a/js/calendrier/noyau/dates.js
++++ b/js/calendrier/noyau/dates.js
+@@ -44,6 +44,13 @@ export function aujourdhui(maintenant) {
+   return jourLocal(date instanceof Date ? date : new Date());
+ }
+ 
++// La minute de l'horloge de la personne (0 à 1439), lue comme `aujourdhui` : la ligne de l'heure dans la grille horaire.
++export function minuteActuelle(maintenant) {
++  const date = typeof maintenant === 'function' ? maintenant() : maintenant;
++  const lue = date instanceof Date ? date : new Date();
++  return lue.getHours() * 60 + lue.getMinutes();
++}
++
+ // Un moment : « AAAA-MM-JJ » (un jour sans heure) ou « AAAA-MM-JJTHH:mm ». Rend { jour, heure } (heure null sans heure) ou null.
+ export function lireMoment(texte) {
+   const trouve = typeof texte === 'string' ? MOTIF_MOMENT.exec(texte) : null;
+@@ -63,9 +70,14 @@ export function rangDansLaSemaine(jour, premier = LUNDI) {
+ 
+ export const debutDeSemaine = (jour, premier = LUNDI) => ajouterJours(jour, -rangDansLaSemaine(jour, premier));
+ 
+-export function joursDeSemaine(jour, premier = LUNDI) {
++// Samedi ou dimanche : les jours que l'option weekEnds: false retire de la vue Semaine.
++export const estWeekEnd = jour => rangDansLaSemaine(jour, LUNDI) >= 5;
++
++// Les jours de la semaine de `jour` ; sans les week-ends (`weekEnds: false`), du lundi au vendredi, quel que soit le premier jour (ils se suivent toujours).
++export function joursDeSemaine(jour, premier = LUNDI, { weekEnds = true } = {}) {
+   const debut = debutDeSemaine(jour, premier);
+-  return Array.from({ length: 7 }, (_, i) => ajouterJours(debut, i));
++  const jours = Array.from({ length: 7 }, (_, i) => ajouterJours(debut, i));
++  return weekEnds === false ? jours.filter(j => !estWeekEnd(j)) : jours;
+ }
+ 
+ // Semaine ISO 8601 : celle de son jeudi ; la semaine 1 contient le 4 janvier. Les 29 à 31 décembre peuvent être en semaine 1, les 1er à 3 janvier en semaine 52 ou 53.
+diff --git a/js/calendrier/noyau/format.js b/js/calendrier/noyau/format.js
+index 7df3452..fe17466 100644
+--- a/js/calendrier/noyau/format.js
++++ b/js/calendrier/noyau/format.js
+@@ -9,7 +9,19 @@ export const majuscule = texte => (texte ? texte[0].toUpperCase() + texte.slice(
+ export const titreDuMois = (jour, langue) => majuscule(formateur(langue, { month: 'long', year: 'numeric' }).format(date(jour)));
+ 
+ export function titreDeSemaine(jours, langue) {
+-  return formateur(langue, { day: 'numeric', month: 'short', year: 'numeric' }).formatRange(date(jours[0]), date(jours[6]));
++  return formateur(langue, { day: 'numeric', month: 'short', year: 'numeric' }).formatRange(date(jours[0]), date(jours[jours.length - 1]));
++}
++
++const deux = n => String(n).padStart(2, '0');
++
++// L'heure telle qu'on l'écrit (des minutes depuis minuit) : « 09:30 » par défaut ; `lisible` (maquette v4.1) : « 9 h 30 » et « 9 h » en français, « 9:30 AM » et « 9 AM » en
++// anglais, avec des espaces insécables pour qu'une heure ne se coupe jamais en fin de ligne. 24 h (la fin d'une journée) s'écrit comme minuit.
++export function formatHeure(minutes, langue, style) {
++  const heure = Math.floor(minutes / 60) % 24;
++  const minute = minutes % 60;
++  if (style !== 'lisible') return `${deux(heure)}:${deux(minute)}`;
++  if (langue === 'en') return `${heure % 12 || 12}${minute ? `:${deux(minute)}` : ''}\u00a0${heure < 12 ? 'AM' : 'PM'}`;
++  return `${heure}\u00a0h${minute ? `\u00a0${deux(minute)}` : ''}`;
+ }
+ 
+ // « Lun » pour lundi : l'abréviation de la langue, sans point final, la première lettre en capitale.
+@@ -19,8 +31,8 @@ export const numeroDuJour = jour => String(Number(jour.slice(8, 10)));
+ export const premierDuMoisAffiche = (jour, langue) => formateur(langue, { month: 'short' }).format(date(jour)).replace(/\.$/, '');
+ 
+ // Le titre de la période, celui de la barre : « Novembre 2026 », « 2 – 8 nov. 2026 », « Mercredi 4 novembre 2026 ». L'hôte qui dessine sa barre le reçoit tel quel (onEtat, etat()).
+-export function titreDeLaPeriode(vue, jour, langue, premier = 1) {
++export function titreDeLaPeriode(vue, jour, langue, premier = 1, { weekEnds = true } = {}) {
+   if (vue === 'jour') return majuscule(libelleJour(jour, langue));
+-  if (vue === 'semaine') return titreDeSemaine(joursDeSemaine(jour, premier), langue);
++  if (vue === 'semaine') return titreDeSemaine(joursDeSemaine(jour, premier, { weekEnds }), langue);
+   return titreDuMois(jour, langue);
+ }
+diff --git a/js/calendrier/noyau/horaire.js b/js/calendrier/noyau/horaire.js
+index 8274b03..d026cfc 100644
+--- a/js/calendrier/noyau/horaire.js
++++ b/js/calendrier/noyau/horaire.js
+@@ -62,6 +62,32 @@ function depuisAbsolu(total) {
+   return `${jourDepuisNumero(jour)}T${enHeure(total - jour * MINUTES_PAR_JOUR)}`;
+ }
+ 
++// La plage des heures montrées (options.plageHoraire : { debut: 8, fin: 20 }) : des heures entières, 0 ≤ debut < fin ≤ 24 ; sinon la journée entière (le défaut).
++export function plageValide(plage) {
++  const { debut, fin } = plage && typeof plage === 'object' ? plage : {};
++  return Number.isInteger(debut) && Number.isInteger(fin) && debut >= 0 && fin <= 24 && debut < fin ? { debut, fin } : { debut: 0, fin: MINUTES_PAR_JOUR / 60 };
++}
++
++// Où poser un bloc (ses minutes du jour) dans la plage : `haut` et `hauteur` en minutes depuis le début de la plage. Un bloc tout entier hors de la plage n'est jamais caché : il est
++// posé contre le bord, d'un pas de haut, et `hors` dit de quel côté ('avant' ou 'apres', null sinon).
++export function dansLaPlage({ debut, fin }, plage) {
++  const [min, max] = [plage.debut * 60, plage.fin * 60];
++  if (fin <= min) return { haut: 0, hauteur: PAS, hors: 'avant' };
++  if (debut >= max) return { haut: max - min - PAS, hauteur: PAS, hors: 'apres' };
++  const haut = Math.max(debut, min) - min;
++  return { haut, hauteur: Math.max(PAS, Math.min(fin, max) - min - haut), hors: null };
++}
++
++// Étirer un bloc par son bas : la fin passe à `minuteFin` du jour `jour` (au pas), jamais avant le début plus un pas ; le début ne bouge pas. Rend { id, debut, fin } ou null
++// (pas modifiable, sans heure, ou rien ne change).
++export function etirerHoraire(evenement, jour, minuteFin) {
++  if (evenement.modifiable === false || evenement.sansDate || !evenement.avecHeure) return null;
++  const depart = absolu(evenement.debut, evenement.heureDebut ? enMinutes(evenement.heureDebut) : 0);
++  const fin = Math.max(depart + PAS, absolu(jour, arrondir(minuteFin)));
++  if (fin === absolu(evenement.fin, minutesDeFin(evenement))) return null;
++  return { id: evenement.id, debut: depuisAbsolu(depart), fin: depuisAbsolu(fin) };
++}
++
+ // Le créneau d'une création dans la grille horaire (options.saisie : 'hote') : de la minute cliquée, une heure par défaut, quitte à finir le lendemain. Rend { debut, fin }.
+ export function creneau(jour, minute, duree = DUREE_PAR_DEFAUT) {
+   const debut = absolu(jour, minute);
+diff --git a/js/calendrier/noyau/navigation.js b/js/calendrier/noyau/navigation.js
+index bee9695..9a74f50 100644
+--- a/js/calendrier/noyau/navigation.js
++++ b/js/calendrier/noyau/navigation.js
+@@ -14,19 +14,19 @@ export function voisin(vue, jour, sens) {
+   return vue === 'semaine' ? ajouterJours(jour, 7 * sens) : ajouterMois(jour, sens);
+ }
+ 
+-// Les lignes à dessiner : un mois en 4 à 6 lignes de sept jours, une semaine en une, un jour en une ligne d'un seul jour.
+-export function lignesDeLaVue(vue, jour, premier = 1) {
++// Les lignes à dessiner : un mois en 4 à 6 lignes de sept jours, une semaine en une (cinq jours sans les week-ends), un jour en une ligne d'un seul jour.
++export function lignesDeLaVue(vue, jour, premier = 1, { weekEnds = true } = {}) {
+   if (vue === 'jour') return [[{ jour, dansLeMois: true }]];
+-  if (vue === 'semaine') return [joursDeSemaine(jour, premier).map(j => ({ jour: j, dansLeMois: true }))];
++  if (vue === 'semaine') return [joursDeSemaine(jour, premier, { weekEnds }).map(j => ({ jour: j, dansLeMois: true }))];
+   return grilleDuMois(jour, premier);
+ }
+ 
+ // La période montrée, du premier au dernier jour : le mois entier (sans les jours des mois voisins que la grille complète), la semaine, ou le jour. Rend { debut, fin } (AAAA-MM-JJ).
+-export function periodeDe(vue, jour, premier = 1) {
++export function periodeDe(vue, jour, premier = 1, { weekEnds = true } = {}) {
+   if (vue === 'jour') return { debut: jour, fin: jour };
+   if (vue === 'semaine') {
+-    const jours = joursDeSemaine(jour, premier);
+-    return { debut: jours[0], fin: jours[6] };
++    const jours = joursDeSemaine(jour, premier, { weekEnds });
++    return { debut: jours[0], fin: jours[jours.length - 1] };
+   }
+   return { debut: premierDuMois(jour), fin: dernierDuMois(jour) };
+ }
+diff --git a/js/calendrier/noyau/placement.js b/js/calendrier/noyau/placement.js
+index 65a7653..dad77a9 100644
+--- a/js/calendrier/noyau/placement.js
++++ b/js/calendrier/noyau/placement.js
+@@ -1,4 +1,4 @@
+-// Poser les événements sur une ligne de sept jours : une barre par événement et par semaine, rangée sur des pistes (la première piste libre), avec « +n » pour ce qui dépasse.
++// Poser les événements sur une ligne de jours qui se suivent (sept, ou cinq sans les week-ends) : une barre par événement et par semaine, rangée sur des pistes (la première piste libre), avec « +n » pour ce qui dépasse.
+ import { ecartEnJours } from './dates.js';
+ 
+ const comparerTexte = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+@@ -13,7 +13,7 @@ function comparerSegments(a, b) {
+ }
+ 
+ function segmentsDeLaSemaine(evenements, jours) {
+-  const [premier, dernier] = [jours[0], jours[6]];
++  const [premier, dernier] = [jours[0], jours[jours.length - 1]];
+   const segments = [];
+   for (const evenement of evenements) {
+     if (evenement.sansDate || evenement.fin < premier || evenement.debut > dernier) continue;
+@@ -23,7 +23,7 @@ function segmentsDeLaSemaine(evenements, jours) {
+       id: evenement.id,
+       evenement,
+       colDebut: prolongeAvant ? 0 : ecartEnJours(premier, evenement.debut),
+-      colFin: prolongeApres ? 6 : ecartEnJours(premier, evenement.fin),
++      colFin: prolongeApres ? jours.length - 1 : ecartEnJours(premier, evenement.fin),
+       prolongeAvant,
+       prolongeApres,
+       piste: 0,
+@@ -42,7 +42,7 @@ export function placerSemaine(evenements, jours, { maxPistes = Infinity } = {})
+     dernieres[piste] = segment.colFin;
+     segment.piste = piste;
+   }
+-  const caches = Array(7).fill(0);
++  const caches = Array(jours.length).fill(0);
+   const visibles = [];
+   for (const segment of segments) {
+     if (segment.piste < maxPistes) { visibles.push(segment); continue; }
+diff --git a/js/calendrier/vue/etirer.js b/js/calendrier/vue/etirer.js
+new file mode 100644
+index 0000000..9aef60e
+--- /dev/null
++++ b/js/calendrier/vue/etirer.js
+@@ -0,0 +1,47 @@
++// Étirer un bloc de la grille horaire par son bas (maquette v4.1) : une poignée au pied du bloc, que l'on tire à la souris ou au doigt (au quart d'heure, le bloc suit pendant le
++// geste) ; au clavier, Maj + ↓ ou Maj + ↑ sur le bloc allonge ou raccourcit d'un quart d'heure. La fin passe à l'hôte par onDeplacer, comme un déplacement : refusée, le bloc revient.
++import { h } from '../lien-kit.js';
++import { PAS } from '../noyau/horaire.js';
++
++// La minute où finit le bloc ce jour-là : celle de l'événement s'il finit ce jour, sinon minuit (le bloc va jusqu'au bas de la colonne).
++const minuteDeFin = (bloc, jour) => (jour === bloc.evenement.fin ? bloc.fin : 24 * 60);
++
++// `minuteSous(y)` : la minute du jour sous le curseur ; `placer(debut, fin)` : redessine le bloc pendant le geste (minutes du jour).
++export function rendreEtirable(ctx, element, { bloc, jour, minuteSous, placer }) {
++  const evenement = bloc.evenement;
++  if (jour !== evenement.fin || !evenement.avecHeure) return;
++  const poignee = h('span', { class: 'cal-poignee', 'aria-hidden': 'true', draggable: 'false' });
++  let geste = null;
++  const finir = valider => {
++    if (!geste) return;
++    const { fin } = geste;
++    geste = null;
++    element.classList.remove('cal-etire');
++    if (valider && fin !== bloc.fin) ctx.etirer(evenement.id, jour, fin);
++    else placer(bloc.debut, bloc.fin);
++  };
++  poignee.addEventListener('pointerdown', appui => {
++    if (appui.button !== 0) return;
++    appui.preventDefault();
++    appui.stopPropagation();
++    if (poignee.setPointerCapture) poignee.setPointerCapture(appui.pointerId);
++    geste = { fin: bloc.fin };
++    element.classList.add('cal-etire');
++  });
++  poignee.addEventListener('pointermove', mouvement => {
++    if (!geste) return;
++    geste.fin = Math.max(bloc.debut + PAS, Math.round(minuteSous(mouvement.clientY) / PAS) * PAS);
++    placer(bloc.debut, geste.fin);
++  });
++  poignee.addEventListener('pointerup', () => finir(true));
++  poignee.addEventListener('pointercancel', () => finir(false));
++  // Le clic qui suit le relâchement n'ouvre pas la fiche, et la poignée ne lance jamais le glisser du bloc.
++  poignee.addEventListener('click', clic => clic.stopPropagation());
++  element.addEventListener('dragstart', glisser => { if (geste || glisser.target === poignee) glisser.preventDefault(); });
++  element.addEventListener('keydown', touche => {
++    if (!touche.shiftKey || (touche.key !== 'ArrowDown' && touche.key !== 'ArrowUp')) return;
++    touche.preventDefault();
++    ctx.etirer(evenement.id, jour, minuteDeFin(bloc, jour) + (touche.key === 'ArrowDown' ? PAS : -PAS));
++  });
++  element.append(poignee);
++}
+diff --git a/js/calendrier/vue/glisser.js b/js/calendrier/vue/glisser.js
+index ab7389b..387d0be 100644
+--- a/js/calendrier/vue/glisser.js
++++ b/js/calendrier/vue/glisser.js
+@@ -1,11 +1,11 @@
+ // Le glisser-déposer HTML5 des événements : des éléments qui ne sont pas des boutons (un <button draggable> ne glisse pas sous Firefox avant la 147, consigne 007 de GFS).
+ 
+-// Le jour de la colonne sous le curseur, dans une zone de sept colonnes égales.
++// Le jour de la colonne sous le curseur, dans une zone de colonnes égales, une par jour (sept, ou cinq sans les week-ends).
+ export function jourSousLeCurseur(zone, jours, x) {
+   const rect = zone.getBoundingClientRect();
+   if (!rect.width) return jours[0];
+-  const colonne = Math.floor(((x - rect.left) / rect.width) * 7);
+-  return jours[Math.min(6, Math.max(0, colonne))];
++  const colonne = Math.floor(((x - rect.left) / rect.width) * jours.length);
++  return jours[Math.min(jours.length - 1, Math.max(0, colonne))];
+ }
+ 
+ // Rend un élément glissable : `glisse` garde ce qui est en cours de glissement ({ id, jourSaisi }), partagé par toutes les zones du calendrier.
+@@ -32,7 +32,7 @@ export function accepterLeDepot(evenement) {
+   if (evenement.dataTransfer) evenement.dataTransfer.dropEffect = 'move';
+ }
+ 
+-// Une zone de sept colonnes qui accepte un dépôt : `survol(jour | null)` pour surligner, `depose(jour)` au dépôt.
++// Une zone de colonnes (une par jour) qui accepte un dépôt : `survol(jour | null)` pour surligner, `depose(jour)` au dépôt.
+ export function accepterDepots(zone, jours, glisse, { survol, depose }) {
+   zone.addEventListener('dragover', evenement => {
+     if (!glisse.courant) return;
+diff --git a/js/calendrier/vue/horaire.js b/js/calendrier/vue/horaire.js
+index bef961b..21b0617 100644
+--- a/js/calendrier/vue/horaire.js
++++ b/js/calendrier/vue/horaire.js
+@@ -1,62 +1,91 @@
+-// La grille horaire des vues Semaine et Jour : 24 heures de haut, une colonne par jour, des blocs placés à leur heure (côte à côte quand ils se chevauchent), glisser pour changer le
+-// jour et l'heure (au quart d'heure), clic dans une colonne vide pour ajouter à cette heure (dans la saisie rapide, ou dans la bulle de l'hôte, ancrée à un bloc fantôme d'une heure).
++// La grille horaire des vues Semaine et Jour : la journée entière, ou la plage d'heures que l'hôte demande (options.plageHoraire), une colonne par jour, des lignes à l'heure et à la
++// demi-heure, la ligne de l'heure dans la colonne d'aujourd'hui, des blocs placés à leur heure (côte à côte quand ils se chevauchent ; contre le bord, jamais cachés, quand ils sont hors
++// de la plage), glisser pour changer le jour et l'heure (au quart d'heure), tirer le bas d'un bloc pour l'étirer, clic dans une colonne vide pour ajouter à cette heure (dans la saisie
++// rapide, ou dans la bulle de l'hôte, ancrée à un bloc fantôme d'une heure).
+ import { h } from '../lien-kit.js';
+-import { arrondir, blocsDuJour, creneau, enHeure, MINUTES_PAR_JOUR } from '../noyau/horaire.js';
++import { minuteActuelle } from '../noyau/dates.js';
++import { arrondir, blocsDuJour, creneau, dansLaPlage, MINUTES_PAR_JOUR, PAS } from '../noyau/horaire.js';
++import { rendreEtirable } from './etirer.js';
+ import { accepterLeDepot, rendreGlissable } from './glisser.js';
+ import { demanderCreation } from './saisie.js';
+ 
+ const DUREE_DU_FANTOME = 60;
++const DUREE_POUR_LA_FIN = 45;   // un bloc d'au moins trois quarts d'heure dit aussi son heure de fin
+ 
+ export const HEURE_AU_DEFILEMENT = 7;
+-const HEURES = Array.from({ length: 24 }, (_, i) => i);
+ 
+-function minuteSousLeCurseur(colonne, y) {
++// La minute du jour sous le curseur, dans la plage montrée.
++function minuteSousLeCurseur(colonne, y, plage) {
+   const rect = colonne.getBoundingClientRect();
+-  if (!rect.height) return 0;
+-  return Math.min(MINUTES_PAR_JOUR - 1, Math.max(0, Math.round(((y - rect.top) / rect.height) * MINUTES_PAR_JOUR)));
++  const [min, max] = [plage.debut * 60, plage.fin * 60];
++  if (!rect.height) return min;
++  return Math.min(max - 1, Math.max(min, min + Math.round(((y - rect.top) / rect.height) * (max - min))));
+ }
+ 
+-function construireBloc(ctx, bloc, jour, colonne) {
++// La place d'un bloc dans la colonne, en pourcentages de la plage (variables lues par la feuille).
++function poser(element, debut, fin, plage) {
++  const place = dansLaPlage({ debut, fin }, plage);
++  const etendue = (plage.fin - plage.debut) * 60;
++  element.style.setProperty('--cal-debut', String((place.haut / etendue) * 100));
++  element.style.setProperty('--cal-duree', String((place.hauteur / etendue) * 100));
++  return place;
++}
++
++function etiquetteDuBloc(ctx, bloc, jour) {
++  if (jour !== bloc.evenement.debut) return null;
++  const finVisible = jour === bloc.evenement.fin && bloc.fin - bloc.debut >= DUREE_POUR_LA_FIN;
++  if (!finVisible) return [h('span', { class: 'cal-heure' }, ctx.ecrireHeure(bloc.debut)), ' '];
++  // Le début et la fin sur leur propre ligne, coupés par « … » plutôt que d'écraser le titre dans un bloc étroit.
++  return [h('span', { class: 'cal-heure cal-heure-ligne' }, `${ctx.ecrireHeure(bloc.debut)} – ${ctx.ecrireHeure(bloc.fin)}`), ' '];
++}
++
++function construireBloc(ctx, bloc, jour, colonne, plage) {
+   const evenement = bloc.evenement;
+   const modifiable = !ctx.lectureSeule && evenement.modifiable;
+   const ouvrir = () => ctx.ouvrir(evenement.id, element);
+   const element = h('div', {
+     class: `cal-bloc${modifiable ? '' : ' cal-grise'}`, role: 'button', tabindex: '0', dataset: { id: String(evenement.id) },
+     title: modifiable ? evenement.titre : `${evenement.titre} · ${ctx.t(ctx.lectureSeule ? 'cal.lectureSeule' : 'cal.nonModifiable')}`,
+-    vars: { '--cal-debut': (bloc.debut / MINUTES_PAR_JOUR) * 100, '--cal-duree': ((bloc.fin - bloc.debut) / MINUTES_PAR_JOUR) * 100, '--cal-rang': bloc.colonne, '--cal-rangs': bloc.colonnes },
+-    on: { click: ouvrir, keydown: touche => { if (touche.key === 'Enter' || touche.key === ' ') { touche.preventDefault(); ouvrir(); } } },
+-  }, jour === evenement.debut ? [h('span', { class: 'cal-heure' }, enHeure(bloc.debut)), ' '] : null, evenement.titre || ctx.t('cal.sansTitre'));
++    vars: { '--cal-rang': bloc.colonne, '--cal-rangs': bloc.colonnes },
++    on: { click: ouvrir, keydown: touche => { if (!touche.shiftKey && (touche.key === 'Enter' || touche.key === ' ')) { touche.preventDefault(); ouvrir(); } } },
++  }, etiquetteDuBloc(ctx, bloc, jour), evenement.titre || ctx.t('cal.sansTitre'));
++  const place = poser(element, bloc.debut, bloc.fin, plage);
++  if (place.hors) {
++    element.classList.add('cal-hors-plage');
++    element.dataset.hors = place.hors;
++    element.title = `${ctx.ecrireHeure(bloc.debut)} – ${ctx.ecrireHeure(bloc.fin)} · ${element.title}`;
++  }
++  const minuteSous = y => minuteSousLeCurseur(colonne, y, plage);
+   if (modifiable) {
+     rendreGlissable(element, { id: evenement.id, jours: null, zone: null, glisse: ctx.glisse });
+-    element.addEventListener('dragstart', glisser => { ctx.glisse.courant = { id: evenement.id, saisi: { jour, minute: minuteSousLeCurseur(colonne, glisser.clientY) } }; });
++    element.addEventListener('dragstart', glisser => { if (!glisser.defaultPrevented) ctx.glisse.courant = { id: evenement.id, saisi: { jour, minute: minuteSous(glisser.clientY) } }; });
++    rendreEtirable(ctx, element, { bloc, jour, minuteSous, placer: (debut, fin) => poser(element, debut, fin, plage) });
+   }
+   ctx.appliquerCouleur(element, evenement);
+   return element;
+ }
+ 
+ // Le bloc fantôme d'une création demandée à l'hôte : où l'événement prendra place, le temps que sa bulle reste ouverte. Rien à cliquer : l'ancre de la bulle, et un repère.
+-function construireFantome(ctx, colonne, minute) {
+-  const duree = Math.min(DUREE_DU_FANTOME, MINUTES_PAR_JOUR - minute);
+-  const fantome = h('div', {
+-    class: 'cal-bloc cal-fantome', 'aria-hidden': 'true',
+-    vars: { '--cal-debut': (minute / MINUTES_PAR_JOUR) * 100, '--cal-duree': (duree / MINUTES_PAR_JOUR) * 100, '--cal-rang': 0, '--cal-rangs': 1 },
+-  }, h('span', { class: 'cal-heure' }, enHeure(minute)), ' ', ctx.t('cal.sansTitre'));
++function construireFantome(ctx, colonne, minute, plage) {
++  const fantome = h('div', { class: 'cal-bloc cal-fantome', 'aria-hidden': 'true', vars: { '--cal-rang': 0, '--cal-rangs': 1 } },
++    h('span', { class: 'cal-heure' }, ctx.ecrireHeure(minute)), ' ', ctx.t('cal.sansTitre'));
++  poser(fantome, minute, Math.min(minute + DUREE_DU_FANTOME, MINUTES_PAR_JOUR), plage);
+   colonne.append(fantome);
+   return fantome;
+ }
+ 
+-function construireColonne(ctx, jour) {
+-  const aujourdhui = jour === ctx.aujourdhui();
+-  const colonne = h('div', { class: `cal-colonne${aujourdhui ? ' cal-aujourdhui-fond' : ''}`, dataset: { jour } });
+-  for (const bloc of blocsDuJour(ctx.modele.evenements, jour)) colonne.append(construireBloc(ctx, bloc, jour, colonne));
+-  colonne.addEventListener('click', clic => {
+-    if (clic.target !== colonne || !ctx.peutAjouter()) return;
+-    const minute = Math.floor(minuteSousLeCurseur(colonne, clic.clientY) / 15) * 15;
+-    const rect = colonne.getBoundingClientRect();
+-    const pointe = { getBoundingClientRect: () => ({ left: rect.left, top: clic.clientY, width: rect.width, height: 0, bottom: clic.clientY }) };
+-    const { debut, fin } = creneau(jour, minute);
+-    demanderCreation(ctx, { jour, cellule: pointe, debut, fin, decalage: 0, fantome: () => construireFantome(ctx, colonne, minute) });
+-  });
++// La ligne de l'heure : dans la colonne d'aujourd'hui, à la minute de l'horloge, si elle tombe dans la plage. Rien sinon.
++export function placerMaintenant(ctx, racine) {
++  const plage = ctx.plage();
++  const minute = minuteActuelle(ctx.options.maintenant);
++  const dedans = minute >= plage.debut * 60 && minute < plage.fin * 60;
++  for (const ligne of racine.querySelectorAll('.cal-maintenant')) {
++    ligne.hidden = !dedans;
++    ligne.style.setProperty('--cal-debut', String(((minute - plage.debut * 60) / ((plage.fin - plage.debut) * 60)) * 100));
++  }
++}
++
++function surveillerDepots(ctx, colonne, jour, plage) {
+   colonne.addEventListener('dragover', glisser => {
+     if (!ctx.glisse.courant) return;
+     accepterLeDepot(glisser);
+@@ -67,13 +96,33 @@ function construireColonne(ctx, jour) {
+     if (!ctx.glisse.courant) return;
+     glisser.preventDefault();
+     colonne.classList.remove('cal-survol');
+-    ctx.deposerHoraire(jour, arrondir(minuteSousLeCurseur(colonne, glisser.clientY)));
++    ctx.deposerHoraire(jour, arrondir(minuteSousLeCurseur(colonne, glisser.clientY, plage)));
++  });
++}
++
++function construireColonne(ctx, jour, plage) {
++  const aujourdhui = jour === ctx.aujourdhui();
++  const colonne = h('div', { class: `cal-colonne${aujourdhui ? ' cal-aujourdhui-fond' : ''}`, dataset: { jour } });
++  for (const bloc of blocsDuJour(ctx.modele.evenements, jour)) colonne.append(construireBloc(ctx, bloc, jour, colonne, plage));
++  if (aujourdhui) colonne.append(h('div', { class: 'cal-maintenant', 'aria-hidden': 'true' }));
++  colonne.addEventListener('click', clic => {
++    if (clic.target !== colonne || !ctx.peutAjouter()) return;
++    const minute = Math.floor(minuteSousLeCurseur(colonne, clic.clientY, plage) / PAS) * PAS;
++    const rect = colonne.getBoundingClientRect();
++    const pointe = { getBoundingClientRect: () => ({ left: rect.left, top: clic.clientY, width: rect.width, height: 0, bottom: clic.clientY }) };
++    const { debut, fin } = creneau(jour, minute);
++    demanderCreation(ctx, { jour, cellule: pointe, debut, fin, decalage: 0, fantome: () => construireFantome(ctx, colonne, minute, plage) });
+   });
++  surveillerDepots(ctx, colonne, jour, plage);
+   return colonne;
+ }
+ 
+ export function construireHoraire(ctx, jours) {
+-  const etiquettes = h('div', { class: 'cal-etiquettes', 'aria-hidden': 'true' }, HEURES.map(heure => h('div', { class: 'cal-etiquette' }, heure ? enHeure(heure * 60) : '')));
+-  const colonnes = h('div', { class: 'cal-colonnes', vars: { '--cal-n': jours.length } }, jours.map(jour => construireColonne(ctx, jour)));
+-  return h('div', { class: 'cal-heures' }, etiquettes, colonnes);
++  const plage = ctx.plage();
++  const heures = Array.from({ length: plage.fin - plage.debut }, (_, i) => plage.debut + i);
++  const etiquettes = h('div', { class: 'cal-etiquettes', 'aria-hidden': 'true' }, heures.map(heure => h('div', { class: 'cal-etiquette' }, heure === plage.debut ? '' : ctx.ecrireHeure(heure * 60))));
++  const colonnes = h('div', { class: 'cal-colonnes', vars: { '--cal-n': jours.length } }, jours.map(jour => construireColonne(ctx, jour, plage)));
++  const grille = h('div', { class: 'cal-heures', vars: { '--cal-heures-n': heures.length } }, etiquettes, colonnes);
++  placerMaintenant(ctx, grille);
++  return grille;
+ }
+diff --git a/js/calendrier/vue/liste-jour.js b/js/calendrier/vue/liste-jour.js
+index a116c54..772f896 100644
+--- a/js/calendrier/vue/liste-jour.js
++++ b/js/calendrier/vue/liste-jour.js
+@@ -1,5 +1,6 @@
+ // La liste d'un jour (le clic sur « +n ») : toutes les tâches du jour, une fenêtre légère qui se ferme avec Échap ou quand le focus la quitte.
+ import { h } from '../lien-kit.js';
++import { enMinutes } from '../noyau/horaire.js';
+ import { evenementsDuJour } from '../noyau/placement.js';
+ import { libelleJour, majuscule } from '../noyau/format.js';
+ import { poserPres } from './flottant.js';
+@@ -11,7 +12,7 @@ export function ouvrirListeDuJour(ctx, { jour, cellule }) {
+     // La liste se ferme : l'ancre donnée à l'hôte est la case du jour, qui reste.
+     const ouvrir = () => { fermer(); ctx.ouvrir(evenement.id, cellule); };
+     const ligne = h('div', { class: 'cal-liste-ligne', role: 'button', tabindex: '0', on: { click: ouvrir, keydown: touche => { if (touche.key === 'Enter' || touche.key === ' ') { touche.preventDefault(); ouvrir(); } } } },
+-      evenement.heureDebut ? [h('span', { class: 'cal-heure' }, evenement.heureDebut), ' '] : null, evenement.titre || ctx.t('cal.sansTitre'));
++      evenement.heureDebut ? [h('span', { class: 'cal-heure' }, ctx.ecrireHeure(enMinutes(evenement.heureDebut))), ' '] : null, evenement.titre || ctx.t('cal.sansTitre'));
+     ctx.appliquerCouleur(ligne, evenement);
+     return ligne;
+   });
+diff --git a/js/calendrier/vue/semaines.js b/js/calendrier/vue/semaines.js
+index bf118c7..1a43bc7 100644
+--- a/js/calendrier/vue/semaines.js
++++ b/js/calendrier/vue/semaines.js
+@@ -4,6 +4,7 @@
+ import { h } from '../lien-kit.js';
+ import { semaineDeLaLigne } from '../noyau/dates.js';
+ import { libelleJour, nomCourt, numeroDuJour, premierDuMoisAffiche } from '../noyau/format.js';
++import { enMinutes } from '../noyau/horaire.js';
+ import { placerSemaine } from '../noyau/placement.js';
+ import { accepterDepots, rendreGlissable } from './glisser.js';
+ import { ouvrirListeDuJour } from './liste-jour.js';
+@@ -13,6 +14,13 @@ const surTouche = action => touche => {
+   if (touche.key === 'Enter' || touche.key === ' ') { touche.preventDefault(); action(); }
+ };
+ 
++// L'heure devant le titre d'une barre (au premier jour de l'événement), sauf si l'hôte n'en veut pas dans le mois (options.heureDansLeMois : false).
++function heureDeLaBarre(ctx, segment) {
++  const { evenement } = segment;
++  if (segment.prolongeAvant || !evenement.heureDebut || ctx.options.heureDansLeMois === false) return null;
++  return [h('span', { class: 'cal-heure' }, ctx.ecrireHeure(enMinutes(evenement.heureDebut))), ' '];
++}
++
+ export function construireEvenement(ctx, segment, jours, zone) {
+   const evenement = segment.evenement;
+   const modifiable = !ctx.lectureSeule && evenement.modifiable;
+@@ -22,7 +30,7 @@ export function construireEvenement(ctx, segment, jours, zone) {
+     title: modifiable ? evenement.titre : `${evenement.titre} · ${ctx.t(ctx.lectureSeule ? 'cal.lectureSeule' : 'cal.nonModifiable')}`,
+     vars: { '--cal-col': segment.colDebut + 1, '--cal-span': segment.colFin - segment.colDebut + 1, '--cal-piste': segment.piste + 2 },
+     on: { click: () => ctx.ouvrir(evenement.id, element), keydown: surTouche(() => ctx.ouvrir(evenement.id, element)) },
+-  }, !segment.prolongeAvant && evenement.heureDebut ? [h('span', { class: 'cal-heure' }, evenement.heureDebut), ' '] : null, evenement.titre || ctx.t('cal.sansTitre'));
++  }, heureDeLaBarre(ctx, segment), evenement.titre || ctx.t('cal.sansTitre'));
+   if (modifiable) rendreGlissable(element, { id: evenement.id, jours, zone, glisse: ctx.glisse });
+   ctx.appliquerCouleur(element, evenement);
+   return element;
+@@ -52,7 +60,7 @@ export function construireZone(ctx, ligne, evenements, maxPistes) {
+   const cellules = ligne.map((cellule, colonne) => construireJour(ctx, cellule, colonne));
+   const fonds = h('div', { class: 'cal-fonds' }, cellules.map(c => c.fond));
+   const grille = h('div', { class: 'cal-jours', vars: { '--cal-pistes': maxPistes } }, cellules.map(c => c.numero));
+-  const zone = h('div', { class: 'cal-zone' }, fonds, grille);
++  const zone = h('div', { class: 'cal-zone', vars: { '--cal-n': jours.length } }, fonds, grille);
+   for (const segment of placement.segments) grille.append(construireEvenement(ctx, segment, jours, zone));
+   placement.caches.forEach((nombre, colonne) => {
+     if (!nombre) return;
+diff --git a/navigateur/essais.mjs b/navigateur/essais.mjs
+index 2935b33..5f82e1e 100644
+--- a/navigateur/essais.mjs
++++ b/navigateur/essais.mjs
+@@ -11,6 +11,7 @@ import { colorPalette, colorDialog } from './scenarios-couleur.mjs';
+ import { gestes } from './scenarios-calendrier-gestes.mjs';
+ import { rendu } from './scenarios-calendrier-rendu.mjs';
+ import { hote } from './scenarios-calendrier-hote.mjs';
++import { grille } from './scenarios-calendrier-grille.mjs';
+ import { namesUpdate } from './scenarios-noms.mjs';
+ 
+ const shots = process.env.KIT_CAPTURES || join(ROOT, 'navigateur', 'captures');
+@@ -37,6 +38,7 @@ await run('double chargement', () => loadedTwice(env));
+ await run('lien avec GFS, dans un cadre isolé', () => gfsLink(env));
+ await run('calendrier : gestes', () => gestes(env));
+ await run('calendrier : ce que l\'hôte prend en main', () => hote(env));
++await run('calendrier : la grille des heures v4', () => grille(env));
+ for (const system of ['light', 'dark']) {
+   for (const locale of ['fr-FR', 'en-US']) {
+     await run(`saisies et confirmations (${system}, ${locale})`, () => dialogs(env, system, locale));
+diff --git a/navigateur/scenarios-calendrier-gestes.mjs b/navigateur/scenarios-calendrier-gestes.mjs
+index 3234ec1..a6b6ad3 100644
+--- a/navigateur/scenarios-calendrier-gestes.mjs
++++ b/navigateur/scenarios-calendrier-gestes.mjs
+@@ -240,7 +240,7 @@ const ESSAIS = [
+     const colonneJeudi = await boite(page, '.cal-colonne[data-jour="2026-11-05"]');
+     assert.equal(Math.round(dejeuner.y - colonneJeudi.y), 480);
+     assert.ok(Math.abs(dejeuner.width - colonneJeudi.width) < 2);
+-    assert.match(await page.locator('.cal-bloc[data-id="20"]').innerText(), /09:30\s*Point équipe/);
++    assert.match(await page.locator('.cal-bloc[data-id="20"]').innerText(), /^09:30 – 10:30\s+Point équipe$/);
+     assert.equal(await page.locator('.cal-bloc[data-id="23"]').count(), 0);
+     assert.equal(await page.locator('.cal-bande .cal-evt[data-id="23"]').count(), 1);
+   }],
+diff --git a/navigateur/scenarios-calendrier-grille.mjs b/navigateur/scenarios-calendrier-grille.mjs
+new file mode 100644
+index 0000000..b7cc0bc
+--- /dev/null
++++ b/navigateur/scenarios-calendrier-grille.mjs
+@@ -0,0 +1,191 @@
++// Les essais de la grille des heures v4 et des réglages d'affichage, dans un vrai navigateur (Chromium, Playwright) au format du panneau de Grist (700 × 400), à la vraie souris et au vrai
++// clavier : la plage d'heures (options.plageHoraire), les blocs hors de la plage, la ligne de l'heure, les demi-heures, la Semaine sans les week-ends, l'heure « 9 h 30 »
++// (options.formatHeure), les numéros de semaine et l'heure dans le mois que l'hôte retire, étirer un bloc (souris, refus, clavier, lecture seule). Demande de Calendar+ (maquette v4.1).
++import assert from 'node:assert/strict';
++import { check } from './aide.mjs';
++import { HEURES, ouvrirCalendrier } from './scenarios-calendrier-gestes.mjs';
++
++const appels = (page, nom) => page.evaluate(n => kit.appels.filter(a => a.nom === n).map(a => a.valeur), nom);
++const boite = (page, selecteur) => page.locator(selecteur).first().boundingBox();
++const PLAGE = { debut: 8, fin: 20 };
++const HORS = [...HEURES, { id: 30, titre: 'Tôt', debut: '2026-11-04T06:00', fin: '2026-11-04T07:00' }, { id: 31, titre: 'Tard', debut: '2026-11-04T21:00', fin: '2026-11-04T22:00' }];
++const ecart = (a, b) => Math.round(a.y - b.y);
++
++// Tirer la poignée d'un bloc de `dy` pixels, à la vraie souris ; `avant` : ce qu'on lit pendant le geste, bouton encore enfoncé.
++async function etirer(page, selecteur, dy, avant) {
++  await page.locator(selecteur).hover();
++  const poignee = await boite(page, `${selecteur} .cal-poignee`);
++  const [x, y] = [poignee.x + poignee.width / 2, poignee.y + poignee.height / 2];
++  await page.mouse.move(x, y);
++  await page.mouse.down();
++  await page.mouse.move(x, y + dy / 2);
++  await page.mouse.move(x, y + dy);
++  const pendant = avant ? await avant() : null;
++  await page.mouse.up();
++  return pendant;
++}
++
++const ESSAIS = [
++  ['la plage horaire : de 8 h à 20 h, douze heures de haut, ouverte en haut, les blocs posés dans la plage', async ({ ouvrir }) => {
++    const page = await ouvrir({ lignes: HEURES, options: { vue: 'semaine', plageHoraire: PLAGE } });
++    const colonne = await boite(page, '.cal-colonne[data-jour="2026-11-03"]');
++    assert.equal(Math.round(colonne.height), 12 * 40);
++    const etiquettes = await page.locator('.cal-etiquette').allInnerTexts();
++    assert.deepEqual([etiquettes.length, etiquettes[0], etiquettes[1], etiquettes.at(-1)], [12, '', '09:00', '19:00']);
++    assert.equal(await page.locator('.cal-heures').evaluate(e => e.scrollTop), 0, 'la plage commence après 7 h : rien à défiler');
++    const point = await boite(page, '.cal-bloc[data-id="20"]');
++    assert.deepEqual([ecart(point, colonne), Math.round(point.height)], [60, 40]);
++    const dejeuner = await boite(page, '.cal-bloc[data-id="22"]');
++    assert.deepEqual([ecart(dejeuner, await boite(page, '.cal-colonne[data-jour="2026-11-05"]')), Math.round(dejeuner.height)], [160, 80]);
++    assert.deepEqual(page.erreurs, []);
++  }],
++  ['hors de la plage, un bloc est posé contre le bord, jamais caché, et dit sa vraie heure', async ({ ouvrir }) => {
++    const page = await ouvrir({ lignes: HORS, options: { vue: 'semaine', plageHoraire: PLAGE } });
++    const colonne = await boite(page, '.cal-colonne[data-jour="2026-11-04"]');
++    const [tot, tard] = [page.locator('.cal-bloc[data-id="30"]'), page.locator('.cal-bloc[data-id="31"]')];
++    assert.deepEqual([await tot.getAttribute('data-hors'), await tard.getAttribute('data-hors')], ['avant', 'apres']);
++    const [a, b] = [await tot.boundingBox(), await tard.boundingBox()];
++    assert.ok(ecart(a, colonne) === 0 && Math.round(a.height) === 10, JSON.stringify(a));
++    assert.ok(Math.abs(b.y + b.height - (colonne.y + colonne.height)) < 2 && Math.round(b.height) === 10, JSON.stringify(b));
++    assert.match(await tot.getAttribute('title'), /^06:00 – 07:00 · Tôt$/);
++    assert.match(await tard.getAttribute('title'), /^21:00 – 22:00 · Tard$/);
++  }],
++  ['dans la plage, un clic ajoute à la bonne heure et un dépôt pose le bloc à la bonne heure', async ({ ouvrir }) => {
++    const page = await ouvrir({ lignes: HEURES, options: { vue: 'semaine', plageHoraire: PLAGE } });
++    await page.locator('.cal-colonne[data-jour="2026-11-04"]').click({ position: { x: 20, y: 6 * 40 + 5 } });
++    await page.keyboard.type('Rappel');
++    await page.keyboard.press('Enter');
++    assert.deepEqual(await appels(page, 'ajouter'), [{ debut: '2026-11-04T14:00', titre: 'Rappel' }]);
++    await page.dragAndDrop('.cal-bloc[data-id="22"]', '.cal-colonne[data-jour="2026-11-05"]', { sourcePosition: { x: 10, y: 20 }, targetPosition: { x: 20, y: 90 } });
++    assert.deepEqual(await appels(page, 'deplacer'), [{ id: 22, debut: '2026-11-05T09:45', fin: '2026-11-05T11:45' }]);
++  }],
++  ['la ligne de l\'heure : dans la colonne d\'aujourd\'hui seulement, à l\'heure de l\'horloge, cachée hors de la plage', async ({ ouvrir }) => {
++    const journee = await ouvrir({ lignes: HEURES, options: { vue: 'semaine' } });
++    assert.equal(await journee.locator('.cal-maintenant').count(), 1);
++    const ligne = await boite(journee, '.cal-colonne[data-jour="2026-11-03"] .cal-maintenant');
++    assert.equal(ecart(ligne, await boite(journee, '.cal-colonne[data-jour="2026-11-03"]')), 400, 'mardi 3 novembre, 10 h');
++    const plage = await ouvrir({ lignes: HEURES, options: { vue: 'semaine', plageHoraire: PLAGE } });
++    assert.equal(ecart(await boite(plage, '.cal-maintenant'), await boite(plage, '.cal-colonne[data-jour="2026-11-03"]')), 80);
++    const apres = await ouvrir({ lignes: HEURES, options: { vue: 'semaine', plageHoraire: { debut: 12, fin: 20 } } });
++    assert.equal(await apres.locator('.cal-maintenant').isHidden(), true);
++    const autre = await ouvrir({ lignes: HEURES, options: { vue: 'semaine', jourCourant: '2026-11-12' } });
++    assert.equal(await autre.locator('.cal-maintenant').count(), 0, 'pas d\'aujourd\'hui dans cette semaine');
++  }],
++  ['les lignes de la grille : à l\'heure et, plus claires, à la demi-heure', async ({ ouvrir }) => {
++    const page = await ouvrir({ lignes: HEURES, options: { vue: 'semaine' } });
++    const fond = await page.locator('.cal-colonne').first().evaluate(e => ({ images: getComputedStyle(e).backgroundImage, tailles: getComputedStyle(e).backgroundSize }));
++    assert.equal((fond.images.match(/linear-gradient/g) || []).length, 2, fond.images);
++    assert.match(fond.tailles, /100% 40px, 100% 20px/, fond.tailles);
++  }],
++  ['sans les week-ends : la Semaine montre cinq jours, la bande et la grille restent alignées, l\'état le dit', async ({ ouvrir }) => {
++    const page = await ouvrir({ options: { vue: 'semaine', weekEnds: false } });
++    const colonnes = page.locator('.cal-colonne');
++    assert.equal(await colonnes.count(), 5);
++    assert.deepEqual([await colonnes.first().getAttribute('data-jour'), await colonnes.last().getAttribute('data-jour')], ['2026-11-02', '2026-11-06']);
++    assert.equal(await page.locator('.cal-bande .cal-fond').count(), 5);
++    const [fond, colonne] = [await boite(page, '.cal-bande .cal-fond[data-jour="2026-11-04"]'), await boite(page, '.cal-colonne[data-jour="2026-11-04"]')];
++    assert.ok(Math.abs(fond.x - colonne.x) < 2 && Math.abs(fond.width - colonne.width) < 2, JSON.stringify({ fond, colonne }));
++    const barre = await boite(page, '.cal-bande .cal-evt[data-id="1"]');
++    assert.ok(Math.abs(barre.width - 2 * colonne.width) < 10, `la tâche du 30 oct. au 3 nov. couvre lundi et mardi : ${barre.width}`);
++    assert.match(await page.locator('.cal-titre').innerText(), /^2\s*–\s*6 nov\. 2026$/);
++    const etat = await page.evaluate(() => kit.calendrier.etat());
++    assert.deepEqual([etat.debut, etat.fin], ['2026-11-02', '2026-11-06']);
++    await page.locator('.cal-bande .cal-fond[data-jour="2026-11-06"]').click({ position: { x: 30, y: 40 } });
++    await page.keyboard.type('Vendredi');
++    await page.keyboard.press('Enter');
++    assert.deepEqual(await appels(page, 'ajouter'), [{ debut: '2026-11-06', titre: 'Vendredi' }], 'le dernier fond est bien le vendredi');
++    const mois = await ouvrir({ options: { weekEnds: false } });
++    assert.equal(await mois.locator('.cal-nom').count(), 7, 'le mois garde ses sept jours');
++  }],
++  ['l\'heure lisible : « 9 h 30 » en français et « 9:30 AM » en anglais, dans la grille, les blocs, le mois et la liste d\'un jour', async ({ ouvrir }) => {
++    const fr = await ouvrir({ lignes: HEURES, options: { vue: 'semaine', plageHoraire: PLAGE, formatHeure: 'lisible' } });
++    assert.equal((await fr.locator('.cal-etiquette').allInnerTexts())[1], '9 h');
++    assert.match(await fr.locator('.cal-bloc[data-id="20"]').innerText(), /^9\u00a0h\u00a030 – 10\u00a0h\u00a030\s+Point équipe$/);
++    const en = await ouvrir({ lignes: HEURES, options: { vue: 'semaine', plageHoraire: PLAGE, formatHeure: 'lisible', langue: 'en' } });
++    assert.equal((await en.locator('.cal-etiquette').allInnerTexts())[1], '9 AM');
++    assert.match(await en.locator('.cal-bloc[data-id="21"]').innerText(), /^10\u00a0AM – 12\u00a0PM\s+Atelier$/);
++    const mois = await ouvrir({ options: { formatHeure: 'lisible' } });
++    assert.equal(await mois.locator('.cal-evt[data-id="4"]').innerText(), '9 h 30 Atelier');
++  }],
++  ['l\'hôte retire les numéros de semaine : plus de colonne dans le mois ; dans la Semaine, la bande garde la place vide, au-dessus des colonnes', async ({ ouvrir }) => {
++    const mois = await ouvrir({ options: { numerosSemaine: false } });
++    assert.equal(await mois.locator('.cal-corps .cal-sem:visible').count(), 0);
++    const [entete, fond] = [await boite(mois, '.cal-entete'), await boite(mois, '.cal-corps .cal-fond')];
++    assert.ok(fond.x - entete.x < 2, 'la grille commence au bord gauche');
++    const semaine = await ouvrir({ lignes: HEURES, options: { vue: 'semaine', numerosSemaine: false } });
++    assert.equal(await semaine.locator('.cal-bande .cal-sem').evaluate(e => getComputedStyle(e).visibility), 'hidden');
++    const [bande, colonne] = [await boite(semaine, '.cal-bande .cal-fond[data-jour="2026-11-04"]'), await boite(semaine, '.cal-colonne[data-jour="2026-11-04"]')];
++    assert.ok(Math.abs(bande.x - colonne.x) < 2, JSON.stringify({ bande, colonne }));
++    const avec = await ouvrir();
++    assert.equal(await avec.locator('.cal-corps .cal-sem:visible').count(), 6, 'par défaut, rien ne change');
++  }],
++  ['l\'hôte retire l\'heure du mois : les barres n\'ont plus que leur titre', async ({ ouvrir }) => {
++    const page = await ouvrir({ options: { heureDansLeMois: false } });
++    assert.equal(await page.locator('.cal-evt[data-id="4"]').innerText(), 'Atelier');
++    assert.equal(await (await ouvrir()).locator('.cal-evt[data-id="4"]').innerText(), '09:30 Atelier', 'par défaut, l\'heure reste');
++  }],
++  ['étirer un bloc à la souris : il suit au quart d\'heure pendant le geste, l\'hôte reçoit la nouvelle fin, le début ne bouge pas', async ({ ouvrir }) => {
++    const page = await ouvrir({ lignes: HEURES, options: { vue: 'semaine', plageHoraire: PLAGE } });
++    const hauteur = await etirer(page, '.cal-bloc[data-id="22"]', 41, () => page.locator('.cal-bloc[data-id="22"]').evaluate(e => Math.round(e.getBoundingClientRect().height)));
++    assert.equal(hauteur, 120, 'une heure de plus pendant le geste');
++    assert.deepEqual(await appels(page, 'deplacer'), [{ id: 22, debut: '2026-11-05T12:00', fin: '2026-11-05T15:00' }]);
++    assert.deepEqual(await appels(page, 'ouvrir'), [], 'étirer n\'ouvre pas la fiche');
++    assert.equal(Math.round((await boite(page, '.cal-bloc[data-id="22"]')).height), 120);
++    assert.deepEqual(page.erreurs, []);
++  }],
++  ['étirer un bloc vers le haut le raccourcit, jamais sous un quart d\'heure ; refusé par l\'hôte, il revient à sa taille', async ({ ouvrir }) => {
++    const page = await ouvrir({ lignes: HEURES, options: { vue: 'semaine', plageHoraire: PLAGE } });
++    await page.evaluate(() => { kit.reponse = 'refus'; });
++    await etirer(page, '.cal-bloc[data-id="22"]', -200);
++    assert.deepEqual(await appels(page, 'deplacer'), [{ id: 22, debut: '2026-11-05T12:00', fin: '2026-11-05T12:15' }]);
++    await page.waitForFunction(() => Math.round(document.querySelector('.cal-bloc[data-id="22"]').getBoundingClientRect().height) === 80);
++  }],
++  ['étirer au clavier : Maj + ↓ allonge d\'un quart d\'heure, Maj + ↑ raccourcit, le bloc garde le clavier', async ({ ouvrir }) => {
++    const page = await ouvrir({ lignes: HEURES, options: { vue: 'semaine', plageHoraire: PLAGE } });
++    await page.locator('.cal-bloc[data-id="20"]').focus();
++    await page.keyboard.press('Shift+ArrowDown');
++    await page.keyboard.press('Shift+ArrowDown');
++    await page.keyboard.press('Shift+ArrowUp');
++    assert.deepEqual(await appels(page, 'deplacer'), [
++      { id: 20, debut: '2026-11-03T09:30', fin: '2026-11-03T10:45' },
++      { id: 20, debut: '2026-11-03T09:30', fin: '2026-11-03T11:00' },
++      { id: 20, debut: '2026-11-03T09:30', fin: '2026-11-03T10:45' },
++    ]);
++    assert.equal(await page.evaluate(() => document.activeElement.dataset.id), '20');
++    assert.deepEqual(await appels(page, 'ouvrir'), []);
++  }],
++  ['pas de poignée en lecture seule, ni sur une tâche non modifiable, ni sur le premier jour d\'un bloc qui finit le lendemain', async ({ ouvrir }) => {
++    const lecture = await ouvrir({ lignes: HEURES, options: { vue: 'semaine', lectureSeule: true } });
++    assert.equal(await lecture.locator('.cal-poignee').count(), 0);
++    const lignes = [{ id: 40, titre: 'Figé', debut: '2026-11-03T09:00', fin: '2026-11-03T10:00', modifiable: false }, { id: 41, titre: 'Nuit', debut: '2026-11-04T22:00', fin: '2026-11-05T02:00' }];
++    const page = await ouvrir({ lignes, options: { vue: 'semaine' } });
++    assert.equal(await page.locator('.cal-bloc[data-id="40"] .cal-poignee').count(), 0);
++    assert.equal(await page.locator('.cal-colonne[data-jour="2026-11-04"] .cal-bloc[data-id="41"] .cal-poignee').count(), 0);
++    assert.equal(await page.locator('.cal-colonne[data-jour="2026-11-05"] .cal-bloc[data-id="41"] .cal-poignee').count(), 1);
++    await page.locator('.cal-colonne[data-jour="2026-11-05"] .cal-bloc[data-id="41"]').focus();
++    await page.keyboard.press('Shift+ArrowDown');
++    assert.deepEqual(await appels(page, 'deplacer'), [{ id: 41, debut: '2026-11-04T22:00', fin: '2026-11-05T02:15' }]);
++  }],
++  ['par défaut (Tuesday), la grille garde ses 24 heures, ses heures « 09:30 » et sept jours', async ({ ouvrir }) => {
++    const page = await ouvrir({ lignes: HEURES, options: { vue: 'semaine' } });
++    assert.equal(Math.round((await boite(page, '.cal-colonne')).height), 24 * 40);
++    assert.equal(await page.locator('.cal-colonne').count(), 7);
++    assert.equal((await page.locator('.cal-etiquette').allInnerTexts())[9], '09:00');
++    assert.equal(await page.locator('.cal-bloc[data-id="23"]').count(), 0);
++    assert.equal(await page.locator('.cal-hors-plage').count(), 0);
++  }],
++];
++
++// Chaque essai rend sa propre page (les siennes sont fermées à la fin) ; un essai qui échoue dit où, et les suivants se jouent quand même.
++export async function grille(env) {
++  for (const [nom, essai] of ESSAIS) {
++    const ouvertes = [];
++    try {
++      await essai({ ouvrir: options => ouvrirCalendrier(env, ouvertes, options) });
++      check(`calendrier, grille : ${nom}`, true);
++    } catch (erreur) {
++      check(`calendrier, grille : ${nom}`, false, String(erreur && erreur.message || erreur).slice(0, 700));
++    }
++    for (const page of ouvertes) await page.context().close();
++  }
++}
+diff --git a/test/calendrier-dates.test.mjs b/test/calendrier-dates.test.mjs
+index 8c10816..b46cf8c 100644
+--- a/test/calendrier-dates.test.mjs
++++ b/test/calendrier-dates.test.mjs
+@@ -1,7 +1,7 @@
+ import { test } from 'node:test';
+ import assert from 'node:assert/strict';
+ import {
+-  numeroDeJour, estJour, jourDepuisNumero, ajouterJours, ecartEnJours, jourLocal, aujourdhui, lireMoment, ecrireMoment, rangDansLaSemaine, debutDeSemaine,
++  numeroDeJour, estJour, jourDepuisNumero, ajouterJours, ecartEnJours, jourLocal, aujourdhui, lireMoment, ecrireMoment, rangDansLaSemaine, debutDeSemaine, estWeekEnd, minuteActuelle,
+   joursDeSemaine, semaineIso, semaineDeLaLigne, joursDuMois, premierDuMois, dernierDuMois, ajouterMois, grilleDuMois,
+ } from '../js/calendrier/noyau/dates.js';
+ 
+@@ -180,3 +180,22 @@ test('grilleDuMois : chaque mois de 2024 à 2028, pour les trois premiers jours
+     }
+   }
+ });
++
++test('estWeekEnd et joursDeSemaine sans les week-ends : du lundi au vendredi, quel que soit le premier jour de la semaine', () => {
++  assert.deepEqual(['2026-11-06', '2026-11-07', '2026-11-08', '2026-11-09'].map(estWeekEnd), [false, true, true, false]);
++  const ouvres = ['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06'];
++  assert.deepEqual(joursDeSemaine('2026-11-04', 1, { weekEnds: false }), ouvres);
++  assert.deepEqual(joursDeSemaine('2026-11-04', 0, { weekEnds: false }), ouvres, 'semaine du dimanche : le dimanche du début et le samedi de la fin partent');
++  assert.deepEqual(joursDeSemaine('2026-11-07', 6, { weekEnds: false }), ['2026-11-09', '2026-11-10', '2026-11-11', '2026-11-12', '2026-11-13'], 'semaine du samedi');
++  assert.deepEqual(joursDeSemaine('2026-11-08', 1, { weekEnds: false }), ouvres, 'un dimanche montre la semaine qui le contient');
++  assert.equal(joursDeSemaine('2026-11-04', 1, { weekEnds: true }).length, 7);
++  assert.equal(joursDeSemaine('2026-11-04', 1, {}).length, 7);
++});
++
++test('minuteActuelle : l\'heure de l\'horloge (injectée ou celle du navigateur), en minutes depuis minuit', () => {
++  assert.equal(minuteActuelle(new Date(2026, 10, 3, 10, 0)), 600);
++  assert.equal(minuteActuelle(() => new Date(2026, 10, 3, 23, 59)), 1439);
++  assert.equal(minuteActuelle(new Date(2026, 10, 3, 0, 0)), 0);
++  const lue = minuteActuelle();
++  assert.ok(Number.isInteger(lue) && lue >= 0 && lue < 1440, String(lue));
++});
+diff --git a/test/calendrier-horaire.test.mjs b/test/calendrier-horaire.test.mjs
+index 05555cc..da063b6 100644
+--- a/test/calendrier-horaire.test.mjs
++++ b/test/calendrier-horaire.test.mjs
+@@ -1,6 +1,6 @@
+ import { test } from 'node:test';
+ import assert from 'node:assert/strict';
+-import { enMinutes, enHeure, arrondir, blocDuJour, toutesLaJournee, blocsDuJour, creneau, deplacerHoraire, PAS } from '../js/calendrier/noyau/horaire.js';
++import { enMinutes, enHeure, arrondir, blocDuJour, toutesLaJournee, blocsDuJour, creneau, dansLaPlage, deplacerHoraire, etirerHoraire, plageValide, PAS } from '../js/calendrier/noyau/horaire.js';
+ import { normaliser } from '../js/calendrier/noyau/evenements.js';
+ 
+ const evenements = lignes => normaliser(lignes).evenements;
+@@ -131,3 +131,39 @@ test('creneau : la création dans la grille horaire, une heure par défaut, quit
+   assert.deepEqual(creneau('2026-11-04', 0), { debut: '2026-11-04T00:00', fin: '2026-11-04T01:00' });
+   assert.deepEqual(creneau('2026-12-31', 23 * 60 + 30), { debut: '2026-12-31T23:30', fin: '2027-01-01T00:30' });
+ });
++
++test('plageValide : des heures entières, 0 ≤ début < fin ≤ 24 ; sinon la journée entière', () => {
++  assert.deepEqual(plageValide({ debut: 8, fin: 20 }), { debut: 8, fin: 20 });
++  assert.deepEqual(plageValide({ debut: 0, fin: 24 }), { debut: 0, fin: 24 });
++  assert.deepEqual(plageValide({ debut: 23, fin: 24 }), { debut: 23, fin: 24 });
++  for (const faux of [undefined, null, 'matin', {}, { debut: 8 }, { debut: 20, fin: 8 }, { debut: 8, fin: 8 }, { debut: -1, fin: 20 }, { debut: 8, fin: 25 }, { debut: 8.5, fin: 20 }, { debut: '8', fin: '20' }]) {
++    assert.deepEqual(plageValide(faux), { debut: 0, fin: 24 }, JSON.stringify(faux));
++  }
++});
++
++test('dansLaPlage : un bloc dans la plage, coupé à ses bords, ou posé contre le bord quand il est tout entier hors d\'elle', () => {
++  const plage = { debut: 8, fin: 20 };
++  assert.deepEqual(dansLaPlage({ debut: 9 * 60 + 30, fin: 10 * 60 + 30 }, plage), { haut: 90, hauteur: 60, hors: null });
++  assert.deepEqual(dansLaPlage({ debut: 7 * 60, fin: 9 * 60 }, plage), { haut: 0, hauteur: 60, hors: null }, 'commencé avant la plage');
++  assert.deepEqual(dansLaPlage({ debut: 19 * 60, fin: 22 * 60 }, plage), { haut: 660, hauteur: 60, hors: null }, 'fini après la plage');
++  assert.deepEqual(dansLaPlage({ debut: 6 * 60, fin: 7 * 60 }, plage), { haut: 0, hauteur: PAS, hors: 'avant' });
++  assert.deepEqual(dansLaPlage({ debut: 7 * 60, fin: 8 * 60 }, plage), { haut: 0, hauteur: PAS, hors: 'avant' }, 'fini juste au début de la plage');
++  assert.deepEqual(dansLaPlage({ debut: 20 * 60, fin: 21 * 60 }, plage), { haut: 705, hauteur: PAS, hors: 'apres' });
++  assert.deepEqual(dansLaPlage({ debut: 19 * 60 + 55, fin: 20 * 60 }, plage), { haut: 715, hauteur: PAS, hors: null }, 'jamais moins d\'un pas de haut');
++  assert.deepEqual(dansLaPlage({ debut: 0, fin: 1440 }, { debut: 0, fin: 24 }), { haut: 0, hauteur: 1440, hors: null });
++});
++
++test('etirerHoraire : la fin suit le bas du bloc, au quart d\'heure, jamais avant le début plus un pas ; le début ne bouge pas', () => {
++  const [atelier] = normaliser([{ id: 1, titre: 'Atelier', debut: '2026-11-03T10:00', fin: '2026-11-03T12:00' }]).evenements;
++  assert.deepEqual(etirerHoraire(atelier, '2026-11-03', 13 * 60 + 20), { id: 1, debut: '2026-11-03T10:00', fin: '2026-11-03T13:15' });
++  assert.deepEqual(etirerHoraire(atelier, '2026-11-03', 11 * 60), { id: 1, debut: '2026-11-03T10:00', fin: '2026-11-03T11:00' });
++  assert.deepEqual(etirerHoraire(atelier, '2026-11-03', 9 * 60), { id: 1, debut: '2026-11-03T10:00', fin: '2026-11-03T10:15' }, 'jamais avant le début');
++  assert.equal(etirerHoraire(atelier, '2026-11-03', 12 * 60 + 5), null, 'rien ne change');
++  assert.deepEqual(etirerHoraire(atelier, '2026-11-04', 60), { id: 1, debut: '2026-11-03T10:00', fin: '2026-11-04T01:00' }, 'jusqu\'au lendemain');
++  const [sansFin] = normaliser([{ id: 2, debut: '2026-11-03T09:00' }]).evenements;
++  assert.deepEqual(etirerHoraire(sansFin, '2026-11-03', 9 * 60 + 30), { id: 2, debut: '2026-11-03T09:00', fin: '2026-11-03T09:30' }, 'un début seul dure une heure : on peut le raccourcir');
++  const [fige] = normaliser([{ id: 3, debut: '2026-11-03T09:00', fin: '2026-11-03T10:00', modifiable: false }]).evenements;
++  assert.equal(etirerHoraire(fige, '2026-11-03', 11 * 60), null);
++  const [jour] = normaliser([{ id: 4, debut: '2026-11-03' }]).evenements;
++  assert.equal(etirerHoraire(jour, '2026-11-03', 11 * 60), null, 'un jour entier ne s\'étire pas dans la grille');
++});
+diff --git a/test/calendrier-navigation.test.mjs b/test/calendrier-navigation.test.mjs
+index 44539ba..6ed0af2 100644
+--- a/test/calendrier-navigation.test.mjs
++++ b/test/calendrier-navigation.test.mjs
+@@ -1,7 +1,7 @@
+ import { test } from 'node:test';
+ import assert from 'node:assert/strict';
+ import { jourInitial, voisin, lignesDeLaVue, periodeDe, vueValide, VUES } from '../js/calendrier/noyau/navigation.js';
+-import { titreDeLaPeriode } from '../js/calendrier/noyau/format.js';
++import { formatHeure, titreDeLaPeriode } from '../js/calendrier/noyau/format.js';
+ 
+ test('le calendrier s\'ouvre sur aujourd\'hui, pas sur la date du premier enregistrement', () => {
+   assert.equal(jourInitial(undefined, new Date(2026, 10, 3, 10)), '2026-11-03');
+@@ -59,3 +59,29 @@ test('titreDeLaPeriode : le titre de la barre, en français et en anglais, que l
+   assert.match(titreDeLaPeriode('semaine', '2026-11-04', 'fr', 0), /^1\s*–\s*7 nov\. 2026$/);
+   assert.match(titreDeLaPeriode('semaine', '2026-12-30', 'fr'), /^28 déc\. 2026\s*–\s*3 janv\. 2027$/);
+ });
++
++test('sans les week-ends : la semaine montrée, sa période et son titre vont du lundi au vendredi ; le mois et le jour ne changent pas', () => {
++  const sans = { weekEnds: false };
++  assert.deepEqual(lignesDeLaVue('semaine', '2026-11-04', 1, sans)[0].map(c => c.jour), ['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06']);
++  assert.deepEqual(periodeDe('semaine', '2026-11-04', 1, sans), { debut: '2026-11-02', fin: '2026-11-06' });
++  assert.match(titreDeLaPeriode('semaine', '2026-11-04', 'fr', 1, sans), /^2\s*–\s*6 nov\. 2026$/);
++  assert.equal(lignesDeLaVue('mois', '2026-11-03', 1, sans).length, 6);
++  assert.equal(lignesDeLaVue('mois', '2026-11-03', 1, sans)[0].length, 7);
++  assert.deepEqual(periodeDe('jour', '2026-11-07', 1, sans), { debut: '2026-11-07', fin: '2026-11-07' }, 'un samedi reste visible en vue Jour');
++  assert.deepEqual(periodeDe('mois', '2026-11-03', 1, sans), { debut: '2026-11-01', fin: '2026-11-30' });
++});
++
++test('formatHeure : « 09:30 » par défaut, « 9 h 30 » ou « 9:30 AM » en lisible, avec des espaces insécables', () => {
++  assert.equal(formatHeure(570, 'fr'), '09:30');
++  assert.equal(formatHeure(570, 'en'), '09:30');
++  assert.equal(formatHeure(0, 'fr'), '00:00');
++  assert.equal(formatHeure(570, 'fr', 'lisible'), '9\u00a0h\u00a030');
++  assert.equal(formatHeure(540, 'fr', 'lisible'), '9\u00a0h');
++  assert.equal(formatHeure(0, 'fr', 'lisible'), '0\u00a0h');
++  assert.equal(formatHeure(1440, 'fr', 'lisible'), '0\u00a0h', 'la fin de la journée s\'écrit minuit');
++  assert.equal(formatHeure(1325, 'fr', 'lisible'), '22\u00a0h\u00a005');
++  assert.equal(formatHeure(570, 'en', 'lisible'), '9:30\u00a0AM');
++  assert.equal(formatHeure(0, 'en', 'lisible'), '12\u00a0AM');
++  assert.equal(formatHeure(720, 'en', 'lisible'), '12\u00a0PM');
++  assert.equal(formatHeure(13 * 60 + 5, 'en', 'lisible'), '1:05\u00a0PM');
++});
+diff --git a/test/calendrier-placement.test.mjs b/test/calendrier-placement.test.mjs
+index 4a2bba3..422e46c 100644
+--- a/test/calendrier-placement.test.mjs
++++ b/test/calendrier-placement.test.mjs
+@@ -101,3 +101,18 @@ test('evenementsDuJour : les longs d\'abord, puis l\'heure, puis le titre', () =
+   assert.deepEqual(evenementsDuJour(e, '2026-11-02').map(x => x.id), [3]);
+   assert.deepEqual(evenementsDuJour(e, '2026-11-06'), []);
+ });
++
++test('une semaine de cinq jours (sans les week-ends) : les colonnes vont de 0 à 4, ce qui déborde sur le week-end se prolonge', () => {
++  const ouvres = joursDeSemaine('2026-11-02', 1, { weekEnds: false });
++  const r = placerSemaine(evenements([
++    { id: 1, debut: '2026-11-04' },
++    { id: 2, debut: '2026-11-05', fin: '2026-11-09' },
++    { id: 3, debut: '2026-11-07' },
++    { id: 4, debut: '2026-11-01', fin: '2026-11-03' },
++  ]), ouvres);
++  assert.deepEqual(resume(r).sort((a, b) => a[0] - b[0]), [[1, 2, 2, 0], [2, 3, 4, 0], [4, 0, 1, 0]]);
++  assert.equal(r.segments.find(s => s.id === 2).prolongeApres, true);
++  assert.equal(r.segments.find(s => s.id === 4).prolongeAvant, true);
++  assert.equal(r.caches.length, 5);
++  assert.deepEqual(placerSemaine(evenements([{ id: 1, debut: '2026-11-04' }, { id: 2, debut: '2026-11-04' }]), ouvres, { maxPistes: 1 }).caches, [0, 0, 1, 0, 0]);
++});
+-- 
+2.43.0
+
