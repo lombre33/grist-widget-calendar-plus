@@ -1,0 +1,21 @@
+        <sc-if value="{{vProg}}" hint-placeholder-val="{{false}}">
+          <div class="pgm">
+            <div class="pgh"><h2 class="ff">Mon programme</h2><span class="tag th">{{pg.count}}</span><span style="margin-left:auto;display:flex;gap:8px"><button class="pbtn {{pg.dis}}" onClick="{{pg.ics}}"><i class="ico i-cal"></i>Ajouter à mon agenda (.ics)</button><button class="pbtn {{pg.dis}}" onClick="{{pg.print}}"><i class="ico i-print"></i>Imprimer</button></span></div>
+            <sc-if value="{{pg.empty}}" hint-placeholder-val="{{false}}"><div class="empty"><div class="ill"><i class="ico i-star big"></i></div><b>{{pg.emptyTitle}}</b><span style="max-width:420px">{{pg.emptyText}}</span><button class="pbtn th" onClick="{{goWeek}}">Parcourir le programme</button></div></sc-if>
+            <sc-for list="{{pg.days}}" as="g" hint-placeholder-count="2">
+              <div class="caps" style="margin:12px 0 6px">{{g.label}}</div>
+              <sc-for list="{{g.items}}" as="e" hint-placeholder-count="2"><div class="pgi" style="{{e.kst}}" role="button" tabindex="0" onClick="{{e.open}}"><div class="hh">{{e.h}}<small>{{e.h2}}</small></div><div style="flex:1;min-width:0"><b class="ff" style="font-size:14px">{{e.t}}</b><div class="note">{{e.lieu}}</div><sc-if value="{{e.warn}}" hint-placeholder-val="{{false}}"><div class="warnline">{{e.warnLabel}}</div></sc-if></div><span class="tag {{e.rcls}}">{{e.r}}</span></div></sc-for>
+            </sc-for>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{vBilan}}" hint-placeholder-val="{{false}}">
+          <div class="bil">
+            <sc-for list="{{bi.kpis}}" as="k" hint-placeholder-count="6"><div class="kpi"><small>{{k.l}}</small><b>{{k.v}}</b><span>{{k.s}}</span></div></sc-for>
+            <div class="panel" style="grid-column:span 3"><h3>Par catégorie<span class="note">{{bi.catNote}}</span></h3><sc-for list="{{bi.cats}}" as="c" hint-placeholder-count="5"><div class="brow" style="{{c.kst}}"><span>{{c.l}}</span><div class="bar2"><i style="{{c.st}}"></i></div><b>{{c.v}}</b></div></sc-for></div>
+            <div class="panel" style="grid-column:span 3"><h3>{{bi.orgTitle}}<span class="note">table {{bi.respTable}}</span></h3><sc-for list="{{bi.orgs}}" as="c" hint-placeholder-count="5"><div class="brow"><span style="display:flex;gap:6px;align-items:center"><span class="lgo" style="{{c.lst}}">{{c.code}}</span>{{c.l}}</span><div class="bar2"><i style="{{c.st}}"></i></div><b>{{c.v}}</b></div></sc-for></div>
+            <div class="panel" style="grid-column:span 4"><h3>{{bi.fillTitle}}<span class="note">{{bi.fillNote}}</span></h3><sc-for list="{{bi.top}}" as="c" hint-placeholder-count="5"><div class="brow wide"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{c.l}}</span><div class="bar2"><i style="{{c.st}}"></i></div><b>{{c.v}}</b></div></sc-for></div>
+            <div class="panel" style="grid-column:span 2"><h3>Par mois</h3><div class="cols12"><sc-for list="{{bi.months}}" as="m" hint-placeholder-count="12"><div><i style="{{m.st}}"></i>{{m.l}}</div></sc-for></div></div>
+            <div class="panel" style="grid-column:span 6;flex-direction:row;align-items:center;gap:10px"><span class="note" style="flex:1">{{bi.note}}</span><button class="pbtn {{bi.biCls}}" title="{{bi.biTip}}" onClick="{{bi.openBI}}"><i class="ico i-chart"></i>Ouvrir dans Grist-BI</button><button class="pbtn {{bi.ppCls}}" title="{{bi.ppTip}}" onClick="{{bi.report}}"><i class="ico i-doc"></i>Rapport d’activité (Publipostage+)</button></div>
+          </div>
+        </sc-if>

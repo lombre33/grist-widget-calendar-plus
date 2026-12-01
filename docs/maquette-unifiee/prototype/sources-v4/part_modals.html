@@ -1,0 +1,58 @@
+  <sc-if value="{{showSmall}}" hint-placeholder-val="{{false}}">
+    <div class="scrim" onClick="{{closeModal}}"></div>
+    <div class="modal sm" role="dialog" aria-label="{{sm.title}}">
+      <div class="mh"><span>{{sm.title}}</span><button class="ib x" aria-label="Fermer" onClick="{{closeModal}}"><i class="ico i-x"></i></button></div>
+      <div class="mb">
+        <sc-if value="{{sm.hasNote}}" hint-placeholder-val="{{false}}"><div class="sum">{{sm.note}}</div></sc-if>
+        <sc-for list="{{sm.rows}}" as="r" hint-placeholder-count="3"><div class="attr"><span>{{r.k}}</span><span><sc-if value="{{r.isTag}}" hint-placeholder-val="{{false}}"><span class="tag {{r.cls}}">{{r.v}}</span></sc-if><sc-if value="{{r.isText}}" hint-placeholder-val="{{true}}">{{r.v}}</sc-if></span></div></sc-for>
+        <sc-if value="{{sm.hasSteps}}" hint-placeholder-val="{{false}}"><div class="steps"><sc-for list="{{sm.steps}}" as="s" hint-placeholder-count="3"><span class="step {{s.cls}}">{{s.l}}</span></sc-for></div></sc-if>
+        <sc-if value="{{sm.hasPeople}}" hint-placeholder-val="{{false}}"><div class="lbl">{{sm.peopleTitle}}</div><sc-if value="{{sm.noPeople}}" hint-placeholder-val="{{false}}"><span class="note">Personne pour l’instant.</span></sc-if><sc-for list="{{sm.people}}" as="p" hint-placeholder-count="2"><div class="pli"><span class="av">{{p.av}}</span><span style="flex:1">{{p.n}}<br><small style="color:#5f6b7e">{{p.sub}}</small></span><button class="pbtn" onClick="{{p.sheet}}">Feuille de route</button><button class="pbtn danger {{p.dis}}" title="{{p.tip}}" onClick="{{p.remove}}">Retirer</button></div></sc-for></sc-if>
+        <sc-if value="{{sm.hasPick}}" hint-placeholder-val="{{false}}"><input class="inp" placeholder="Chercher dans l’annuaire…" value="{{sm.q}}" onInput="{{sm.onQ}}"><div class="plist"><sc-for list="{{sm.cands}}" as="p" hint-placeholder-count="4"><button class="pli" onClick="{{p.pick}}"><span class="av">{{p.av}}</span><span style="flex:1">{{p.n}}<br><small style="color:#5f6b7e">{{p.sub}}</small></span><span class="tag {{p.cls}}">{{p.tag}}</span></button></sc-for></div></sc-if>
+        <sc-if value="{{sm.hasSheet}}" hint-placeholder-val="{{false}}"><div class="sheet"><h3>{{sm.sheetName}}</h3><div class="note" style="font-family:system-ui">{{sm.sheetSub}}</div><sc-for list="{{sm.sheetRows}}" as="r" hint-placeholder-count="3"><div class="r"><b>{{r.d}}</b><span style="flex:1">{{r.m}}</span><span>{{r.h}}</span></div></sc-for></div></sc-if>
+      </div>
+      <div class="mf"><span class="note" style="margin-right:auto">{{sm.foot}}</span><sc-for list="{{sm.acts}}" as="a" hint-placeholder-count="2"><button class="pbtn {{a.cls}}" title="{{a.tip}}" onClick="{{a.pick}}">{{a.l}}</button></sc-for></div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{showAdd}}" hint-placeholder-val="{{false}}">
+    <div class="scrim" onClick="{{closeModal}}"></div>
+    <div class="modal" role="dialog" aria-label="{{ad.title}}">
+      <div class="mh"><i class="ico i-plus"></i><span>{{ad.title}}</span><span class="prop-lbl">{{ad.badge}}</span><button class="ib x" aria-label="Fermer" onClick="{{closeModal}}"><i class="ico i-x"></i></button></div>
+      <div class="mb">
+        <div class="note">{{ad.intro}}</div>
+        <div class="grid3"><div class="fld"><label for="adt">{{ad.tLabel}}</label><input id="adt" class="inp" value="{{ad.t}}" placeholder="{{ad.tPh}}" onInput="{{ad.onT}}"></div><div class="fld"><label>Date</label><input class="inp" type="date" value="{{ad.d}}" onInput="{{ad.onD}}"></div><div class="fld"><label>{{ad.hLabel}}</label><input class="inp" value="{{ad.h}}" onInput="{{ad.onH}}"></div></div>
+        <div class="fld"><label>{{ad.cLabel}}</label><div class="chips"><sc-for list="{{ad.cats}}" as="c" hint-placeholder-count="5"><button class="bub {{c.cls}}" onClick="{{c.pick}}"><span class="dot" style="{{c.dot}}"></span>{{c.label}}</button></sc-for></div></div>
+        <sc-if value="{{ad.hasAud}}" hint-placeholder-val="{{false}}"><div class="fld"><label>{{ad.audLabel}}</label><div class="chips"><sc-for list="{{ad.aud}}" as="c" hint-placeholder-count="4"><button class="bub {{c.cls}}" onClick="{{c.pick}}">{{c.label}}</button></sc-for></div></div></sc-if>
+        <sc-if value="{{ad.isEv}}" hint-placeholder-val="{{true}}"><div class="grid2"><div class="fld"><label>Lieu</label><input class="inp" value="{{ad.lieu}}" placeholder="Salle, adresse ou « En ligne »" onInput="{{ad.onLieu}}"></div><div class="fld"><label>Organisateur</label><input class="inp" value="{{ad.org}}" disabled></div></div>
+          <div class="grid2"><div class="fld"><label>Description</label><textarea class="inp" placeholder="Ce que les participant·es vont vivre" value="{{ad.desc}}" onInput="{{ad.onDesc}}"></textarea></div><div class="fld"><label>Affiche ou bannière</label><button class="drop {{ad.dropCls}}" style="{{ad.dropSt}}" onClick="{{ad.pickPoster}}"><i class="ico i-down"></i>{{ad.dropLabel}}</button></div></div></sc-if>
+        <sc-if value="{{ad.isAbs}}" hint-placeholder-val="{{false}}"><div class="grid2"><div class="fld"><label>Jusqu’au</label><input class="inp" type="date" value="{{ad.d2}}" onInput="{{ad.onD2}}"></div><div class="fld"><label>Motif (visible par la gestion seulement)</label><input class="inp" value="{{ad.desc}}" onInput="{{ad.onDesc}}"></div></div></sc-if>
+      </div>
+      <div class="mf"><span class="note" style="margin-right:auto">{{ad.foot}}</span><button class="pbtn" onClick="{{closeModal}}">Annuler</button><button class="pbtn prim {{ad.saveCls}}" title="{{ad.saveTip}}" onClick="{{ad.save}}">{{ad.saveLabel}}</button></div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{showExport}}" hint-placeholder-val="{{false}}">
+    <div class="scrim" onClick="{{closeModal}}"></div>
+    <div class="modal" role="dialog" aria-label="Exporter">
+      <div class="mh"><i class="ico i-share"></i><span>Exporter · {{x.scope}}</span><button class="ib x" aria-label="Fermer" onClick="{{closeModal}}"><i class="ico i-x"></i></button></div>
+      <div class="tabs"><sc-for list="{{x.tabs}}" as="t" hint-placeholder-count="5"><button class="{{t.cls}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for></div>
+      <div class="mb">
+        <div class="xp">
+          <div class="pv {{x.pvCls}}">
+            <sc-if value="{{x.isMonth}}" hint-placeholder-val="{{true}}"><div class="xm-band ff">{{x.band}}</div><div class="xm-head"><sc-if value="{{x.hasImg}}" hint-placeholder-val="{{false}}"><span class="bimg xbimg" style="{{x.imgSt}}"></span></sc-if><b class="ff">{{x.head}}<br><span style="font-weight:500;color:#5f6b7e;font-size:10.5px">{{x.headSub}}</span></b></div><div class="xm-rows"><sc-for list="{{x.rows}}" as="r" hint-placeholder-count="6"><div class="xm-r" style="{{r.kst}}"><div class="xm-d ff">{{r.n}}<small>{{r.m}}</small></div><div class="xm-t"><b>{{r.t}}</b><span>{{r.sub}}</span></div><div class="xm-c">{{r.c}}</div></div></sc-for></div></sc-if>
+            <sc-if value="{{x.isWeek}}" hint-placeholder-val="{{false}}"><div class="xw-head"><sc-if value="{{x.hasImg}}" hint-placeholder-val="{{false}}"><span class="bimg xbimg" style="{{x.imgSt}}"></span></sc-if><b class="ff">{{x.head}}<small>{{x.headSub}}</small></b></div><div class="xw-grid"><sc-for list="{{x.wrows}}" as="r" hint-placeholder-count="5"><div class="xw-r"><div class="xw-d ff">{{r.d}}</div><sc-for list="{{r.evs}}" as="e" hint-placeholder-count="3"><div class="xw-e" style="{{e.kst}}"><i>{{e.h}} · {{e.c}}</i>{{e.t}}</div></sc-for></div></sc-for></div></sc-if>
+            <sc-if value="{{x.isInt}}" hint-placeholder-val="{{false}}"><div class="xi"><div class="xi-h ff">{{x.head}}</div><div class="note" style="padding:0 14px">{{x.headSub}}</div><sc-for list="{{x.rows}}" as="r" hint-placeholder-count="5"><div class="xi-r" style="{{r.kst}}"><b>{{r.n}} {{r.m}}</b><span><b>{{r.t}}</b><br><small>{{r.sub}}</small></span></div></sc-for></div></sc-if>
+            <sc-if value="{{x.isSite}}" hint-placeholder-val="{{false}}"><div class="xs"><div class="xs-h"><b class="ff">{{x.head}}</b><span>{{x.clock}}</span></div><sc-for list="{{x.srows}}" as="r" hint-placeholder-count="4"><div class="xs-r {{r.cls}}"><b>{{r.h}}</b><span><b class="ff">{{r.t}}</b><br><small>{{r.sub}}</small></span><em>{{r.tag}}</em></div></sc-for></div></sc-if>
+            <sc-if value="{{x.isIcs}}" hint-placeholder-val="{{false}}"><div class="xc"><i class="ico i-cal big"></i><b>{{x.icsCount}}</b><span class="note">BEGIN:VCALENDAR · un VEVENT par événement (titre, début, fin, lieu, lien)</span><span class="qr" style="{{x.qr}}"></span></div></sc-if>
+          </div>
+          <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:10px">
+            <div class="lbl">{{x.textLabel}}</div>
+            <div class="ptx">{{x.text}}</div>
+            <div class="note">{{x.note}}</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap"><sc-for list="{{x.acts}}" as="a" hint-placeholder-count="3"><button class="pbtn {{a.cls}}" title="{{a.tip}}" onClick="{{a.pick}}"><i class="ico {{a.ic}}"></i>{{a.l}}</button></sc-for></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+

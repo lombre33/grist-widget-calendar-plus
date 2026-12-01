@@ -518,6 +518,7 @@ textarea.inp{height:64px;padding:8px 10px;resize:none}
 .i-lock{--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='11' width='14' height='10' rx='2'/%3E%3Cpath d='M8 11V8a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E")}
 .i-repeat{--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17 2l3 3-3 3'/%3E%3Cpath d='M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3'/%3E%3Cpath d='M20 13v2a4 4 0 0 1-4 4H4'/%3E%3C/svg%3E")}
 .i-share2{--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='8' r='3.5'/%3E%3Cpath d='M2.5 20c.8-3.6 3.4-5.5 6.5-5.5 1.6 0 3 .5 4.1 1.4M19 14v6M16 17h6'/%3E%3C/svg%3E")}
+.i-more{--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='5' cy='12' r='1.2'/%3E%3Ccircle cx='12' cy='12' r='1.2'/%3E%3Ccircle cx='19' cy='12' r='1.2'/%3E%3C/svg%3E")}
 .i-puzzle{--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 3h4v3a2 2 0 1 0 4 0V3h3v7h-3a2 2 0 1 0 0 4h3v7h-7v-3a2 2 0 1 0-4 0v3H3v-7h3a2 2 0 1 0 0-4H3V3z'/%3E%3C/svg%3E")}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--ki,#8a94a6);display:inline-block;flex:none}
 .bub .ico{width:12px;height:12px}
@@ -917,6 +918,55 @@ textarea.inp{height:64px;padding:8px 10px;resize:none}
 .scenw{position:relative}
 .scen{left:auto;right:0;bottom:calc(100% + 10px)}
 .nar .poster .pd{font-size:16px;line-height:18px}
+/* v4.1 : réglages au bon endroit */
+.sechw{display:flex;align-items:center;gap:2px}
+.sechw .sech{flex:1;min-width:0}
+.smenu{width:26px;height:26px;border-radius:50%;opacity:.4;color:#4a5568;display:flex;align-items:center;justify-content:center;flex:none}
+.sechw:hover .smenu,.smenu:focus{opacity:1}
+.smenu:hover{background:#e3e7ee}
+.slink.solo{padding-left:6px;margin-top:4px}
+.slink.dis{color:#8a94a6;cursor:not-allowed}
+.popm{position:absolute;z-index:26;width:250px;background:#fff;border-radius:12px;box-shadow:0 12px 36px rgba(15,23,42,.22),0 0 0 1px #e3e7ee;padding:6px;display:flex;flex-direction:column;gap:1px;max-height:calc(100% - 16px);overflow:auto}
+.popm[aria-label="Réglages"]{width:300px}
+.pmh{display:flex;flex-direction:column;padding:6px 10px 8px;border-bottom:1px solid #edf0f4;margin-bottom:4px}
+.pmh.row{flex-direction:row;align-items:center;justify-content:space-between;padding:2px 2px 8px 10px}
+.pmh b{font-size:13px;font-weight:650;color:#1b2430}.pmh small{font-size:11px;color:#5f6b7e}
+.pmi{display:flex;align-items:flex-start;gap:10px;padding:7px 10px;border-radius:8px;text-align:left;width:100%;color:#1b2430}
+button.pmi:hover{background:#f4f6fa}
+.pmi .ico{margin-top:2px;color:#4a5568}
+.pmi b{display:block;font-size:12.5px;font-weight:600}.pmi small{display:block;font-size:11px;color:#5f6b7e;line-height:14px}
+.pmi.dis{cursor:not-allowed}.pmi.dis b,.pmi.dis .ico{color:#8a94a6}
+.pmi.info b{color:#4a5568;font-weight:600}.pmi.info .ico{color:#8a94a6}
+.pmsep{height:1px;background:#edf0f4;margin:4px 6px}
+.popm.attrp{width:360px;padding:8px 10px 10px;gap:8px}
+.atg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.atc{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 2px;border:1px solid #dde2ea;border-radius:9px;font-size:11.5px;font-weight:600;color:#1b2430;background:#fff}
+.atc .ico{color:#2558c4;width:16px;height:16px}
+.atc:hover{border-color:#2f6fed}
+.atc.on{border-color:#2f6fed;background:#e8f0fe;box-shadow:0 0 0 1px #2f6fed}
+.atd{font-size:11.5px;color:#4a5568;line-height:15px}
+.atl{display:grid;grid-template-columns:62px 1fr;align-items:center;gap:8px;font-size:12px;font-weight:600;color:#4a5568}
+.atl .inp{height:32px}
+.atn{line-height:15px}
+.atf{display:flex;justify-content:flex-end;gap:8px}
+.vmh{display:flex;align-items:center;gap:8px;padding:7px 10px}
+.vmh>span:first-child{flex:1;min-width:0}
+.vmh b{display:block;font-size:12.5px;font-weight:600}.vmh small{display:block;font-size:11px;color:#5f6b7e}
+.vmh .stp>span{min-width:38px}
+.vmf{font-size:11px;color:#5f6b7e;padding:6px 10px 4px;border-top:1px solid #edf0f4;margin-top:4px}
+.modal.sm.lk{width:580px}
+.nar .modal.sm.lk{width:580px}
+.lkk{display:flex;gap:6px;padding:10px 18px 0;flex-wrap:wrap}
+.lkk button{height:28px;padding:0 12px;border-radius:14px;border:1px solid #dde2ea;font-size:12px;font-weight:600;color:#1b2430;background:#fff}
+.lkk button.on{background:#e8f0fe;border-color:#2f6fed;color:#2558c4}
+.lkk button.off{border-style:dashed;color:#8a94a6}
+.lkt{display:flex;align-items:center;gap:8px;font-size:12.5px;color:#1b2430;margin-bottom:8px}
+.lkt .ico{color:#4a5568}
+.lkrows{display:flex;flex-direction:column;gap:6px}
+.lkr{display:grid;grid-template-columns:130px 170px minmax(0,1fr);align-items:center;gap:10px}
+.lkn{font-size:12.5px;font-weight:600;color:#1b2430}
+.lkr.dis .lkn,.lkr.dis .note{color:#8a94a6}
+.lks{height:30px;padding:0 8px;font-size:12.5px}
 </style>
 </helmet>
 <div class="stage">
@@ -938,7 +988,7 @@ textarea.inp{height:64px;padding:8px 10px;resize:none}
     <button class="btn vbtn {{vmCls}}" aria-haspopup="menu" title="Changer de vue (J, S, M, A, L)" onClick="{{toggleVMenu}}">{{viewLabel}}<i class="ico i-down2"></i></button>
     <sc-if value="{{showBarCreate}}" hint-placeholder-val="{{false}}"><button class="ib blue {{createCls}}" aria-label="Créer" title="{{createTip}}" onClick="{{openCreate}}"><i class="ico i-plus"></i></button></sc-if>
     <button class="ib" aria-label="Exporter" title="{{exportTip}}" onClick="{{openExport}}"><i class="ico i-share"></i></button>
-    <button class="ib" aria-label="Réglages" title="Réglages : sources, attributs, affichage, extensions" onClick="{{openSet}}"><i class="ico i-gear"></i></button>
+    <button class="ib" aria-label="Réglages" aria-haspopup="menu" title="Réglages : tables et colonnes, attributs, raccourcis" onClick="{{openGear}}"><i class="ico i-gear"></i></button>
     <span class="logo" role="img" aria-label="Grist Factory" title="Grist Factory">GF</span>
   </header>
 
@@ -954,7 +1004,7 @@ textarea.inp{height:64px;padding:8px 10px;resize:none}
         </div>
         <sc-for list="{{sd.secs}}" as="g" hint-placeholder-count="4">
           <section class="sec">
-            <button class="sech" aria-expanded="{{g.exp}}" onClick="{{g.toggle}}"><span>{{g.title}}</span><sc-if value="{{g.hasBadge}}" hint-placeholder-val="{{false}}"><span class="badge">{{g.badge}}</span></sc-if><i class="ico i-down2 chev {{g.chev}}"></i></button>
+            <div class="sechw"><button class="sech" aria-expanded="{{g.exp}}" onClick="{{g.toggle}}"><span>{{g.title}}</span><sc-if value="{{g.hasBadge}}" hint-placeholder-val="{{false}}"><span class="badge">{{g.badge}}</span></sc-if><i class="ico i-down2 chev {{g.chev}}"></i></button><sc-if value="{{g.hasMenu}}" hint-placeholder-val="{{false}}"><button class="smenu" aria-label="{{g.menuTip}}" title="{{g.menuTip}}" onClick="{{g.menu}}"><i class="ico i-more"></i></button></sc-if></div>
             <sc-for list="{{g.rows}}" as="r" hint-placeholder-count="3">
               <div class="srow2 {{r.cls}}">
                 <button class="sck" title="{{r.tip}}" onClick="{{r.pick}}"><span class="chk {{r.on}} {{r.radio}}" style="{{r.col}}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="nm">{{r.name}}<sc-if value="{{r.hasSub}}" hint-placeholder-val="{{false}}"><small>{{r.sub}}</small></sc-if></span></button>
@@ -964,6 +1014,8 @@ textarea.inp{height:64px;padding:8px 10px;resize:none}
             <sc-if value="{{g.hasLink}}" hint-placeholder-val="{{false}}"><button class="slink" onClick="{{g.link}}"><i class="ico i-plus"></i>{{g.linkLabel}}</button></sc-if>
           </section>
         </sc-for>
+        <button class="slink solo {{sd.addAttrCls}}" title="{{sd.addAttrTip}}" onClick="{{sd.addAttr}}"><i class="ico i-plus"></i>Ajouter un attribut</button>
+        <sc-if value="{{sd.hasHidden}}" hint-placeholder-val="{{false}}"><button class="slink solo clear" onClick="{{sd.showHidden}}"><i class="ico i-filter"></i>{{sd.hiddenLabel}}</button></sc-if>
         <sc-if value="{{sd.hasClear}}" hint-placeholder-val="{{false}}"><button class="slink clear" onClick="{{sd.clear}}"><i class="ico i-x"></i>{{sd.clearLabel}}</button></sc-if>
         <div class="sidefoot"><b>{{meLabel}}</b>{{sideFoot}}</div>
       </aside>
@@ -1198,7 +1250,7 @@ textarea.inp{height:64px;padding:8px 10px;resize:none}
     <div class="scrim clear" onClick="{{closeVMenu}}"></div>
     <div class="vmenu2" style="{{vmPos}}" role="menu" aria-label="Vues">
       <sc-for list="{{vm.groups}}" as="g" hint-placeholder-count="3"><div class="vmg"><sc-for list="{{g.items}}" as="i" hint-placeholder-count="3"><button class="vmi {{i.cls}}" role="menuitem" title="{{i.why}}" onClick="{{i.pick}}"><span class="vl">{{i.label}}<sc-if value="{{i.hasWhy}}" hint-placeholder-val="{{false}}"><small>{{i.why}}</small></sc-if></span><sc-if value="{{i.hasKey}}" hint-placeholder-val="{{false}}"><span class="k">{{i.key}}</span></sc-if></button></sc-for></div></sc-for>
-      <div class="vmg last"><sc-for list="{{vm.opts}}" as="o" hint-placeholder-count="3"><button class="vmo" role="menuitemcheckbox" onClick="{{o.pick}}"><span class="chk {{o.on}}" style="color:#2f6fed"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span><b>{{o.label}}</b><small>{{o.sub}}</small></span></button></sc-for></div>
+      <div class="vmg last"><sc-for list="{{vm.opts}}" as="o" hint-placeholder-count="3"><button class="vmo" role="menuitemcheckbox" onClick="{{o.pick}}"><span class="chk {{o.on}}" style="color:#2f6fed"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span><b>{{o.label}}</b><small>{{o.sub}}</small></span></button></sc-for><sc-if value="{{vm.hasHours}}" hint-placeholder-val="{{false}}"><div class="vmh"><span><b>Journée</b></span><span class="stp"><button aria-label="Commencer plus tôt" onClick="{{vm.h1m}}">−</button><span>{{vm.h1}}</span><button aria-label="Commencer plus tard" onClick="{{vm.h1p}}">+</button></span><span class="note">à</span><span class="stp"><button aria-label="Finir plus tôt" onClick="{{vm.h2m}}">−</button><span>{{vm.h2}}</span><button aria-label="Finir plus tard" onClick="{{vm.h2p}}">+</button></span></div></sc-if><div class="vmf">{{vm.foot}}</div></div>
     </div>
   </sc-if>
 
@@ -1243,7 +1295,7 @@ textarea.inp{height:64px;padding:8px 10px;resize:none}
         <sc-if value="{{f.hasResp}}" hint-placeholder-val="{{true}}"><div class="sect"><h4>{{f.respTitle}}<span class="h4n">{{f.respNote}}</span></h4><div class="resp"><sc-for list="{{f.resp}}" as="r" hint-placeholder-count="3"><button class="rbtn {{r.cls}}" title="{{r.tip}}" onClick="{{r.pick}}"><i class="ico {{r.ic}}"></i>{{r.label}}</button></sc-for></div><sc-if value="{{f.hasWho}}" hint-placeholder-val="{{false}}"><span class="note">{{f.whoTotal}} · {{f.whoNote}}</span></sc-if></div></sc-if>
         <sc-if value="{{f.hasDesc}}" hint-placeholder-val="{{true}}"><div class="sect"><h4>Description</h4><p style="margin:0;line-height:19px">{{f.desc}}</p><sc-if value="{{f.hasLien}}" hint-placeholder-val="{{false}}"><a href="{{f.lien}}" target="_blank" rel="noopener" style="display:flex;gap:6px;align-items:center"><i class="ico i-ext"></i>Page de l’événement et inscription</a></sc-if></div></sc-if>
         <sc-if value="{{f.hasOdj}}" hint-placeholder-val="{{false}}"><div class="sect"><h4>Ordre du jour</h4><ol class="odj"><sc-for list="{{f.odj}}" as="o" hint-placeholder-count="3"><li>{{o.l}}</li></sc-for></ol><sc-for list="{{f.docs}}" as="o" hint-placeholder-count="2"><a href="#" onClick="{{o.pick}}" style="display:flex;gap:6px;align-items:center"><i class="ico i-doc"></i>{{o.l}}</a></sc-for></div></sc-if>
-        <div class="sect"><h4>Attributs<button class="lnk sm" onClick="{{openAttrs}}">Gérer</button></h4><div class="attrs2"><sc-for list="{{f.attrs}}" as="a" hint-placeholder-count="3"><div class="attr"><span><i class="ico {{a.ic}}"></i>{{a.n}}</span><span>{{a.v}}</span></div></sc-for></div></div>
+        <div class="sect"><h4>Attributs<button class="lnk sm" onClick="{{openAttrs}}">Ajouter</button></h4><div class="attrs2"><sc-for list="{{f.attrs}}" as="a" hint-placeholder-count="3"><div class="attr"><span><i class="ico {{a.ic}}"></i>{{a.n}}</span><span>{{a.v}}</span></div></sc-for></div></div>
       </div>
       <div class="dfoot"><sc-for list="{{f.acts}}" as="a" hint-placeholder-count="3"><button class="pbtn {{a.cls}}" title="{{a.tip}}" onClick="{{a.pick}}"><i class="ico {{a.ic}}"></i>{{a.l}}</button></sc-for></div>
     </div>
@@ -1262,7 +1314,7 @@ textarea.inp{height:64px;padding:8px 10px;resize:none}
           <sc-if value="{{f.hasDesc}}" hint-placeholder-val="{{true}}"><p class="pdesc">{{f.desc}}</p><sc-if value="{{f.hasLien}}" hint-placeholder-val="{{false}}"><a href="{{f.lien}}" target="_blank" rel="noopener" style="display:flex;gap:6px;align-items:center"><i class="ico i-ext"></i>Page de l’événement et inscription</a></sc-if></sc-if>
           <sc-if value="{{f.hasOdj}}" hint-placeholder-val="{{false}}"><div class="sect"><h4>Ordre du jour</h4><ol class="odj"><sc-for list="{{f.odj}}" as="o" hint-placeholder-count="3"><li>{{o.l}}</li></sc-for></ol></div>
             <div class="sect"><h4>Documents de séance</h4><sc-if value="{{f.noDocs}}" hint-placeholder-val="{{false}}"><span class="note">Aucun document joint pour l’instant.</span></sc-if><sc-for list="{{f.docs}}" as="o" hint-placeholder-count="2"><a href="#" onClick="{{o.pick}}" style="display:flex;gap:6px;align-items:center"><i class="ico i-doc"></i>{{o.l}}</a></sc-for><sc-if value="{{f.hasDec}}" hint-placeholder-val="{{false}}"><div class="attr"><span>Décisions</span><span>{{f.dec}}</span></div></sc-if></div></sc-if>
-          <div class="sect"><h4>Attributs<button class="lnk sm" onClick="{{openAttrs}}">Gérer les attributs</button></h4><div class="attrs2"><sc-for list="{{f.attrs}}" as="a" hint-placeholder-count="3"><div class="attr"><span><i class="ico {{a.ic}}"></i>{{a.n}}</span><span>{{a.v}}<sc-if value="{{a.meter}}" hint-placeholder-val="{{false}}"><div class="meter"><i style="{{a.mst}}"></i></div></sc-if></span></div></sc-for></div></div>
+          <div class="sect"><h4>Attributs<button class="lnk sm" onClick="{{openAttrs}}">Ajouter un attribut</button></h4><div class="attrs2"><sc-for list="{{f.attrs}}" as="a" hint-placeholder-count="3"><div class="attr"><span><i class="ico {{a.ic}}"></i>{{a.n}}</span><span>{{a.v}}<sc-if value="{{a.meter}}" hint-placeholder-val="{{false}}"><div class="meter"><i style="{{a.mst}}"></i></div></sc-if></span></div></sc-for></div></div>
         </div>
         <aside class="pr">
           <div class="drows">
@@ -1326,6 +1378,60 @@ textarea.inp{height:64px;padding:8px 10px;resize:none}
     </div>
   </sc-if>
 
+  <sc-if value="{{showGear}}" hint-placeholder-val="{{false}}">
+    <div class="scrim clear" onClick="{{closePop}}"></div>
+    <div class="popm" style="{{pos}}" role="menu" aria-label="Réglages">
+      <sc-for list="{{gm.items}}" as="i" hint-placeholder-count="3"><button class="pmi {{i.cls}}" role="menuitem" title="{{i.tip}}" onClick="{{i.pick}}"><i class="ico {{i.ic}}"></i><span><b>{{i.l}}</b><small>{{i.s}}</small></span></button></sc-for>
+      <div class="pmsep"></div>
+      <sc-for list="{{gm.infos}}" as="i" hint-placeholder-count="2"><div class="pmi info" title="{{gm.tip}}"><i class="ico {{i.ic}}"></i><span><b>{{i.l}}</b><small>{{i.s}}</small></span></div></sc-for>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{showAg}}" hint-placeholder-val="{{false}}">
+    <div class="scrim clear" onClick="{{closePop}}"></div>
+    <div class="popm" style="{{pos}}" role="menu" aria-label="{{ag.title}}">
+      <div class="pmh"><b>{{ag.title}}</b><small>{{ag.sub}}</small></div>
+      <sc-for list="{{ag.items}}" as="i" hint-placeholder-count="3"><button class="pmi {{i.cls}}" role="menuitem" title="{{i.tip}}" onClick="{{i.pick}}"><i class="ico {{i.ic}}"></i><span><b>{{i.l}}</b><small>{{i.s}}</small></span></button></sc-for>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{showRub}}" hint-placeholder-val="{{false}}">
+    <div class="scrim clear" onClick="{{closePop}}"></div>
+    <div class="popm" style="{{pos}}" role="menu" aria-label="{{rb.title}}">
+      <div class="pmh"><b>{{rb.title}}</b><small>{{rb.sub}}</small></div>
+      <sc-for list="{{rb.items}}" as="i" hint-placeholder-count="2"><button class="pmi {{i.cls}}" role="menuitem" title="{{i.tip}}" onClick="{{i.pick}}"><i class="ico {{i.ic}}"></i><span><b>{{i.l}}</b><small>{{i.s}}</small></span></button></sc-for>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{showAttrPop}}" hint-placeholder-val="{{false}}">
+    <div class="scrim clear" onClick="{{closePop}}"></div>
+    <div class="popm attrp" style="{{pos}}" role="dialog" aria-label="Nouvel attribut">
+      <div class="pmh row"><b>Nouvel attribut</b><button class="ib sm" aria-label="Fermer" title="Fermer (Échap)" onClick="{{closePop}}"><i class="ico i-x"></i></button></div>
+      <div class="atg"><sc-for list="{{ap.tpls}}" as="t" hint-placeholder-count="8"><button class="atc {{t.cls}}" title="{{t.tip}}" onClick="{{t.pick}}"><i class="ico {{t.ic}}"></i>{{t.n}}</button></sc-for></div>
+      <sc-if value="{{ap.hasDraft}}" hint-placeholder-val="{{false}}">
+        <div class="atd">{{ap.d}}</div>
+        <label class="atl"><span>Nom</span><input class="inp at-name" value="{{ap.name}}" onInput="{{ap.onName}}" onKeyDown="{{ap.onKey}}"></label>
+        <sc-if value="{{ap.withVals}}" hint-placeholder-val="{{false}}"><label class="atl"><span>Valeurs</span><input class="inp" value="{{ap.vals}}" placeholder="Séparées par des virgules" onInput="{{ap.onVals}}" onKeyDown="{{ap.onKey}}"></label></sc-if>
+      </sc-if>
+      <div class="note atn">{{ap.sum}}</div>
+      <sc-if value="{{ap.hasDraft}}" hint-placeholder-val="{{false}}"><div class="atf"><button class="pbtn" onClick="{{closePop}}">Annuler</button><button class="pbtn {{ap.createCls}}" title="{{ap.createTip}}" onClick="{{ap.create}}"><i class="ico i-plus"></i>Créer la colonne</button></div></sc-if>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{showLink}}" hint-placeholder-val="{{false}}">
+    <div class="scrim" onClick="{{closeModal}}"></div>
+    <div class="modal sm lk" role="dialog" aria-label="Table et colonnes">
+      <div class="mh"><i class="ico i-table"></i><span>Table et colonnes</span><button class="ib x" aria-label="Fermer" onClick="{{closeModal}}"><i class="ico i-x"></i></button></div>
+      <div class="lkk"><sc-for list="{{lk.kinds}}" as="k" hint-placeholder-count="5"><button class="{{k.cls}}" title="{{k.tip}}" onClick="{{k.pick}}">{{k.label}}</button></sc-for></div>
+      <div class="mb">
+        <div class="lkt"><i class="ico i-table"></i><b>{{lk.tableLine}}</b></div>
+        <sc-if value="{{lk.unlinked}}" hint-placeholder-val="{{false}}"><div class="note">Aucune table de ce genre dans ce document de démo. Calendar+ lit une table qui existe déjà ; il n’en crée jamais.</div></sc-if>
+        <div class="lkrows"><sc-for list="{{lk.rows}}" as="r" hint-placeholder-count="6"><div class="lkr {{r.cls}}"><span class="lkn {{r.req}}">{{r.role}}{{r.reqMark}}</span><select class="inp lks" value="{{r.v}}" onChange="{{r.onPick}}" aria-label="{{r.role}}"><sc-for list="{{r.opts}}" as="o" hint-placeholder-count="4"><option value="{{o.v}}">{{o.l}}</option></sc-for></select><span class="note">→ {{r.lights}}</span></div></sc-for></div>
+      </div>
+      <div class="mf"><span class="note" style="margin-right:auto">{{lk.foot}}</span><button class="pbtn" onClick="{{closeModal}}">Annuler</button><button class="pbtn {{lk.saveCls}}" title="{{lk.saveTip}}" onClick="{{lk.save}}">Enregistrer</button></div>
+    </div>
+  </sc-if>
+
   <sc-if value="{{showVolet}}" hint-placeholder-val="{{false}}">
     <div class="scrim" onClick="{{closeModal}}"></div>
     <div class="drawer" style="{{f.kst}}" role="dialog" aria-label="{{f.t}}">
@@ -1348,7 +1454,7 @@ textarea.inp{height:64px;padding:8px 10px;resize:none}
         <sc-if value="{{f.hasOdj}}" hint-placeholder-val="{{false}}"><div class="sect"><h4>Ordre du jour</h4><ol style="margin:0;padding-left:18px;line-height:20px"><sc-for list="{{f.odj}}" as="o" hint-placeholder-count="3"><li>{{o.l}}</li></sc-for></ol></div>
           <div class="sect"><h4>Documents de séance</h4><sc-if value="{{f.noDocs}}" hint-placeholder-val="{{false}}"><span class="note">Aucun document joint pour l’instant (colonne Documents, pièces jointes de Grist).</span></sc-if><sc-for list="{{f.docs}}" as="o" hint-placeholder-count="2"><a href="#" onClick="{{o.pick}}" style="display:flex;gap:6px;align-items:center"><i class="ico i-doc"></i>{{o.l}}</a></sc-for><sc-if value="{{f.hasDec}}" hint-placeholder-val="{{false}}"><div class="attr"><span>Décisions</span><span>{{f.dec}}</span></div></sc-if></div></sc-if>
         <sc-if value="{{f.hasDesc}}" hint-placeholder-val="{{true}}"><div class="sect"><h4>Description</h4><p style="margin:0;line-height:19px">{{f.desc}}</p><sc-if value="{{f.hasLien}}" hint-placeholder-val="{{true}}"><a href="{{f.lien}}" target="_blank" rel="noopener" style="display:flex;gap:6px;align-items:center"><i class="ico i-ext"></i>Page de l’événement et inscription</a></sc-if></div></sc-if>
-        <div class="sect"><h4>Attributs<button class="mi" style="width:auto;padding:2px 6px;font-size:11px;color:#2558c4;text-transform:none;letter-spacing:0" onClick="{{openAttrs}}">Gérer les attributs</button></h4><sc-for list="{{f.attrs}}" as="a" hint-placeholder-count="3"><div class="attr"><span><i class="ico {{a.ic}}"></i>{{a.n}}</span><span>{{a.v}}<sc-if value="{{a.meter}}" hint-placeholder-val="{{false}}"><div class="meter"><i style="{{a.mst}}"></i></div></sc-if></span></div></sc-for></div>
+        <div class="sect"><h4>Attributs<button class="mi" style="width:auto;padding:2px 6px;font-size:11px;color:#2558c4;text-transform:none;letter-spacing:0" onClick="{{openAttrs}}">Ajouter un attribut</button></h4><sc-for list="{{f.attrs}}" as="a" hint-placeholder-count="3"><div class="attr"><span><i class="ico {{a.ic}}"></i>{{a.n}}</span><span>{{a.v}}<sc-if value="{{a.meter}}" hint-placeholder-val="{{false}}"><div class="meter"><i style="{{a.mst}}"></i></div></sc-if></span></div></sc-for></div>
         <sc-if value="{{f.hasResp}}" hint-placeholder-val="{{true}}"><div class="sect"><h4>{{f.respTitle}}<span style="text-transform:none;letter-spacing:0;font-weight:500">{{f.respNote}}</span></h4><div class="resp"><sc-for list="{{f.resp}}" as="r" hint-placeholder-count="3"><button class="rbtn {{r.cls}}" title="{{r.tip}}" onClick="{{r.pick}}"><i class="ico {{r.ic}}"></i>{{r.label}}</button></sc-for></div></div></sc-if>
         <sc-if value="{{f.hasWho}}" hint-placeholder-val="{{true}}"><div class="sect"><h4>Qui vient ?<span style="text-transform:none;letter-spacing:0;font-weight:600;color:#1b2430">{{f.whoTotal}}</span></h4><sc-for list="{{f.who}}" as="w" hint-placeholder-count="3"><div class="brow wide" style="grid-template-columns:200px minmax(0,1fr) 70px"><span style="display:flex;gap:6px;align-items:center"><span class="lgo" style="{{w.st}}">{{w.code}}</span>{{w.name}}</span><div class="bar2"><i style="{{w.bst}}"></i></div><b style="font-size:11.5px">✓ {{w.y}} · ? {{w.m}}</b></div></sc-for><span class="note">{{f.whoNote}}</span></div></sc-if>
         <div class="sect"><h4>Ajouter à mon agenda</h4><div style="display:flex;gap:12px;align-items:center"><span class="qr" style="{{f.qr}}"></span><span class="note">Scannez ce code avec un téléphone ou téléchargez le fichier .ics : l’événement s’ajoute à Outlook, Google Agenda ou Thunderbird.</span></div></div>
@@ -1390,35 +1496,6 @@ textarea.inp{height:64px;padding:8px 10px;resize:none}
     </div>
   </sc-if>
 
-  <sc-if value="{{showSet}}" hint-placeholder-val="{{false}}">
-    <div class="scrim" onClick="{{closeModal}}"></div>
-    <div class="modal" role="dialog" aria-label="Réglages">
-      <div class="mh"><i class="ico i-gear"></i><span>Réglages de la vue</span><button class="ib x" aria-label="Fermer" onClick="{{closeModal}}"><i class="ico i-x"></i></button></div>
-      <div class="tabs"><sc-for list="{{st.tabs}}" as="t" hint-placeholder-count="4"><button class="{{t.cls}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for></div>
-      <div class="mb">
-        <sc-if value="{{st.tSrc}}" hint-placeholder-val="{{true}}">
-          <div class="note">Chaque source est une table de votre document. Calendar+ lit ses colonnes par correspondance ; chaque colonne reliée allume une partie du calendrier. Rien n’est créé.</div>
-          <div class="srcs"><sc-for list="{{st.srcs}}" as="s" hint-placeholder-count="4"><div class="srcc {{s.cls}}"><div class="hdr"><span class="chk {{s.on}}" style="{{s.col}}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><b>{{s.name}}</b><span class="note">{{s.table}}</span><button class="pbtn" style="margin-left:auto;height:28px" onClick="{{s.pick}}">{{s.act}}</button></div><div class="cols"><sc-for list="{{s.cols}}" as="c" hint-placeholder-count="5"><span class="colchip {{c.cls}}"><b>{{c.col}}</b><span class="arr">→ {{c.lights}}</span></span></sc-for></div></div></sc-for></div>
-        </sc-if>
-        <sc-if value="{{st.tAttr}}" hint-placeholder-val="{{false}}">
-          <div class="note">Comme les champs de l’annuaire de GFS : vous créez les attributs dont vous avez besoin, chacun est une vraie colonne de Grist, créée seulement quand vous cliquez sur « Créer la colonne ». Choisissez un modèle :</div>
-          <div class="tpls"><sc-for list="{{st.tpls}}" as="t" hint-placeholder-count="8"><button class="tpl {{t.cls}}" onClick="{{t.pick}}"><b><i class="ico {{t.ic}}"></i>{{t.n}}</b><small>{{t.d}}</small></button></sc-for></div>
-          <sc-if value="{{st.hasDraft}}" hint-placeholder-val="{{false}}"><div class="grid2"><div class="fld"><label for="atn">Nom de l’attribut</label><input id="atn" class="inp" value="{{st.dName}}" onInput="{{st.onName}}"></div><div class="fld"><label>Type de colonne</label><input class="inp" value="{{st.dType}}" disabled></div></div><div class="sum">{{st.dSum}} <code>{{st.dCol}}</code> {{st.dSum2}}</div><div style="display:flex;justify-content:flex-end"><button class="pbtn prim {{st.createCls}}" title="{{st.createTip}}" onClick="{{st.create}}"><i class="ico i-plus"></i>Créer la colonne dans Grist</button></div></sc-if>
-          <div class="lbl">Attributs de la table {{st.table}}</div>
-          <sc-for list="{{st.attrs}}" as="a" hint-placeholder-count="3"><div class="arow"><span class="ic"><i class="ico {{a.ic}}"></i></span><b>{{a.n}}</b><span class="note">{{a.ty}}</span><span class="note">colonne <code>{{a.col}}</code></span><span class="tag o">{{a.use}}</span></div></sc-for>
-        </sc-if>
-        <sc-if value="{{st.tDisp}}" hint-placeholder-val="{{false}}">
-          <sc-for list="{{st.disp}}" as="r" hint-placeholder-count="8"><div class="setrow"><span class="tx"><b>{{r.l}}</b><small>{{r.d}}</small></span><sc-if value="{{r.isSw}}" hint-placeholder-val="{{true}}"><button class="sw2 {{r.on}}" aria-label="{{r.l}}" onClick="{{r.pick}}"><i></i></button></sc-if><sc-if value="{{r.isStep}}" hint-placeholder-val="{{false}}"><span class="stp"><button aria-label="Moins" onClick="{{r.dec}}">−</button><span>{{r.v}}</span><button aria-label="Plus" onClick="{{r.inc}}">+</button></span></sc-if></div></sc-for>
-        </sc-if>
-        <sc-if value="{{st.tExt}}" hint-placeholder-val="{{false}}">
-          <div class="note">Les extensions s’installent depuis l’app store de GFS. Désactivées, leurs boutons restent visibles, grisés, avec leur raison.</div>
-          <sc-for list="{{st.exts}}" as="r" hint-placeholder-count="5"><div class="setrow"><span class="ic" style="width:32px;height:32px;border-radius:8px;background:#eef1f6;display:flex;align-items:center;justify-content:center;flex:none"><i class="ico {{r.ic}}"></i></span><span class="tx"><b>{{r.l}}</b><small>{{r.d}}</small></span><button class="sw2 {{r.on}} {{r.dis}}" title="{{r.tip}}" aria-label="{{r.l}}" onClick="{{r.pick}}"><i></i></button></div></sc-for>
-        </sc-if>
-      </div>
-      <div class="mf"><span class="note" style="margin-right:auto">{{st.foot}}</span><button class="pbtn" onClick="{{closeModal}}">Annuler</button><button class="pbtn prim" onClick="{{st.save}}">Enregistrer</button></div>
-    </div>
-  </sc-if>
-
   <sc-if value="{{showExport}}" hint-placeholder-val="{{false}}">
     <div class="scrim" onClick="{{closeModal}}"></div>
     <div class="modal" role="dialog" aria-label="Exporter">
@@ -1453,6 +1530,8 @@ textarea.inp{height:64px;padding:8px 10px;resize:none}
   <div class="dseg"><sc-for list="{{dm.ds}}" as="d" hint-placeholder-count="5"><button class="{{d.cls}}" title="{{d.tip}}" onClick="{{d.pick}}">{{d.label}}</button></sc-for></div>
   <span class="dl">Rôle</span>
   <div class="dseg"><sc-for list="{{dm.roles}}" as="d" hint-placeholder-count="4"><button class="{{d.cls}}" title="{{d.tip}}" onClick="{{d.pick}}">{{d.label}}</button></sc-for></div>
+  <span class="dl">Contexte</span>
+  <div class="dseg"><sc-for list="{{dm.ctxs}}" as="d" hint-placeholder-count="3"><button class="{{d.cls}}" title="{{d.tip}}" onClick="{{d.pick}}">{{d.label}}</button></sc-for></div>
   <span class="dl">Fiche</span>
   <div class="dseg"><sc-for list="{{dm.fiches}}" as="d" hint-placeholder-count="4"><button class="{{d.cls}}" title="{{d.tip}}" onClick="{{d.pick}}">{{d.label}}</button></sc-for></div>
   <span class="dl">Taille</span>
@@ -1526,7 +1605,7 @@ var SCEN = {
   propose: function () { return 'En rôle Contribution, proposez un événement avec le formulaire (il arrive en « Proposé »).'; },
   publish: function () { return 'En rôle Gestion, publiez la proposition à modérer (carte hachurée), puis annulez.'; },
   export: function () { return 'Exportez la semaine en image LinkedIn (Publipostage+ en fond).'; },
-  attr: function () { return 'Dans Réglages › Attributs, créez un attribut à partir d’un modèle (vraie colonne, sur votre geste).'; },
+  attr: function () { return 'Sous les rubriques de gauche, « Ajouter un attribut » : une vraie colonne, créée sur votre geste, qui devient une rubrique.'; },
   drag: function () { return 'Dans le Mois, glissez un événement sur un autre jour, puis Annulez.'; },
   validate: function () { return 'Validez une demande de congé hachurée (étape N+1, puis RH).'; },
   askabs: function () { return 'Demandez une absence avec le bouton « Demander ».'; },
@@ -1560,7 +1639,7 @@ fresh(i, size) {
     ds: i, role: ds.role, size: size || 'page', view: ds.view, focus: ds.focus, side: true, macro: ds.macroOn,
     aud: [], cats: [], fth: [], forg: [], fst: '', upcoming: false, search: '', more: false, vmenu: false,
     src: clone(ds.src), ext: clone(ds.ext), events: clone(ds.events), mine: clone(ds.mine), part: clone(ds.part), abs: clone(ds.abs),
-    asg: clone(ds.asg), attrs: clone(ds.attrs), inst: clone(ds.inst),
+    asg: clone(ds.asg), attrs: this.builtinAttrs(ds), inst: clone(ds.inst), pop: null, linkD: null, hidRub: [], fat: {}, ctx: ds.ext.planning ? 'gfsp' : 'gfs',
     modal: '', sel: '', selSlot: '', sheetVol: '', q: '', setTab: 'src', xTab: 'week', draft: null, addD: null, attrD: null,
     group: ds.group === 'inst' ? 'date' : 'date', two: true, gsel: '', slotDay: ds.slotDays.length ? (ds.slotDays.indexOf(ds.today) >= 0 ? ds.today : ds.slotDays[0]) : '', freeOnly: false, jj: false,
     disp: { wn: true, workdays: false, h1: 8, h2: 20, step: 15, listSmall: true, a11y: false, dataTheme: true, second: true },
@@ -1604,12 +1683,12 @@ componentDidMount() {
 componentWillUnmount() { try { document.removeEventListener('keydown', this._kd); } catch (e) { /* hors navigateur */ } }
 onKey(ev) {
   var S = this.state, t = ev.target, tag = t && t.tagName ? t.tagName.toLowerCase() : '';
-  if (ev.key === 'Escape') { if (S.quick || S.modal || S.vmenu) { this.setState({ quick: null, modal: '', vmenu: false, attrD: null }); } return; }
+  if (ev.key === 'Escape') { if (S.quick || S.modal || S.vmenu || S.pop) { this.setState({ quick: null, modal: '', vmenu: false, attrD: null, pop: null }); } return; }
   if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
   var k = (ev.key || '').toLowerCase();
   if ((ev.ctrlKey || ev.metaKey) && k === 'z') { ev.preventDefault(); if (ev.shiftKey) this.doRedo(); else this.doUndo(); return; }
   if ((ev.ctrlKey || ev.metaKey) && k === 'y') { ev.preventDefault(); this.doRedo(); return; }
-  if (ev.ctrlKey || ev.metaKey || ev.altKey || S.modal || S.quick) return;
+  if (ev.ctrlKey || ev.metaKey || ev.altKey || S.modal || S.quick || S.pop) return;
   var V = { j: 'jour', s: 'semaine', m: 'mois', a: 'annee', l: 'liste' };
   if (V[k]) { this.goView(V[k]); return; }
   if (k === 't') { this.goTodayNow(); return; }
@@ -1620,6 +1699,9 @@ slots() { return this.ds().slots.concat(this.state.slotsX || []); }
 componentDidUpdate() {
   if (this.state.quick && !this._qf) { this._qf = true; setTimeout(function () { try { var el = document.querySelector('.qk-t'); if (el) el.focus(); } catch (e) { /* hors navigateur */ } }, 30); }
   if (!this.state.quick) this._qf = false;
+  var ap = this.state.pop && this.state.pop.k === 'attr' && this.state.attrD;
+  if (ap && this._af !== this.state.attrD.tpl) { this._af = this.state.attrD.tpl; setTimeout(function () { try { var el = document.querySelector('.at-name'); if (el) { el.focus(); el.select(); } } catch (e) { /* hors navigateur */ } }, 30); }
+  if (!ap) this._af = '';
   var t = this.state.toast; if (t === this._lt) return; this._lt = t;
   if (t) { var self = this; clearTimeout(this._tm); this._tm = setTimeout(function () { self.setState({ toast: '' }); }, this.state.tUndo || this.state.tRedo ? 7000 : 4200); }
 }
@@ -1666,6 +1748,7 @@ filtered(ignoreMacro) {
     if (S.cats.length && S.cats.indexOf(e.cat) < 0) return false;
     if (S.fth.length && !e.th.some(function (c) { return S.fth.indexOf(c) >= 0; })) return false;
     if (S.forg.length && S.forg.indexOf(e.org) < 0 && !e.parts.some(function (c) { return S.forg.indexOf(c) >= 0; })) return false;
+    for (var fc in S.fat) { var sel = S.fat[fc]; if (!sel || !sel.length) continue; var fa = S.attrs.filter(function (a) { return a.col === fc; })[0]; if (fa && !self.attrMatch(e, fa, sel)) return false; }
     if (S.fst && e.s !== S.fst) return false;
     if (S.upcoming && (e.d2 || e.d) < T) return false;
     if (q && (e.t + ' ' + e.st + ' ' + e.lieu + ' ' + e.desc + ' ' + self.orgOf(e.org).name).toLowerCase().indexOf(q) < 0) return false;
@@ -1754,8 +1837,8 @@ goView(v) {
 }
 viewWhy(v) {
   var S = this.state, ds = this.ds();
-  if (v === 'equipe' && !S.src.abs) return S.src.abs === null ? 'Équipe : reliez une table d’absences (Personne, Début, Fin, Type) dans Réglages › Sources' : 'Équipe : cochez la source « ' + ds.srcNames.abs + ' » dans le panneau';
-  if (v === 'creneaux' && !S.ext.planning) return 'Créneaux : activez l’extension Planning+ dans Réglages › Extensions';
+  if (v === 'equipe' && !S.src.abs) return S.src.abs === null ? 'Équipe : reliez une table d’absences (Personne, Début, Fin, Type) : roue › Tables et colonnes' : 'Équipe : cochez l’agenda « ' + ds.srcNames.abs + ' » à gauche';
+  if (v === 'creneaux' && !S.ext.planning) return this.extWhy('Planning+ (Créneaux)');
   if (v === 'creneaux' && !S.src.slots) return 'Créneaux : cochez la source « Créneaux bénévoles »';
   if (v === 'programme' && !this.canWrite()) return 'Mon programme : connectez-vous, vos réponses sont enregistrées à votre nom';
   if (v === 'bilan' && !this.isGest()) return 'Bilan : réservé à la gestion';
@@ -1804,14 +1887,14 @@ srcVals() {
     task: S.events.filter(function (e) { return e.src === 'task'; }).length, slots: this.slots().length };
   return ['ev', 'abs', 'ses', 'task', 'slots'].map(function (k) {
     var linked = S.src[k] !== null && S.src[k] !== undefined, on = !!S.src[k];
-    var tip = linked ? (on ? 'Masquer cette source' : 'Afficher cette source') : 'Non reliée : reliez une table dans Réglages › Sources';
-    if (k === 'slots' && linked && !S.ext.planning) tip = 'Créneaux : extension Planning+ désactivée';
-    return { name: ds.srcNames[k], sub: linked ? 'table ' + ds.tables[k] + ' · ' + n[k] + ' lignes' : 'non reliée', on: on ? 'on' : '', col: 'color:' + (linked ? cols[k] : '#c3cad6'),
+    var tip = linked ? (on ? 'Masquer cet agenda' : 'Afficher cet agenda') : 'Aucune table de ce genre : cliquez pour en relier une';
+    if (k === 'slots' && linked && !S.ext.planning) tip = self.extWhy('Planning+');
+    return { k: k, linked: linked, name: ds.srcNames[k], sub: linked ? 'table ' + ds.tables[k] + ' · ' + n[k] + ' lignes' : 'non reliée', on: on ? 'on' : '', col: 'color:' + (linked ? cols[k] : '#c3cad6'),
       cls: linked ? '' : 'dis', tip: tip, pick: function () {
-        if (!linked) { self.set({ modal: 'set', setTab: 'src', draft: self.draftOf() }); return; }
+        if (!linked) { self.openLink(k); return; }
         var src = Object.assign({}, S.src); src[k] = !on;
         var o = { src: src };
-        if (k === 'slots' && !on && !S.ext.planning) { self.flash('Activez d’abord Planning+ dans Réglages › Extensions'); return; }
+        if (k === 'slots' && !on && !S.ext.planning) { self.flash(self.extWhy('Planning+')); return; }
         if (k === 'abs' && on && S.view === 'equipe') o.view = 'semaine';
         if (k === 'slots' && on && S.view === 'creneaux') o.view = 'semaine';
         self.setState(o);
@@ -2178,9 +2261,9 @@ bilanVals(evs) {
     fillTitle: 'Taux de remplissage', fillNote: 'indicateur « ' + (ind[0] || 'Places') + ' » (attribut)', top: top.map(function (t) { return { l: t.e.t, v: Math.round(t.r * 100) + ' %', st: 'width:' + Math.min(100, Math.round(t.r * 100)) + '%' }; }),
     months: MOIS_C.map(function (l, k) { return { l: l.slice(0, 3), st: 'height:' + Math.round(byM[k] / maxM * 100) + '%' }; }),
     note: 'Comptes faits à l’affichage, rien n’est écrit : les réponses viennent de la table ' + ds.resp.table + ', les indicateurs de vos attributs.',
-    biCls: S.ext.bi ? '' : 'dis', biTip: S.ext.bi ? 'Tableau de bord complet dans Grist-BI' : 'Grist-BI n’est pas installée (app store de GFS)', ppCls: S.ext.pp ? '' : 'dis', ppTip: S.ext.pp ? 'Rapport fabriqué par Publipostage+ à partir de votre modèle' : 'Publipostage+ désactivée',
-    openBI: function () { self.flash(S.ext.bi ? 'Grist-BI s’ouvre sur ces données (même document)' : 'Grist-BI n’est pas installée : app store de GFS'); },
-    report: function () { self.flash(S.ext.pp ? 'Rapport d’activité : Publipostage+ le fabrique avec votre modèle' : 'Publipostage+ désactivée : Réglages › Extensions'); } };
+    biCls: S.ext.bi ? '' : 'dis', biTip: S.ext.bi ? 'Tableau de bord complet dans Grist-BI' : self.extWhy('Grist-BI'), ppCls: S.ext.pp ? '' : 'dis', ppTip: S.ext.pp ? 'Rapport fabriqué par Publipostage+ à partir de votre modèle' : 'Publipostage+ désactivée',
+    openBI: function () { self.flash(S.ext.bi ? 'Grist-BI s’ouvre sur ces données (même document)' : self.extWhy('Grist-BI')); },
+    report: function () { self.flash(S.ext.pp ? 'Rapport d’activité : Publipostage+ le fabrique avec votre modèle' : self.ppWhy()); } };
 }
 qr(seed) {
   var n = 21, s = hash(seed), p = '';
@@ -2281,7 +2364,7 @@ smallVals() {
     rows.sort(function (a, b) { return a.k.localeCompare(b.k); });
     return { title: 'Feuille de route', hasNote: false, rows: [], hasSheet: true, sheetName: v, sheetSub: ds.ident.title + ' · ' + rows.length + ' créneau(x) · rendez-vous 15 min avant au point Accueil', sheetRows: rows,
       foot: 'Imprimée par Publipostage+ avec votre modèle.', acts: [{ l: 'Fermer', cls: '', tip: '', pick: function () { self.set({ modal: '' }); } }, { l: 'Envoyer', cls: 'dis', tip: 'Envoi : Automation+ (à installer)', pick: function () { self.flash('Envoyer : Automation+, à installer depuis l’app store de GFS'); } },
-        { l: 'Imprimer', cls: 'prim ' + (S.ext.pp ? '' : 'dis'), tip: S.ext.pp ? 'PDF par Publipostage+' : 'Publipostage+ désactivée', pick: function () { self.flash(S.ext.pp ? 'Feuille de route de ' + v + ' : PDF fabriqué par Publipostage+' : 'Publipostage+ désactivée'); } }] };
+        { l: 'Imprimer', cls: 'prim ' + (S.ext.pp ? '' : 'dis'), tip: S.ext.pp ? 'PDF par Publipostage+' : self.ppWhy(), pick: function () { self.flash(S.ext.pp ? 'Feuille de route de ' + v + ' : PDF fabriqué par Publipostage+' : self.ppWhy()); } }] };
   }
   return null;
 }
@@ -2340,63 +2423,6 @@ saveAdd(A0) {
   this.write({ events: S.events.concat([e]), modal: '', quick: null, focus: S.view === 'mois' || S.view === 'annee' || S.view === 'liste' ? S.focus : (S.view === 'jour' ? A.d : monday(A.d)) }, pub ? '« ' + e.t + ' » ajouté : ligne écrite dans la table ' + ds.tables.ev : '« ' + e.t + ' » proposé : ligne ajoutée dans Grist (statut Proposé)', pub ? 'quick' : 'propose');
 }
 draftOf() { var S = this.state; return { disp: clone(S.disp), ext: clone(S.ext), src: clone(S.src) }; }
-setVals() {
-  var S = this.state, ds = this.ds(), self = this, D = S.draft || this.draftOf(), gest = this.isGest();
-  var upD = function (k, v) { var d = clone(D); d[k] = v; self.setState({ draft: d }); };
-  var COLS = {
-    ev: [['Titre', 'les cartes'], ['Début', 'toutes les vues'], ['Fin', 'la durée'], ['Catégorie', 'couleurs et filtre'], ['Lieu', 'la ligne secondaire et le plan'], ['Public', '« Pour qui ? »'], ['Organisateur', 'les logos'], ['Statut', 'la modération'], ['Macro-événement', 'l’identité et le filtre global'], ['Affiche', 'les visuels'], [ds.resp.col + ' (table ' + ds.resp.table + ')', 'les boutons et Mon programme']],
-    abs: [['Personne', 'la vue Équipe'], ['Début et Fin', 'les blocs'], ['Type', 'les couleurs'], ['Statut', 'le circuit N+1 puis RH'], ['Demi-journée', 'les demi-journées'], ['Ressource', 'les conflits'], ['Solde (formule)', 'la colonne Solde']],
-    ses: [['Instance', 'la Liste en deux colonnes'], ['Date', 'toutes les vues'], ['Ordre du jour', 'la fiche de séance'], ['Documents', 'les pièces jointes'], ['Décisions', 'la fiche']],
-    task: [['Tâche (Tuesday)', 'les échéances'], ['Échéance', 'le calendrier']],
-    slots: [['Mission', 'les lignes des Créneaux'], ['Début et Fin', 'les blocs'], ['Besoin min. et max.', 'la tension'], ['Affectations', 'Choisir une personne'], ['Disponibilités', 'le classement des candidats']]
-  };
-  var srcs = ['ev', 'abs', 'ses', 'task', 'slots'].map(function (k) {
-    var linked = D.src[k] !== null && D.src[k] !== undefined, on = !!D.src[k];
-    return { name: ds.srcNames[k], table: linked ? 'table ' + ds.tables[k] : 'aucune table reliée', on: on ? 'on' : '', col: 'color:' + (linked ? '#2f6fed' : '#c3cad6'), cls: linked ? '' : 'off', act: linked ? (on ? 'Masquer' : 'Afficher') : 'Relier une table…',
-      cols: COLS[k].map(function (c) { return { col: c[0], lights: c[1], cls: linked ? '' : 'miss' }; }),
-      pick: function () { if (!linked) { self.flash('Aucune table de ce genre dans ce document de démo : Calendar+ n’en crée jamais'); return; } var s = clone(D.src); s[k] = !on; upD('src', s); } };
-  });
-  var A = S.attrD, tpl = A ? TPLS.filter(function (t) { return t.id === A.tpl; })[0] : null;
-  var colName = A ? (A.name || tpl.n).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '') : '';
-  var tableOf = ds.tables.ev || ds.tables.ses;
-  var disp = [
-    ['wn', 'Numéros de semaine', 'Colonne S. du Mois et période de la Semaine (ISO)'], ['workdays', 'Jours ouvrés seulement', 'Le week-end se réduit dans la Semaine'],
-    ['h1', 'Début de la journée', 'Vue Jour', 'step'], ['h2', 'Fin de la journée', 'Vue Jour', 'step'], ['step', 'Pas', 'Glisser et étirer au quart d’heure, réglable', 'step'],
-    ['listSmall', 'Liste sur petit écran', 'Mois et Année passent en Liste dans un panneau étroit'], ['second', 'Heure dans le Mois', 'Ligne secondaire des pastilles'],
-    ['dataTheme', 'Identité tirée des données', 'Couleur, logo et police du macro-événement ; sinon la charte grise et bleue'], ['a11y', 'Accessibilité renforcée', 'Textes plus grands, focus très visible']
-  ].map(function (r) {
-    var k = r[0], isStep = r[3] === 'step', v = D.disp[k];
-    var stepV = function (dir) { var d = clone(D.disp); if (k === 'step') { var L = [5, 10, 15, 30], i = Math.max(0, Math.min(3, L.indexOf(v) + dir)); d.step = L[i]; } else d[k] = Math.max(k === 'h1' ? 0 : D.disp.h1 + 2, Math.min(k === 'h1' ? D.disp.h2 - 2 : 24, v + dir)); upD('disp', d); };
-    return { l: r[1], d: r[2], isSw: !isStep, isStep: isStep, on: v ? 'on' : '', v: k === 'step' ? v + ' min' : v + ' h',
-      pick: function () { var d = clone(D.disp); d[k] = !v; upD('disp', d); }, dec: function () { stepV(-1); }, inc: function () { stepV(1); } };
-  });
-  disp.unshift({ l: 'La semaine commence le lundi', d: 'Toujours (norme ISO, la demande n° 1 des forums)', isSw: true, isStep: false, on: 'on dis', pick: function () { self.flash('La semaine commence toujours le lundi'); } });
-  var EXT = [['planning', 'Planning+', 'Créneaux et bénévoles : vue Créneaux, Jour J, feuilles de route. Le moteur d’affectation viendra après.', 'i-users'], ['pp', 'Publipostage+', 'Fabrique en fond les images, PDF et feuilles de route à partir de vos modèles.', 'i-doc'],
-    ['form', 'Form+', 'Formulaires « Proposer un événement » et « Demander une absence ».', 'i-form'], ['bi', 'Grist-BI', 'Tableaux de bord et rapport d’activité, depuis le Bilan.', 'i-chart'], ['auto', 'Automation+', 'Rappels, invitations, flux .ics vivant (à installer).', 'i-robot']];
-  return { tabs: [['src', 'Sources'], ['attr', 'Attributs'], ['disp', 'Affichage'], ['ext', 'Extensions']].map(function (t) { return { label: t[1], cls: S.setTab === t[0] ? 'on' : '', pick: function () { self.setState({ setTab: t[0] }); } }; }),
-    tSrc: S.setTab === 'src', tAttr: S.setTab === 'attr', tDisp: S.setTab === 'disp', tExt: S.setTab === 'ext', srcs: srcs,
-    tpls: TPLS.map(function (t) { return { n: t.n, d: t.d, ic: t.ic, cls: A && A.tpl === t.id ? 'on' : '', pick: function () { self.setState({ attrD: { tpl: t.id, name: t.id === 'ind' ? 'Participant·es attendu·es' : t.id === 'tag' ? 'Mots-clés' : t.id === 'act' ? 'Inscription' : t.n } }); } }; }),
-    hasDraft: !!A, dName: A ? A.name : '', dType: tpl ? tpl.ty : '', dCol: colName, onName: function (ev) { self.setState({ attrD: Object.assign({}, S.attrD, { name: ev.target.value }) }); },
-    dSum: tpl ? 'Calendar+ va créer la colonne' : '', dSum2: tpl ? '(' + tpl.ty + ') dans la table ' + (tpl.id === 'act' ? ds.resp.table : tableOf) + ', et rien d’autre. Elle s’affichera dans : ' + tpl.use.toLowerCase() + '. Vous pourrez annuler.' : '',
-    createCls: gest ? '' : 'dis', createTip: gest ? 'Crée la colonne, sur votre geste' : 'Créer une colonne : réservé à la gestion (droit sur la structure)',
-    create: function () {
-      if (!gest) { self.flash('Créer une colonne : réservé à la gestion'); return; }
-      if (!A.name.trim()) { self.flash('Donnez un nom à l’attribut'); return; }
-      if (S.attrs.some(function (a) { return a.col === colName; })) { self.flash('La colonne ' + colName + ' existe déjà : elle est reliée, rien n’est créé'); return; }
-      self.write({ attrs: S.attrs.concat([{ n: A.name.trim(), ty: tpl.ty.toLowerCase(), tpl: A.tpl, col: colName }]), attrD: null }, 'Colonne « ' + colName + ' » créée dans la table ' + (tpl.id === 'act' ? ds.resp.table : tableOf) + ' : l’attribut apparaît dans les fiches', 'attr');
-    },
-    table: tableOf, attrs: S.attrs.map(function (a) { var t = TPLS.filter(function (x) { return x.id === a.tpl; })[0] || TPLS[0]; return { n: a.n, ty: a.ty, col: a.col, ic: t.ic, use: t.use }; }),
-    disp: disp, exts: EXT.map(function (r) { var on = !!D.ext[r[0]], dis = r[0] === 'auto'; return { l: r[1], d: r[2], ic: r[3], on: on ? 'on' : '', dis: dis ? 'dis' : '', tip: dis ? 'À installer depuis l’app store de GFS' : (on ? 'Désactiver' : 'Activer'),
-      pick: function () { if (dis) { self.flash('Automation+ s’installe depuis l’app store de GFS'); return; } var e = clone(D.ext); e[r[0]] = !on; var d = clone(D); d.ext = e; if (r[0] === 'planning' && d.src.slots !== null && d.src.slots !== undefined) d.src.slots = !on; self.setState({ draft: d }); } }; }),
-    foot: 'Enregistré dans la vue (clés cal_), seulement quand vous cliquez.',
-    save: function () {
-      var o = { disp: D.disp, ext: D.ext, src: D.src, modal: '', draft: null, toast: 'Réglages enregistrés dans la vue (clés cal_)', tUndo: false, tRedo: false };
-      if (D.ext.planning && !S.ext.planning && D.src.slots) { o.view = 'creneaux'; o.toast = 'Planning+ activée : la vue Créneaux est ouverte'; o.slotDay = ds.slotDays[0]; }
-      if ((!D.ext.planning || !D.src.slots) && S.view === 'creneaux') o.view = 'semaine';
-      if (!D.src.abs && S.view === 'equipe') o.view = 'semaine';
-      self.setState(o);
-    } };
-}
 exportVals(evs) {
   var S = this.state, ds = this.ds(), self = this, m = this.macroObj(), T = this.today(), th = this.theme(), tab = S.xTab, pp = S.ext.pp;
   var list = evs.filter(function (e) { return e.src === 'ev' && e.s === 'Publié'; });
@@ -2412,10 +2438,10 @@ exportVals(evs) {
   var today = this.onDay(this.allItems().filter(function (e) { return e.s === 'Publié' && e.src === 'ev'; }), T), now = mins(ds.now);
   var srows = today.slice(0, 4).map(function (e) { var a = mins(e.h1), b = e.h2 ? mins(e.h2) : a + 60, cur = a <= now && b > now; return { h: fh(e.h1), t: e.t, sub: e.lieu, tag: cur ? 'En cours' : (a > now ? 'À suivre' : 'Terminé'), cls: cur ? 'now' : '' }; });
   var text = (m ? 'Le programme de la ' + m.name + (m.sub ? ', ' + m.sub.split(' · ')[0] : '') : title + ' : ' + scope) + '\n\n' + list.slice(0, 8).map(function (e) { return '• ' + shortD(e.d) + (e.h1 ? ', ' + fh(e.h1) : '') + ' : ' + e.t; }).join('\n') + (list.length > 8 ? '\n… et ' + (list.length - 8) + ' autres rendez-vous' : '') + '\n\nInscriptions et programme complet : lien en commentaire.\n#innovation #recherche #Bordeaux';
-  var dl = function (what) { return function () { if (!pp) { self.flash('Publipostage+ désactivée : Réglages › Extensions'); return; } self.setState({ toast: what + ' : fabriqué par Publipostage+ avec le modèle « ' + (m ? m.name : 'Agenda') + ' »', tUndo: false, tRedo: false, done: self.mark('export') }); }; };
-  var ppA = function (l, ic, what) { return { l: l, ic: ic, cls: pp ? 'prim' : 'dis', tip: pp ? 'Publipostage+ fabrique le fichier en fond' : 'Publipostage+ désactivée : Réglages › Extensions', pick: dl(what) }; };
+  var dl = function (what) { return function () { if (!pp) { self.flash(self.ppWhy()); return; } self.setState({ toast: what + ' : fabriqué par Publipostage+ avec le modèle « ' + (m ? m.name : 'Agenda') + ' »', tUndo: false, tRedo: false, done: self.mark('export') }); }; };
+  var ppA = function (l, ic, what) { return { l: l, ic: ic, cls: pp ? 'prim' : 'dis', tip: pp ? 'Publipostage+ fabrique le fichier en fond' : self.ppWhy(), pick: dl(what) }; };
   var copy = { l: 'Copier le texte', ic: 'i-doc', cls: '', tip: '', pick: function () { self.flash('Texte copié dans le presse-papiers'); } };
-  var model = { l: 'Modifier le modèle', ic: 'i-ext', cls: pp ? '' : 'dis', tip: pp ? 'Ouvre le modèle dans Publipostage+' : 'Publipostage+ désactivée', pick: function () { self.flash(pp ? 'Publipostage+ ouvre le modèle (vous l’avez créé, vous le modifiez)' : 'Publipostage+ désactivée'); } };
+  var model = { l: 'Modifier le modèle', ic: 'i-ext', cls: pp ? '' : 'dis', tip: pp ? 'Ouvre le modèle dans Publipostage+' : self.ppWhy(), pick: function () { self.flash(pp ? 'Publipostage+ ouvre le modèle (vous l’avez créé, vous le modifiez)' : 'Publipostage+ désactivée'); } };
   var acts = { month: [ppA('Image LinkedIn (PNG)', 'i-down', 'Image PNG 1080 × 1080'), ppA('PDF détaillé', 'i-doc', 'PDF détaillé'), copy, model], week: [ppA('Image LinkedIn (PNG)', 'i-down', 'Image PNG 1080 × 1080'), ppA('PDF détaillé', 'i-doc', 'PDF détaillé'), copy, model],
     int: [copy, { l: 'Envoyer aux partenaires', ic: 'i-share', cls: 'dis', tip: 'Envoi : Automation+ (à installer)', pick: function () { self.flash('Envoyer : Automation+, à installer depuis l’app store de GFS'); } }, model],
     site: [{ l: 'Ouvrir en plein écran', ic: 'i-ext', cls: 'prim', tip: '', pick: function () { self.flash('Affichage sur place : la vue s’ouvre en plein écran et se met à jour seule'); } }, { l: 'Copier le lien d’affichage', ic: 'i-link', cls: '', tip: '', pick: function () { self.flash('Lien d’affichage copié'); } }],
@@ -2425,7 +2451,7 @@ exportVals(evs) {
     isMonth: tab === 'month', isWeek: tab === 'week', isInt: tab === 'int', isSite: tab === 'site', isIcs: tab === 'ics', pvCls: '', band: m ? m.short : MOIS[mo(S.focus)].toUpperCase(), hasImg: !!(m && m.img), imgSt: m && m.img ? 'background-image:url(' + m.img + ')' : '',
     head: tab === 'site' ? 'Aujourd’hui · ' + (m ? m.name : title) : title, headSub: m ? m.sub : scope, rows: rows, wrows: wrows, srows: srows.length ? srows : [{ h: '', t: 'Rien d’autre aujourd’hui', sub: '', tag: '', cls: '' }], clock: fh(ds.now),
     icsCount: list.length + ' événements', qr: this.qr('ics' + list.length), textLabel: tab === 'site' || tab === 'ics' ? 'Ce que contient l’export' : 'Texte du post', text: tab === 'ics' ? list.slice(0, 10).map(function (e) { return 'BEGIN:VEVENT · ' + e.d + (e.h1 ? ' ' + e.h1 : '') + ' · ' + e.t; }).join('\n') : (tab === 'site' ? srows.map(function (r) { return r.h + '  ' + r.t + '  (' + r.tag + ')'; }).join('\n') : text),
-    note: notes[tab] + (pp || tab === 'site' || tab === 'ics' ? '' : ' Publipostage+ est désactivée : les boutons d’image sont grisés.'), acts: acts[tab] };
+    note: notes[tab] + (pp || tab === 'site' || tab === 'ics' ? '' : ' ' + self.ppWhy() + ' : les boutons d’image sont grisés.'), acts: acts[tab] };
 }
 demoVals() {
   var S = this.state, ds = this.ds(), self = this, LBL = ['Mon agenda', 'Agenda PUI', 'Congés', 'Instances', 'Festival'];
@@ -2433,6 +2459,7 @@ demoVals() {
   var FV = [['volet', 'Volet'], ['bulle', 'Bulle'], ['carte', 'Carte'], ['pleine', 'Pleine page']];
   return { ds: DATA.ds.map(function (d, i) { return { label: LBL[i], tip: d.name + ' : ' + d.pitch, cls: S.ds === i ? 'on' : '', pick: function () { var f = self.fresh(i, S.size); f.scen = S.scen; f.ficheV = S.ficheV; if (S.size === 'nar') { f.side = false; } f.toast = d.name + ' : même widget, autres tables'; self.setState(f); } }; }),
     roles: ROLES.map(function (r) { return { label: r[1], tip: r[2], cls: S.role === r[0] ? 'on' : '', pick: function () { var o = { role: r[0], modal: '', quick: null }; var keep = self.state.role; self.state.role = r[0]; if (self.viewWhy(S.view)) o.view = ds.view === 'creneaux' && !S.ext.planning ? 'semaine' : ds.view; self.state.role = keep; o.toast = 'Rôle : ' + r[1] + ' · ' + r[2]; o.tUndo = false; o.tRedo = false; self.setState(o); } }; }),
+    ctxs: [['seul', 'Seul', 'Calendar+ seul sur une table : aucune extension, aucune autre app'], ['gfs', 'Dans GFS', 'Dans Grist Factory Suite : les apps actives dans « Apps et extensions »'], ['gfsp', 'GFS + Planning+', 'Dans GFS, avec l’extension Planning+ activée dans « Apps et extensions »']].map(function (c) { return { label: c[1], tip: c[2], cls: S.ctx === c[0] ? 'on' : '', pick: function () { var o = { ctx: c[0], ext: self.extFor(c[0]), pop: null, toast: c[2], tUndo: false, tRedo: false }; if (c[0] !== 'gfsp' && S.view === 'creneaux') o.view = 'semaine'; if (c[0] === 'gfsp' && ds.slotDays.length && S.src.slots !== null && S.src.slots !== undefined) { o.src = Object.assign({}, S.src, { slots: true }); } self.setState(o); } }; }),
     sizes: [['page', 'Page'], ['nar', '700 × 400']].map(function (z) { return { label: z[1], cls: S.size === z[0] ? 'on' : '', pick: function () { var o = { size: z[0], side: z[0] === 'page', more: false, vmenu: false, quick: null }; if (z[0] === 'nar' && S.disp.listSmall && (S.view === 'mois' || S.view === 'annee')) o.view = 'liste'; if (z[0] === 'nar' && S.view === 'semaine') o.focus = S.focus < monday(S.focus) ? S.focus : (self.onDay(self.filtered(), self.today()).length ? self.today() : monday(S.focus)); self.setState(o); } }; }),
     fiches: FV.map(function (f) { return { label: f[1], cls: S.ficheV === f[0] ? 'on' : '', tip: 'La fiche d’un événement s’ouvre en « ' + f[1] + ' »', pick: function () { var o = { ficheV: f[0] }; if (S.modal === 'fiche') { o.done = self.mark('fiche'); } else { o.toast = 'Fiche en « ' + f[1] + ' » : ouvrez un événement pour la voir'; o.tUndo = false; o.tRedo = false; } self.setState(o); } }; }),
     done: ds.scen.filter(function (k) { return S.done[k]; }).length + ' / ' + ds.scen.length, scen: S.scen, toggleScen: function () { self.setState({ scen: !S.scen }); },
@@ -2459,18 +2486,17 @@ renderVals() {
     showMode: timeV && !nar, modeH: S.wkMode === 'heures' ? 'on' : '', modeC: S.wkMode === 'cartes' ? 'on' : '',
     setH: function () { if (S.wkMode !== 'heures') self.setState({ wkMode: 'heures', done: self.mark('mode') }); }, setC: function () { if (S.wkMode !== 'cartes') self.setState({ wkMode: 'cartes', done: self.mark('mode') }); },
     viewLabel: VL[v], vmCls: S.vmenu ? 'on' : '', toggleVMenu: function (ev) { self.setState({ vmenu: !S.vmenu, quick: null, vmPos: self.anchorBelow(ev, 290) }); }, vmPos: S.vmPos || 'right:12px;top:50px', closeVMenu: function () { self.setState({ vmenu: false }); },
-    exportTip: S.ext.pp ? 'Exporter : images LinkedIn, PDF, communication interne, affichage, .ics' : 'Exporter : images grisées (Publipostage+ désactivée), le .ics reste possible',
+    exportTip: S.ext.pp ? 'Exporter : images LinkedIn, PDF, communication interne, affichage, .ics' : 'Exporter : images grisées (' + self.ppWhy() + '), le .ics reste possible',
     openExport: function () { self.set({ modal: 'export', xTab: S.macro ? 'week' : S.xTab }); },
     createCls: addWhy ? 'dis' : '', createTip: addWhy || 'Créer (ou cliquez sur une case vide du calendrier)', openCreate: function (ev) { if (addWhy) { self.flash(addWhy); return; } self.openCreate(ev); },
     showBarCreate: !S.side || nar,
-    openSet: function () { self.set({ modal: 'set', setTab: S.setTab || 'src', draft: self.draftOf(), quick: null }); },
-    openAttrs: function () { self.set({ modal: 'set', setTab: 'attr', draft: self.draftOf() }); },
+    openGear: function (ev) { self.openPop('gear', ev); }, openAttrs: function (ev) { if (!self.isGest()) { self.flash('Créer une colonne : réservé à la gestion'); return; } self.openPop('attr', ev); },
     sideShow: S.side, mini: this.miniVals(), sd: this.sideVals(), sideFoot: 'Données : « ' + ds.name + ' ». Même widget, mêmes fonctions ; seules les tables reliées changent.',
     meLabel: S.role === 'visit' ? 'Visiteur, sans compte' : ds.meLabel, goWeek: function () { self.set({ view: nar ? 'liste' : 'semaine' }); },
     showDayTabs: nar && v === 'semaine' && S.wkMode === 'cartes', dayTabs: nar && v === 'semaine' ? this.dayTabVals(evs) : [],
     vGrid: timeV && S.wkMode === 'heures', vCards: timeV && S.wkMode === 'cartes', vMonth: v === 'mois', vYear: v === 'annee', vList: v === 'liste', vTeam: v === 'equipe', vSlots: v === 'creneaux', vProg: v === 'programme', vBilan: v === 'bilan',
     showVMenu: S.vmenu, closeModal: function () { self.setState({ modal: '', attrD: null, newCal: null }); }, closeQuick: function () { self.setState({ quick: null }); },
-    showSmall: ['abs', 'slot', 'person', 'sheet'].indexOf(S.modal) >= 0, showAdd: S.modal === 'add' && !!S.addD, showSet: S.modal === 'set', showExport: S.modal === 'export',
+    showSmall: ['abs', 'slot', 'person', 'sheet'].indexOf(S.modal) >= 0, showAdd: S.modal === 'add' && !!S.addD, showLink: S.modal === 'link' && !!S.linkD, showExport: S.modal === 'export',
     showShare: S.modal === 'share', showNewCal: S.modal === 'newcal' && !!S.newCal, showQuick: !!S.quick && !S.modal,
     hasToast: !!S.toast, toast: S.toast, toastCls: S.modal || S.quick ? 'inwin' : '', toastUndo: S.tUndo && S.undo.length > 0, toastRedo: S.tRedo && S.redo.length > 0, hideToast: function () { self.setState({ toast: '' }); },
     dm: this.demoVals()
@@ -2491,7 +2517,11 @@ renderVals() {
   vals.showVolet = !!f && fv === 'volet'; vals.showBulle = !!f && fv === 'bulle'; vals.showCarte = !!f && fv === 'carte'; vals.showPleine = !!f && fv === 'pleine';
   if (vals.showSmall) { vals.sm = this.smallVals(); if (!vals.sm) vals.showSmall = false; }
   if (vals.showAdd) vals.ad = this.addVals();
-  if (S.modal === 'set') vals.st = this.setVals();
+  if (vals.showLink) vals.lk = this.linkVals();
+  var P = S.pop, pk = P ? P.k : ''; vals.pos = P ? P.pos : ''; vals.closePop = function () { self.closePop(); };
+  vals.showGear = pk === 'gear'; vals.showAg = pk === 'ag'; vals.showRub = pk === 'rub'; vals.showAttrPop = pk === 'attr';
+  vals.gm = pk === 'gear' ? this.gearVals() : {}; vals.ag = pk === 'ag' ? this.agMenuVals() : {}; vals.ap = pk === 'attr' ? this.attrPopVals() : {};
+  vals.rb = pk === 'rub' ? this.rubMenuVals() : null; if (!vals.rb) { vals.showRub = false; vals.rb = {}; }
   if (S.modal === 'export') vals.x = this.exportVals(this.filtered());
   if (vals.showShare) { vals.sh = this.shareVals(); if (!vals.sh) vals.showShare = false; }
   if (vals.showNewCal) vals.nc = this.newCalVals();
@@ -2643,8 +2673,9 @@ sideVals() {
   var S = this.state, ds = this.ds(), self = this, secs = [], items = this.allItems();
   function tog(key, v) { return function () { var a = S[key].slice(), i = a.indexOf(v); if (i >= 0) a.splice(i, 1); else a.push(v); var o = {}; o[key] = a; self.setState(o); }; }
   var push = function (k, title, rows, x) {
-    var open = S.secs[k] !== false, n = rows.filter(function (r) { return r.on === 'on'; }).length, isF = ['aud', 'cat', 'th', 'org', 'st', 'opt'].indexOf(k) >= 0;
-    var o = Object.assign({ title: title, rows: open ? rows : [], open: open, chev: open ? 'open' : '', badge: isF && n ? n + '' : '', hasBadge: isF && n > 0, exp: open ? 'true' : 'false',
+    var open = S.secs[k] === undefined ? k.indexOf('at_') !== 0 : S.secs[k] !== false, n = rows.filter(function (r) { return r.on === 'on'; }).length, isF = ['aud', 'cat', 'th', 'org', 'st', 'opt'].indexOf(k) >= 0;
+    isF = isF || k.indexOf('at_') === 0;
+    var o = Object.assign({ title: title, rows: open ? rows : [], open: open, chev: open ? 'open' : '', badge: isF && n ? n + '' : '', hasBadge: isF && n > 0, exp: open ? 'true' : 'false', hasMenu: false, menuTip: '', menu: function () {},
       toggle: function () { var s = Object.assign({}, S.secs); s[k] = !open; self.setState({ secs: s }); }, hasLink: false, linkLabel: '', link: function () {} }, x || {});
     if (!open) o.hasLink = false;
     secs.push(o);
@@ -2663,19 +2694,19 @@ sideVals() {
     });
   } else {
     var sv = this.srcVals();
-    push('cal', 'Agendas', sv.map(function (s) { return row({ name: s.name, sub: s.sub, hasSub: true, on: s.on, col: s.col, cls: s.cls, tip: s.tip, pick: s.pick }); }),
-      { hasLink: true, linkLabel: 'Relier une table…', link: function () { self.set({ modal: 'set', setTab: 'src', draft: self.draftOf() }); } });
+    push('cal', 'Agendas', sv.map(function (s) { return row({ name: s.name, sub: s.sub, hasSub: true, on: s.on, col: s.col, cls: s.cls, tip: s.tip, pick: s.pick, hasAct: s.linked, actIc: 'i-more', actTip: 'Options de « ' + s.name + ' »', act: function (ev) { self.openPop('ag', ev, { src: s.k }); } }); }),
+      { hasLink: true, linkLabel: 'Relier une table…', link: function () { var k = ['ev', 'abs', 'ses', 'task', 'slots'].filter(function (x) { return S.src[x] === null || S.src[x] === undefined; })[0] || 'ev'; self.openLink(k); } });
   }
   if (ds.macros.length) push('mac', 'Macro-événements', this.macroVals().map(function (m, i) { var mm = ds.macros[i]; return row({ name: m.name, sub: m.dates, hasSub: true, on: m.cls === 'on' ? 'on' : '', col: 'color:' + DATA.themes[mm.theme].th, tip: m.tip, pick: m.pick, radio: 'radio' }); }));
-  if (ds.aud) push('aud', ds.aud.label, ds.aud.values.map(function (v) { return row({ name: v, on: S.aud.indexOf(v) >= 0 ? 'on' : '', col: 'color:#5f6b7e', pick: tog('aud', v) }); }));
-  if (ds.cats.length && !ds.cals.length) push('cat', 'Catégories', ds.cats.map(function (c) { return row({ name: c, on: S.cats.indexOf(c) >= 0 ? 'on' : '', col: 'color:' + kc(c)[1], pick: tog('cats', c) }); }));
-  var th = {}, og = {}; items.forEach(function (e) { e.th.forEach(function (t) { th[t] = 1; }); og[e.org] = 1; e.parts.forEach(function (p) { og[p] = 1; }); });
-  var ths = Object.keys(th).sort(); if (ths.length) push('th', 'Thématiques', ths.map(function (t) { return row({ name: t, on: S.fth.indexOf(t) >= 0 ? 'on' : '', pick: tog('fth', t) }); }));
-  var ogs = Object.keys(og).sort(); if (ogs.length > 2 && !ds.cals.length) push('org', 'Organisateurs', ogs.map(function (o) { var g = self.orgOf(o); return row({ name: g.name, on: S.forg.indexOf(o) >= 0 ? 'on' : '', col: 'color:' + g.color, pick: tog('forg', o) }); }));
   if (ds.moder && (S.role === 'gest' || S.role === 'contrib')) push('st', 'Statut', ['Publié', 'Proposé'].map(function (s) { return row({ name: s, on: S.fst === s ? 'on' : '', radio: 'radio', pick: function () { self.setState({ fst: S.fst === s ? '' : s }); } }); }));
   push('opt', 'Période', [row({ name: 'À venir seulement', sub: 'Masque ce qui est passé', hasSub: true, on: S.upcoming ? 'on' : '', pick: function () { self.setState({ upcoming: !S.upcoming }); } })]);
-  var all = S.aud.length + S.cats.length + S.fth.length + S.forg.length + (S.fst ? 1 : 0) + (S.upcoming ? 1 : 0) + (S.search ? 1 : 0);
-  return { secs: secs, hasClear: all > 0, clearLabel: 'Effacer les filtres (' + all + ')', clear: function () { self.setState({ aud: [], cats: [], fth: [], forg: [], fst: '', upcoming: false, search: '' }); } };
+  var hidden = this.attrSections(push, row, tog, items), gest = this.isGest();
+  var nfat = Object.keys(S.fat).reduce(function (a, k) { return a + (S.fat[k] || []).length; }, 0);
+  var all = S.aud.length + S.cats.length + S.fth.length + S.forg.length + nfat + (S.fst ? 1 : 0) + (S.upcoming ? 1 : 0) + (S.search ? 1 : 0);
+  return { secs: secs, hasClear: all > 0, clearLabel: 'Effacer les filtres (' + all + ')', clear: function () { self.setState({ aud: [], cats: [], fth: [], forg: [], fat: {}, fst: '', upcoming: false, search: '' }); },
+    addAttrCls: gest ? '' : 'dis', addAttrTip: gest ? 'Une vraie colonne de Grist, créée sur votre geste, qui devient une rubrique' : 'Créer une colonne : réservé à la gestion (droit sur la structure)',
+    addAttr: function (ev) { if (!gest) { self.flash('Créer une colonne : réservé à la gestion'); return; } self.openPop('attr', ev); },
+    hasHidden: hidden.length > 0, hiddenLabel: hidden.length + (hidden.length > 1 ? ' rubriques masquées · les afficher' : ' rubrique masquée · l’afficher'), showHidden: function () { self.setState({ hidRub: [] }); } };
 }
 viewMenuVals() {
   var S = this.state, self = this, v = S.view;
@@ -2685,7 +2716,11 @@ viewMenuVals() {
   opts.push({ label: 'Grille des heures', sub: 'Jour et Semaine ; sinon les événements seuls, en cartes', on: S.wkMode === 'heures' ? 'on' : '', pick: function () { self.setState({ wkMode: S.wkMode === 'heures' ? 'cartes' : 'heures', vmenu: false, done: self.mark('mode') }); } });
   opts.push({ label: 'Week-ends', sub: 'Samedi et dimanche dans la Semaine', on: S.disp.workdays ? '' : 'on', pick: function () { var d = clone(S.disp); d.workdays = !d.workdays; self.setState({ disp: d }); } });
   opts.push({ label: 'Numéros de semaine', sub: 'Norme ISO', on: S.disp.wn ? 'on' : '', pick: function () { var d = clone(S.disp); d.wn = !d.wn; self.setState({ disp: d }); } });
-  return { groups: groups, opts: opts };
+  if (v === 'mois') opts.push({ label: 'Heure dans le Mois', sub: 'Avant le titre des pastilles', on: S.disp.second ? 'on' : '', pick: function () { var d = clone(S.disp); d.second = !d.second; self.setState({ disp: d }); } });
+  var hrs = (v === 'jour' || v === 'semaine') && S.wkMode === 'heures';
+  var step = function (key, dir) { return function (ev) { self.stop(ev); var d = clone(S.disp); if (key === 'h1') d.h1 = Math.max(0, Math.min(d.h2 - 2, d.h1 + dir)); else d.h2 = Math.max(d.h1 + 2, Math.min(24, d.h2 + dir)); self.setState({ disp: d }); }; };
+  return { groups: groups, opts: opts, hasHours: hrs, h1: S.disp.h1 + ' h', h2: S.disp.h2 + ' h', h1m: step('h1', -1), h1p: step('h1', 1), h2m: step('h2', -1), h2p: step('h2', 1),
+    foot: 'Ces choix d’affichage restent dans votre navigateur.' };
 }
 bandVals() {
   var S = this.state, ds = this.ds(), self = this, m = this.macroObj();
@@ -2746,6 +2781,148 @@ anchorBelow(ev, w) {
     var R = root.getBoundingClientRect(), r = t.getBoundingClientRect();
     return 'left:' + Math.round(Math.max(8, Math.min(R.width - w - 8, r.right - w - R.left))) + 'px;top:' + Math.round(r.bottom + 6 - R.top) + 'px';
   } catch (e) { return 'right:12px;top:50px'; }
+}
+// v4.1 : plus de fenêtre « Réglages de la vue ». Chaque réglage vit là où il agit :
+// la table et les colonnes sur chaque agenda (colonne de gauche), les attributs sous leurs rubriques,
+// l'affichage dans le menu des vues, les extensions et les autres apps dans GFS (« Apps et extensions »).
+anchorLeft(ev, w, hh) {
+  try {
+    var t = ev && ev.currentTarget, root = t && t.closest ? t.closest('.root') : null; if (!root) return 'left:12px;top:50px';
+    var R = root.getBoundingClientRect(), r = t.getBoundingClientRect();
+    var top = Math.max(8, Math.min(r.bottom + 6 - R.top, R.height - (hh || 220) - 8));
+    return 'left:' + Math.round(Math.max(8, Math.min(R.width - w - 8, r.left - R.left))) + 'px;top:' + Math.round(top) + 'px';
+  } catch (e) { return 'left:12px;top:50px'; }
+}
+openPop(k, ev, arg) {
+  this.stop(ev);
+  var w = k === 'attr' ? 360 : (k === 'gear' ? 300 : 250), right = k === 'gear';
+  this.setState({ pop: Object.assign({ k: k, pos: right ? this.anchorBelow(ev, w) : this.anchorLeft(ev, w, k === 'attr' ? 380 : 230) }, arg || {}), vmenu: false, quick: null, attrD: k === 'attr' ? null : this.state.attrD });
+}
+closePop() { this.setState({ pop: null, attrD: null }); }
+// Ce que GFS apporte : seul, aucune extension ni autre app ; dans GFS, ce qui est actif dans « Apps et extensions ».
+extFor(ctx) { var e = clone(this.ds().ext); if (ctx === 'seul') { Object.keys(e).forEach(function (k) { e[k] = false; }); } else { e.planning = ctx === 'gfsp'; } return e; }
+extWhy(name) { return this.state.ctx === 'seul' ? name + ' : avec Grist Factory Suite seulement' : name + ' n’est pas active : GFS, fenêtre « Apps et extensions »'; }
+ppWhy() { return this.extWhy('Publipostage+'); }
+builtinAttrs(ds) {
+  var A = [], items = ds.events, th = {}, og = {}, hasTh = ds.attrs.some(function (a) { return a.col === 'Thematiques'; });
+  items.forEach(function (e) { (e.th || []).forEach(function (t) { th[t] = 1; }); if (e.org) og[e.org] = 1; (e.parts || []).forEach(function (p) { og[p] = 1; }); });
+  if (ds.aud) A.push({ n: ds.aud.label, ty: 'choix multiple', tpl: 'tag', col: 'Public', key: 'aud', bi: true });
+  if (ds.cats.length && !ds.cals.length) A.push({ n: 'Catégorie', ty: 'choix', tpl: 'tag', col: 'Categorie', key: 'cat', bi: true });
+  if (Object.keys(th).length && !hasTh) A.push({ n: 'Thématiques', ty: 'choix multiple', tpl: 'tag', col: 'Thematiques', key: 'th', bi: true });
+  if (Object.keys(og).length > 2 && !ds.cals.length) A.push({ n: 'Organisateur', ty: 'référence', tpl: 'person', col: 'Organisateur', key: 'org', bi: true });
+  return A.concat(clone(ds.attrs).map(function (a) { return a.col === 'Thematiques' ? Object.assign(a, { key: 'th' }) : a; }));
+}
+isFilterAttr(a) { return a.tpl !== 'act' && (a.ty === 'choix' || a.ty === 'choix multiple' || a.ty === 'référence' || a.ty === 'oui/non'); }
+attrValues(a) {
+  var seen = {}, out = [];
+  (a.vals || []).forEach(function (v) { if (!seen[v]) { seen[v] = 1; out.push(v); } });
+  if (a.ty === 'oui/non') return ['Oui', 'Non'];
+  this.allItems().forEach(function (e) { var v = e.at && e.at[a.n]; if (v === undefined || v === '') return; String(v).split(/\s*,\s*/).forEach(function (x) { if (x && !seen[x]) { seen[x] = 1; out.push(x); } }); });
+  return out.sort(function (x, y) { return x.localeCompare(y, 'fr'); });
+}
+attrMatch(e, a, sel) {
+  var v = e.at && e.at[a.n]; if (v === undefined || v === '') return false;
+  if (a.ty === 'oui/non') { var yes = v === true || v === 'Oui'; return sel.indexOf(yes ? 'Oui' : 'Non') >= 0; }
+  return String(v).split(/\s*,\s*/).some(function (x) { return sel.indexOf(x) >= 0; });
+}
+// Les rubriques des attributs, dans l'ordre des colonnes ; « Ajouter un attribut » à la fin.
+attrSections(push, row, tog, items) {
+  var S = this.state, ds = this.ds(), self = this, hidden = [];
+  var th = {}, og = {}; items.forEach(function (e) { e.th.forEach(function (t) { th[t] = 1; }); og[e.org] = 1; e.parts.forEach(function (p) { og[p] = 1; }); });
+  S.attrs.filter(function (a) { return self.isFilterAttr(a); }).forEach(function (a) {
+    if (S.hidRub.indexOf(a.col) >= 0) { hidden.push(a); return; }
+    var x = { hasMenu: true, menuTip: 'Rubrique « ' + a.n + ' » : colonne ' + a.col, menu: function (ev) { self.openPop('rub', ev, { col: a.col }); } }, rows;
+    if (a.key === 'aud') rows = ds.aud.values.map(function (v) { return row({ name: v, on: S.aud.indexOf(v) >= 0 ? 'on' : '', pick: tog('aud', v) }); });
+    else if (a.key === 'cat') rows = ds.cats.map(function (c) { return row({ name: c, on: S.cats.indexOf(c) >= 0 ? 'on' : '', col: 'color:' + kc(c)[1], pick: tog('cats', c) }); });
+    else if (a.key === 'th') rows = Object.keys(th).sort().map(function (t) { return row({ name: t, on: S.fth.indexOf(t) >= 0 ? 'on' : '', pick: tog('fth', t) }); });
+    else if (a.key === 'org') rows = Object.keys(og).sort().map(function (o) { var g = self.orgOf(o); return row({ name: g.name, on: S.forg.indexOf(o) >= 0 ? 'on' : '', col: 'color:' + g.color, pick: tog('forg', o) }); });
+    else {
+      var cur = S.fat[a.col] || [];
+      rows = self.attrValues(a).map(function (v) { return row({ name: v, on: cur.indexOf(v) >= 0 ? 'on' : '', pick: function () { var f = Object.assign({}, S.fat), c = (f[a.col] || []).slice(), i = c.indexOf(v); if (i >= 0) c.splice(i, 1); else c.push(v); f[a.col] = c; self.setState({ fat: f }); } }); });
+      if (!rows.length) rows = [row({ name: 'Aucune valeur pour l’instant', sub: 'Elles viennent de la colonne ' + a.col + ' : remplissez-la dans une fiche ou dans Grist', hasSub: true, cls: 'dis', tip: 'Rien à filtrer tant que la colonne est vide' })];
+    }
+    push(a.key || 'at_' + a.col, a.n, rows, x);
+  });
+  return hidden;
+}
+rubMenuVals() {
+  var S = this.state, self = this, a = S.attrs.filter(function (x) { return x.col === S.pop.col; })[0], gest = this.isGest(); if (!a) return null;
+  return { title: a.n, sub: 'Colonne ' + a.col + ' · ' + a.ty,
+    items: [
+      { l: 'Masquer cette rubrique', s: 'Pour vous seul·e : l’attribut reste dans les fiches', ic: 'i-x', cls: '', tip: '', pick: function () { self.setState({ hidRub: S.hidRub.concat([a.col]), pop: null, toast: 'Rubrique « ' + a.n + ' » masquée, dans votre navigateur seulement', tUndo: false, tRedo: false }); } },
+      { l: 'Retirer l’attribut', s: 'La colonne ' + a.col + ' reste dans Grist ; Calendar+ ne s’en sert plus', ic: 'i-tag', cls: gest ? '' : 'dis', tip: gest ? '' : 'Réservé à la gestion (droit sur la structure)',
+        pick: function () { if (!gest) { self.flash('Retirer un attribut : réservé à la gestion'); return; } var o = { attrs: S.attrs.filter(function (x) { return x.col !== a.col; }), pop: null }; self.clearFilterOf(a, o); self.write(o, 'Attribut « ' + a.n + ' » retiré de Calendar+ : la colonne ' + a.col + ' reste dans Grist', 'attr'); } }
+    ] };
+}
+clearFilterOf(a, o) { var S = this.state; if (a.key === 'aud') o.aud = []; else if (a.key === 'cat') o.cats = []; else if (a.key === 'th') o.fth = []; else if (a.key === 'org') o.forg = []; else { var f = Object.assign({}, S.fat); delete f[a.col]; o.fat = f; } }
+attrPopVals() {
+  var S = this.state, ds = this.ds(), self = this, A = S.attrD, gest = this.isGest(), tpl = A ? TPLS.filter(function (t) { return t.id === A.tpl; })[0] : null;
+  var tableOf = ds.tables.ev || ds.tables.ses || ds.tables.task || 'Evenements', table = tpl && tpl.id === 'act' ? ds.resp.table : tableOf;
+  var colName = A ? (A.name || tpl.n).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '') : '';
+  var withVals = tpl && (tpl.id === 'tag' || tpl.id === 'act');
+  var create = function () {
+    if (!gest) { self.flash('Créer une colonne : réservé à la gestion'); return; }
+    if (!A.name.trim()) { self.flash('Donnez un nom à l’attribut'); return; }
+    if (S.attrs.some(function (a) { return a.col === colName; })) { self.flash('La colonne ' + colName + ' est déjà un attribut : rien n’est créé'); return; }
+    var vals = (A.vals || '').split(',').map(function (v) { return v.trim(); }).filter(Boolean);
+    var at = { n: A.name.trim(), ty: tpl.ty.toLowerCase().replace(' (table de réponses)', '').replace(' (lien)', '').replace(' (annuaire)', '').replace('booléen', 'oui/non'), tpl: A.tpl, col: colName, vals: vals };
+    var secs = Object.assign({}, S.secs); secs['at_' + colName] = true;
+    var rub = self.isFilterAttr(at) ? ' et une rubrique à gauche' : '';
+    self.write({ attrs: S.attrs.concat([at]), pop: null, attrD: null, secs: secs, side: true }, 'Colonne « ' + colName + ' » créée dans la table ' + table + ' : l’attribut apparaît dans les fiches' + rub, 'attr');
+  };
+  return {
+    tpls: TPLS.map(function (t) { return { n: t.n, ic: t.ic, tip: t.d, cls: A && A.tpl === t.id ? 'on' : '', pick: function () { var NM = { tag: 'Niveau', act: 'Inscription', ind: 'Participant·es attendu·es', link: 'Lien d’inscription', date: 'Date limite', bool: 'Accessible', text: 'Consignes', person: 'Référent·e' }; self.setState({ attrD: { tpl: t.id, name: NM[t.id] || t.n, vals: t.id === 'tag' ? 'Débutant, Confirmé, Expert' : (t.id === 'act' ? 'Inscrit·e, Liste d’attente' : '') } }); } }; }),
+    hasDraft: !!A, noDraft: !A, d: tpl ? tpl.d : '', name: A ? A.name : '', onName: function (ev) { self.setState({ attrD: Object.assign({}, S.attrD, { name: ev.target.value }) }); },
+    withVals: !!withVals, vals: A ? A.vals || '' : '', onVals: function (ev) { self.setState({ attrD: Object.assign({}, S.attrD, { vals: ev.target.value }) }); },
+    onKey: function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); create(); } },
+    sum: tpl ? 'Calendar+ va créer la colonne ' + colName + ' (' + tpl.ty + ') dans la table ' + table + ', et rien d’autre. Vous pourrez annuler.' : 'Un attribut est une vraie colonne de Grist, créée seulement quand vous cliquez.',
+    createCls: gest ? 'prim' : 'prim dis', createTip: gest ? 'Crée la colonne, sur votre geste' : 'Créer une colonne : réservé à la gestion (droit sur la structure)', create: create };
+}
+agMenuVals() {
+  var S = this.state, ds = this.ds(), self = this, k = S.pop.src, on = !!S.src[k], gest = this.isGest();
+  return { title: ds.srcNames[k], sub: 'table ' + ds.tables[k],
+    items: [
+      { l: 'Colonnes reliées…', s: 'Quelle colonne donne le titre, le début, la fin…', ic: 'i-table', cls: '', tip: '', pick: function () { self.openLink(k); } },
+      { l: on ? 'Masquer dans la vue' : 'Afficher dans la vue', s: 'Comme la case à cocher', ic: on ? 'i-x' : 'i-check', cls: '', tip: '', pick: function () { self.setState({ pop: null }); self.srcVals().filter(function (s) { return s.k === k; })[0].pick(); } },
+      { l: 'Ne plus relier cette table', s: 'La table reste dans Grist ; Calendar+ ne la lit plus', ic: 'i-link', cls: gest ? '' : 'dis', tip: gest ? '' : 'Réservé à la gestion',
+        pick: function () { if (!gest) { self.flash('Délier une table : réservé à la gestion'); return; } var src = Object.assign({}, S.src); src[k] = null; var o = { src: src, pop: null }; if (k === 'abs' && S.view === 'equipe') o.view = 'semaine'; if (k === 'slots' && S.view === 'creneaux') o.view = 'semaine'; self.write(o, 'Table ' + ds.tables[k] + ' déliée : elle reste dans Grist, Calendar+ ne la lit plus'); } }
+    ] };
+}
+gearVals() {
+  var S = this.state, self = this, gest = this.isGest(), seul = S.ctx === 'seul', firstK = ['ev', 'ses', 'task', 'abs', 'slots'].filter(function (k) { return S.src[k] !== null && S.src[k] !== undefined; })[0] || 'ev';
+  return { items: [
+    { l: 'Tables et colonnes…', s: 'Les tables que lit ce calendrier', ic: 'i-table', cls: '', tip: '', pick: function () { self.openLink(firstK); } },
+    { l: 'Ajouter un attribut…', s: 'Une colonne de Grist, créée sur votre geste', ic: 'i-tag', cls: gest ? '' : 'dis', tip: gest ? '' : 'Réservé à la gestion (droit sur la structure)', pick: function (ev) { if (!gest) { self.flash('Créer une colonne : réservé à la gestion'); return; } self.setState({ pop: Object.assign({}, S.pop, { k: 'attr', pos: 'right:12px;top:52px' }), attrD: null }); } },
+    { l: 'Raccourcis clavier', s: 'T, ← →, J S M A L, C, Ctrl+Z', ic: 'i-q', cls: '', tip: '', pick: function () { self.setState({ pop: null, toast: 'T aujourd’hui · ← → période · J S M A L les vues · C créer · Échap fermer · Ctrl+Z annuler · Ctrl+Maj+Z rétablir', tUndo: false, tRedo: false }); } }
+  ], infos: [
+    { l: 'Langue et thème', s: seul ? 'Ceux de votre navigateur (français et anglais)' : 'Ceux de GFS : rien à régler ici', ic: 'i-info' },
+    { l: 'Apps et extensions', s: seul ? 'Avec Grist Factory Suite : Planning+, Publipostage+, Form+…' : 'Dans GFS, fenêtre « Apps et extensions » (Planning+ ' + (S.ext.planning ? 'active' : 'inactive') + ')', ic: 'i-puzzle' }
+  ], tip: seul ? 'Calendar+ seul, hors de GFS' : 'Calendar+ dans GFS' };
+}
+// La fenêtre « Table et colonnes » : celle de l'app réelle (app/columns-window.js), ouverte depuis l'agenda concerné.
+colsOf(k) {
+  var ds = this.ds();
+  return {
+    ev: [['Titre', 'les cartes', 1], ['Début', 'toutes les vues', 1], ['Fin', 'la durée'], ['Catégorie', 'les couleurs et une rubrique'], ['Lieu', 'la ligne secondaire'], ['Public', 'la rubrique « Pour qui ? »'], ['Organisateur', 'les logos'], ['Statut', 'la modération'], ['Macro-événement', 'l’identité et le filtre global'], ['Affiche', 'les visuels']],
+    abs: [['Personne', 'la vue Équipe', 1], ['Début', 'les blocs', 1], ['Fin', 'les blocs'], ['Type', 'les couleurs'], ['Statut', 'le circuit N+1 puis RH'], ['Demi-journée', 'les demi-journées']],
+    ses: [['Instance', 'la Liste en deux colonnes', 1], ['Date', 'toutes les vues', 1], ['Ordre du jour', 'la fiche de séance'], ['Documents', 'les pièces jointes'], ['Décisions', 'la fiche']],
+    task: [['Tâche', 'les échéances', 1], ['Échéance', 'le calendrier', 1], ['Fait', 'la case à cocher']],
+    slots: [['Mission', 'les lignes des Créneaux', 1], ['Début', 'les blocs', 1], ['Fin', 'les blocs'], ['Besoin min.', 'la tension'], ['Besoin max.', 'la tension'], ['Affectations', 'Choisir une personne']]
+  }[k] || [];
+}
+openLink(k) { var m = {}; this.colsOf(k).forEach(function (c) { m[c[0]] = c[0]; }); this.setState({ pop: null, modal: 'link', linkD: { k: k, m: m } }); }
+linkVals() {
+  var S = this.state, ds = this.ds(), self = this, D = S.linkD, k = D.k, linked = S.src[k] !== null && S.src[k] !== undefined, gest = this.isGest();
+  var cols = this.colsOf(k), names = cols.map(function (c) { return c[0]; }).concat(['Commentaire', 'Créé le']);
+  var missing = cols.filter(function (c) { return c[2] && !D.m[c[0]]; }).map(function (c) { return c[0]; });
+  var kinds = ['ev', 'abs', 'ses', 'task', 'slots'].map(function (x) { var l = S.src[x] !== null && S.src[x] !== undefined; return { label: ds.srcNames[x], cls: (x === k ? 'on ' : '') + (l ? '' : 'off'), tip: l ? 'table ' + ds.tables[x] : 'Aucune table de ce genre dans ce document', pick: function () { self.openLink(x); } }; });
+  var why = !gest ? 'Relier des colonnes : réservé à la gestion' : (!linked ? 'Aucune table de ce genre dans ce document : Calendar+ n’en crée jamais' : (missing.length ? 'Obligatoire : ' + missing.join(', ') : ''));
+  return { kinds: kinds, linked: linked, unlinked: !linked, table: linked ? ds.tables[k] : '', tableLine: linked ? 'table ' + ds.tables[k] : 'aucune table de ce genre',
+    rows: cols.map(function (c) { var v = D.m[c[0]] || ''; return { role: c[0], req: c[2] ? 'req' : '', reqMark: c[2] ? ' *' : '', lights: c[1], v: v, cls: linked ? '' : 'dis', opts: [{ v: '', l: '— aucune —' }].concat(names.map(function (n) { return { v: n, l: n }; })),
+      onPick: function (ev) { var m = Object.assign({}, self.state.linkD.m); m[c[0]] = ev.target.value; self.setState({ linkD: { k: k, m: m } }); } }; }),
+    saveCls: why ? 'prim dis' : 'prim', saveTip: why || 'Enregistre la correspondance dans la vue (cal_mapping)',
+    save: function () { if (why) { self.flash(why); return; } self.write({ modal: '', linkD: null }, 'Colonnes de la table ' + ds.tables[k] + ' enregistrées dans la vue (cal_mapping)'); },
+    foot: 'Calendar+ lit ces colonnes : il n’en crée ni n’en modifie aucune. * obligatoire.' };
 }
 }
 </script>

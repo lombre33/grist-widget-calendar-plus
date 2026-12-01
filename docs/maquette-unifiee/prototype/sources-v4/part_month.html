@@ -1,0 +1,20 @@
+        <sc-if value="{{vMonth}}" hint-placeholder-val="{{false}}">
+          <div class="month">
+            <div class="mheads"><span>{{mo.wnLabel}}</span><span>lun.</span><span>mar.</span><span>mer.</span><span>jeu.</span><span>ven.</span><span>sam.</span><span>dim.</span></div>
+            <div class="mgrid" style="{{mo.rows}}">
+              <sc-for list="{{mo.weeks}}" as="w" hint-placeholder-count="5">
+                <div class="mwn">{{w.n}}</div>
+                <sc-for list="{{w.days}}" as="d" hint-placeholder-count="7">
+                  <div class="mc {{d.cls}}" title="{{d.tip}}" onClick="{{d.pick}}" onDragOver="{{d.over}}" onDragLeave="{{d.leave}}" onDrop="{{d.drop}}">
+                    <div class="mn"><button class="mnum" title="{{d.dayTip}}" onClick="{{d.dayPick}}">{{d.num}}</button><em>{{d.hol}}</em></div>
+                    <sc-if value="{{d.hasBar}}" hint-placeholder-val="{{false}}"><div class="mbar {{d.barCls}}">{{d.bar}}</div></sc-if>
+                    <sc-for list="{{d.chips}}" as="e" hint-placeholder-count="1"><button class="mch {{e.cls}}" style="{{e.kst}}" draggable="{{e.drag}}" onDragStart="{{e.start}}" onDragEnd="{{e.end}}" title="{{e.tip}}" onClick="{{e.open}}">{{e.label}}</button></sc-for>
+                    <sc-if value="{{d.hasMore}}" hint-placeholder-val="{{false}}"><button class="mmore" onClick="{{d.more}}">{{d.moreLabel}}</button></sc-if>
+                    <sc-if value="{{d.hasAbs}}" hint-placeholder-val="{{false}}"><div class="mabs"><i></i>{{d.absLabel}}</div></sc-if>
+                  </div>
+                </sc-for>
+              </sc-for>
+            </div>
+          </div>
+        </sc-if>
+

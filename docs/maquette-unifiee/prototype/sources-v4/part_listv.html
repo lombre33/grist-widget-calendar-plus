@@ -1,0 +1,54 @@
+        <sc-if value="{{vList}}" hint-placeholder-val="{{false}}">
+          <div class="lv">
+            <div class="lvh"><span class="flab">Grouper par</span><div class="seg sm"><sc-for list="{{ls.groups}}" as="g" hint-placeholder-count="4"><button class="{{g.cls}}" title="{{g.tip}}" onClick="{{g.pick}}">{{g.label}}</button></sc-for></div>
+              <sc-if value="{{ls.canTwo}}" hint-placeholder-val="{{false}}"><button class="setrow" style="width:auto;border:0;padding:0;margin-left:8px" onClick="{{ls.toggleTwo}}"><span class="sw2 {{ls.twoCls}}"><i></i></span><span style="font-size:12.5px">Deux colonnes</span></button></sc-if>
+              <span class="note" style="margin-left:auto">{{ls.note}}</span></div>
+            <sc-if value="{{ls.byDate}}" hint-placeholder-val="{{true}}">
+              <div class="list">
+                <sc-if value="{{ls.empty}}" hint-placeholder-val="{{false}}"><div class="empty"><div class="ill"><i class="ico i-cal big"></i></div><b>Rien à afficher</b><span>Aucun élément sur cette période avec ces filtres.</span></div></sc-if>
+                <sc-for list="{{ls.days}}" as="g" hint-placeholder-count="3">
+                  <div class="lgrp">
+                    <button class="ldate" title="{{g.tip}}" onClick="{{g.pick}}"><small>{{g.dow}}</small><b class="ff">{{g.num}}</b><span>{{g.mon}}</span></button>
+                    <div class="litems">
+                      <sc-for list="{{g.items}}" as="e" hint-placeholder-count="2">
+                        <div class="lcard {{e.cls}}" style="{{e.kst}}" role="button" tabindex="0" onClick="{{e.open}}">
+                          <div class="poster" style="{{e.poster}}"><span class="pc">{{e.cat}}</span><sc-if value="{{e.hasMacImg}}" hint-placeholder-val="{{false}}"><span class="pm"><span class="bimg" style="{{e.macImgSt}}"></span></span></sc-if><span class="pd ff">{{e.hr}}<small>{{e.hr2}}</small></span></div>
+                          <div class="lbody">
+                            <sc-if value="{{e.hasTags}}" hint-placeholder-val="{{true}}"><div style="display:flex;gap:4px;flex-wrap:wrap"><sc-for list="{{e.tags}}" as="t" hint-placeholder-count="2"><span class="tag {{t.cls}}">{{t.l}}</span></sc-for></div></sc-if>
+                            <div class="ti ff">{{e.t}}</div>
+                            <sc-if value="{{e.hasSt}}" hint-placeholder-val="{{false}}"><div class="su">{{e.st}}</div></sc-if>
+                            <div class="lmeta"><sc-if value="{{e.hasLieu}}" hint-placeholder-val="{{true}}"><span><i class="ico i-pin"></i>{{e.lieu}}</span></sc-if><sc-if value="{{e.hasPub}}" hint-placeholder-val="{{true}}"><span><i class="ico i-users"></i>{{e.pub}}</span></sc-if></div>
+                            <sc-if value="{{e.hasWho}}" hint-placeholder-val="{{true}}"><div class="who"><sc-for list="{{e.who}}" as="w" hint-placeholder-count="2"><span class="lgo" style="{{w.st}}" title="{{w.name}}">{{w.code}}</span><span class="n">{{w.n}}</span></sc-for></div></sc-if>
+                          </div>
+                          <div class="lside">
+                            <sc-if value="{{e.hasPlaces}}" hint-placeholder-val="{{true}}"><div style="font-size:12px"><b>{{e.placesLabel}}</b><div class="meter"><i style="{{e.mst}}"></i></div></div></sc-if>
+                            <sc-for list="{{e.resp}}" as="r" hint-placeholder-count="2"><button class="rbtn {{r.cls}}" title="{{r.tip}}" onClick="{{r.pick}}"><i class="ico {{r.ic}}"></i>{{r.label}}</button></sc-for>
+                          </div>
+                        </div>
+                      </sc-for>
+                    </div>
+                  </div>
+                </sc-for>
+              </div>
+            </sc-if>
+            <sc-if value="{{ls.byGroupTwo}}" hint-placeholder-val="{{false}}">
+              <div class="two">
+                <div class="gl"><sc-for list="{{ls.gl}}" as="g" hint-placeholder-count="5"><button class="gli {{g.cls}}" onClick="{{g.pick}}"><span class="av" style="{{g.avst}}">{{g.av}}</span><span style="min-width:0"><b>{{g.name}}</b><small>{{g.sub}}</small></span></button></sc-for></div>
+                <div class="gr">
+                  <div style="display:flex;align-items:center;gap:10px"><div><b style="font-size:16px">{{ls.gname}}</b><div class="note">{{ls.gsub}}</div></div><sc-if value="{{ls.canAddSes}}" hint-placeholder-val="{{false}}"><button class="pbtn {{ls.addSesCls}}" style="margin-left:auto" title="{{ls.addSesTip}}" onClick="{{ls.addSes}}"><i class="ico i-plus"></i>Ajouter une séance</button></sc-if></div>
+                  <div class="strip"><sc-for list="{{ls.strip}}" as="m" hint-placeholder-count="12"><button class="{{m.cls}}" title="{{m.tip}}" onClick="{{m.pick}}">{{m.l}}<br>{{m.n}}</button></sc-for></div>
+                  <sc-for list="{{ls.items}}" as="e" hint-placeholder-count="3"><button class="ses {{e.cls}}" onClick="{{e.open}}"><div class="dd"><b>{{e.dn}}</b><span>{{e.dm}}</span></div><div style="flex:1;min-width:0"><b>{{e.t}}</b><div class="note">{{e.sub}}</div></div><span class="tag {{e.stCls}}">{{e.st}}</span></button></sc-for>
+                </div>
+              </div>
+            </sc-if>
+            <sc-if value="{{ls.byGroupOne}}" hint-placeholder-val="{{false}}">
+              <div class="list">
+                <sc-for list="{{ls.sections}}" as="g" hint-placeholder-count="3">
+                  <div class="caps" style="margin:6px 0 6px">{{g.name}} · {{g.n}}</div>
+                  <sc-for list="{{g.items}}" as="e" hint-placeholder-count="2"><button class="ses" style="margin-bottom:6px" onClick="{{e.open}}"><div class="dd"><b>{{e.dn}}</b><span>{{e.dm}}</span></div><div style="flex:1;min-width:0"><b>{{e.t}}</b><div class="note">{{e.sub}}</div></div><span class="tag {{e.stCls}}">{{e.st}}</span></button></sc-for>
+                </sc-for>
+              </div>
+            </sc-if>
+          </div>
+        </sc-if>
+

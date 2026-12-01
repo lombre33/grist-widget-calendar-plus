@@ -1,0 +1,24 @@
+</div>
+</div>
+
+<div class="demo">
+  <span class="dl">Données</span>
+  <div class="dseg"><sc-for list="{{dm.ds}}" as="d" hint-placeholder-count="5"><button class="{{d.cls}}" title="{{d.tip}}" onClick="{{d.pick}}">{{d.label}}</button></sc-for></div>
+  <span class="dl">Rôle</span>
+  <div class="dseg"><sc-for list="{{dm.roles}}" as="d" hint-placeholder-count="4"><button class="{{d.cls}}" title="{{d.tip}}" onClick="{{d.pick}}">{{d.label}}</button></sc-for></div>
+  <span class="dl">Contexte</span>
+  <div class="dseg"><sc-for list="{{dm.ctxs}}" as="d" hint-placeholder-count="3"><button class="{{d.cls}}" title="{{d.tip}}" onClick="{{d.pick}}">{{d.label}}</button></sc-for></div>
+  <span class="dl">Fiche</span>
+  <div class="dseg"><sc-for list="{{dm.fiches}}" as="d" hint-placeholder-count="4"><button class="{{d.cls}}" title="{{d.tip}}" onClick="{{d.pick}}">{{d.label}}</button></sc-for></div>
+  <span class="dl">Taille</span>
+  <div class="dseg"><sc-for list="{{dm.sizes}}" as="d" hint-placeholder-count="2"><button class="{{d.cls}}" onClick="{{d.pick}}">{{d.label}}</button></sc-for></div>
+  <span class="grow"></span>
+  <div class="scenw">
+    <button class="dbtn" onClick="{{dm.toggleScen}}">Scénarios <span class="pill">{{dm.done}}</span></button>
+    <sc-if value="{{dm.scen}}" hint-placeholder-val="{{false}}">
+      <div class="scen"><h3>Scénarios de test · {{dm.dsName}}</h3><span class="note">{{dm.pitch}}</span><sc-for list="{{dm.tasks}}" as="t" hint-placeholder-count="5"><div class="sci {{t.cls}}"><span class="ck">✓</span><span>{{t.l}}</span></div></sc-for><span class="note">Même code et mêmes fonctions pour chaque jeu de données : seules les tables reliées changent.</span></div>
+    </sc-if>
+  </div>
+  <button class="dbtn" onClick="{{dm.reset}}">Réinitialiser</button>
+</div>
+</div>

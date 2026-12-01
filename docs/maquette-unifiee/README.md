@@ -15,6 +15,24 @@ Ce dossier sert aussi aux autres projets de GFS : Tuesday (même module de calen
 | [captures/](captures/) | Les écrans du prototype, données fictives. 01 à 14 : v2 ; 15 à 27 : v3 ; 28 à 41 : v4. |
 | [prototype/](prototype/) | Les sources : `ProtoV4.dc.html` (v4, la version à regarder), `ProtoComplet.dc.html` (v3), `Prototype.dc.html` (v2) et les planches de la v1. |
 
+## Le prototype v4.1 : les réglages là où ils agissent (1er décembre 2026, 14 h)
+
+Retour d'Antoine sur la v4 : seule la fenêtre « Réglages de la vue » restait lourde (quatre onglets, une trentaine de réglages). Elle disparaît. Chaque réglage va là où il agit, comme dans Google Agenda :
+
+- **La roue** ouvre un petit menu : Tables et colonnes, Ajouter un attribut, Raccourcis clavier ; deux lignes d'information disent que la langue, le thème, les apps et les extensions viennent de GFS.
+- **Chaque agenda** de la colonne de gauche a son menu « … » : Colonnes reliées (la fenêtre « Table et colonnes », celle de l'app réelle, `app/columns-window.js`), Masquer, Ne plus relier cette table (la table reste dans Grist).
+- **Chaque rubrique de gauche est un attribut** : une colonne Grist avec une liste de valeurs (Choix, Choix multiple, Référence, Oui / non), ses cases sont les valeurs de la colonne. « Ajouter un attribut », en bas des rubriques, crée la colonne sur un geste (rôle Gestion) et sa rubrique apparaît ; le « … » d'une rubrique la masque (pour soi, dans le navigateur) ou retire l'attribut (la colonne reste dans Grist). « Période » ne dépend d'aucune colonne et reste toujours là.
+- **L'affichage** (grille des heures, week-ends, numéros de semaine, heures de la journée, heure dans le Mois) est dans le menu des vues ; ces choix restent dans le navigateur de chacun. Ce qui ne se règle pas disparaît : la semaine commence toujours le lundi, la liste remplace Mois et Année dans un panneau étroit, l'accessibilité suit celle du système.
+- **Les extensions et les autres apps se gèrent dans GFS** (fenêtre « Apps et extensions », contrats de GFS 2.6, point 3 : une extension n'a aucun effet dans l'app seule). La bande du bas a un « Contexte » : Seul, Dans GFS, GFS + Planning+. Seul, Créneaux et les images de Publipostage+ sont grisés avec leur raison.
+
+| | |
+|---|---|
+| ![Menu de la roue](captures/42-v41-menu-de-la-roue.png) | ![Table et colonnes](captures/43-v41-table-et-colonnes.png) |
+| ![Menu d'un agenda](captures/44-v41-menu-d-un-agenda.png) | ![Menu d'une rubrique](captures/45-v41-menu-d-une-rubrique.png) |
+| ![Nouvel attribut](captures/46-v41-nouvel-attribut.png) | ![La rubrique créée](captures/47-v41-rubrique-creee.png) |
+| ![Affichage dans le menu des vues](captures/48-v41-menu-des-vues-affichage.png) | ![Seul : Créneaux grisé](captures/49-v41-seul-planning-grise.png) |
+| ![Table et colonnes dans le panneau](captures/50-v41-panneau-table-et-colonnes.png) | ![Nouvel attribut dans le panneau](captures/51-v41-panneau-nouvel-attribut.png) |
+
 ## Le prototype v4 (1er décembre 2026, après-midi)
 
 Les fonctions de la v3, avec une interface allégée et le confort d'un agenda que tout le monde connaît déjà.
@@ -87,14 +105,16 @@ Les écrans de la v2 (01 à 14) restent dans `captures/` pour comparer.
 - **Attributs sur mesure** (action, indicateur, tag…, comme l'annuaire de GFS) : ce sont des colonnes Grist, créées sur un geste de la personne en rôle Gestion, à partir d'un modèle, avec Annuler. Pas de table d'attributs à part.
 - L'accès public sans compte et les règles d'accès sont un chantier à part.
 - Image et PDF des exports : Publipostage+ en moteur de fond, modèle par défaut, « Modifier le modèle » en option.
+- **La fiche d'un événement est la bulle**, près de l'événement (carte d'Antoine, 1er décembre, 13 h 46). Les trois autres restent dans le prototype pour mémoire.
+- **Réglages** : plus de fenêtre ; les extensions et les liens vers les autres apps se gèrent dans GFS ; le reste est dans Calendar+, là où il agit (v4.1).
+- **Faire évoluer le module du kit** : le fil Calendar+ code et teste les changements sur une copie du kit et les remet à GFS en correctifs prêts ; GFS reste seul à pousser dans le kit (carte d'Antoine, 1er décembre).
 - Le choix d'un usage parmi quatre cases est écarté (« ça met dans des cases »). Dans la v3, ce sont les sources reliées qui allument les vues ; la carte « les vues suivent les colonnes reliées » attend des tests.
 
 ## Questions ouvertes
 
-- **La fiche** : laquelle des quatre garder (ou laquelle par défaut, selon la taille).
 - **Le partage d'agendas** : où vivent les tables Agendas et Partages (modèle de document de GFS ?), puisque le widget n'en crée pas ; comment les règles d'accès de Grist s'en servent.
 
-- **Identité et charte** : la couleur, le logo et la police (Bitter) viennent du macro-événement, dans les données ; sans macro-événement, la charte grise et bleue s'applique. Réglages › Affichage permet de revenir à la charte partout. À valider, car la charte ne prévoit qu'un bleu.
+- **Identité et charte** : la couleur, le logo et la police (Bitter) viennent du macro-événement, dans les données ; sans macro-événement, la charte grise et bleue s'applique.  À valider, car la charte ne prévoit qu'un bleu.
 - La vue deux colonnes de référence du Suivi projet innovation (hypothèse dans le prototype).
 - Les dates et l'identité de la Semaine de l'innovation 2027.
 - Le sens de « lien chaf » (thématique).

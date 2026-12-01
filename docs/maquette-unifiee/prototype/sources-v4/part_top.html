@@ -1,0 +1,134 @@
+<div class="stage">
+<div class="frame">
+<div class="root {{rootCls}}" style="{{themeStyle}}">
+  <header class="bar">
+    <button class="ib {{sideCls}}" aria-label="Colonne de gauche" title="Colonne de gauche : créer, mini-calendrier, agendas, filtres" onClick="{{toggleSide}}"><i class="ico i-menu"></i></button>
+    <span class="apptitle ff">{{title}}</span>
+    <sc-if value="{{isVisit}}" hint-placeholder-val="{{false}}"><span class="rotag" title="{{roTip}}"><i class="ico i-lock"></i>Lecture seule</span></sc-if>
+    <button class="btn today" title="Aujourd’hui (touche T)" onClick="{{goToday}}">Aujourd’hui</button>
+    <button class="ib" aria-label="Période précédente" title="Période précédente (←)" onClick="{{prevP}}"><i class="ico i-left"></i></button>
+    <button class="ib" aria-label="Période suivante" title="Période suivante (→)" onClick="{{nextP}}"><i class="ico i-right"></i></button>
+    <span class="period">{{period}}</span>
+    <span class="grow"></span>
+    <sc-if value="{{wide}}" hint-placeholder-val="{{true}}"><label class="srch"><i class="ico i-search"></i><input type="search" placeholder="Rechercher" aria-label="Rechercher" value="{{search}}" onInput="{{onSearch}}"></label></sc-if>
+    <button class="ib {{undoCls}}" aria-label="Annuler" title="{{undoTip}}" onClick="{{undo}}"><i class="ico i-undo"></i></button>
+    <button class="ib {{redoCls}}" aria-label="Rétablir" title="{{redoTip}}" onClick="{{redo}}"><i class="ico i-redo"></i></button>
+    <sc-if value="{{showMode}}" hint-placeholder-val="{{true}}"><div class="mode" role="group" aria-label="Affichage de la période"><button class="{{modeH}}" title="La grille des heures, comme Google Agenda" onClick="{{setH}}">Heures</button><button class="{{modeC}}" title="Seulement les événements, en cartes (comme l’agenda PUI)" onClick="{{setC}}">Événements</button></div></sc-if>
+    <button class="btn vbtn {{vmCls}}" aria-haspopup="menu" title="Changer de vue (J, S, M, A, L)" onClick="{{toggleVMenu}}">{{viewLabel}}<i class="ico i-down2"></i></button>
+    <sc-if value="{{showBarCreate}}" hint-placeholder-val="{{false}}"><button class="ib blue {{createCls}}" aria-label="Créer" title="{{createTip}}" onClick="{{openCreate}}"><i class="ico i-plus"></i></button></sc-if>
+    <button class="ib" aria-label="Exporter" title="{{exportTip}}" onClick="{{openExport}}"><i class="ico i-share"></i></button>
+    <button class="ib" aria-label="Réglages" aria-haspopup="menu" title="Réglages : tables et colonnes, attributs, raccourcis" onClick="{{openGear}}"><i class="ico i-gear"></i></button>
+    <span class="logo" role="img" aria-label="Grist Factory" title="Grist Factory">GF</span>
+  </header>
+
+  <div class="body">
+    <sc-if value="{{sideShow}}" hint-placeholder-val="{{true}}">
+      <aside class="side">
+        <button class="create {{createCls}}" title="{{createTip}}" onClick="{{openCreate}}"><i class="ico i-plus"></i>Créer</button>
+        <div class="minib">
+          <div class="mhd"><span>{{mini.label}}</span><span style="display:flex;gap:0"><button class="ib sm" aria-label="Mois précédent" onClick="{{mini.prev}}"><i class="ico i-left"></i></button><button class="ib sm" aria-label="Mois suivant" onClick="{{mini.next}}"><i class="ico i-right"></i></button></span></div>
+          <div class="mini"><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span>
+            <sc-for list="{{mini.cells}}" as="c" hint-placeholder-count="35"><button class="{{c.cls}}" title="{{c.tip}}" onClick="{{c.pick}}">{{c.n}}</button></sc-for>
+          </div>
+        </div>
+        <sc-for list="{{sd.secs}}" as="g" hint-placeholder-count="4">
+          <section class="sec">
+            <div class="sechw"><button class="sech" aria-expanded="{{g.exp}}" onClick="{{g.toggle}}"><span>{{g.title}}</span><sc-if value="{{g.hasBadge}}" hint-placeholder-val="{{false}}"><span class="badge">{{g.badge}}</span></sc-if><i class="ico i-down2 chev {{g.chev}}"></i></button><sc-if value="{{g.hasMenu}}" hint-placeholder-val="{{false}}"><button class="smenu" aria-label="{{g.menuTip}}" title="{{g.menuTip}}" onClick="{{g.menu}}"><i class="ico i-more"></i></button></sc-if></div>
+            <sc-for list="{{g.rows}}" as="r" hint-placeholder-count="3">
+              <div class="srow2 {{r.cls}}">
+                <button class="sck" title="{{r.tip}}" onClick="{{r.pick}}"><span class="chk {{r.on}} {{r.radio}}" style="{{r.col}}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="nm">{{r.name}}<sc-if value="{{r.hasSub}}" hint-placeholder-val="{{false}}"><small>{{r.sub}}</small></sc-if></span></button>
+                <sc-if value="{{r.hasAct}}" hint-placeholder-val="{{false}}"><button class="sact" aria-label="{{r.actTip}}" title="{{r.actTip}}" onClick="{{r.act}}"><i class="ico {{r.actIc}}"></i></button></sc-if>
+              </div>
+            </sc-for>
+            <sc-if value="{{g.hasLink}}" hint-placeholder-val="{{false}}"><button class="slink" onClick="{{g.link}}"><i class="ico i-plus"></i>{{g.linkLabel}}</button></sc-if>
+          </section>
+        </sc-for>
+        <button class="slink solo {{sd.addAttrCls}}" title="{{sd.addAttrTip}}" onClick="{{sd.addAttr}}"><i class="ico i-plus"></i>Ajouter un attribut</button>
+        <sc-if value="{{sd.hasHidden}}" hint-placeholder-val="{{false}}"><button class="slink solo clear" onClick="{{sd.showHidden}}"><i class="ico i-filter"></i>{{sd.hiddenLabel}}</button></sc-if>
+        <sc-if value="{{sd.hasClear}}" hint-placeholder-val="{{false}}"><button class="slink clear" onClick="{{sd.clear}}"><i class="ico i-x"></i>{{sd.clearLabel}}</button></sc-if>
+        <div class="sidefoot"><b>{{meLabel}}</b>{{sideFoot}}</div>
+      </aside>
+    </sc-if>
+
+    <div class="main">
+      <sc-if value="{{showBand}}" hint-placeholder-val="{{false}}">
+        <div class="band">
+          <span class="blg"><sc-if value="{{band.hasImg}}" hint-placeholder-val="{{false}}"><span class="bimg" role="img" aria-label="{{band.title}}" style="{{band.imgSt}}"></span></sc-if><sc-if value="{{band.noImg}}" hint-placeholder-val="{{true}}"><b class="ff">{{band.initials}}</b></sc-if></span>
+          <span class="bt"><b class="ff">{{band.title}}</b><small>{{band.sub}}</small></span>
+          <button class="prog {{band.progCls}}" title="{{band.progTip}}" onClick="{{band.goProg}}"><i class="ico i-star"></i>Mon programme · {{band.progN}}</button>
+          <button class="ib" aria-label="Voir tout l’agenda" title="Quitter le macro-événement : voir tout l’agenda" onClick="{{band.leave}}"><i class="ico i-x"></i></button>
+        </div>
+      </sc-if>
+      <sc-if value="{{showDayTabs}}" hint-placeholder-val="{{false}}"><div class="daytabs"><sc-for list="{{dayTabs}}" as="d" hint-placeholder-count="7"><button class="dt {{d.cls}}" onClick="{{d.pick}}">{{d.dow}}<b>{{d.num}}</b><sc-if value="{{d.hasMine}}" hint-placeholder-val="{{false}}"><i>{{d.mine}}</i></sc-if></button></sc-for></div></sc-if>
+
+      <div class="view">
+        <sc-if value="{{vGrid}}" hint-placeholder-val="{{true}}">
+          <div class="wg {{gr.cls}}">
+            <div class="wgb">
+              <div class="wgh" style="{{gr.cols}}">
+                <span class="tz">{{gr.tz}}</span>
+                <sc-for list="{{gr.days}}" as="d" hint-placeholder-count="7"><button class="wgd {{d.cls}}" title="{{d.ptip}}" onClick="{{d.pick}}"><small>{{d.dow}}</small><b>{{d.num}}</b><em>{{d.hol}}</em></button></sc-for>
+              </div>
+              <div class="wga" style="{{gr.cols}}">
+                <span class="wgal">Journée</span>
+                <sc-for list="{{gr.days}}" as="d" hint-placeholder-count="7">
+                  <div class="wgac {{d.ccls}}" title="{{d.adTip}}" onClick="{{d.addAllDay}}">
+                    <sc-for list="{{d.ad}}" as="a" hint-placeholder-count="1"><div class="adc {{a.cls}}" style="{{a.kst}}" title="{{a.tip}}" role="button" tabindex="0" onClick="{{a.open}}"><sc-if value="{{a.isTask}}" hint-placeholder-val="{{false}}"><button class="tck {{a.doneCls}}" aria-label="Cocher : fait" title="Cocher : fait" onClick="{{a.toggle}}"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button></sc-if><span>{{a.t}}</span></div></sc-for>
+                    <sc-if value="{{d.hasMoreAd}}" hint-placeholder-val="{{false}}"><button class="admore" onClick="{{d.moreAdPick}}">{{d.moreAd}}</button></sc-if>
+                    <sc-if value="{{d.hasAbs}}" hint-placeholder-val="{{false}}"><button class="adabs" title="Voir dans la vue Équipe" onClick="{{d.absPick}}"><i class="ico i-users"></i>{{d.absLabel}}</button></sc-if>
+                  </div>
+                </sc-for>
+              </div>
+              <div class="wgin" style="{{gr.inH}}">
+                <div class="wgc" style="{{gr.cols}}">
+                  <div class="wgt"><sc-for list="{{gr.hours}}" as="h" hint-placeholder-count="11"><span style="{{h.st}}">{{h.l}}</span></sc-for></div>
+                  <sc-for list="{{gr.days}}" as="d" hint-placeholder-count="7">
+                    <div class="wgcol {{d.ccls}}">
+                      <sc-for list="{{d.cells}}" as="c" hint-placeholder-count="24"><div class="cell {{c.cls}}" style="{{c.st}}" title="{{c.tip}}" onClick="{{c.pick}}" onDragOver="{{c.over}}" onDrop="{{c.drop}}"></div></sc-for>
+                      <sc-for list="{{d.evs}}" as="e" hint-placeholder-count="3"><div class="gev {{e.cls}}" style="{{e.st}}" title="{{e.tip}}" role="button" tabindex="0" draggable="{{e.drag}}" onDragStart="{{e.start}}" onDragEnd="{{e.end}}" onClick="{{e.open}}"><b>{{e.t}}</b><span>{{e.sub}}</span><sc-if value="{{e.hasLieu}}" hint-placeholder-val="{{false}}"><span>{{e.lieu}}</span></sc-if><sc-if value="{{e.canGrow}}" hint-placeholder-val="{{false}}"><span class="gro" title="Étirer de 15 minutes" onClick="{{e.grow}}"></span></sc-if></div></sc-for>
+                      <sc-if value="{{d.hasGhost}}" hint-placeholder-val="{{false}}"><div class="ghost" style="{{d.ghostSt}}"><b>{{d.ghostL}}</b><span>{{d.ghostH}}</span></div></sc-if>
+                      <sc-if value="{{d.hasNow}}" hint-placeholder-val="{{false}}"><div class="nowl" style="{{d.nowSt}}"></div></sc-if>
+                    </div>
+                  </sc-for>
+                </div>
+              </div>
+            </div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{vCards}}" hint-placeholder-val="{{false}}">
+          <div class="week" style="{{wk.cols}}">
+            <sc-for list="{{wk.days}}" as="d" hint-placeholder-count="7">
+              <div class="col {{d.cls}}">
+                <div class="colh {{d.hcls}}" role="button" tabindex="0" onClick="{{d.pickDay}}"><small>{{d.dow}}</small><b class="ff">{{d.num}}</b><sc-if value="{{d.hasMine}}" hint-placeholder-val="{{false}}"><span class="mine">★ {{d.mine}}</span></sc-if></div>
+                <sc-if value="{{d.hasAbs}}" hint-placeholder-val="{{false}}"><button class="abstrip" title="Voir dans la vue Équipe" onClick="{{d.absPick}}"><i class="ico i-users"></i>{{d.absLabel}}</button></sc-if>
+                <sc-if value="{{d.empty}}" hint-placeholder-val="{{false}}"><div class="colnote">{{d.emptyLabel}}</div></sc-if>
+                <sc-for list="{{d.cards}}" as="c" hint-placeholder-count="2">
+                  <div class="card {{c.cls}}" style="{{c.kst}}" role="button" tabindex="0" onClick="{{c.open}}">
+                    <div class="top"><span class="hr">{{c.hr}}</span><span class="ty">{{c.cat}}</span></div>
+                    <sc-if value="{{c.hasTags}}" hint-placeholder-val="{{false}}"><div style="display:flex;gap:4px;flex-wrap:wrap"><sc-for list="{{c.tags}}" as="t" hint-placeholder-count="1"><span class="tag {{t.cls}}">{{t.l}}</span></sc-for></div></sc-if>
+                    <div class="ti ff">{{c.t}}</div>
+                    <sc-if value="{{c.hasSt}}" hint-placeholder-val="{{false}}"><div class="su">{{c.st}}</div></sc-if>
+                    <sc-if value="{{c.hasLieu}}" hint-placeholder-val="{{true}}"><div class="pl"><i class="ico i-pin"></i><span>{{c.lieu}}</span></div></sc-if>
+                    <sc-if value="{{c.hasWho}}" hint-placeholder-val="{{true}}"><div class="who"><sc-for list="{{c.who}}" as="w" hint-placeholder-count="3"><span class="lgo" style="{{w.st}}" title="{{w.name}}">{{w.code}}</span><span class="n">{{w.n}}</span></sc-for><sc-if value="{{c.hasCnt}}" hint-placeholder-val="{{false}}"><span style="margin-left:auto">✓ {{c.yes}} · ? {{c.maybe}}</span></sc-if></div></sc-if>
+                    <sc-if value="{{c.hasResp}}" hint-placeholder-val="{{true}}"><div class="resp"><sc-for list="{{c.resp}}" as="r" hint-placeholder-count="2"><button class="rbtn {{r.cls}}" title="{{r.tip}}" onClick="{{r.pick}}">{{r.label}}</button></sc-for></div></sc-if>
+                  </div>
+                </sc-for>
+                <sc-if value="{{d.canAdd}}" hint-placeholder-val="{{true}}"><button class="coladd" title="{{d.addTip}}" onClick="{{d.add}}"><i class="ico i-plus"></i>Ajouter</button></sc-if>
+              </div>
+            </sc-for>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{vYear}}" hint-placeholder-val="{{false}}">
+          <div class="year">
+            <sc-for list="{{yr.months}}" as="m" hint-placeholder-count="12">
+              <div class="ym {{m.cls}}">
+                <button class="ymh" title="Ouvrir ce mois en vue Mois" onClick="{{m.pick}}">{{m.name}}<span>{{m.count}}</span></button>
+                <div class="ydays"><sc-for list="{{m.cells}}" as="c" hint-placeholder-count="35"><button class="yd {{c.cls}}" title="{{c.tip}}" onClick="{{c.pick}}">{{c.n}}</button></sc-for></div>
+              </div>
+            </sc-for>
+            <div class="ylegend"><span>Moins</span><span class="yd l1" style="width:14px;display:inline-block"></span><span class="yd l2" style="width:14px;display:inline-block"></span><span class="yd l3" style="width:14px;display:inline-block"></span><span>Plus</span><span>· cliquez un jour pour créer · souligné : macro-événement · barré : jour férié</span></div>
+          </div>
+        </sc-if>
+

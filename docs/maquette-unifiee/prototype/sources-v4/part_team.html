@@ -1,0 +1,19 @@
+        <sc-if value="{{vTeam}}" hint-placeholder-val="{{false}}">
+          <div class="team">
+            <div class="teamh"><span class="tag t-CA">CA</span><span class="tag t-RTT">RTT</span><span class="tag t-Télétravail">Télétravail</span><span class="tag t-Formation">Formation</span><span class="tag t-Absent">Absent·e</span><span class="tag s-demandée t-CA">Demandée</span><span class="tag s-refusée">Refusée</span><span class="tag s-conflit">Conflit</span><span class="note" style="margin-left:auto">{{tm.note}}</span></div>
+            <div class="tgrid">
+              <div class="trow hd" style="{{tm.cols}}"><span class="tn"><b>{{tm.title}}</b></span><sc-for list="{{tm.days}}" as="c" hint-placeholder-count="14"><span class="tdh {{c.cls}}" style="{{c.st}}">{{c.dow}}<b>{{c.num}}</b></span></sc-for><span class="tdh" style="{{tm.lastSt}}">Solde</span></div>
+              <sc-for list="{{tm.rows}}" as="r" hint-placeholder-count="8">
+                <div class="trow {{r.cls}}" style="{{tm.cols}}">
+                  <span class="tn" style="{{r.nst}}"><sc-if value="{{r.hasAv}}" hint-placeholder-val="{{true}}"><span class="av">{{r.av}}</span></sc-if>{{r.name}}</span>
+                  <sc-for list="{{r.bg}}" as="b" hint-placeholder-count="0"><span class="tbg {{b.cls}}" style="{{b.st}}"></span></sc-for>
+                  <sc-for list="{{r.cells}}" as="h" hint-placeholder-count="0"><button class="tcell" style="{{h.st}}" title="{{h.tip}}" aria-label="{{h.tip}}" onClick="{{h.pick}}"></button></sc-for>
+                  <sc-for list="{{r.blocks}}" as="b" hint-placeholder-count="1"><button class="blk {{b.cls}}" style="{{b.st}}" title="{{b.tip}}" onClick="{{b.open}}">{{b.label}}</button></sc-for>
+                  <sc-if value="{{r.hasSolde}}" hint-placeholder-val="{{true}}"><span class="solde" style="{{tm.lastSt}}">{{r.solde}}<small>{{r.soldeSub}}</small></span></sc-if>
+                </div>
+              </sc-for>
+              <div class="trow ft" style="{{tm.cols}}"><span class="tn">Présent·es</span><sc-for list="{{tm.foot}}" as="f" hint-placeholder-count="14"><span class="tdh {{f.cls}}" style="{{f.st}}" title="{{f.tip}}">{{f.n}}</span></sc-for></div>
+            </div>
+          </div>
+        </sc-if>
+

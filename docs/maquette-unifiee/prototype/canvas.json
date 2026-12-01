@@ -87,7 +87,7 @@
       "y": -3300,
       "w": 1280,
       "h": 820,
-      "title": "Prototype v4 · plus léger, grille des heures, création au clic, 4 fiches (1er décembre)",
+      "title": "Prototype v4.1 · plus léger, réglages là où ils agissent (1er décembre)",
       "is_interactive": true,
       "expand": "fill"
     }
@@ -115,7 +115,8 @@
     "nc2",
     "tv4",
     "nv4",
-    "nv4b"
+    "nv4b",
+    "nv41"
   ],
   "notes": {
     "n0": {
@@ -202,7 +203,7 @@
     "tv4": {
       "x": 0,
       "y": -3400,
-      "text": "Prototype v4 : plus léger, comme un agenda que l’on connaît déjà",
+      "text": "Prototype v4.1 : plus léger, comme un agenda que l’on connaît déjà",
       "kind": "title1",
       "maxW": 2260
     },
@@ -219,6 +220,13 @@
       "w": 400,
       "color": "blue",
       "text": "À essayer : cliquez une heure vide, tapez un titre, Entrée. Glissez un événement sur une autre heure, puis Ctrl+Z. Cochez une tâche dans la ligne « Journée ». Partagez « Mon agenda » (icône à droite de son nom). Ouvrez un événement et changez de fiche en bas. Ouvrez la maquette en plein écran : elle prend toute la largeur."
+    },
+    "nv41": {
+      "x": 1360,
+      "y": -2560,
+      "w": 400,
+      "color": "orange",
+      "text": "v4.1 (1er décembre, 14 h) : plus de fenêtre « Réglages de la vue ». La roue ouvre un petit menu (Tables et colonnes, Ajouter un attribut, Raccourcis). Chaque agenda a son menu « … » (colonnes reliées, masquer, délier). Chaque rubrique de gauche est un attribut : « Ajouter un attribut » en bas crée la colonne et sa rubrique ; « … » sur une rubrique la masque ou retire l’attribut (la colonne reste dans Grist). L’affichage (week-ends, numéros de semaine, heures de la journée) est dans le menu des vues. Les extensions et les autres apps se gèrent dans GFS : bande du bas, « Contexte »."
     }
   },
   "order": [

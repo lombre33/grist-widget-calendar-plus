@@ -1,0 +1,25 @@
+        <sc-if value="{{vSlots}}" hint-placeholder-val="{{false}}">
+          <div class="slots">
+            <div class="sdays">
+              <sc-for list="{{sl.days}}" as="d" hint-placeholder-count="3"><button class="sday {{d.cls}}" onClick="{{d.pick}}">{{d.label}}</button></sc-for>
+              <span class="sep"></span>
+              <button class="bub {{sl.freeCls}}" onClick="{{sl.toggleFree}}">Places à pourvoir</button>
+              <button class="bub {{sl.jjCls}}" title="{{sl.jjTip}}" onClick="{{sl.toggleJJ}}"><i class="ico i-bolt"></i>Jour J</button>
+              <button class="btn dis" title="Le moteur d’affectation de Planning+ viendra après : aujourd’hui l’affectation est manuelle" onClick="{{sl.auto}}">Affecter automatiquement</button>
+              <span class="fcount">{{sl.summary}}</span>
+            </div>
+            <sc-if value="{{sl.showJJ}}" hint-placeholder-val="{{false}}"><div class="jj"><b style="color:#d84343">● {{sl.nowLabel}}</b><span>{{sl.jjText}}</span><span style="margin-left:auto;display:flex;gap:6px"><sc-for list="{{sl.jjActs}}" as="a" hint-placeholder-count="2"><button class="pbtn" onClick="{{a.pick}}">{{a.l}}</button></sc-for></span></div></sc-if>
+            <div class="sgrid">
+              <div class="srow hd"><span class="tn">Mission</span><sc-for list="{{sl.hours}}" as="h" hint-placeholder-count="12"><span style="{{h.st}}">{{h.l}}</span></sc-for></div>
+              <sc-for list="{{sl.rows}}" as="r" hint-placeholder-count="5">
+                <div class="srow"><span class="tn" style="flex-direction:column;align-items:flex-start;gap:0"><b>{{r.m}}</b><small>{{r.sub}}</small></span>
+                  <sc-for list="{{r.cells}}" as="c" hint-placeholder-count="0"><button class="scell" style="{{c.st}}" title="{{c.tip}}" aria-label="{{c.tip}}" onClick="{{c.pick}}"></button></sc-for>
+                  <sc-for list="{{r.blocks}}" as="b" hint-placeholder-count="3"><button class="sbk {{b.cls}}" style="{{b.st}}" title="{{b.tip}}" onClick="{{b.open}}"><b>{{b.h}}</b>{{b.fill}}</button></sc-for>
+                </div>
+              </sc-for>
+              <sc-if value="{{sl.hasNow}}" hint-placeholder-val="{{false}}"><div class="snow" style="{{sl.nowSt}}"></div></sc-if>
+            </div>
+            <div class="anom"><span class="caps">Points d’attention</span><sc-for list="{{sl.anom}}" as="a" hint-placeholder-count="3"><button class="tag {{a.cls}}" onClick="{{a.open}}"><i class="ico i-warn"></i>{{a.l}}</button></sc-for></div>
+          </div>
+        </sc-if>
+

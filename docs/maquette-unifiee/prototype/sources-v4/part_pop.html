@@ -1,0 +1,54 @@
+  <sc-if value="{{showGear}}" hint-placeholder-val="{{false}}">
+    <div class="scrim clear" onClick="{{closePop}}"></div>
+    <div class="popm" style="{{pos}}" role="menu" aria-label="Réglages">
+      <sc-for list="{{gm.items}}" as="i" hint-placeholder-count="3"><button class="pmi {{i.cls}}" role="menuitem" title="{{i.tip}}" onClick="{{i.pick}}"><i class="ico {{i.ic}}"></i><span><b>{{i.l}}</b><small>{{i.s}}</small></span></button></sc-for>
+      <div class="pmsep"></div>
+      <sc-for list="{{gm.infos}}" as="i" hint-placeholder-count="2"><div class="pmi info" title="{{gm.tip}}"><i class="ico {{i.ic}}"></i><span><b>{{i.l}}</b><small>{{i.s}}</small></span></div></sc-for>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{showAg}}" hint-placeholder-val="{{false}}">
+    <div class="scrim clear" onClick="{{closePop}}"></div>
+    <div class="popm" style="{{pos}}" role="menu" aria-label="{{ag.title}}">
+      <div class="pmh"><b>{{ag.title}}</b><small>{{ag.sub}}</small></div>
+      <sc-for list="{{ag.items}}" as="i" hint-placeholder-count="3"><button class="pmi {{i.cls}}" role="menuitem" title="{{i.tip}}" onClick="{{i.pick}}"><i class="ico {{i.ic}}"></i><span><b>{{i.l}}</b><small>{{i.s}}</small></span></button></sc-for>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{showRub}}" hint-placeholder-val="{{false}}">
+    <div class="scrim clear" onClick="{{closePop}}"></div>
+    <div class="popm" style="{{pos}}" role="menu" aria-label="{{rb.title}}">
+      <div class="pmh"><b>{{rb.title}}</b><small>{{rb.sub}}</small></div>
+      <sc-for list="{{rb.items}}" as="i" hint-placeholder-count="2"><button class="pmi {{i.cls}}" role="menuitem" title="{{i.tip}}" onClick="{{i.pick}}"><i class="ico {{i.ic}}"></i><span><b>{{i.l}}</b><small>{{i.s}}</small></span></button></sc-for>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{showAttrPop}}" hint-placeholder-val="{{false}}">
+    <div class="scrim clear" onClick="{{closePop}}"></div>
+    <div class="popm attrp" style="{{pos}}" role="dialog" aria-label="Nouvel attribut">
+      <div class="pmh row"><b>Nouvel attribut</b><button class="ib sm" aria-label="Fermer" title="Fermer (Échap)" onClick="{{closePop}}"><i class="ico i-x"></i></button></div>
+      <div class="atg"><sc-for list="{{ap.tpls}}" as="t" hint-placeholder-count="8"><button class="atc {{t.cls}}" title="{{t.tip}}" onClick="{{t.pick}}"><i class="ico {{t.ic}}"></i>{{t.n}}</button></sc-for></div>
+      <sc-if value="{{ap.hasDraft}}" hint-placeholder-val="{{false}}">
+        <div class="atd">{{ap.d}}</div>
+        <label class="atl"><span>Nom</span><input class="inp at-name" value="{{ap.name}}" onInput="{{ap.onName}}" onKeyDown="{{ap.onKey}}"></label>
+        <sc-if value="{{ap.withVals}}" hint-placeholder-val="{{false}}"><label class="atl"><span>Valeurs</span><input class="inp" value="{{ap.vals}}" placeholder="Séparées par des virgules" onInput="{{ap.onVals}}" onKeyDown="{{ap.onKey}}"></label></sc-if>
+      </sc-if>
+      <div class="note atn">{{ap.sum}}</div>
+      <sc-if value="{{ap.hasDraft}}" hint-placeholder-val="{{false}}"><div class="atf"><button class="pbtn" onClick="{{closePop}}">Annuler</button><button class="pbtn {{ap.createCls}}" title="{{ap.createTip}}" onClick="{{ap.create}}"><i class="ico i-plus"></i>Créer la colonne</button></div></sc-if>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{showLink}}" hint-placeholder-val="{{false}}">
+    <div class="scrim" onClick="{{closeModal}}"></div>
+    <div class="modal sm lk" role="dialog" aria-label="Table et colonnes">
+      <div class="mh"><i class="ico i-table"></i><span>Table et colonnes</span><button class="ib x" aria-label="Fermer" onClick="{{closeModal}}"><i class="ico i-x"></i></button></div>
+      <div class="lkk"><sc-for list="{{lk.kinds}}" as="k" hint-placeholder-count="5"><button class="{{k.cls}}" title="{{k.tip}}" onClick="{{k.pick}}">{{k.label}}</button></sc-for></div>
+      <div class="mb">
+        <div class="lkt"><i class="ico i-table"></i><b>{{lk.tableLine}}</b></div>
+        <sc-if value="{{lk.unlinked}}" hint-placeholder-val="{{false}}"><div class="note">Aucune table de ce genre dans ce document de démo. Calendar+ lit une table qui existe déjà ; il n’en crée jamais.</div></sc-if>
+        <div class="lkrows"><sc-for list="{{lk.rows}}" as="r" hint-placeholder-count="6"><div class="lkr {{r.cls}}"><span class="lkn {{r.req}}">{{r.role}}{{r.reqMark}}</span><select class="inp lks" value="{{r.v}}" onChange="{{r.onPick}}" aria-label="{{r.role}}"><sc-for list="{{r.opts}}" as="o" hint-placeholder-count="4"><option value="{{o.v}}">{{o.l}}</option></sc-for></select><span class="note">→ {{r.lights}}</span></div></sc-for></div>
+      </div>
+      <div class="mf"><span class="note" style="margin-right:auto">{{lk.foot}}</span><button class="pbtn" onClick="{{closeModal}}">Annuler</button><button class="pbtn {{lk.saveCls}}" title="{{lk.saveTip}}" onClick="{{lk.save}}">Enregistrer</button></div>
+    </div>
+  </sc-if>
+

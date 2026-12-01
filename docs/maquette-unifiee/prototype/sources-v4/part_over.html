@@ -1,0 +1,132 @@
+  <sc-if value="{{showVMenu}}" hint-placeholder-val="{{false}}">
+    <div class="scrim clear" onClick="{{closeVMenu}}"></div>
+    <div class="vmenu2" style="{{vmPos}}" role="menu" aria-label="Vues">
+      <sc-for list="{{vm.groups}}" as="g" hint-placeholder-count="3"><div class="vmg"><sc-for list="{{g.items}}" as="i" hint-placeholder-count="3"><button class="vmi {{i.cls}}" role="menuitem" title="{{i.why}}" onClick="{{i.pick}}"><span class="vl">{{i.label}}<sc-if value="{{i.hasWhy}}" hint-placeholder-val="{{false}}"><small>{{i.why}}</small></sc-if></span><sc-if value="{{i.hasKey}}" hint-placeholder-val="{{false}}"><span class="k">{{i.key}}</span></sc-if></button></sc-for></div></sc-for>
+      <div class="vmg last"><sc-for list="{{vm.opts}}" as="o" hint-placeholder-count="3"><button class="vmo" role="menuitemcheckbox" onClick="{{o.pick}}"><span class="chk {{o.on}}" style="color:#2f6fed"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span><b>{{o.label}}</b><small>{{o.sub}}</small></span></button></sc-for><sc-if value="{{vm.hasHours}}" hint-placeholder-val="{{false}}"><div class="vmh"><span><b>Journée</b></span><span class="stp"><button aria-label="Commencer plus tôt" onClick="{{vm.h1m}}">−</button><span>{{vm.h1}}</span><button aria-label="Commencer plus tard" onClick="{{vm.h1p}}">+</button></span><span class="note">à</span><span class="stp"><button aria-label="Finir plus tôt" onClick="{{vm.h2m}}">−</button><span>{{vm.h2}}</span><button aria-label="Finir plus tard" onClick="{{vm.h2p}}">+</button></span></div></sc-if><div class="vmf">{{vm.foot}}</div></div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{showBulle}}" hint-placeholder-val="{{false}}">
+    <div class="scrim clear" onClick="{{closeModal}}"></div>
+    <div class="bub2" style="{{fpos}}" role="dialog" aria-label="{{f.t}}">
+      <div class="bbar"><sc-for list="{{f.tools}}" as="a" hint-placeholder-count="4"><button class="ib {{a.cls}}" aria-label="{{a.l}}" title="{{a.tip}}" onClick="{{a.pick}}"><i class="ico {{a.ic}}"></i></button></sc-for><button class="ib" aria-label="Fermer" title="Fermer (Échap)" onClick="{{closeModal}}"><i class="ico i-x"></i></button></div>
+      <div class="bhd"><span class="bsq" style="{{f.calDot}}"></span><div style="min-width:0"><h2 class="ff">{{f.t}}</h2><div class="bwhen">{{f.whenLine}}</div><sc-if value="{{f.hasRec}}" hint-placeholder-val="{{false}}"><div class="bsub"><i class="ico i-repeat"></i>{{f.rec}}</div></sc-if></div></div>
+      <div class="brows">
+        <sc-if value="{{f.hasLieu}}" hint-placeholder-val="{{true}}"><div class="brow2"><i class="ico i-pin"></i><span>{{f.lieu}}</span></div></sc-if>
+        <div class="brow2"><i class="ico i-cal"></i><span>{{f.calLabel}}<sc-if value="{{f.hasCal}}" hint-placeholder-val="{{false}}"><small> · {{f.kindLabel}}</small></sc-if></span></div>
+        <sc-if value="{{f.hasOrgLine}}" hint-placeholder-val="{{true}}"><div class="brow2"><i class="ico i-users"></i><span>{{f.orgLine}}</span></div></sc-if>
+        <sc-if value="{{f.hasDesc}}" hint-placeholder-val="{{true}}"><div class="brow2"><i class="ico i-text"></i><span>{{f.descClamp}}</span></div></sc-if>
+        <sc-if value="{{f.hasWho}}" hint-placeholder-val="{{false}}"><div class="brow2"><i class="ico i-check"></i><span>{{f.whoTotal}}</span></div></sc-if>
+      </div>
+      <sc-if value="{{f.isTask}}" hint-placeholder-val="{{false}}"><div class="bfoot" style="justify-content:flex-start"><button class="pbtn" onClick="{{f.toggleTask}}"><i class="ico i-check"></i>{{f.taskLabel}}</button></div></sc-if>
+      <sc-if value="{{f.hasResp}}" hint-placeholder-val="{{true}}"><div class="bresp"><span>{{f.respTitle}}</span><sc-for list="{{f.resp}}" as="r" hint-placeholder-count="3"><button class="rch {{r.cls}}" title="{{r.tip}}" onClick="{{r.pick}}">{{r.label}}</button></sc-for></div></sc-if>
+      <div class="bfoot"><sc-for list="{{f.main}}" as="a" hint-placeholder-count="0"><button class="pbtn {{a.cls}}" title="{{a.tip}}" onClick="{{a.pick}}"><i class="ico {{a.ic}}"></i>{{a.l}}</button></sc-for><span class="grow"></span><button class="lnk" onClick="{{f.toVolet}}">Plus de détails</button></div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{showCarte}}" hint-placeholder-val="{{false}}">
+    <div class="scrim" onClick="{{closeModal}}"></div>
+    <div class="carte" style="{{f.kst}}" role="dialog" aria-label="{{f.t}}">
+      <div class="dban" style="{{f.poster}}">
+        <button class="x" aria-label="Fermer" onClick="{{closeModal}}"><i class="ico i-x"></i></button>
+        <sc-if value="{{f.hasMac}}" hint-placeholder-val="{{false}}"><span class="mlg"><sc-if value="{{f.hasMacImg}}" hint-placeholder-val="{{false}}"><span class="bimg" style="{{f.macImgSt}}"></span></sc-if>{{f.macName}}</span></sc-if>
+        <span class="pc">{{f.cat}}</span>
+      </div>
+      <div class="cbody">
+        <sc-if value="{{f.hasTags}}" hint-placeholder-val="{{false}}"><div style="display:flex;gap:6px;flex-wrap:wrap"><sc-for list="{{f.tags}}" as="t" hint-placeholder-count="2"><span class="tag {{t.cls}}">{{t.l}}</span></sc-for></div></sc-if>
+        <h2 class="ff">{{f.t}}</h2>
+        <sc-if value="{{f.hasSt}}" hint-placeholder-val="{{false}}"><div class="cst">{{f.st}}</div></sc-if>
+        <div class="cgrid">
+          <div class="drow"><i class="ico i-cal"></i><span>{{f.date}}<br><small>{{f.week}}</small></span></div>
+          <sc-if value="{{f.hasHours}}" hint-placeholder-val="{{true}}"><div class="drow"><i class="ico i-clock"></i><span>{{f.hours}}<sc-if value="{{f.hasRec}}" hint-placeholder-val="{{false}}"><br><small>{{f.rec}}</small></sc-if></span></div></sc-if>
+          <sc-if value="{{f.hasLieu}}" hint-placeholder-val="{{true}}"><div class="drow"><i class="ico i-pin"></i><span>{{f.lieu}}<sc-if value="{{f.hasMap}}" hint-placeholder-val="{{true}}"><br><a href="{{f.maps}}" target="_blank" rel="noopener">Ouvrir le plan</a></sc-if></span></div></sc-if>
+          <div class="drow"><span class="bsq" style="{{f.calDot}}"></span><span>{{f.calLabel}}<br><small>{{f.orgLine}}</small></span></div>
+          <sc-if value="{{f.hasPub}}" hint-placeholder-val="{{false}}"><div class="drow"><i class="ico i-users"></i><span>{{f.pub}}</span></div></sc-if>
+        </div>
+        <sc-if value="{{f.isTask}}" hint-placeholder-val="{{false}}"><div><button class="pbtn" onClick="{{f.toggleTask}}"><i class="ico i-check"></i>{{f.taskLabel}}</button></div></sc-if>
+        <sc-if value="{{f.hasResp}}" hint-placeholder-val="{{true}}"><div class="sect"><h4>{{f.respTitle}}<span class="h4n">{{f.respNote}}</span></h4><div class="resp"><sc-for list="{{f.resp}}" as="r" hint-placeholder-count="3"><button class="rbtn {{r.cls}}" title="{{r.tip}}" onClick="{{r.pick}}"><i class="ico {{r.ic}}"></i>{{r.label}}</button></sc-for></div><sc-if value="{{f.hasWho}}" hint-placeholder-val="{{false}}"><span class="note">{{f.whoTotal}} · {{f.whoNote}}</span></sc-if></div></sc-if>
+        <sc-if value="{{f.hasDesc}}" hint-placeholder-val="{{true}}"><div class="sect"><h4>Description</h4><p style="margin:0;line-height:19px">{{f.desc}}</p><sc-if value="{{f.hasLien}}" hint-placeholder-val="{{false}}"><a href="{{f.lien}}" target="_blank" rel="noopener" style="display:flex;gap:6px;align-items:center"><i class="ico i-ext"></i>Page de l’événement et inscription</a></sc-if></div></sc-if>
+        <sc-if value="{{f.hasOdj}}" hint-placeholder-val="{{false}}"><div class="sect"><h4>Ordre du jour</h4><ol class="odj"><sc-for list="{{f.odj}}" as="o" hint-placeholder-count="3"><li>{{o.l}}</li></sc-for></ol><sc-for list="{{f.docs}}" as="o" hint-placeholder-count="2"><a href="#" onClick="{{o.pick}}" style="display:flex;gap:6px;align-items:center"><i class="ico i-doc"></i>{{o.l}}</a></sc-for></div></sc-if>
+        <div class="sect"><h4>Attributs<button class="lnk sm" onClick="{{openAttrs}}">Ajouter</button></h4><div class="attrs2"><sc-for list="{{f.attrs}}" as="a" hint-placeholder-count="3"><div class="attr"><span><i class="ico {{a.ic}}"></i>{{a.n}}</span><span>{{a.v}}</span></div></sc-for></div></div>
+      </div>
+      <div class="dfoot"><sc-for list="{{f.acts}}" as="a" hint-placeholder-count="3"><button class="pbtn {{a.cls}}" title="{{a.tip}}" onClick="{{a.pick}}"><i class="ico {{a.ic}}"></i>{{a.l}}</button></sc-for></div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{showPleine}}" hint-placeholder-val="{{false}}">
+    <div class="scrim" onClick="{{closeModal}}"></div>
+    <div class="pleine" style="{{f.kst}}" role="dialog" aria-label="{{f.t}}">
+      <div class="ph"><span class="bsq" style="{{f.calDot}}"></span><span class="phc">{{f.calLabel}} · {{f.cat}}</span><span class="grow"></span><sc-for list="{{f.acts}}" as="a" hint-placeholder-count="3"><button class="pbtn {{a.cls}}" title="{{a.tip}}" onClick="{{a.pick}}"><i class="ico {{a.ic}}"></i>{{a.l}}</button></sc-for><button class="ib" aria-label="Fermer" title="Fermer (Échap)" onClick="{{closeModal}}"><i class="ico i-x"></i></button></div>
+      <div class="pcols">
+        <div class="pll">
+          <div class="pposter" style="{{f.poster}}"><sc-if value="{{f.hasMac}}" hint-placeholder-val="{{false}}"><span class="mlg"><sc-if value="{{f.hasMacImg}}" hint-placeholder-val="{{false}}"><span class="bimg" style="{{f.macImgSt}}"></span></sc-if>{{f.macName}}</span></sc-if></div>
+          <sc-if value="{{f.hasTags}}" hint-placeholder-val="{{false}}"><div style="display:flex;gap:6px;flex-wrap:wrap"><sc-for list="{{f.tags}}" as="t" hint-placeholder-count="2"><span class="tag {{t.cls}}">{{t.l}}</span></sc-for></div></sc-if>
+          <h2 class="ff">{{f.t}}</h2>
+          <sc-if value="{{f.hasSt}}" hint-placeholder-val="{{false}}"><div class="cst">{{f.st}}</div></sc-if>
+          <sc-if value="{{f.hasDesc}}" hint-placeholder-val="{{true}}"><p class="pdesc">{{f.desc}}</p><sc-if value="{{f.hasLien}}" hint-placeholder-val="{{false}}"><a href="{{f.lien}}" target="_blank" rel="noopener" style="display:flex;gap:6px;align-items:center"><i class="ico i-ext"></i>Page de l’événement et inscription</a></sc-if></sc-if>
+          <sc-if value="{{f.hasOdj}}" hint-placeholder-val="{{false}}"><div class="sect"><h4>Ordre du jour</h4><ol class="odj"><sc-for list="{{f.odj}}" as="o" hint-placeholder-count="3"><li>{{o.l}}</li></sc-for></ol></div>
+            <div class="sect"><h4>Documents de séance</h4><sc-if value="{{f.noDocs}}" hint-placeholder-val="{{false}}"><span class="note">Aucun document joint pour l’instant.</span></sc-if><sc-for list="{{f.docs}}" as="o" hint-placeholder-count="2"><a href="#" onClick="{{o.pick}}" style="display:flex;gap:6px;align-items:center"><i class="ico i-doc"></i>{{o.l}}</a></sc-for><sc-if value="{{f.hasDec}}" hint-placeholder-val="{{false}}"><div class="attr"><span>Décisions</span><span>{{f.dec}}</span></div></sc-if></div></sc-if>
+          <div class="sect"><h4>Attributs<button class="lnk sm" onClick="{{openAttrs}}">Ajouter un attribut</button></h4><div class="attrs2"><sc-for list="{{f.attrs}}" as="a" hint-placeholder-count="3"><div class="attr"><span><i class="ico {{a.ic}}"></i>{{a.n}}</span><span>{{a.v}}<sc-if value="{{a.meter}}" hint-placeholder-val="{{false}}"><div class="meter"><i style="{{a.mst}}"></i></div></sc-if></span></div></sc-for></div></div>
+        </div>
+        <aside class="pr">
+          <div class="drows">
+            <div class="drow"><i class="ico i-cal"></i><span>{{f.date}}<br><small>{{f.week}}</small></span></div>
+            <sc-if value="{{f.hasHours}}" hint-placeholder-val="{{true}}"><div class="drow"><i class="ico i-clock"></i><span>{{f.hours}}<sc-if value="{{f.hasRec}}" hint-placeholder-val="{{false}}"><br><small>{{f.rec}}</small></sc-if></span></div></sc-if>
+            <sc-if value="{{f.hasLieu}}" hint-placeholder-val="{{true}}"><div class="drow"><i class="ico i-pin"></i><span>{{f.lieu}}<sc-if value="{{f.hasMap}}" hint-placeholder-val="{{true}}"><br><a href="{{f.maps}}" target="_blank" rel="noopener">Ouvrir le plan</a> <small>{{f.adr}}</small></sc-if></span></div></sc-if>
+            <sc-if value="{{f.hasPub}}" hint-placeholder-val="{{false}}"><div class="drow"><i class="ico i-users"></i><span>{{f.pub}}</span></div></sc-if>
+          </div>
+          <sc-if value="{{f.isTask}}" hint-placeholder-val="{{false}}"><button class="pbtn" onClick="{{f.toggleTask}}"><i class="ico i-check"></i>{{f.taskLabel}}</button></sc-if>
+          <sc-if value="{{f.hasResp}}" hint-placeholder-val="{{true}}"><div class="sect"><h4>{{f.respTitle}}</h4><div class="resp col"><sc-for list="{{f.resp}}" as="r" hint-placeholder-count="3"><button class="rbtn {{r.cls}}" title="{{r.tip}}" onClick="{{r.pick}}"><i class="ico {{r.ic}}"></i>{{r.label}}</button></sc-for></div><span class="note">{{f.respNote}}</span></div></sc-if>
+          <sc-if value="{{f.hasOrgs}}" hint-placeholder-val="{{true}}"><div class="sect"><h4>{{f.orgTitle}}</h4><sc-for list="{{f.orgs}}" as="o" hint-placeholder-count="2"><span class="who"><span class="lgo big {{o.cls}}" style="{{o.st}}">{{o.code}}</span><span>{{o.name}}<br><small style="color:#5f6b7e">{{o.role}}</small></span></span></sc-for></div></sc-if>
+          <sc-if value="{{f.hasWho}}" hint-placeholder-val="{{false}}"><div class="sect"><h4>Qui vient ?</h4><b style="font-size:12.5px">{{f.whoTotal}}</b><sc-for list="{{f.who}}" as="w" hint-placeholder-count="3"><div class="brow" style="grid-template-columns:minmax(0,1fr) 80px 54px"><span style="display:flex;gap:6px;align-items:center;min-width:0;white-space:nowrap;overflow:hidden"><span class="lgo" style="{{w.st}}">{{w.code}}</span>{{w.name}}</span><div class="bar2"><i style="{{w.bst}}"></i></div><b style="font-size:11px">✓ {{w.y}} · ? {{w.m}}</b></div></sc-for></div></sc-if>
+          <div class="sect"><h4>Ajouter à mon agenda</h4><div style="display:flex;gap:12px;align-items:center"><span class="qr" style="{{f.qr}}"></span><span class="note">Scannez ce code ou téléchargez le .ics.</span></div></div>
+        </aside>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{showQuick}}" hint-placeholder-val="{{false}}">
+    <div class="scrim clear" onClick="{{closeQuick}}"></div>
+    <div class="qk" style="{{q.pos}}" role="dialog" aria-label="Créer">
+      <div class="qkh"><sc-if value="{{q.oneKind}}" hint-placeholder-val="{{false}}"><span class="qkk">{{q.kindTitle}}</span></sc-if><sc-if value="{{q.manyKinds}}" hint-placeholder-val="{{true}}"><div class="qtabs" role="tablist"><sc-for list="{{q.kinds}}" as="k" hint-placeholder-count="2"><button class="{{k.cls}}" role="tab" onClick="{{k.pick}}">{{k.label}}</button></sc-for></div></sc-if><button class="ib" aria-label="Fermer" title="Fermer (Échap)" onClick="{{closeQuick}}"><i class="ico i-x"></i></button></div>
+      <input class="qk-t" autofocus placeholder="{{q.ph}}" aria-label="Titre" value="{{q.t}}" onInput="{{q.onT}}" onKeyDown="{{q.onKey}}">
+      <div class="qrow"><i class="ico i-clock"></i><span>{{q.when}}</span></div>
+      <sc-if value="{{q.hasDur}}" hint-placeholder-val="{{true}}"><div class="qchips ind"><sc-for list="{{q.durs}}" as="c" hint-placeholder-count="5"><button class="qc {{c.cls}}" onClick="{{c.pick}}">{{c.label}}</button></sc-for></div></sc-if>
+      <sc-if value="{{q.hasPerson}}" hint-placeholder-val="{{false}}"><div class="qrow"><i class="ico i-person"></i><span>{{q.person}}</span></div></sc-if>
+      <sc-if value="{{q.hasChips}}" hint-placeholder-val="{{true}}"><div class="qrow top"><i class="ico {{q.chipIc}}"></i><div class="qchips"><sc-for list="{{q.chips}}" as="c" hint-placeholder-count="4"><button class="qc {{c.cls}}" onClick="{{c.pick}}"><span class="dot" style="{{c.dot}}"></span>{{c.label}}</button></sc-for></div></div></sc-if>
+      <div class="qnote">{{q.note}}</div>
+      <div class="qkf"><button class="lnk" onClick="{{q.more}}">Plus d’options</button><button class="pbtn prim" onClick="{{q.save}}">{{q.saveLabel}}</button></div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{showShare}}" hint-placeholder-val="{{false}}">
+    <div class="scrim" onClick="{{closeModal}}"></div>
+    <div class="modal sm share" role="dialog" aria-label="{{sh.title}}">
+      <div class="mh"><i class="ico i-share2"></i><span>{{sh.title}}</span><button class="ib x" aria-label="Fermer" onClick="{{closeModal}}"><i class="ico i-x"></i></button></div>
+      <div class="mb">
+        <div class="lbl">Qui voit cet agenda</div>
+        <sc-if value="{{sh.noRows}}" hint-placeholder-val="{{false}}"><span class="note">Personne pour l’instant : vous seul·e voyez cet agenda.</span></sc-if>
+        <sc-for list="{{sh.rows}}" as="r" hint-placeholder-count="2"><div class="shr"><span class="shi"><i class="ico {{r.ic}}"></i></span><span class="shn"><b>{{r.n}}</b><small>{{r.sub}}</small></span><div class="lvl" role="group" aria-label="Ce que cette personne voit"><sc-for list="{{r.lv}}" as="l" hint-placeholder-count="3"><button class="{{l.cls}}" onClick="{{l.pick}}">{{l.label}}</button></sc-for></div><button class="ib" aria-label="Retirer ce partage" title="Retirer ce partage" onClick="{{r.remove}}"><i class="ico i-x"></i></button></div></sc-for>
+        <div class="lbl" style="margin-top:4px">Ajouter un groupe ou un espace de GFS</div>
+        <sc-for list="{{sh.avail}}" as="g" hint-placeholder-count="3"><div class="shr"><span class="shi"><i class="ico {{g.ic}}"></i></span><span class="shn"><b>{{g.n}}</b><small>{{g.sub}}</small></span><button class="pbtn" onClick="{{g.add}}"><i class="ico i-plus"></i>Ajouter</button></div></sc-for>
+        <button class="pbtn" style="align-self:flex-start" onClick="{{sh.pickPerson}}"><i class="ico i-person"></i>Choisir une personne…</button>
+        <div class="note">{{sh.note}}</div>
+      </div>
+      <div class="mf"><span class="note" style="margin-right:auto">{{sh.foot}}</span><button class="pbtn prim" onClick="{{closeModal}}">Terminé</button></div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{showNewCal}}" hint-placeholder-val="{{false}}">
+    <div class="scrim" onClick="{{closeModal}}"></div>
+    <div class="modal sm" role="dialog" aria-label="Nouvel agenda d’équipe">
+      <div class="mh"><i class="ico i-plus"></i><span>Nouvel agenda d’équipe</span><button class="ib x" aria-label="Fermer" onClick="{{closeModal}}"><i class="ico i-x"></i></button></div>
+      <div class="mb">
+        <div class="fld"><label for="ncn">Nom</label><input id="ncn" class="inp" placeholder="Ex. : Agenda du pôle support" value="{{nc.name}}" onInput="{{nc.onName}}"></div>
+        <div class="fld"><label>Partagé avec un groupe ou un espace de GFS</label><div class="chips"><sc-for list="{{nc.links}}" as="c" hint-placeholder-count="5"><button class="bub {{c.cls}}" title="{{c.sub}}" onClick="{{c.pick}}">{{c.label}}</button></sc-for></div></div>
+        <div class="fld"><label>Couleur</label><div class="chips"><sc-for list="{{nc.colors}}" as="c" hint-placeholder-count="7"><button class="csw {{c.cls}}" style="{{c.st}}" aria-label="Couleur" onClick="{{c.pick}}"></button></sc-for></div></div>
+        <div class="sum">Calendar+ ajoute une ligne dans la table Agendas du document (nom, couleur, groupe) : il ne crée pas de table. Les membres du groupe le voient et peuvent y écrire. Vous pourrez annuler.</div>
+      </div>
+      <div class="mf"><button class="pbtn" onClick="{{closeModal}}">Annuler</button><button class="pbtn prim" onClick="{{nc.create}}">Créer l’agenda</button></div>
+    </div>
+  </sc-if>
+
