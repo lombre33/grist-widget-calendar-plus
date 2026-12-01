@@ -10,6 +10,8 @@ const listItems = value => (isList(value) ? value.slice(1) : Array.isArray(value
 // Une valeur de date que Grist garde telle quelle sans pouvoir la lire (texte tapé dans une colonne Date, erreur de formule) : la ligne est écartée et comptée, jamais placée au hasard.
 const unreadableDate = value => !EMPTY(value) && typeof value !== 'number';
 
+const dateIn = (row, column) => (column ? fromGrist(row[column.id], column.type) : null);
+
 function textOf(value) {
   if (EMPTY(value)) return '';
   if (Array.isArray(value)) return isList(value) ? value.slice(1).join(', ') : '';
@@ -37,28 +39,28 @@ function peopleOf(value, column, labels) {
   return items.filter(item => !EMPTY(item)).map(String);
 }
 
+// Une ligne de Grist en ligne du module, ou null quand une de ses dates est illisible. cols : la colonne de chaque rôle, ou null (ce rôle n'est pas relié).
+function lineFrom(row, { title, start, end, color, person, place }, { refLabels, placeLabels, canMove }) {
+  const cell = column => (column ? row[column.id] : null);
+  if (unreadableDate(cell(start)) || unreadableDate(cell(end))) return null;
+  const [debut, fin] = [dateIn(row, start), dateIn(row, end)];
+  return {
+    id: row.id, titre: textOf(cell(title)), debut, fin, avecHeure: [debut, fin].some(day => Boolean(day?.includes('T'))),
+    couleur: colorOf(cell(color), color), responsables: peopleOf(cell(person), person, refLabels), modifiable: canMove,
+    categorie: color ? textOf(cell(color)) : '', lieu: placeOf(cell(place), place, placeLabels),
+  };
+}
+
 // rows : lignes de `fetchTable` ; columns : celles de la table (model.js) ; refLabels, placeLabels : Map(identifiant → texte) des colonnes Personne et Lieu quand ce sont des
 // Références. La catégorie est le texte de la colonne des couleurs. Rend { lines, unreadable } : `unreadable` compte les lignes écartées pour une date illisible (l'hôte le dit).
 export function toLines(rows, { mapping, columns, refLabels = null, placeLabels = null, canMove = true }) {
   const col = role => (mapping[role] ? columns.find(c => c.id === mapping[role]) ?? null : null);
-  const [title, start, end, color, person, place] = ['title', 'start', 'end', 'color', 'person', 'place'].map(col);
+  const cols = Object.fromEntries(['title', 'start', 'end', 'color', 'person', 'place'].map(role => [role, col(role)]));
   const lines = [];
   let unreadable = 0;
   for (const row of rows) {
-    const rawStart = start ? row[start.id] : null;
-    const rawEnd = end ? row[end.id] : null;
-    if (unreadableDate(rawStart) || unreadableDate(rawEnd)) { unreadable++; continue; }
-    const debut = start ? fromGrist(rawStart, start.type) : null;
-    const fin = end ? fromGrist(rawEnd, end.type) : null;
-    lines.push({
-      id: row.id, titre: title ? textOf(row[title.id]) : '', debut, fin,
-      avecHeure: Boolean((debut && debut.includes('T')) || (fin && fin.includes('T'))),
-      couleur: color ? colorOf(row[color.id], color) : null,
-      responsables: person ? peopleOf(row[person.id], person, refLabels) : [],
-      modifiable: canMove,
-      categorie: color ? textOf(row[color.id]) : '',
-      lieu: place ? placeOf(row[place.id], place, placeLabels) : '',
-    });
+    const line = lineFrom(row, cols, { refLabels, placeLabels, canMove });
+    if (line) lines.push(line); else unreadable++;
   }
   return { lines, unreadable };
 }

@@ -1,25 +1,110 @@
 # Calendrier+
 
-Le widget de calendrier de [Grist Factory Suite (GFS)](https://github.com/lombre33/grist-widget-GFS) : il marche seul sur n'importe quelle table de Grist, et Tuesday l'intègre comme sa vue Calendrier. Le module du calendrier est dans le kit commun (`kit/js/calendrier/`) ; cette app le monte. Plan : [`docs/plan.md`](docs/plan.md) ; état pour GFS : [`GFS-ETAT.md`](GFS-ETAT.md).
+Le widget de calendrier de [Grist Factory Suite (GFS)](https://github.com/lombre33/grist-widget-GFS) : il marche seul sur n'importe quelle table de Grist,
+et Tuesday l'intègre comme sa vue Calendrier. Le module du calendrier est dans le kit commun (`kit/js/calendrier/`) ; cette app le monte et parle à Grist.
+Plan : [`docs/plan.md`](docs/plan.md) ; état pour GFS : [`GFS-ETAT.md`](GFS-ETAT.md).
+
+*In English: Calendrier+ shows the rows of any Grist table on a calendar (day, week, month, year, list), and lets you move, stretch and create events
+that are written back to your own columns. The interface speaks French and English.*
+
+## À quoi sert Calendrier+
+
+- Montrer les lignes d'une table qui ont une date : en Jour, Semaine, Mois, Année et Liste, avec la grille des heures ou en cartes (« Événements »).
+- Déplacer ou étirer un événement à la souris ou au clavier : Calendrier+ écrit le nouveau Début et la nouvelle Fin dans la ligne.
+- Créer un événement d'un clic dans la grille : une ligne s'ajoute à la table, avec son titre et ses dates.
+- Lire la fiche d'un événement en bulle (lieu, personnes, attributs remplis) et l'afficher dans Grist pour la modifier.
+- Filtrer par agenda et par attribut dans le volet de gauche ; Annuler et Rétablir tout ce que Calendrier+ a écrit.
+
+Calendrier+ ne calcule rien et ne crée aucune table : il travaille **avec** les colonnes du document, jamais à leur place.
+
+## Configuration dans Grist
+
+1. Ajouter un widget personnalisé à la page, avec l'adresse GitHub Pages du dépôt (`https://lombre33.github.io/grist-widget-calendar-plus/`).
+2. Accorder l'accès complet au document (voir plus bas pourquoi).
+3. Choisir la table et ses colonnes dans la fenêtre « Table et colonnes » (le bouton ⚙ de Grist, ou le volet de gauche). Calendrier+ propose de lui-même
+   les colonnes dont le nom et le type conviennent ; rien n'est enregistré avant que vous ne confirmiez.
+
+| Rôle | Types de colonne acceptés | Obligatoire | Écrit par Calendrier+ |
+|---|---|---|---|
+| Titre | Texte | oui | à la création d'un événement |
+| Début | Date, Date et heure | oui | au déplacement, à la création |
+| Fin | Date, Date et heure | non | à l'étirement, au déplacement |
+| Catégorie (la couleur) | Choix | non | jamais |
+| Lieu | Texte, Choix, Référence | non | jamais |
+| Personne | Texte, Choix, Choix multiple, Référence, Liste de références | non | jamais |
+
+Les réglages de la vue (`cal_table`, `cal_mapping`, `cal_attributes`) s'enregistrent dans les options du widget de Grist, et seulement sur un geste de votre part.
+
+### Accès au document : `full` (accès complet)
+
+Calendrier+ demande `requiredAccess: 'full'` (`app/grist-host.js`). Ce qu'il en fait :
+
+- **Lecture** : les tables et colonnes du document (`_grist_Tables`, `_grist_Tables_column` : types, choix et leurs couleurs, colonne affichée d'une Référence),
+  puis les lignes de la table choisie et des tables qu'elle référence (pour le libellé d'un Lieu ou d'une Personne).
+- **Écriture**, toujours sur un geste de la personne : `UpdateRecord` sur Début et Fin ; `AddRecord` pour un nouvel événement (Titre, Début, Fin,
+  et la valeur choisie d'une colonne Choix) ; `RemoveRecord` seulement pour annuler une création. Jamais une colonne absente, jamais une formule.
+- **Structure** : `AddColumn` seulement au geste « Nouvel attribut » (et `RemoveColumn` seulement pour l'annuler). Aucune table n'est créée ni supprimée.
+
+Pourquoi un accès inférieur ne suffit pas : « lire la table sélectionnée » ne donne ni les métadonnées (types, choix, couleurs) ni les tables référencées,
+et ne permet aucune écriture. Calendrier+ choisit sa table lui-même, sans dépendre de la table liée à la vue.
+
+## Dépendances
+
+- **Le kit commun de GFS**, en sous-module dans `kit/` (`lombre33/grist-factory-kit`, commit `b595243`, v0.34.0). Après un clone : `git submodule update --init`.
+  Les vues Année et Liste et le mode « Événements » demandent le correctif 0003 du module (`docs/demandes-gfs/`) ; tant que le kit ne le porte pas,
+  ils restent grisés avec la raison « Bientôt disponible ».
+- **Le script d'API de Grist**, `https://docs.getgrist.com/grist-plugin-api.js` : le seul hôte extérieur que la page charge. Rien ne lui est envoyé
+  par Calendrier+ ; il porte les échanges avec le document Grist qui affiche le widget.
+- Aucune autre bibliothèque, aucun framework, aucune étape de construction. Pour les essais : Node 20 ou plus, et Playwright avec Chromium pour ceux du navigateur.
+
+## Stockage du navigateur
+
+Calendrier+ garde des choix d'affichage dans `localStorage` (jamais le contenu d'un document, ni d'un événement) :
+
+| Clé | Ce qu'elle garde |
+|---|---|
+| `cal_theme` | le thème (clair, sombre, ou celui du système) |
+| `cal_lang` | la langue de l'interface |
+| `cal_view` | la dernière vue choisie (Jour, Semaine, Mois, Année, Liste) |
+| `cal_display` | les choix d'« Affichage » : grille des heures, week-ends, numéros de semaine, heure dans le Mois, début et fin de la journée |
+| `cal_side` | le volet de gauche ouvert ou fermé (cadre large) |
+| `cal_side_sections` | les rubriques du volet repliées ou dépliées |
+| `cal_side_hidden` | les rubriques d'attributs que vous avez masquées dans le volet |
+
+Dans GFS, ces choix partent chez GFS, qui héberge l'app. Calendrier+ n'écrit ni `sessionStorage`, ni IndexedDB, ni cookie.
+Tout accès est dans un `try/catch` : l'app marche sans (navigation privée).
+
+## Carte du code
+
+Par où commencer : `app/main.js` choisit entre la démonstration (`demo-host.js`, hors de Grist) et Grist (`grist-host.js`), qui montent tous deux `shell.js`.
+
+| Dossier ou fichier | Rôle |
+|---|---|
+| `index.html` | la page, sa politique de sécurité et sa carte d'importation (générée par `outils/versionner.mjs`) |
+| `app/main.js`, `app/chrome.js`, `app/menu.js`, `app/settings.js`, `app/texts.js` | l'entrée, l'en-tête, le menu, les réglages, les textes FR et EN |
+| `app/shell.js`, `app/history.js`, `app/notice.js` | le cadre commun : barre, calendrier du kit, bulles, Annuler / Rétablir, avis |
+| `app/bar/` | la barre unique : période, vues et « Affichage », raccourcis, fuseau |
+| `app/bubble/` | les bulles : fiche d'un événement, création d'un événement |
+| `app/side/` | le volet de gauche : mini-mois, agendas, période, attributs, filtres |
+| `app/grist/` | tout ce qui parle à Grist : lecture (`model.js`, `source.js`), lignes du module (`entries.js`), rôles (`mapping.js`), écritures (`port.js`) |
+| `app/columns-window.js`, `app/attribute-window.js`, `app/attribute-host.js` | les fenêtres « Table et colonnes » et « Nouvel attribut » |
+| `css/` | les styles de l'app (les jetons viennent du kit) |
+| `kit/` | le kit commun, dont le module du calendrier (`kit/js/calendrier/`) : jamais modifié ici |
+| `test/`, `test/navigateur/`, `test/grist/` | les essais sous Node, dans Chromium, et dans un vrai Grist (labo de GFS) |
 
 ## Essayer
 
 ```
-node --test "test/*.test.mjs"          # essais unitaires
+node --test "test/*.test.mjs"            # essais unitaires
 node --test "test/navigateur/*.test.mjs" # essais dans Chromium
-node outils/versionner.mjs             # après tout changement de JS ou de CSS (carte d'importation, ?v=, empreinte)
+node outils/versionner.mjs               # après tout changement de JS ou de CSS (carte d'importation, ?v=, empreinte)
 ```
-
-## Stockage du navigateur
-
-Calendrier+ garde des choix d'affichage dans `localStorage` (jamais le contenu d'un document, ni d'un événement) : `cal_theme` (le thème) et `cal_lang` (la langue). Dans GFS, ces choix partent chez GFS, qui héberge l'app. Calendrier+ n'écrit ni `sessionStorage`, ni IndexedDB, ni cookie. Tout accès est dans un `try/catch` : l'app marche sans.
 
 ## Sécurité
 
-Voir [`SECURITY.md`](SECURITY.md). La page n'appelle que son propre site et le script d'API de Grist ; sa politique de sécurité ferme le reste (règles S1 à S9 de GFS : `GFS-ETAT.md`).
+Voir [`SECURITY.md`](SECURITY.md). La page n'appelle que son propre site et le script d'API de Grist ; sa politique de sécurité ferme le reste
+(règles S1 à S9 de GFS : `GFS-ETAT.md`).
 
-## Dépôt
+## Licence
 
-`kit/` est un sous-module : le kit commun de GFS (`lombre33/grist-factory-kit`, commit `b595243`, v0.34.0 : il porte les correctifs 0001 et 0002 du calendrier que Calendrier+ a demandés). Après un clone : `git submodule update --init`.
-
-Licence : GNU GPL 3.0 (voir `LICENSE`).
+GNU GPL 3.0 (voir `LICENSE`).

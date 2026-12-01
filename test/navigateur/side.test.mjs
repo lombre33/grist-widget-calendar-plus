@@ -2,45 +2,13 @@
 // le mini-mois qui mène au jour choisi, la rubrique « Catégorie » et la recherche qui filtrent les lignes données au module, le clavier, les deux langues.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import http from 'node:http';
-import { createReadStream, existsSync, statSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { extname, join, normalize } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { demarrer } from './banc.mjs';
 
-const { chromium } = createRequire(import.meta.url)('playwright');
-const root = fileURLToPath(new URL('../../', import.meta.url));
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg' };
+let banc;
+before(async () => { banc = await demarrer(); });
+after(async () => { await banc?.arreter(); });
 
-let serveur;
-let navigateur;
-let adresse;
-before(async () => {
-  serveur = http.createServer((requete, reponse) => {
-    const chemin = normalize(join(root, decodeURIComponent(requete.url.split('?')[0])));
-    if (!chemin.startsWith(root) || !existsSync(chemin) || statSync(chemin).isDirectory()) { reponse.writeHead(404).end(); return; }
-    reponse.writeHead(200, { 'content-type': TYPES[extname(chemin)] || 'application/octet-stream' });
-    createReadStream(chemin).pipe(reponse);
-  });
-  await new Promise(resolu => serveur.listen(0, '127.0.0.1', resolu));
-  adresse = `http://127.0.0.1:${serveur.address().port}`;
-  navigateur = await chromium.launch();
-});
-after(async () => { await navigateur?.close(); serveur?.close(); });
-
-async function ouvrir({ largeur = 700, hauteur = 400, langue = 'fr', contexte = null } = {}) {
-  const ctx = contexte ?? await navigateur.newContext({ viewport: { width: largeur, height: hauteur }, locale: langue });
-  const page = await ctx.newPage();
-  await page.route('https://docs.getgrist.com/grist-plugin-api.js', route => route.fulfill({ status: 200, contentType: 'text/javascript', body: '' }));
-  const erreurs = [];
-  page.on('pageerror', erreur => erreurs.push(String(erreur)));
-  page.on('console', message => { if (['error', 'warning'].includes(message.type())) erreurs.push(message.text()); });
-  await page.goto(`${adresse}/index.html`);
-  await page.waitForSelector('.app-bar');
-  page.erreurs = erreurs;
-  page.contexte = ctx;
-  return page;
-}
+const ouvrir = options => banc.ouvrir(options);
 
 const sansDate = page => page.locator('#app-undated .app-bar-count').innerText();
 const titre = page => page.locator('#app-period').innerText();
@@ -158,7 +126,7 @@ test('« À venir seulement » cache ce qui est fini et garde les lignes sans da
 });
 
 test('une rubrique se replie, et le reste à la visite suivante', async () => {
-  const contexte = await navigateur.newContext({ viewport: { width: 1200, height: 700 }, locale: 'fr' });
+  const contexte = await banc.nouveauContexte({ viewport: { width: 1200, height: 700 }, locale: 'fr' });
   const page = await ouvrir({ contexte });
   await page.locator('.side-section[data-key="attr:Categorie"] .side-head').click();
   assert.equal(await page.locator('.side-section[data-key="attr:Categorie"] .side-row').count(), 0);
@@ -169,7 +137,7 @@ test('une rubrique se replie, et le reste à la visite suivante', async () => {
 });
 
 test('1200 × 700 : le volet est ouvert et pousse le calendrier ; fermé par la personne, il le reste à la visite suivante', async () => {
-  const contexte = await navigateur.newContext({ viewport: { width: 1200, height: 700 }, locale: 'fr' });
+  const contexte = await banc.nouveauContexte({ viewport: { width: 1200, height: 700 }, locale: 'fr' });
   const page = await ouvrir({ contexte });
   assert.deepEqual(await etat(page), { side: 'open', mode: 'push' });
   assert.equal(Math.round((await page.locator('#side').boundingBox()).width), 240);
@@ -202,7 +170,7 @@ test('en anglais, le volet parle anglais, et il se retraduit sans recharger', as
 });
 
 test('le « … » d\'une rubrique : la masquer (pour soi, gardé à la visite suivante), « Tout afficher » la rend ; « Retirer l\'attribut » est grisé hors de Grist', async () => {
-  const contexte = await navigateur.newContext({ viewport: { width: 1200, height: 700 }, locale: 'fr' });
+  const contexte = await banc.nouveauContexte({ viewport: { width: 1200, height: 700 }, locale: 'fr' });
   const page = await ouvrir({ contexte });
   const plus = page.locator('.side-section[data-key="attr:Categorie"] .side-more');
   assert.equal(await plus.getAttribute('aria-label'), 'Rubrique « Catégorie » : options');

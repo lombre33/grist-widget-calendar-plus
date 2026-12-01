@@ -75,7 +75,7 @@ function radiosRow({ label, value, options, disabled, reason, onPick }, showReas
     type: 'button', class: 'app-menu-radio', role: 'menuitemradio', 'aria-checked': String(option.value === value), 'aria-disabled': disabled ? 'true' : undefined, title: disabled ? reason : option.title,
     on: { click: event => {
       if (disabled) { showReason(reason); return; }
-      for (const b of buttons) b.setAttribute('aria-checked', String(b === event.currentTarget));
+      for (const item of buttons) item.setAttribute('aria-checked', String(item === event.currentTarget));
       onPick(option.value);
     } },
   }, option.label));

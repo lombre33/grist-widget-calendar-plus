@@ -10,22 +10,19 @@ const keysOf = language => VIEW_KEYS[language === 'en' ? 'en' : 'fr'];
 // La touche d'une vue, telle que le menu des vues l'affiche (« S »), ou ''.
 export const keyOfView = (view, language) => (Object.entries(keysOf(language)).find(([, v]) => v === view)?.[0] ?? '').toUpperCase();
 
+// Avec Ctrl ou ⌘ (jamais avec Alt) : Z annule, Maj+Z et Y rétablissent.
+const COMMANDS = { z: event => ({ kind: event.shiftKey ? 'redo' : 'undo' }), y: event => (event.shiftKey ? null : { kind: 'redo' }) };
+// Sans touche de modification : T, ← et →.
+const PLAIN = { t: 'today', arrowleft: 'prev', arrowright: 'next' };
+
 // event : { key, ctrlKey, metaKey, altKey, shiftKey } ; typing : la touche part dans un champ ; blocked : un menu, une bulle ou une fenêtre est ouvert.
 // Rend { kind: 'undo' | 'redo' | 'view' | 'today' | 'prev' | 'next', view } ou null.
 export function shortcutOf(event, { language, typing = false, blocked = false } = {}) {
   if (typing || blocked || !event?.key) return null;
   const key = event.key.toLowerCase();
-  const command = event.ctrlKey || event.metaKey;
-  if (command && !event.altKey) {
-    if (key === 'z') return { kind: event.shiftKey ? 'redo' : 'undo' };
-    if (key === 'y' && !event.shiftKey) return { kind: 'redo' };
-    return null;
-  }
-  if (command || event.altKey || event.shiftKey) return null;
+  if (event.ctrlKey || event.metaKey) return event.altKey ? null : COMMANDS[key]?.(event) ?? null;
+  if (event.altKey || event.shiftKey) return null;
   const view = keysOf(language)[key];
   if (view) return { kind: 'view', view };
-  if (key === 't') return { kind: 'today' };
-  if (key === 'arrowleft') return { kind: 'prev' };
-  if (key === 'arrowright') return { kind: 'next' };
-  return null;
+  return PLAIN[key] ? { kind: PLAIN[key] } : null;
 }

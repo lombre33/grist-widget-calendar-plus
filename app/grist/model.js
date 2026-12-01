@@ -30,29 +30,32 @@ function choicesOf(options) {
   return list.map(value => ({ value, fill: styles[value]?.fillColor ?? null, text: styles[value]?.textColor ?? null }));
 }
 
+// Une colonne de `_grist_Tables_column` telle que l'app la lit ; byId : les colonnes par leur numéro, pour retrouver la colonne affichée d'une Référence.
+function columnFrom(meta, byId) {
+  const visible = meta.visibleCol ? byId.get(meta.visibleCol) : null;
+  return {
+    // trigger : une colonne de données à formule déclenchée (remplie par Grist à la création ou à un changement).
+    id: meta.colId, label: meta.label || meta.colId, type: meta.type || 'Any', isFormula: Boolean(meta.isFormula) && Boolean(meta.formula), trigger: !meta.isFormula && Boolean(meta.formula),
+    choices: ['Choice', 'ChoiceList'].includes(baseType(meta.type)) ? choicesOf(parseOptions(meta.widgetOptions)) : [],
+    target: targetTable(meta.type), visible: visible ? visible.colId : null, position: meta.parentPos ?? 0,
+  };
+}
+
+const isShownTable = table => Boolean(table.tableId) && !table.summarySourceTable && !/^GristHidden_/.test(table.tableId);
+
 // { tables: { [tableId]: { id, ref, columns: [{ id, label, type, isFormula, choices, target, visible }] } } }. Les tables de synthèse et les colonnes cachées sont écartées.
 export function docModel(tablesMeta, columnsMeta) {
-  const tableRows = rowsOf(tablesMeta);
   const columnRows = rowsOf(columnsMeta);
   const byRef = new Map();
   const tables = {};
-  for (const t of tableRows) {
-    if (!t.tableId || t.summarySourceTable || /^GristHidden_/.test(t.tableId)) continue;
-    byRef.set(t.id, t.tableId);
-    tables[t.tableId] = { id: t.tableId, ref: t.id, columns: [] };
+  for (const table of rowsOf(tablesMeta).filter(isShownTable)) {
+    byRef.set(table.id, table.tableId);
+    tables[table.tableId] = { id: table.tableId, ref: table.id, columns: [] };
   }
-  const byId = new Map(columnRows.map(c => [c.id, c]));
-  for (const c of columnRows) {
-    const tableId = byRef.get(c.parentId);
-    if (!tableId || isHidden(c.colId)) continue;
-    const options = parseOptions(c.widgetOptions);
-    const visible = c.visibleCol ? byId.get(c.visibleCol) : null;
-    tables[tableId].columns.push({
-      // trigger : une colonne de données à formule déclenchée (remplie par Grist à la création ou à un changement).
-      id: c.colId, label: c.label || c.colId, type: c.type || 'Any', isFormula: Boolean(c.isFormula) && Boolean(c.formula), trigger: !c.isFormula && Boolean(c.formula),
-      choices: ['Choice', 'ChoiceList'].includes(baseType(c.type)) ? choicesOf(options) : [],
-      target: targetTable(c.type), visible: visible ? visible.colId : null, position: c.parentPos ?? 0,
-    });
+  const byId = new Map(columnRows.map(meta => [meta.id, meta]));
+  for (const meta of columnRows) {
+    const tableId = byRef.get(meta.parentId);
+    if (tableId && !isHidden(meta.colId)) tables[tableId].columns.push(columnFrom(meta, byId));
   }
   for (const t of Object.values(tables)) t.columns.sort((a, b) => a.position - b.position);
   return { tables };

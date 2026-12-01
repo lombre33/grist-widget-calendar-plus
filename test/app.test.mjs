@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { versionner } from '../outils/versionner.mjs';
+import { atteints, versionner } from '../outils/versionner.mjs';
 
 const root = new URL('../', import.meta.url);
 const lire = chemin => readFileSync(new URL(chemin, root), 'utf8');
@@ -58,9 +58,19 @@ test('aucun fichier ou dossier du site ne commence par « _ » ou « . » (hors 
   assert.equal(readdirSync(root).includes('.nojekyll'), true);
 });
 
+test('la carte d\'importation suit les import depuis app/main.js : toute l\'app, le module du calendrier et ce qu\'il prend au kit, rien d\'autre', () => {
+  const fichiers = atteints();
+  const app = lister('app', /\.js$/);
+  assert.deepEqual(app.filter(f => !fichiers.includes(f)), [], 'chaque fichier de app/ est chargé par la page');
+  for (const f of ['kit/js/calendrier/index.js', 'kit/js/calendrier/lien-kit.js', 'kit/js/dom.js', 'kit/js/gfs-link.js', 'kit/js/violations-start.js']) assert.ok(fichiers.includes(f), f);
+  assert.ok(!fichiers.some(f => f.startsWith('kit/js/synchro/')), 'le moteur de synchronisation du kit n\'est pas chargé');
+  const faux = { 'a/main.js': "import { x } from './b.js';\nimport './c.js';\nexport { y } from '../d/e.js';", 'a/b.js': "import {\n  z,\n} from './c.js';", 'a/c.js': '', 'd/e.js': "import 'https://ailleurs.example/f.js';" };
+  assert.deepEqual(atteints('a/main.js', chemin => faux[chemin] ?? null), ['a/b.js', 'a/c.js', 'a/main.js', 'd/e.js'], 'imports sur plusieurs lignes, sans nom, réexports ; jamais une adresse externe');
+});
+
 test('index.html : la carte d\'importation, l\'empreinte et les ?v= sont à jour (node outils/versionner.mjs)', () => {
   const version = JSON.parse(lire('package.json')).version;
-  const fichiers = ['app', 'kit/js'].flatMap(d => lister(d, /\.js$/)).sort();
+  const fichiers = atteints();
   const html = lire('index.html');
   assert.equal(versionner(html, version, fichiers), html, 'relancez node outils/versionner.mjs');
   assert.match(html, new RegExp(`app/main\\.js\\?v=${version.replace(/\./g, '\\.')}`));

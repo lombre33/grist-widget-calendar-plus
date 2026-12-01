@@ -32,168 +32,190 @@ export function narrowView(state, { wasWide, wide }) {
   return (state.vue === 'mois' || state.vue === 'annee') && readyViews(state).includes('liste') ? 'liste' : null;
 }
 
+// Le contexte que partagent les morceaux de la coquille (ci-dessous) : ce que l'hôte prête, et ce qui change en route (le module, la barre, l'état, les choix d'affichage).
+const labelOf = (ctx, entry) => (entry ? ctx.t(entry.label.key, entry.label.vars) : '');
+
+// Annuler ou Rétablir, comme la maquette : l'avis dit ce qui est défait (avec « Rétablir ») ou refait (avec « Annuler ») ; un refus de Grist dit pourquoi.
+async function replay(ctx, kind) {
+  try {
+    const entry = await ctx.history[kind]();
+    if (!entry) return;
+    const undone = kind === 'undo';
+    ctx.flash(undone ? 'done.undone' : 'done.redone', { vars: { what: labelOf(ctx, entry) }, action: { key: undone ? 'bar.redo' : 'app.cancel', run: () => replay(ctx, undone ? 'redo' : 'undo') } });
+  } catch (error) {
+    ctx.flash(ctx.adapter.refusal(error));
+  }
+}
+
+// Un geste écrit (key : le texte qui le dit, « « Point équipe » déplacé au mer. 25 nov., 10 h ») : il entre dans la pile, et l'avis le dit avec « Annuler ».
+function record(ctx, { key, vars, undo, redo }) {
+  ctx.history.push({ label: { key, vars }, undo, redo });
+  ctx.flash(key, { vars, action: { key: 'app.cancel', run: () => replay(ctx, 'undo') } });
+}
+
+// Un bouton Annuler ou Rétablir : son infobulle dit ce qu'il fera, ou pourquoi il est grisé.
+function historyButton(ctx, which) {
+  const { history, t } = ctx;
+  const [can, next, tip, none] = which === 'undo' ? [history.canUndo, history.nextUndo(), 'bar.undoTip', 'bar.nothingToUndo'] : [history.canRedo, history.nextRedo(), 'bar.redoTip', 'bar.nothingToRedo'];
+  return can ? { title: t(tip, { what: labelOf(ctx, next) }) } : { disabled: true, reason: t(history.busy ? 'bar.busy' : none) };
+}
+
+// Ce que la barre affiche (bar.js, `update`).
+function barModel(ctx) {
+  const { adapter, state, display, t } = ctx;
+  const readOnly = adapter.readOnly();
+  return {
+    table: adapter.tableName(),
+    period: periodTitle(state, { language: ctx.I18n.language, weekNumbers: display.weekNumbers, compact: ctx.root.clientWidth < WIDE_PX, today: adapter.today() }),
+    viewLabel: t(`views.${state?.vue ?? 'mois'}`),
+    timeView: isTimeView(state?.vue),
+    mode: { hours: display.hours, ready: cardsReady(state) },
+    query: adapter.query(),
+    undated: { count: state?.sansDate ?? 0, open: Boolean(state?.plateau) },
+    undo: historyButton(ctx, 'undo'),
+    redo: historyButton(ctx, 'redo'),
+    create: readOnly ? { disabled: true, reason: t(readOnly) } : { title: t('bar.createTip') },
+  };
+}
+
+function update(ctx) {
+  if (!ctx.bar) return;
+  const shown = barModel(ctx);
+  ctx.bar.update(shown);
+  const create = JSON.stringify(shown.create);
+  if (create === ctx.sideCreate) return;
+  ctx.sideCreate = create;
+  ctx.side.panel.update({ create: { ...shown.create, label: ctx.t('bar.create'), onClick: anchor => createFrom(ctx, anchor) } });
+}
+
+const minTop = ctx => (ctx.bar ? Math.round(ctx.bar.element.getBoundingClientRect().bottom - ctx.root.getBoundingClientRect().top + 4) : 8);
+
+function show(ctx, next) {
+  ctx.state = next ?? ctx.state;
+  update(ctx);
+  if (ctx.bar) fitHours(ctx.calendar.element);
+}
+
+// Un choix d'affichage (au geste seulement) : retenu dans le navigateur, puis le module redessiné avec ses options neuves.
+function setDisplay(ctx, next) {
+  ctx.display = next;
+  writeDisplay(ctx.storage, next);
+  ctx.redraw();
+  update(ctx);
+}
+
+function openViews(ctx, anchor) {
+  const { state, display, t } = ctx;
+  openMenu({
+    anchor, id: 'app-views-menu', label: t('bar.views'), align: 'end',
+    items: viewMenuItems({ t, language: ctx.I18n.language, view: state?.vue, display, ready: readyViews(state), cards: cardsReady(state),
+      onView: view => show(ctx, ctx.calendar.changerVue(view)), onDisplay: next => setDisplay(ctx, next) }),
+  });
+}
+
+// La bulle de création : « Enregistrer » (ou « Plus d'options », qui sélectionne la ligne neuve dans Grist) écrit par l'hôte, et le geste entre dans la pile.
+async function create(ctx, request, anchor, point = null) {
+  const { adapter, t } = ctx;
+  const readOnly = adapter.readOnly();
+  if (readOnly) { ctx.flash(readOnly); return; }
+  const save = select => async demand => {
+    try {
+      const steps = await adapter.create(demand, { select });
+      if (steps?.undo) record(ctx, { key: 'done.create', vars: { title: demand.titre.trim(), table: adapter.tableName() ?? '' }, undo: steps.undo, redo: steps.redo });
+    } catch (error) {
+      throw Object.assign(new Error('refusé'), { reasonText: t(adapter.refusal(error)) });
+    }
+  };
+  await openCreateBubble({ host: ctx.root, anchor, point, minTop: minTop(ctx), t, language: ctx.I18n.language, request, info: adapter.creationInfo(), save: save(false), more: save(true) });
+}
+
+const createFrom = (ctx, anchor) => create(ctx, defaultRequest(ctx.state, ctx.adapter.today()), anchor);
+
+// Les raccourcis du clavier (shortcuts.js) : rien pendant une saisie, ni quand un menu, une bulle ou une fenêtre est ouvert ; une vue que le module ne dessine pas dit pourquoi.
+function onShortcut(ctx, event) {
+  const found = shortcutOf(event, { language: ctx.I18n.language, typing: isTyping(event.target), blocked: isMenuOpen() || isBubbleOpen() || modalOpen() });
+  if (!found || !ctx.bar) return;
+  event.preventDefault();
+  const { calendar } = ctx;
+  if (found.kind === 'undo' || found.kind === 'redo') replay(ctx, found.kind);
+  else if (found.kind === 'today') show(ctx, calendar.aujourdhui());
+  else if (found.kind === 'prev' || found.kind === 'next') show(ctx, calendar.naviguer(found.kind === 'prev' ? -1 : 1));
+  else if (readyViews(ctx.state).includes(found.view)) show(ctx, calendar.changerVue(found.view));
+  else ctx.flash('bar.soon');
+}
+
+// Les gestes de la barre (bar.js, `actions`).
+const barActions = ctx => ({
+  today: () => show(ctx, ctx.calendar.aujourdhui()),
+  prev: () => show(ctx, ctx.calendar.naviguer(-1)),
+  next: () => show(ctx, ctx.calendar.naviguer(1)),
+  search: text => ctx.adapter.setQuery(text),
+  undo: () => replay(ctx, 'undo'),
+  redo: () => replay(ctx, 'redo'),
+  mode: hours => { if (hours !== ctx.display.hours) setDisplay(ctx, setHours(ctx.display, hours)); },
+  undated: () => show(ctx, ctx.calendar.basculerPlateau()),
+  views: anchor => openViews(ctx, anchor),
+  create: anchor => createFrom(ctx, anchor),
+  explain: reason => ctx.flash(null, { text: reason }),
+});
+
+// Après creerCalendrier : la barre de l'hôte, le bouton du volet à sa gauche. Au redimensionnement : la hauteur des heures, le titre de la période (abrégé en panneau), et la
+// Liste à la place du Mois ou de l'Année quand le cadre devient étroit.
+function attach(ctx, created) {
+  const { root } = ctx;
+  ctx.calendar = created;
+  ctx.bar = createBar({ t: ctx.t, actions: barActions(ctx) });
+  root.dataset.bar = 'on';
+  root.prepend(ctx.bar.element);
+  ctx.bar.start.append(ctx.side.side.toggle);
+  let wasWide = root.clientWidth >= WIDE_PX;
+  globalThis.addEventListener?.('resize', () => {
+    const wide = root.clientWidth >= WIDE_PX;
+    const view = narrowView(ctx.state, { wasWide, wide });
+    wasWide = wide;
+    if (view) show(ctx, created.changerVue(view)); else update(ctx);
+    fitHours(created.element);
+  });
+  show(ctx, created.etat());
+}
+
+// La fiche d'un événement en bulle, près de l'élément cliqué ; « Afficher dans Grist » grisé hors de Grist.
+function openEvent(ctx, id, anchor) {
+  const { adapter, t } = ctx;
+  const line = anchor ? adapter.lineOf(id) : null;
+  if (!line) return;
+  const showInGrist = adapter.showInGrist ? { run: () => adapter.showInGrist(id) } : { disabled: true, reason: t('card.demoGrist') };
+  openEventCard({ host: ctx.root, anchor, minTop: minTop(ctx), t, language: ctx.I18n.language, line, details: adapter.detailsOf(id), showInGrist });
+}
+
+// Un déplacement ou un étirement écrit : « « Point équipe » déplacé au mer. 25 nov., 10 h », ou « … finit à … » quand seul le bas du bloc a bougé.
+function recordMove(ctx, line, { debut, fin }, steps) {
+  if (!steps?.undo) return;
+  const resized = Boolean(line) && line.debut === debut;
+  record(ctx, { key: resized ? 'done.resize' : 'done.move', vars: { title: line?.titre || ctx.t('card.untitled'), when: shortWhen(resized ? fin : debut, ctx.I18n.language) }, ...steps });
+}
+
 // adapter : readOnly() → clé de la raison, ou null ; tableName() ; timeZone() → le fuseau des heures, ou null (celui du navigateur) ; demo ; lineOf(id) ; detailsOf(id) ;
 //   showInGrist(id) ou null hors de Grist ; creationInfo() ;
 //   create(demande, { select }) → promesse de { undo, redo } ; refusal(erreur) → clé de texte ; query() et setQuery(texte) : la recherche du volet ; today().
 // flash(clé, { vars, action, text }) : l'avis passager de l'hôte ; redraw() : redessiner le module avec les options neuves.
 export function createShell({ root, I18n, storage, side, flash, adapter, redraw }) {
-  const t = (key, vars) => I18n.t(key, vars);
-  let calendar = null;
-  let bar = null;
-  let state = null;
-  let display = readDisplay(storage);
-  let sideCreate = '';
-  const history = createHistory({ onChange: () => update() });
-  const labelOf = entry => (entry ? t(entry.label.key, entry.label.vars) : '');
-
-  // Annuler ou Rétablir, comme la maquette : l'avis dit ce qui est défait (avec « Rétablir ») ou refait (avec « Annuler ») ; un refus de Grist dit pourquoi.
-  async function replay(kind) {
-    try {
-      const entry = await history[kind]();
-      if (!entry) return;
-      const undone = kind === 'undo';
-      flash(undone ? 'done.undone' : 'done.redone', { vars: { what: labelOf(entry) }, action: { key: undone ? 'bar.redo' : 'app.cancel', run: () => replay(undone ? 'redo' : 'undo') } });
-    } catch (error) {
-      flash(adapter.refusal(error));
-    }
-  }
-
-  // Un geste écrit (key : le texte qui le dit, « « Point équipe » déplacé au mer. 25 nov., 10 h ») : il entre dans la pile, et l'avis le dit avec « Annuler ».
-  function record({ key, vars, undo, redo }) {
-    history.push({ label: { key, vars }, undo, redo });
-    flash(key, { vars, action: { key: 'app.cancel', run: () => replay('undo') } });
-  }
-
-  function model() {
-    const readOnly = adapter.readOnly();
-    const next = history.nextUndo();
-    const back = history.nextRedo();
-    return {
-      table: adapter.tableName(),
-      period: periodTitle(state, { language: I18n.language, weekNumbers: display.weekNumbers, compact: root.clientWidth < WIDE_PX, today: adapter.today() }),
-      viewLabel: t(`views.${state?.vue ?? 'mois'}`),
-      timeView: isTimeView(state?.vue),
-      mode: { hours: display.hours, ready: cardsReady(state) },
-      query: adapter.query(),
-      undated: { count: state?.sansDate ?? 0, open: Boolean(state?.plateau) },
-      undo: history.canUndo ? { title: t('bar.undoTip', { what: labelOf(next) }) } : { disabled: true, reason: t(history.busy ? 'bar.busy' : 'bar.nothingToUndo') },
-      redo: history.canRedo ? { title: t('bar.redoTip', { what: labelOf(back) }) } : { disabled: true, reason: t(history.busy ? 'bar.busy' : 'bar.nothingToRedo') },
-      create: readOnly ? { disabled: true, reason: t(readOnly) } : { title: t('bar.createTip') },
-    };
-  }
-
-  function update() {
-    if (!bar) return;
-    const shown = model();
-    bar.update(shown);
-    const create = JSON.stringify(shown.create);
-    if (create !== sideCreate) {
-      sideCreate = create;
-      side.panel.update({ create: { ...shown.create, label: t('bar.create'), onClick: anchor => createFrom(anchor) } });
-    }
-  }
-
-  const minTop = () => (bar ? Math.round(bar.element.getBoundingClientRect().bottom - root.getBoundingClientRect().top + 4) : 8);
-  const show = next => { state = next ?? state; update(); if (bar) fitHours(calendar.element); };
-
-  // Un choix d'affichage (au geste seulement) : retenu dans le navigateur, puis le module redessiné avec ses options neuves.
-  function setDisplay(next) {
-    display = next;
-    writeDisplay(storage, display);
-    redraw();
-    update();
-  }
-
-  function openViews(anchor) {
-    openMenu({
-      anchor, id: 'app-views-menu', label: t('bar.views'), align: 'end',
-      items: viewMenuItems({ t, language: I18n.language, view: state?.vue, display, ready: readyViews(state), cards: cardsReady(state), onView: view => show(calendar.changerVue(view)),
-        onDisplay: setDisplay }),
-    });
-  }
-
-  async function create(request, anchor, point = null) {
-    const readOnly = adapter.readOnly();
-    if (readOnly) { flash(readOnly); return; }
-    const save = select => async demand => {
-      try {
-        const steps = await adapter.create(demand, { select });
-        if (steps?.undo) record({ key: 'done.create', vars: { title: demand.titre.trim(), table: adapter.tableName() ?? '' }, undo: steps.undo, redo: steps.redo });
-      } catch (error) {
-        throw Object.assign(new Error('refusé'), { reasonText: t(adapter.refusal(error)) });
-      }
-    };
-    await openCreateBubble({ host: root, anchor, point, minTop: minTop(), t, language: I18n.language, request, info: adapter.creationInfo(), save: save(false), more: save(true) });
-  }
-
-  const createFrom = anchor => create(defaultRequest(state, adapter.today()), anchor);
-
-  function shortcut(event) {
-    const found = shortcutOf(event, { language: I18n.language, typing: isTyping(event.target), blocked: isMenuOpen() || isBubbleOpen() || modalOpen() });
-    if (!found || !bar) return;
-    event.preventDefault();
-    if (found.kind === 'undo' || found.kind === 'redo') replay(found.kind);
-    else if (found.kind === 'today') show(calendar.aujourdhui());
-    else if (found.kind === 'prev' || found.kind === 'next') show(calendar.naviguer(found.kind === 'prev' ? -1 : 1));
-    else if (readyViews(state).includes(found.view)) show(calendar.changerVue(found.view));
-    else flash('bar.soon');
-  }
-  document.addEventListener('keydown', shortcut);
-
-  const actions = {
-    today: () => show(calendar.aujourdhui()),
-    prev: () => show(calendar.naviguer(-1)),
-    next: () => show(calendar.naviguer(1)),
-    search: text => adapter.setQuery(text),
-    undo: () => replay('undo'),
-    redo: () => replay('redo'),
-    mode: hours => { if (hours !== display.hours) setDisplay(setHours(display, hours)); },
-    undated: () => show(calendar.basculerPlateau()),
-    views: anchor => openViews(anchor),
-    create: anchor => createFrom(anchor),
-    explain: reason => flash(null, { text: reason }),
-  };
-
+  const ctx = { root, I18n, storage, side, flash, adapter, redraw, t: (key, vars) => I18n.t(key, vars), calendar: null, bar: null, state: null, display: readDisplay(storage), sideCreate: '' };
+  ctx.history = createHistory({ onChange: () => update(ctx) });
+  document.addEventListener('keydown', event => onShortcut(ctx, event));
   return {
-    history,
-    record,
-    // Un déplacement ou un étirement écrit : « « Point équipe » déplacé au mer. 25 nov., 10 h », ou « … finit à … » quand seul le bas du bloc a bougé.
-    recordMove(line, { debut, fin }, steps) {
-      if (!steps?.undo) return;
-      const resized = Boolean(line) && line.debut === debut;
-      record({ key: resized ? 'done.resize' : 'done.move', vars: { title: line?.titre || t('card.untitled'), when: shortWhen(resized ? fin : debut, I18n.language) }, ...steps });
-    },
-    get barEnd() { return bar?.end ?? null; },
-    // Après creerCalendrier : la barre de l'hôte, le bouton du volet à sa gauche.
-    attach(created) {
-      calendar = created;
-      bar = createBar({ t, actions });
-      root.dataset.bar = 'on';
-      root.prepend(bar.element);
-      bar.start.append(side.side.toggle);
-      // Au redimensionnement : la hauteur des heures, le titre de la période (abrégé en panneau), et la Liste à la place du Mois ou de l'Année quand le cadre devient étroit.
-      let wasWide = root.clientWidth >= WIDE_PX;
-      globalThis.addEventListener?.('resize', () => {
-        const wide = root.clientWidth >= WIDE_PX;
-        const view = narrowView(state, { wasWide, wide });
-        wasWide = wide;
-        if (view) show(created.changerVue(view)); else update();
-        fitHours(created.element);
-      });
-      show(created.etat());
-    },
+    history: ctx.history,
+    record: entry => record(ctx, entry),
+    recordMove: (line, moved, steps) => recordMove(ctx, line, moved, steps),
+    get barEnd() { return ctx.bar?.end ?? null; },
+    attach: created => attach(ctx, created),
     // Les options du module qui viennent de la coquille : les choix d'affichage, la barre et la création laissées à l'hôte, le fuseau du coin de l'en-tête des jours.
-    options: () => ({ ...moduleOptions(display), barre: false, saisie: 'hote', fuseau: utcLabel(adapter.timeZone?.() ?? browserZone()) }),
+    options: () => ({ ...moduleOptions(ctx.display), barre: false, saisie: 'hote', fuseau: utcLabel(adapter.timeZone?.() ?? browserZone()) }),
     // Après un geste du module, son état neuf ; après un nouveau dessin (des lignes filtrées, ajoutées), l'état relu : le nombre « Sans date » en dépend.
-    onState: next => show(next ?? calendar?.etat()),
-    openEvent(id, anchor) {
-      const line = anchor ? adapter.lineOf(id) : null;
-      if (!line) return;
-      const showInGrist = adapter.showInGrist ? { run: () => adapter.showInGrist(id) } : { disabled: true, reason: t('card.demoGrist') };
-      openEventCard({ host: root, anchor, minTop: minTop(), t, language: I18n.language, line, details: adapter.detailsOf(id), showInGrist });
-    },
+    onState: next => show(ctx, next ?? ctx.calendar?.etat()),
+    openEvent: (id, anchor) => openEvent(ctx, id, anchor),
     // onCreer du module : la promesse tient tant que la bulle est ouverte (le module garde la case marquée ou le bloc fantôme).
-    create: ({ debut, fin, ancre }) => create({ debut, fin }, ancre),
-    refresh() { closeBubble(); update(); },
+    create: ({ debut, fin, ancre }) => create(ctx, { debut, fin }, ancre),
+    refresh() { closeBubble(); update(ctx); },
   };
 }

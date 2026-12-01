@@ -2,50 +2,18 @@
 // le thème, la gouttière de la barre de GFS, et aucune erreur de politique de sécurité.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import http from 'node:http';
-import { createReadStream, existsSync, statSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { extname, join, normalize } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { demarrer } from './banc.mjs';
 
-const { chromium } = createRequire(import.meta.url)('playwright');
-const root = fileURLToPath(new URL('../../', import.meta.url));
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg' };
-
-let serveur;
-let navigateur;
-let adresse;
-before(async () => {
-  serveur = http.createServer((requete, reponse) => {
-    const chemin = normalize(join(root, decodeURIComponent(requete.url.split('?')[0])));
-    if (!chemin.startsWith(root) || !existsSync(chemin) || statSync(chemin).isDirectory()) { reponse.writeHead(404).end(); return; }
-    reponse.writeHead(200, { 'content-type': TYPES[extname(chemin)] || 'application/octet-stream' });
-    createReadStream(chemin).pipe(reponse);
-  });
-  await new Promise(resolu => serveur.listen(0, '127.0.0.1', resolu));
-  adresse = `http://127.0.0.1:${serveur.address().port}`;
-  navigateur = await chromium.launch();
-});
-after(async () => { await navigateur?.close(); serveur?.close(); });
+let banc;
+before(async () => { banc = await demarrer(); });
+after(async () => { await banc?.arreter(); });
 
 // Le dernier bouton de la barre avant la roue (« + », la barre étant celle de l'app : lot C), et le bouton Aujourd'hui.
 const dernierBouton = page => page.locator('#app-create');
 const aujourdhui = page => page.locator('#app-today');
 
-async function ouvrir({ langue = 'fr' } = {}) {
-  const contexte = await navigateur.newContext({ viewport: { width: 700, height: 400 }, locale: langue });
-  const page = await contexte.newPage();
-  // Le script d'API de Grist vient de docs.getgrist.com, que le navigateur d'essai ne joint pas : un script vide le remplace. Hors de Grist, l'app ne s'en sert pas (elle n'a pas de cadre parent).
-  await page.route('https://docs.getgrist.com/grist-plugin-api.js', route => route.fulfill({ status: 200, contentType: 'text/javascript', body: '' }));
-  const erreurs = [];
-  page.on('pageerror', erreur => erreurs.push(String(erreur)));
-  page.on('console', message => { if (['error', 'warning'].includes(message.type())) erreurs.push(message.text()); });
-  await page.goto(`${adresse}/index.html`);
-  await page.waitForSelector('.app-bar');
-  page.erreurs = erreurs;
-  page.contexte = contexte;
-  return page;
-}
+// Le panneau de 700 × 400 ; le script d'API de Grist (docs.getgrist.com) est remplacé par un script vide : hors de Grist, l'app ne s'en sert pas.
+const ouvrir = ({ langue = 'fr' } = {}) => banc.ouvrir({ langue });
 
 test('la page s\'ouvre sans erreur ni violation de la politique de sécurité, sur le calendrier de démonstration', async () => {
   const page = await ouvrir();

@@ -61,8 +61,8 @@ export function fromGrist(value, type) {
   if (typeof value !== 'number' || !Number.isFinite(value) || value === 0 || !isDateType(type)) return null;
   const zone = timeZoneOf(type);
   if (!zone) {
-    const d = new Date(Math.floor(value / DAY) * DAY * 1000);
-    return `${pad(d.getUTCFullYear(), 4)}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+    const midnight = new Date(Math.floor(value / DAY) * DAY * 1000);
+    return `${pad(midnight.getUTCFullYear(), 4)}-${pad(midnight.getUTCMonth() + 1)}-${pad(midnight.getUTCDate())}`;
   }
   const p = partsInZone(value, zone);
   return `${pad(p.year, 4)}-${pad(p.month)}-${pad(p.day)}T${pad(p.hour)}:${pad(p.minute)}`;

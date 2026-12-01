@@ -36,16 +36,16 @@ export function createDemoRows(initial = demoRows()) {
 
 export function startDemo({ root, main, slot, I18n, storage, creerCalendrier }) {
   const t = (key, vars) => I18n.t(key, vars);
-  const data = createDemoRows();
+  const demo = createDemoRows();
   let calendar = null;
   const notice = createNotice(main, t);
   const flasher = createFlash(() => showNotice());
   const banner = h('div', { class: 'demo-banner', role: 'status' }, t('app.demo'));
   const side = attachSide({ app: root, I18n, storage, goTo: day => shell.onState(calendar.aller(day)), onFilters: () => { draw(); shell.onState(); } });
-  const draw = () => calendar.definir({ lignes: side.shown(data.rows, { columns: DEMO_ATTRIBUTES }).map(demoLine), options: { ...shell.options(), langue: I18n.language } });
+  const draw = () => calendar.definir({ lignes: side.shown(demo.rows, { columns: DEMO_ATTRIBUTES }).map(demoLine), options: { ...shell.options(), langue: I18n.language } });
   const refresh = () => {
     draw();
-    side.panel.update({ table: t('app.demoTable'), rowCount: data.rows.length, attributes: DEMO_ATTRIBUTES, rows: data.rows, today: side.today() });
+    side.panel.update({ table: t('app.demoTable'), rowCount: demo.rows.length, attributes: DEMO_ATTRIBUTES, rows: demo.rows, today: side.today() });
     shell.onState();
   };
   // Chaque retour (Annuler, Rétablir) redessine aussi.
@@ -56,11 +56,11 @@ export function startDemo({ root, main, slot, I18n, storage, creerCalendrier }) 
       demo: true,
       readOnly: () => null,
       tableName: () => t('app.demoTable'),
-      lineOf: id => data.find(id),
-      detailsOf: id => eventDetails({ table: t('app.demoTable'), row: data.find(id), attributes: DEMO_ATTRIBUTES, colorColumn: DEMO_ATTRIBUTES[0], words: { yes: t('side.yes'), no: t('side.no') } }),
+      lineOf: id => demo.find(id),
+      detailsOf: id => eventDetails({ table: t('app.demoTable'), row: demo.find(id), attributes: DEMO_ATTRIBUTES, colorColumn: DEMO_ATTRIBUTES[0], words: { yes: t('side.yes'), no: t('side.no') } }),
       showInGrist: null,
       creationInfo: () => ({ table: t('app.demoTable'), timed: true, withEnd: true, choices: creationChoices({ colorColumn: DEMO_ATTRIBUTES[0] }), demo: true }),
-      create: async demand => { const made = data.create(demand); refresh(); return steps(made); },
+      create: async demand => { const made = demo.create(demand); refresh(); return steps(made); },
       refusal: () => 'refusal.other',
       query: () => side.panel.query,
       setQuery: text => side.panel.setQuery(text),
@@ -69,8 +69,8 @@ export function startDemo({ root, main, slot, I18n, storage, creerCalendrier }) 
   });
   calendar = creerCalendrier({
     onOuvrir: (id, details) => shell.openEvent(id, details?.ancre),
-    onDeplacer: async ({ id, debut, fin }) => { const line = data.find(id); const made = data.move(id, { debut, fin }); refresh(); shell.recordMove(line, { debut, fin }, steps(made)); },
-    onAjouter: async ({ debut, titre }) => { const made = data.create({ titre, debut }); refresh(); shell.record({ key: 'done.create', vars: { title: titre.trim(), table: t('app.demoTable') }, ...steps(made) }); },
+    onDeplacer: async ({ id, debut, fin }) => { const line = demo.find(id); const made = demo.move(id, { debut, fin }); refresh(); shell.recordMove(line, { debut, fin }, steps(made)); },
+    onAjouter: async ({ debut, titre }) => { const made = demo.create({ titre, debut }); refresh(); shell.record({ key: 'done.create', vars: { title: titre.trim(), table: t('app.demoTable') }, ...steps(made) }); },
     onCreer: request => shell.create(request),
     onEtat: next => { side.panel.update({ view: next.vue, current: next.jourCourant }); shell.onState(next); },
   });
