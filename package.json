@@ -1,6 +1,6 @@
 {
   "name": "grist-widget-calendar-plus",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "type": "module",
   "description": "Calendrier+ : widget de calendrier de Grist Factory Suite, qui marche seul et que Tuesday intègre.",

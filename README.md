@@ -20,6 +20,6 @@ Voir [`SECURITY.md`](SECURITY.md). La page n'appelle que son propre site et le s
 
 ## Dépôt
 
-`kit/` est un sous-module : le kit commun de GFS (`lombre33/grist-factory-kit`, commit `ed0a575`, v0.27.0). Après un clone : `git submodule update --init`.
+`kit/` est un sous-module : le kit commun de GFS (`lombre33/grist-factory-kit`, commit `b595243`, v0.34.0 : il porte les correctifs 0001 et 0002 du calendrier que Calendrier+ a demandés). Après un clone : `git submodule update --init`.
 
 Licence : GNU GPL 3.0 (voir `LICENSE`).

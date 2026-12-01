@@ -47,13 +47,14 @@ test('S8 : le relais des appels bloqués est la première ligne du module d\'ent
   assert.ok(existsSync(new URL('../kit/js/violations-start.js', import.meta.url)), 'le kit est à 0.25.0 ou après');
 });
 
-test('la référence du kit est le commit ed0a575 (kit 0.27.0) ou un commit qui le contient', () => {
+// Kit 0.34.0 (consigne 021 de GFS) : il porte les correctifs 0001 et 0002 du calendrier (barre de l'hôte, fiche en bulle, création par l'hôte, grille des heures v4) dont l'app a besoin.
+test('la référence du kit est le commit b595243 (kit 0.34.0) ou un commit qui le contient', () => {
   const root = new URL('..', import.meta.url).pathname;
   const reference = execFileSync('git', ['-C', root, 'ls-files', '-s', 'kit'], { encoding: 'utf8' }).split(/\s+/)[1];
   assert.match(reference, /^[0-9a-f]{40}$/);
   const kit = JSON.parse(lire('kit/package.json'));
   const [maj, min] = kit.version.split('.').map(Number);
-  assert.ok(maj > 0 || min >= 27, `kit ${kit.version} : 0.27.0 ou après`);
+  assert.ok(maj > 0 || min >= 34, `kit ${kit.version} : 0.34.0 ou après`);
 });
 
 test('S7 : Dependabot suit le sous-module du kit', () => {
