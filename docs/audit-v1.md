@@ -4,6 +4,9 @@ Audit fait après la livraison des lots A à D de la maquette v4.1 (`docs/plan.m
 fonctions présentes et manquantes, puis l'audit `gwaudit` (dépôt `lombre33/grist-widget-audit`, commit `a870cdd`, lu sans être modifié).
 État audité : `main` à la version 0.6.3, kit 0.34.0 (`b595243`), et le même avec les correctifs 0003 à 0005 (`docs/demandes-gfs/`).
 
+> **Mise à jour du 1er décembre au soir** : GFS a publié les correctifs 0003 à 0005 (kit 0.37.0, consigne 002), monté en version 0.7.0. Le passage « kit avec les correctifs »
+> (84/100, conforme, axe-core sans faute) décrit donc désormais Calendrier+ tel qu'il est publié.
+
 ## En bref
 
 - **gwaudit** : 62/100 au premier passage (sans la passe dynamique). Après les correctifs : **81/100** avec le kit publié, **84/100 « conforme »**

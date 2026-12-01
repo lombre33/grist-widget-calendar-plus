@@ -7,12 +7,12 @@ Le module du calendrier est dans le kit (`lombre33/grist-factory-kit`, `js/calen
 Depuis le dépôt du kit, sur le commit de base indiqué, dans l'ordre des numéros (chacun suppose le précédent) :
 
 ```sh
-git checkout b595243   # kit 0.34.0
-git am -3 /chemin/vers/grist-widget-calendar-plus/docs/demandes-gfs/0003-*.patch   # 0001 et 0002 sont dans la 0.34.0 (`b595243`)
-git am -3 /chemin/vers/grist-widget-calendar-plus/docs/demandes-gfs/0004-*.patch
-git am -3 /chemin/vers/grist-widget-calendar-plus/docs/demandes-gfs/0005-*.patch   # touche toutes les apps : à part si GFS préfère
+git checkout f1bdc4f   # kit 0.37.0 : 0001 à 0005 y sont (0.33.0 à 0.37.0, consignes 001 et 002 de GFS)
+git am -3 /chemin/vers/grist-widget-calendar-plus/docs/demandes-gfs/0006-*.patch   # le prochain, quand il existera
 npm test && npm run test:fuseaux && KIT_ONLY=calendrier npm run test:navigateur
 ```
+
+Les correctifs 0001 à 0005 sont publiés (kit 0.33.0 à 0.37.0) ; leurs fichiers restent ici pour mémoire.
 
 Le numéro de version, `KIT_VERSION` et l'étiquette restent à GFS : l'entrée du `CHANGELOG.md` est titrée « Prochaine version ».
 

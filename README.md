@@ -50,9 +50,8 @@ et ne permet aucune écriture. Calendrier+ choisit sa table lui-même, sans dép
 
 ## Dépendances
 
-- **Le kit commun de GFS**, en sous-module dans `kit/` (`lombre33/grist-factory-kit`, commit `b595243`, v0.34.0). Après un clone : `git submodule update --init`.
-  Les vues Année et Liste et le mode « Événements » demandent le correctif 0003 du module (`docs/demandes-gfs/`) ; tant que le kit ne le porte pas,
-  ils restent grisés avec la raison « Bientôt disponible ».
+- **Le kit commun de GFS**, en sous-module dans `kit/` (`lombre33/grist-factory-kit`, commit `f1bdc4f`, v0.37.0). Après un clone : `git submodule update --init`.
+  Les changements du module du calendrier se demandent à GFS en correctifs (`docs/demandes-gfs/`).
 - **Le script d'API de Grist**, `https://docs.getgrist.com/grist-plugin-api.js` : le seul hôte extérieur que la page charge. Rien ne lui est envoyé
   par Calendrier+ ; il porte les échanges avec le document Grist qui affiche le widget.
 - Aucune autre bibliothèque, aucun framework, aucune étape de construction. Pour les essais : Node 20 ou plus, et Playwright avec Chromium pour ceux du navigateur.
