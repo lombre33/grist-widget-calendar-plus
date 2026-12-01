@@ -5,9 +5,10 @@ import { mountSide } from './frame.js';
 import { createSidePanel } from './panel.js';
 
 // app : le cadre de la page (#app) ; goTo(jour) : montrer ce jour dans le calendrier ; onFilters() : redessiner le calendrier avec les filtres neufs.
-export function attachSide({ app, I18n, storage, goTo, onFilters, onOpenColumns = null, media }) {
+// actions : les gestes sur les attributs (dans Grist seulement), voir panel.js.
+export function attachSide({ app, I18n, storage, goTo, onFilters, onOpenColumns = null, actions = {}, media }) {
   let side = null;
-  const panel = createSidePanel({ I18n, storage, onFilters, onGoTo: day => { goTo(day); side?.afterGoTo(); }, onOpenColumns });
+  const panel = createSidePanel({ I18n, storage, onFilters, onGoTo: day => { goTo(day); side?.afterGoTo(); }, onOpenColumns, actions });
   side = mountSide({ app, panel, I18n, storage, media });
   return {
     panel,

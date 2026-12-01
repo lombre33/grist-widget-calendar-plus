@@ -182,12 +182,48 @@ test('en anglais, le volet parle anglais, et il se retraduit sans recharger', as
   assert.equal(await page.locator('.side-search-input').getAttribute('placeholder'), 'Rechercher');
   assert.match(await page.locator('.side-search-input').getAttribute('aria-label'), /Rechercher un événement/);
   await page.locator('#app-settings').click();
-  await page.locator('#app-settings-window select').first().selectOption('en');
+  await page.locator('#app-settings-menu .app-menu-radio', { hasText: 'English' }).click();
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('.side-search-input').getAttribute('placeholder'), 'Search');
   assert.match(await page.locator('.side-search-input').getAttribute('aria-label'), /Search events/);
   assert.match(await page.locator('#side').innerText(), /Upcoming only/);
   assert.match(await page.locator('#app-side-toggle').getAttribute('aria-label'), /Close the panel/);
   assert.deepEqual(page.erreurs, []);
+  await page.contexte.close();
+});
+
+test('le « … » d\'une rubrique : la masquer (pour soi, gardé à la visite suivante), « Tout afficher » la rend ; « Retirer l\'attribut » est grisé hors de Grist', async () => {
+  const contexte = await navigateur.newContext({ viewport: { width: 1200, height: 700 }, locale: 'fr' });
+  const page = await ouvrir({ contexte });
+  const plus = page.locator('.side-section[data-key="attr:Categorie"] .side-more');
+  assert.equal(await plus.getAttribute('aria-label'), 'Rubrique « Catégorie » : options');
+  await page.locator('.side-section[data-key="attr:Categorie"] .side-row', { hasText: 'Projet' }).click();
+  assert.equal(await sansDate(page), '1');
+  await plus.click();
+  const retirer = page.locator('#side-rubric-menu [data-id="remove"]');
+  assert.equal(await retirer.getAttribute('aria-disabled'), 'true');
+  await retirer.click({ force: true }); // Playwright ne clique pas d'office un élément aria-disabled ; une personne, si
+  assert.match(await page.locator('#side-rubric-menu .app-menu-reason').innerText(), /Dans Grist seulement/);
+  await page.locator('#side-rubric-menu [data-id="hide"]').click();
+  assert.equal(await page.locator('.side-section[data-key="attr:Categorie"]').count(), 0);
+  assert.equal(await sansDate(page), '2', 'une rubrique masquée ne filtre plus');
+  assert.match(await page.locator('.side-hidden').innerText(), /Masquées : Catégorie/);
+  await page.close();
+  const encore = await ouvrir({ contexte });
+  assert.equal(await encore.locator('.side-section[data-key="attr:Categorie"]').count(), 0, 'gardé dans le navigateur');
+  await encore.locator('.side-hidden .side-link').click();
+  assert.equal(await encore.locator('.side-section[data-key="attr:Categorie"]').count(), 1);
+  assert.equal(await encore.locator('.side-hidden').count(), 0);
+  assert.deepEqual(encore.erreurs, []);
+  await contexte.close();
+});
+
+test('« Ajouter un attribut » au pied des rubriques : grisé hors de Grist, la raison dite au clic', async () => {
+  const page = await ouvrir({ largeur: 1200, hauteur: 700 });
+  const ajouter = page.locator('.side-add');
+  assert.equal(await ajouter.getAttribute('aria-disabled'), 'true');
+  await ajouter.click({ force: true });
+  assert.match(await page.locator('.side-add-line .side-hint').innerText(), /Dans Grist seulement/);
+  assert.equal(await page.locator('#app-attribute-window .pp-modal-box').isVisible().catch(() => false), false);
   await page.contexte.close();
 });

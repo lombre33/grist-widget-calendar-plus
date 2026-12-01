@@ -207,6 +207,74 @@ const agenda = {
     assert.deepEqual(await doc.api.actionsFaites(doc.id), avant, 'filtrer n\'écrit rien dans le document');
   });
 
+  await essai('attribut : la roue ouvre « Nouvel attribut », « Créer la colonne » crée la colonne et sa rubrique, « Annuler » la retire tant qu\'elle est vide', async () => {
+    const doc = await creerDocument(labo, { tables: [equipe, agenda], tableWidget: 'Agenda' });
+    const cadre = await ouvrir(labo, doc);
+    await enregistrer(cadre);
+    await garderDansGrist();
+    await cadre.click('#app-settings');
+    await cadre.click('#app-settings-menu [data-id="attribute"]');
+    const fenetre = cadre.locator('#app-attribute-window');
+    await fenetre.locator('.pp-modal-box').waitFor({ state: 'visible' });
+    assert.equal(await fenetre.locator('.attr-card').count(), 8);
+    assert.equal(await fenetre.locator('.attr-card[aria-disabled="true"]').count(), 6, 'six sortes grisées, jamais retirées');
+    await fenetre.locator('.attr-card[data-kind="tag"]').click();
+    await cadre.fill('#attr-name', 'Type');
+    await fenetre.locator('.pp-modal-primary').click();
+    assert.match(await fenetre.locator('.attr-error').innerText(), /existe déjà/);
+    await cadre.fill('#attr-name', 'Public visé');
+    await cadre.fill('#attr-values', 'Étudiants, Chercheurs');
+    assert.match(await fenetre.locator('.attr-summary').innerText(), /colonne Public_vise \(Choix multiple\) dans la table Agenda/);
+    await shot('attribut');
+    await fenetre.locator('.pp-modal-primary').click();
+    await fenetre.locator('.pp-modal-box').waitFor({ state: 'hidden' });
+    const colonne = (await doc.api.colonnes(doc.id, 'Agenda')).find(c => c.id === 'Public_vise');
+    assert.ok(colonne, 'la colonne est créée sous l\'identifiant annoncé');
+    assert.equal(colonne.fields.type, 'ChoiceList');
+    assert.equal(colonne.fields.label, 'Public visé');
+    assert.equal(colonne.fields.isFormula, false);
+    assert.deepEqual(JSON.parse(colonne.fields.widgetOptions).choices, ['Étudiants', 'Chercheurs']);
+    assert.match(await cadre.locator('.app-notice').innerText(), /Colonne « Public visé » créée dans la table Agenda/);
+    if (await cadre.locator('#side').isHidden()) await cadre.click('#app-side-toggle');
+    const rubrique = cadre.locator('.side-section[data-key="attr:Public_vise"]');
+    await rubrique.waitFor();
+    assert.deepEqual(await rubrique.locator('.side-row .side-label').allInnerTexts(), ['Étudiants', 'Chercheurs', 'Sans valeur']);
+    await cadre.locator('.app-notice-action').click();
+    for (let i = 0; i < 40 && (await doc.api.colonnes(doc.id, 'Agenda')).some(c => c.id === 'Public_vise'); i++) await page.waitForTimeout(250);
+    assert.equal((await doc.api.colonnes(doc.id, 'Agenda')).some(c => c.id === 'Public_vise'), false, '« Annuler » retire la colonne restée vide');
+    await rubrique.waitFor({ state: 'detached' });
+    assert.match(await cadre.locator('.app-notice').innerText(), /retirée de la table Agenda/);
+  });
+
+  await essai('attribut : une valeur écrite depuis protège la colonne de « Annuler » ; « Retirer l\'attribut » ne touche pas la colonne et passe par « Enregistrer » de Grist', async () => {
+    const doc = await creerDocument(labo, { tables: [equipe, agenda], tableWidget: 'Agenda' });
+    const cadre = await ouvrir(labo, doc);
+    await enregistrer(cadre);
+    await garderDansGrist();
+    await cadre.click('#app-settings');
+    await cadre.click('#app-settings-menu [data-id="attribute"]');
+    await cadre.locator('#app-attribute-window .attr-card[data-kind="bool"]').click();
+    await cadre.locator('#app-attribute-window .pp-modal-primary').click();
+    await cadre.locator('#app-attribute-window .pp-modal-box').waitFor({ state: 'hidden' });
+    assert.ok((await doc.api.colonnes(doc.id, 'Agenda')).some(c => c.id === 'Accessible' && c.fields.type === 'Bool'));
+    await doc.api.actions(doc.id, [['UpdateRecord', 'Agenda', 1, { Accessible: true }]]);
+    await cadre.locator('.app-notice-action').click();
+    await cadre.locator('.app-notice', { hasText: 'déjà des valeurs' }).waitFor();
+    assert.ok((await doc.api.colonnes(doc.id, 'Agenda')).some(c => c.id === 'Accessible'), 'la colonne et sa valeur restent');
+    if (await cadre.locator('#side').isHidden()) await cadre.click('#app-side-toggle');
+    const avant = (await doc.api.colonnes(doc.id, 'Agenda')).map(c => c.id);
+    await cadre.click('.side-section[data-key="attr:Membres"] .side-more');
+    await cadre.click('#side-rubric-menu [data-id="remove"]');
+    await cadre.locator('.side-section[data-key="attr:Membres"]').waitFor({ state: 'detached' });
+    assert.match(await cadre.locator('.app-notice').innerText(), /la colonne reste dans Grist/);
+    assert.deepEqual((await doc.api.colonnes(doc.id, 'Agenda')).map(c => c.id), avant, 'aucune colonne ne change');
+    await garderDansGrist();
+    const sections = await doc.api.table(doc.id, '_grist_Views_section');
+    const gardees = sections.map(x => String(x.fields.options || '')).find(o => o.includes('cal_attributes'));
+    assert.ok(gardees, 'la liste des rubriques est écrite au clic « Enregistrer » de Grist');
+    assert.ok(gardees.includes('Accessible') && !gardees.includes('Membres'), gardees.slice(0, 300));
+  });
+
   await essai('aucune violation de la politique de sécurité, aucune erreur de page', async () => {
     assert.deepEqual(labo.violations, []);
   });

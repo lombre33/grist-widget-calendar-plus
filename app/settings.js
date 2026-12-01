@@ -1,37 +1,49 @@
-// La fenêtre des Réglages : la langue, le thème, les crédits. Dans GFS, la langue se choisit chez GFS : le choix est grisé avec sa raison, jamais masqué (guide des apps, 1.2 point 8).
+// La roue des Réglages : un petit menu (lot A2, maquette v4.1), plus de fenêtre. Ce que lit le calendrier (Table et colonnes), « Ajouter un attribut », la langue, le thème et les
+// crédits. Dans GFS, la langue se choisit chez GFS : le choix est grisé avec sa raison, jamais masqué (guide des apps, 1.2 point 8 ; consigne 019). Hors de Grist (démonstration),
+// les deux premières lignes sont grisées avec la leur.
+// host : { openColumns(), addAttribute: { open(), problem() -> clé de texte | null } } dans Grist ; rien dans la démonstration.
 import { h } from '../kit/js/dom.js';
-import { ModalBase } from '../kit/js/modal-base.js';
+import { closeMenu, isMenuOpen, openMenu } from './menu.js';
 
-function picker(options, value, onPick, disabled) {
-  const select = h('select', { disabled: disabled || undefined, on: { change: () => onPick(select.value) } }, options.map(([id, text]) => h('option', { value: id, selected: id === value || undefined }, text)));
-  return select;
+function credits(t) {
+  return h('span', { class: 'app-menu-credits' }, 'Grist Factory · ',
+    h('a', { href: 'https://grist-factory.fr', target: '_blank', rel: 'noopener noreferrer' }, 'grist-factory.fr'), ` · ${t('app.license')} GNU GPL v3.0`);
 }
 
-export function createSettings({ I18n, Theme, hosted, onLanguage, openColumns = null }) {
+export function createSettings({ I18n, Theme, hosted, host = {} }) {
   const t = (key, vars) => I18n.t(key, vars);
-  const win = ModalBase.create({ id: 'app-settings-window', titleId: 'app-settings-title', size: 'sm' });
-  const close = h('button', { type: 'button', class: 'pp-modal-primary', on: { click: () => win.hide() } });
-  win.actions.append(h('span', { class: 'pp-modal-spacer' }), close);
 
-  function fill() {
-    win.title.textContent = t('app.settingsTitle');
-    close.textContent = t('app.close');
-    const language = h('div', { class: 'settings-group' }, h('h4', null, t('app.language')),
-      picker([['fr', t('app.languageFr')], ['en', t('app.languageEn')]], I18n.language, choice => { I18n.setLanguage(choice); I18n.store(choice); onLanguage(choice); }, hosted),
-      hosted ? h('p', { class: 'settings-reason' }, t('app.languageGfs')) : null);
-    const theme = h('div', { class: 'settings-group' }, h('h4', null, t('app.theme')),
-      picker([['system', t('app.themeSystem')], ['light', t('app.themeLight')], ['dark', t('app.themeDark')]], Theme.choice, choice => Theme.set(choice), false));
-    const credits = h('div', { class: 'settings-group' }, h('h4', null, t('app.credits')), h('dl', { class: 'settings-credits' },
-      h('dt', null, t('app.publisher')), h('dd', null, 'Grist Factory'),
-      h('dt', null, t('app.website')), h('dd', null, h('a', { href: 'https://grist-factory.fr', target: '_blank', rel: 'noopener noreferrer' }, 'grist-factory.fr')),
-      h('dt', null, t('app.license')), h('dd', null, 'GNU GPL v3.0')));
-    // Dans Grist : la table et les colonnes que lit le calendrier (la fenêtre des colonnes, qui n'enregistre qu'à son bouton « Enregistrer »).
-    const columns = openColumns ? h('div', { class: 'settings-group' }, h('h4', null, t('col.title')),
-      h('button', { type: 'button', id: 'app-open-columns', on: { click: () => { win.hide(); openColumns(); } } }, t('col.open'))) : null;
-    win.body.replaceChildren(...[columns, language, theme, credits].filter(Boolean));
+  function items() {
+    const gristOnly = t('menu.gristOnly');
+    const attributeProblem = host.addAttribute ? host.addAttribute.problem() : 'menu.gristOnly';
+    return [
+      { id: 'columns', label: t('menu.columns'), sub: t('menu.columnsSub'), disabled: !host.openColumns, reason: gristOnly, onPick: () => host.openColumns() },
+      { id: 'attribute', label: t('menu.addAttribute'), sub: t('menu.addAttributeSub'), disabled: Boolean(attributeProblem), reason: attributeProblem ? t(attributeProblem) : '', onPick: () => host.addAttribute.open() },
+      { separator: true },
+      { radios: { label: t('app.language'), value: I18n.language, disabled: hosted, reason: t('app.languageGfs'),
+        options: [{ value: 'fr', label: 'Français' }, { value: 'en', label: 'English' }],
+        onPick: choice => { I18n.setLanguage(choice); I18n.store(choice); } } },
+      { radios: { label: t('app.theme'), value: Theme.choice,
+        options: [{ value: 'system', label: t('menu.themeSystem'), title: t('app.themeSystem') }, { value: 'light', label: t('app.themeLight') }, { value: 'dark', label: t('app.themeDark') }],
+        onPick: choice => Theme.set(choice) } },
+      { separator: true },
+      { note: credits(t) },
+    ];
   }
+
+  let anchor = null;
+  const show = () => openMenu({ anchor, items: items(), label: t('app.settings'), id: 'app-settings-menu', align: 'end' });
   return {
-    open() { fill(); win.show(); },
-    retranslate() { if (win.isOpen()) fill(); },
+    // Un second clic sur la roue referme le menu.
+    open(gear) {
+      if (isMenuOpen() && anchor === gear) { closeMenu(); return; }
+      anchor = gear;
+      show();
+    },
+    // La langue a changé (souvent depuis ce menu) : on le redessine dans la nouvelle langue, au même endroit.
+    retranslate() {
+      if (!isMenuOpen() || !document.getElementById('app-settings-menu')) return;
+      show().element.querySelector('.app-menu-group [aria-checked="true"]')?.focus();
+    },
   };
 }

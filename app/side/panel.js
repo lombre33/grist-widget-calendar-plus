@@ -1,28 +1,16 @@
-// La colonne de gauche (maquette v4.1, docs/plan.md section 8, lot A) : la recherche, le mini-mois, l'agenda relié, « À venir seulement » et une rubrique par attribut.
-// Elle ne lit ni n'écrit Grist : l'hôte lui donne la table, les attributs et les lignes, et reçoit les filtres (`onFilters`) et le jour choisi (`onGoTo`). Ses choix d'affichage
-// (ouverte ou non, rubriques repliées) restent dans le navigateur de la personne, par le stockage du kit.
+// La colonne de gauche (maquette v4.1, docs/plan.md section 8, lots A et A2) : la recherche, le mini-mois, l'agenda relié, « À venir seulement », une rubrique par attribut (avec son
+// menu « … ») et « Ajouter un attribut ». Elle ne lit ni n'écrit Grist : l'hôte lui donne la table, les attributs et les lignes, reçoit les filtres (`onFilters`), le jour choisi
+// (`onGoTo`), et fait les gestes sur les attributs (`actions`). Ses choix d'affichage (rubriques repliées ou masquées) restent dans le navigateur de la personne, par le stockage du kit.
 import { h } from '../../kit/js/dom.js';
-import { valuesOf } from './attributes.js';
-import { activeCount, emptyFilters, keepColumns, togglePick } from './filters.js';
+import { activeCount, emptyFilters, keepColumns } from './filters.js';
 import { shiftMonth } from './month.js';
+import { addLine, hiddenLine, rubricMore, rubricRows } from './rubrics.js';
+import { isPlainObject, isTextList, readStore, writeStore } from './store.js';
 import { agendaLine, checkbox, monthView, sectionView } from './views.js';
 
 const SECTIONS_KEY = 'cal_side_sections';
+const HIDDEN_KEY = 'cal_side_hidden';
 const MANY_VALUES = 8;
-
-// Les rubriques que la personne a ouvertes ou repliées elle-même : { clé: true | false }. Sans choix, une rubrique de plus de huit cases commence repliée.
-function readChoices(storage) {
-  try {
-    const value = JSON.parse(storage.get(SECTIONS_KEY) ?? '{}');
-    return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
-  } catch (error) {
-    return {};
-  }
-}
-
-function writeChoices(storage, choices) {
-  try { storage.set(SECTIONS_KEY, JSON.stringify(choices)); } catch (error) { /* le navigateur refuse : le choix vaut pour cette visite */ }
-}
 
 // Redessiner un bloc sans perdre la place du clavier : l'élément qui avait le focus est retrouvé par sa clé `data-focus`.
 function redraw(container, children) {
@@ -31,11 +19,14 @@ function redraw(container, children) {
   if (active) [...container.querySelectorAll('[data-focus]')].find(el => el.dataset.focus === active)?.focus();
 }
 
-export function createSidePanel({ I18n, storage, onFilters = () => {}, onGoTo = () => {}, onOpenColumns = null }) {
+// actions : { addAttribute: { open(), problem() } | null, removeAttribute(column) | null } (rien hors de Grist : les lignes restent, grisées).
+export function createSidePanel({ I18n, storage, onFilters = () => {}, onGoTo = () => {}, onOpenColumns = null, actions = {} }) {
   const t = (key, vars) => I18n.t(key, vars);
   const element = h('aside', { id: 'side', class: 'side', 'aria-label': t('side.label') });
   let filters = emptyFilters();
-  const choices = readChoices(storage);
+  // Les rubriques ouvertes ou repliées par la personne ({ clé: true | false } ; sans choix, plus de huit cases commencent repliées), et celles qu'elle a masquées.
+  const choices = readStore(storage, SECTIONS_KEY, isPlainObject, {});
+  const hidden = new Set(readStore(storage, HIDDEN_KEY, isTextList, []));
   let data = { table: null, rowCount: 0, attributes: [], rows: [], labels: new Map(), view: 'mois', current: null, today: null };
   let month = null;
   // Le champ de recherche est construit une fois : le redessiner ferait perdre la frappe en cours.
@@ -46,6 +37,8 @@ export function createSidePanel({ I18n, storage, onFilters = () => {}, onGoTo = 
   element.append(h('label', { class: 'side-search' }, h('span', { class: 'side-icon side-icon-search', 'aria-hidden': 'true' }), searchField), h('div', { class: 'side-scroll' }, monthSlot, body));
 
   const changeFilters = next => { filters = next; onFilters(filters); render(); };
+  const shown = () => data.attributes.filter(column => !hidden.has(column.id));
+  const setHidden = change => { change(); writeStore(storage, HIDDEN_KEY, [...hidden]); changeFilters(keepColumns(filters, shown().map(c => c.id))); };
 
   function monthBlock() {
     const shown = month ?? data.current ?? data.today;
@@ -55,9 +48,9 @@ export function createSidePanel({ I18n, storage, onFilters = () => {}, onGoTo = 
       onPick: day => { month = null; onGoTo(day); } });
   }
 
-  function section(key, title, rows, { badge = 0, openByDefault = true } = {}) {
+  function section(key, title, rows, { badge = 0, openByDefault = true, more = null } = {}) {
     const open = typeof choices[key] === 'boolean' ? choices[key] : openByDefault;
-    return sectionView({ key, title, rows, badge, open, onToggle: () => { choices[key] = !open; writeChoices(storage, choices); renderSections(); } });
+    return sectionView({ key, title, rows, badge, open, more, onToggle: () => { choices[key] = !open; writeStore(storage, SECTIONS_KEY, choices); renderSections(); } });
   }
 
   const agendaSection = () => (data.table ? section('agendas', t('side.agendas'), [agendaLine({ t, table: data.table, rowCount: data.rowCount, onOpenColumns })]) : null);
@@ -68,21 +61,18 @@ export function createSidePanel({ I18n, storage, onFilters = () => {}, onGoTo = 
   }
 
   function attributeSection(column) {
-    const words = { yes: t('side.yes'), no: t('side.no'), blank: t('side.blank') };
-    const values = valuesOf(column, data.rows, { labels: data.labels.get(column.id), words });
-    const picked = filters.picked[column.id] ?? [];
-    const rows = values.length
-      ? values.map(v => checkbox({ label: v.label, on: picked.includes(v.key), swatch: v.fill, ink: v.text, focus: `${column.id}|${v.key}`, onClick: () => changeFilters(togglePick(filters, column.id, v.key)) }))
-      : [h('p', { class: 'side-empty' }, t('side.noValue'))];
-    return section(`attr:${column.id}`, column.label, rows, { badge: picked.length, openByDefault: values.length <= MANY_VALUES });
+    const { rows, badge, count } = rubricRows({ column, data, filters, t, onFilters: changeFilters });
+    const more = rubricMore({ column, t, onHide: colId => setHidden(() => hidden.add(colId)), onRemove: actions.removeAttribute ?? null });
+    return section(`attr:${column.id}`, column.label, rows, { badge, openByDefault: count <= MANY_VALUES, more });
   }
 
   function renderSections() {
     const count = activeCount(filters);
-    const attributes = data.attributes.map(attributeSection);
+    const masked = data.attributes.filter(column => hidden.has(column.id));
     const hint = data.table && !data.attributes.length ? h('p', { class: 'side-hint' }, t('side.noAttributes')) : null;
     const clear = count ? h('button', { type: 'button', class: 'side-clear', on: { click: () => { searchField.value = ''; changeFilters(emptyFilters()); searchField.focus(); } } }, t('side.clear', { n: count })) : null;
-    redraw(body, [agendaSection(), periodSection(), ...attributes, hint, clear]);
+    const extra = data.table ? [hint, hiddenLine({ columns: masked, t, onShowAll: () => setHidden(() => masked.forEach(c => hidden.delete(c.id))) }), addLine({ t, addAttribute: actions.addAttribute ?? null })] : [];
+    redraw(body, [agendaSection(), periodSection(), ...shown().map(attributeSection), ...extra, clear]);
   }
 
   function render() {
@@ -101,7 +91,7 @@ export function createSidePanel({ I18n, storage, onFilters = () => {}, onGoTo = 
     // L'hôte donne ce qu'il sait ; les cases d'une colonne qui n'est plus une rubrique tombent (et l'hôte en est prévenu).
     update(next) {
       data = { ...data, ...next };
-      const kept = keepColumns(filters, data.attributes.map(c => c.id));
+      const kept = keepColumns(filters, shown().map(c => c.id));
       const changed = JSON.stringify(kept.picked) !== JSON.stringify(filters.picked);
       filters = kept;
       if (changed) onFilters(filters);

@@ -24,7 +24,7 @@ export function startDemo({ root, main, slot, I18n, storage, creerCalendrier }) 
   const banner = h('div', { class: 'demo-banner', role: 'status' }, I18n.t('app.demo'));
   main.append(banner);
   return {
-    openColumns: null,
+    menu: {},
     refresh() { refresh(); side.retranslate(); banner.textContent = I18n.t('app.demo'); },
   };
 }

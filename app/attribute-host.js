@@ -1,0 +1,43 @@
+// Les gestes sur les attributs dans Grist (lot A2) : la fenêtre « Nouvel attribut », « Annuler » juste après la création, « Retirer l'attribut ». La source écrit ; ici, on dit à la
+// personne ce qui s'est passé, par l'avis sous le calendrier (`flash`).
+import { createAttributeWindow } from './attribute-window.js';
+import { refusalReason } from './grist/entries.js';
+
+// La raison d'un « Annuler » refusé : la colonne a reçu des valeurs depuis (Calendrier+ ne les efface jamais), ou Grist refuse.
+export const undoRefusal = error => (/attribut rempli/.test(String(error?.message ?? '')) ? 'attr.filled' : refusalReason(error));
+
+// getState() : l'état de la source ; flash(key, { vars, action, long }) : l'avis, avec un bouton (`action` : { key, run }) et une durée longue pour ce qui se garde.
+export function createAttributeHost({ I18n, source, getState, flash }) {
+  const context = () => ({ table: getState()?.tableId ?? '', columns: source.columnsOf(getState()?.tableId) });
+
+  async function undo(made) {
+    const vars = { name: made.label, table: made.tableId };
+    try {
+      await source.undoAttribute(made);
+      flash('attr.undone', { vars });
+    } catch (error) {
+      flash(undoRefusal(error), { vars, long: true });
+    }
+  }
+
+  const win = createAttributeWindow({
+    I18n, context,
+    onCreate: async (template, draft) => {
+      const made = await source.addAttribute(template, draft);
+      flash('attr.created', { vars: { name: made.label, table: made.tableId }, action: { key: 'app.cancel', run: () => undo(made) }, long: true });
+    },
+  });
+
+  return {
+    window: win,
+    addAttribute: { open: () => win.open(), problem: () => (getState()?.status === 'ready' ? null : 'menu.notReady') },
+    async removeAttribute(column) {
+      try {
+        await source.removeAttribute(column.id);
+        flash('attr.removed', { vars: { name: column.label }, long: true });
+      } catch (error) {
+        flash(refusalReason(error));
+      }
+    },
+  };
+}

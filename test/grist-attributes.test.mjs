@@ -1,0 +1,72 @@
+// « Ajouter un attribut » (lot A2) : la colonne créée au geste, son identifiant, ses choix, ce qui l'empêche, et ce qu'on peut défaire. Pur, sous Node.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { TEMPLATES, addAttributeAction, attributeProblem, columnIdFor, isColumnEmpty, parseValues, templateOf, withAttribute, withoutAttribute } from '../app/grist/attribute-actions.js';
+
+const COLUMNS = [{ id: 'Titre', label: 'Titre' }, { id: 'Debut', label: 'Début' }, { id: 'Niveau_requis', label: 'Niveau requis' }];
+
+test('les sortes d\'attributs : celles de la maquette, dans son ordre ; Tag et Oui / non se créent, les autres restent visibles avec leur raison', () => {
+  assert.deepEqual(TEMPLATES.map(t => t.id), ['tag', 'act', 'ind', 'link', 'date', 'bool', 'text', 'person']);
+  assert.deepEqual(TEMPLATES.filter(t => t.ready).map(t => [t.id, t.type]), [['tag', 'ChoiceList'], ['bool', 'Bool']]);
+  for (const t of TEMPLATES.filter(x => !x.ready)) assert.match(t.reason, /^attr\.reason\./, t.id);
+  assert.equal(templateOf('bool').type, 'Bool');
+  assert.equal(templateOf('inconnu'), null);
+});
+
+test('l\'identifiant de colonne : sans accents ni espaces, jamais un chiffre en tête', () => {
+  assert.equal(columnIdFor('Niveau'), 'Niveau');
+  assert.equal(columnIdFor('Participant·es attendu·es'), 'Participant_es_attendu_es');
+  assert.equal(columnIdFor('  Pour qui ?  '), 'Pour_qui');
+  assert.equal(columnIdFor('Éligible'), 'Eligible');
+  assert.equal(columnIdFor('2e niveau'), 'c2e_niveau');
+  assert.equal(columnIdFor('???'), '');
+  assert.equal(columnIdFor(null), '');
+});
+
+test('les valeurs : virgules ou retours à la ligne, sans vide ni doublon, dans l\'ordre donné', () => {
+  assert.deepEqual(parseValues('Débutant, Confirmé, Expert'), ['Débutant', 'Confirmé', 'Expert']);
+  assert.deepEqual(parseValues('A,\n B ,, A,'), ['A', 'B']);
+  assert.deepEqual(parseValues(''), []);
+  assert.deepEqual(parseValues(undefined), []);
+});
+
+test('ce qui empêche de créer : une sorte pas encore prête, un nom vide, une colonne qui existe déjà (par son identifiant ou son nom), un Tag sans valeur', () => {
+  const tag = templateOf('tag');
+  assert.equal(attributeProblem(templateOf('date'), { name: 'Date limite' }, COLUMNS), 'attr.error.kind');
+  assert.equal(attributeProblem(null, { name: 'X' }, COLUMNS), 'attr.error.kind');
+  assert.equal(attributeProblem(tag, { name: '  ', values: 'a' }, COLUMNS), 'attr.error.name');
+  assert.equal(attributeProblem(tag, { name: '!!', values: 'a' }, COLUMNS), 'attr.error.name');
+  assert.equal(attributeProblem(tag, { name: 'titre', values: 'a' }, COLUMNS), 'attr.error.exists');
+  assert.equal(attributeProblem(tag, { name: 'Niveau requis', values: 'a' }, COLUMNS), 'attr.error.exists');
+  assert.equal(attributeProblem(tag, { name: 'Début', values: 'a' }, COLUMNS), 'attr.error.exists', 'le nom affiché compte aussi');
+  assert.equal(attributeProblem(tag, { name: 'Niveau', values: ' , ' }, COLUMNS), 'attr.error.values');
+  assert.equal(attributeProblem(tag, { name: 'Niveau', values: 'Débutant' }, COLUMNS), null);
+  assert.equal(attributeProblem(templateOf('bool'), { name: 'Accessible' }, COLUMNS), null, 'Oui / non n\'a pas de valeurs à donner');
+});
+
+test('l\'action : une colonne de données à son nom, avec ses choix pour un Tag ; rien d\'autre', () => {
+  assert.deepEqual(addAttributeAction('Agenda', templateOf('tag'), { name: ' Niveau ', values: 'Débutant, Expert' }, COLUMNS),
+    ['AddColumn', 'Agenda', 'Niveau', { type: 'ChoiceList', label: 'Niveau', isFormula: false, widgetOptions: '{"choices":["Débutant","Expert"]}' }]);
+  assert.deepEqual(addAttributeAction('Agenda', templateOf('bool'), { name: 'Accessible', values: 'ignoré' }, COLUMNS),
+    ['AddColumn', 'Agenda', 'Accessible', { type: 'Bool', label: 'Accessible', isFormula: false }]);
+  assert.throws(() => addAttributeAction('Agenda', templateOf('tag'), { name: 'Titre', values: 'a' }, COLUMNS), /attr\.error\.exists/);
+  assert.throws(() => addAttributeAction('Agenda', templateOf('text'), { name: 'Consignes' }, COLUMNS), /attr\.error\.kind/);
+});
+
+test('défaire une création : seulement tant que la colonne est vide partout', () => {
+  assert.equal(isColumnEmpty([{ id: 1, Niveau: null }, { id: 2, Niveau: ['L'] }, { id: 3 }], 'Niveau'), true);
+  assert.equal(isColumnEmpty([{ id: 1, Ok: false }, { id: 2, Ok: false }], 'Ok'), true, 'Grist remplit Oui / non de « non »');
+  assert.equal(isColumnEmpty([{ id: 1, Niveau: ['L', 'Expert'] }], 'Niveau'), false);
+  assert.equal(isColumnEmpty([{ id: 1, Ok: true }], 'Ok'), false);
+  assert.equal(isColumnEmpty([{ id: 1, Note: 'x' }], 'Note'), false);
+  assert.equal(isColumnEmpty([], 'Niveau'), true);
+});
+
+test('la liste enregistrée des rubriques : complétée après un ajout si elle existe ; « Retirer » part d\'elle, à défaut des rubriques montrées', () => {
+  assert.equal(withAttribute(undefined, 'Niveau'), undefined, 'rien à écrire : la reconnaissance seule montre la nouvelle colonne');
+  assert.deepEqual(withAttribute(['Type'], 'Niveau'), ['Type', 'Niveau']);
+  assert.deepEqual(withAttribute(['Type', 'Niveau'], 'Niveau'), ['Type', 'Niveau']);
+  assert.deepEqual(withoutAttribute(['Type', 'Public'], ['Type', 'Public', 'Qui'], 'Public'), ['Type']);
+  assert.deepEqual(withoutAttribute(undefined, ['Type', 'Public', 'Qui'], 'Public'), ['Type', 'Qui']);
+  assert.deepEqual(withoutAttribute(undefined, undefined, 'Public'), []);
+});

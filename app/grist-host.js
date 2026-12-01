@@ -1,6 +1,8 @@
 // L'hôte dans Grist : le module du kit sur la table choisie. La source (grist/source.js) lit et écrit ; ici, on branche les rappels du module, l'avis de l'état (accès, colonnes,
-// lignes écartées, refus d'écriture), la fenêtre des colonnes, et la réponse à « fermer » de GFS (consignes 013 et 014 : rien ne part avant la fin des écritures en cours).
+// lignes écartées, refus d'écriture, attribut créé), la fenêtre des colonnes, le volet de gauche, les gestes sur les attributs, et la réponse à « fermer » de GFS (consignes 013 et
+// 014 : rien ne part avant la fin des écritures en cours).
 import { h } from '../kit/js/dom.js';
+import { createAttributeHost } from './attribute-host.js';
 import { createColumnsWindow } from './columns-window.js';
 import { refusalReason } from './grist/entries.js';
 import { answerClose } from './grist/pending.js';
@@ -29,10 +31,11 @@ export function sideDataOf(state, today) {
   return { table: state.tableId, rowCount: state.rows.length, attributes: state.attributes, rows: state.rows, labels: state.attributeLabels, today };
 }
 
-// L'avis sous le calendrier : un texte, et un bouton quand un geste règle la chose.
-function createNotice(main, t, onAction) {
+// L'avis sous le calendrier : un texte, et un bouton quand un geste règle la chose (`action` : 'col.open' pour la fenêtre des colonnes, ou { key, run }).
+function createNotice(main, t, openColumns) {
   const text = h('span');
-  const button = h('button', { type: 'button', class: 'app-notice-action', on: { click: onAction } });
+  let run = null;
+  const button = h('button', { type: 'button', class: 'app-notice-action', on: { click: () => run?.() } });
   const element = h('div', { class: 'app-notice', role: 'status' }, text, button);
   element.hidden = true;
   main.append(element);
@@ -40,9 +43,11 @@ function createNotice(main, t, onAction) {
     show(shown) {
       element.hidden = !shown;
       if (!shown) return;
+      const action = typeof shown.action === 'string' ? { key: shown.action, run: openColumns } : shown.action;
       text.textContent = t(shown.key, shown.vars ?? {});
-      button.hidden = !shown.action;
-      if (shown.action) button.textContent = t(shown.action);
+      button.hidden = !action;
+      run = action?.run ?? null;
+      if (action) button.textContent = t(action.key);
     },
   };
 }
@@ -55,7 +60,7 @@ function readView(GfsLink) {
 export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, creerCalendrier }) {
   const t = (key, vars) => I18n.t(key, vars);
   let state = null;
-  let flashKey = null;
+  let flashed = null;
   let flashTimer = null;
   let setupShown = false;
   const view = readView(GfsLink);
@@ -63,14 +68,15 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
 
   const source = createSource(createGristPort(grist), { onChange: next => { state = next; render(); } });
   // Grist garde les réglages posés par le widget en attente, avec son propre bouton « Enregistrer » sur la vue (mesuré dans Grist 1.7.19) : on le dit.
-  const columns = createColumnsWindow({ I18n, source, onSaved: () => flash('col.keep', SAVED_FLASH_MS), onError: error => flash(refusalReason(error)) });
+  const columns = createColumnsWindow({ I18n, source, onSaved: () => flash('col.keep', { long: true }), onError: error => flash(refusalReason(error)) });
 
-  function flash(key, duration = FLASH_MS) {
-    flashKey = key;
+  function flash(key, { vars, action, long = false } = {}) {
+    flashed = { key, vars, action };
     clearTimeout(flashTimer);
-    flashTimer = setTimeout(() => { flashKey = null; render(); }, duration);
+    flashTimer = setTimeout(() => { flashed = null; render(); }, long ? SAVED_FLASH_MS : FLASH_MS);
     render();
   }
+  const attributes = createAttributeHost({ I18n, source, getState: () => state, flash });
 
   const guarded = action => async request => {
     try {
@@ -82,7 +88,8 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   };
 
   // Le volet de gauche : ses filtres passent sur les lignes avant le module ; son « … » ouvre la fenêtre des colonnes.
-  const side = attachSide({ app: root, I18n, storage, goTo: day => calendar.aller(day), onFilters: () => drawCalendar(), onOpenColumns: () => columns.open() });
+  const side = attachSide({ app: root, I18n, storage, goTo: day => calendar.aller(day), onFilters: () => drawCalendar(), onOpenColumns: () => columns.open(),
+    actions: { addAttribute: attributes.addAttribute, removeAttribute: column => attributes.removeAttribute(column) } });
   const calendar = creerCalendrier({
     onOuvrir: id => { try { grist.setCursorPos?.({ rowId: id }); } catch (error) { /* une autre table que celle de la vue : rien à montrer */ } },
     onDeplacer: guarded(({ id, debut, fin }) => source.move(id, { debut, fin })),
@@ -103,7 +110,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   function render() {
     drawCalendar();
     side.panel.update(sideDataOf(state, side.today()));
-    notice.show(flashKey ? { key: flashKey } : noticeFor(state));
+    notice.show(flashed ?? noticeFor(state));
     if (state?.status === 'setup' && !setupShown && !columns.isOpen()) { setupShown = true; columns.open(); }
   }
 
@@ -113,7 +120,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   source.start();
 
   return {
-    openColumns: () => columns.open(),
-    refresh() { render(); columns.retranslate(); side.retranslate(); },
+    menu: { openColumns: () => columns.open(), addAttribute: attributes.addAttribute },
+    refresh() { render(); columns.retranslate(); side.retranslate(); attributes.window.retranslate(); },
   };
 }

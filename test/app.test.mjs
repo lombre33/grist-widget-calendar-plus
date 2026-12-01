@@ -83,3 +83,23 @@ test('consigne 020 : le code de app/ est en anglais (fichiers, noms, clés de te
   assert.doesNotMatch(tout, /'(etat|refus)\.|app\.(reglages|langue|fermer|annuler|editeur|licence)|col\.(titre|ouvrir|aucune|obligatoire|raison|erreur|formule|enregistrer|garder)\b/);
   assert.doesNotMatch(tout, /\b(app-(reglages|fenetre|ouvrir|avis|colonnes|g-)|colonnes-|reglages-|demo-bandeau)|id="calendrier"/);
 });
+
+test('les textes : chaque clé citée par app/ existe en français et en anglais, y compris celles des sortes d\'attributs', async () => {
+  const { TEXTS } = await import('../app/texts.js');
+  const { TEMPLATES } = await import('../app/grist/attribute-actions.js');
+  const kit = lire('kit/js/calendrier/textes.js') + lire('kit/js/i18n.js');
+  const citees = new Set(scripts.flatMap(chemin => [...lire(chemin).matchAll(/\bt\(\s*'([a-z]+\.[A-Za-z.]+)'/g)].map(m => m[1])));
+  for (const t of TEMPLATES) {
+    citees.add(`attr.tpl.${t.id}`);
+    citees.add(`attr.tpl.${t.id}.desc`);
+    if (t.ready) citees.add(`attr.tpl.${t.id}.name`);
+    if (t.withValues) citees.add(`attr.tpl.${t.id}.values`);
+    if (t.type) citees.add(`attr.type.${t.type}`);
+    if (t.reason) citees.add(t.reason);
+  }
+  assert.ok(citees.size > 60, String(citees.size));
+  for (const cle of citees) {
+    if (TEXTS[cle]) { assert.ok(TEXTS[cle].fr && TEXTS[cle].en, cle); continue; }
+    assert.ok(kit.includes(`'${cle}'`), `clé sans texte : ${cle}`);
+  }
+});

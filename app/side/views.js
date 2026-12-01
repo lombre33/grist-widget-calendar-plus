@@ -27,11 +27,11 @@ export function monthView({ t, language, shown, data, onShift, onPick }) {
 }
 
 // Une rubrique : son titre (un bouton qui la replie), le nombre de cases cochées, et ses lignes quand elle est ouverte.
-export function sectionView({ key, title, rows, badge = 0, open, onToggle }) {
-  return h('section', { class: 'side-section', dataset: { key } },
-    h('button', { type: 'button', class: 'side-head', 'aria-expanded': String(open), dataset: { focus: `head:${key}` }, on: { click: onToggle } },
-      h('span', { class: 'side-head-title' }, title), badge ? h('span', { class: 'side-badge' }, String(badge)) : null, h('span', { class: `side-chevron${open ? ' side-open' : ''}`, 'aria-hidden': 'true' })),
-    open ? rows : null);
+// `more` : un bouton à côté du titre (le menu « … » d'une rubrique d'attribut), jamais dans le bouton du titre.
+export function sectionView({ key, title, rows, badge = 0, open, onToggle, more = null }) {
+  const head = h('button', { type: 'button', class: 'side-head', 'aria-expanded': String(open), dataset: { focus: `head:${key}` }, on: { click: onToggle } },
+    h('span', { class: 'side-head-title' }, title), badge ? h('span', { class: 'side-badge' }, String(badge)) : null, h('span', { class: `side-chevron${open ? ' side-open' : ''}`, 'aria-hidden': 'true' }));
+  return h('section', { class: 'side-section', dataset: { key } }, more ? h('div', { class: 'side-head-row' }, head, more) : head, open ? rows : null);
 }
 
 // La ligne de l'agenda relié : la table lue, son nombre de lignes, et « … » vers la fenêtre des colonnes (dans Grist seulement).

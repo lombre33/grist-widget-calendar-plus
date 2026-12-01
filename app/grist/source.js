@@ -6,6 +6,7 @@ import { addAction, moveAction, toLines } from './entries.js';
 import { baseType } from './dates.js';
 import { createPending } from './pending.js';
 import { OPTION_ATTRIBUTES, attributeColumns, cleanAttributes } from '../side/attributes.js';
+import { addAttributeAction, isColumnEmpty, withAttribute, withoutAttribute } from './attribute-actions.js';
 
 export const OPTION_TABLE = 'cal_table';
 export const OPTION_MAPPING = 'cal_mapping';
@@ -71,6 +72,37 @@ async function readLines(state, port, savedAttributes) {
   state.attributeLabels = labels;
 }
 
+// Les gestes sur les attributs (lot A2) : créer la colonne, défaire cette création, retirer une rubrique. `ctx` : ce que la source leur prête (état, port, relecture, réglages).
+function attributeGestures({ state, port, pending, columns, reload, saveOption, savedAttributes }) {
+  return {
+    // « Créer la colonne » (lot A2) : la colonne de données dans la table lue ; la liste des rubriques, si elle est enregistrée, la reçoit aussi.
+    async addAttribute(template, draft) {
+      if (state.status !== 'ready') throw new Error('écriture refusée : source pas prête');
+      const tableId = state.tableId;
+      const action = addAttributeAction(tableId, template, draft, columns());
+      const [answer] = await pending.track(port.apply([action]));
+      const colId = typeof answer?.colId === 'string' ? answer.colId : action[2];
+      const list = withAttribute(savedAttributes(), colId);
+      if (list) await saveOption({ [OPTION_ATTRIBUTES]: list });
+      await reload();
+      return { tableId, colId, label: action[3].label };
+    },
+    // « Annuler » juste après : la colonne repart, mais seulement si elle est restée vide.
+    async undoAttribute({ tableId, colId }) {
+      if (!isColumnEmpty(rowsOf(await port.fetchTable(tableId)), colId)) throw new Error('écriture refusée : attribut rempli');
+      await pending.track(port.apply([['RemoveColumn', tableId, colId]]));
+      const saved = savedAttributes();
+      if (saved?.includes(colId)) await saveOption({ [OPTION_ATTRIBUTES]: saved.filter(id => id !== colId) });
+      await reload();
+    },
+    // « Retirer l'attribut » : la colonne reste dans Grist ; seule la liste des rubriques de la vue change.
+    async removeAttribute(colId) {
+      await saveOption({ [OPTION_ATTRIBUTES]: withoutAttribute(savedAttributes(), state.attributes.map(c => c.id), colId) });
+      await reload();
+    },
+  };
+}
+
 export function createSource(port, { onChange = () => {}, wait = ms => new Promise(r => setTimeout(r, ms)) } = {}) {
   const pending = createPending();
   const state = { status: 'loading', model: { tables: {} }, sectionTable: null, tableId: null, mapping: cleanMapping(null), lines: [], unreadable: 0, error: null, saved: false, rows: [], attributes: [], attributeLabels: new Map() };
@@ -103,9 +135,18 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
   }
 
   async function write(action) {
-    await pending.track(port.apply([action]));
+    const answer = await pending.track(port.apply([action]));
     await reload();
+    return answer;
   }
+
+  // Un réglage de la vue, écrit au seul geste de la personne (Grist le garde en attente de son propre « Enregistrer »).
+  async function saveOption(changes) {
+    options = { ...(options ?? {}), ...changes };
+    await port.saveOptions(options);
+  }
+
+  const savedAttributes = () => cleanAttributes(options?.[OPTION_ATTRIBUTES]);
 
   return {
     state,
@@ -125,11 +166,11 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
     async save(tableId, mapping) {
       const check = verify(mapping, state.model.tables[tableId]?.columns ?? []);
       if (!check.ok) return check;
-      await port.saveOptions({ ...(options ?? {}), [OPTION_TABLE]: tableId, [OPTION_MAPPING]: cleanMapping(mapping) });
-      options = { ...(options ?? {}), [OPTION_TABLE]: tableId, [OPTION_MAPPING]: cleanMapping(mapping) };
+      await saveOption({ [OPTION_TABLE]: tableId, [OPTION_MAPPING]: cleanMapping(mapping) });
       await reload();
       return check;
     },
+    ...attributeGestures({ state, port, pending, columns, reload, saveOption, savedAttributes }),
     async move(id, dates) {
       const previous = state.rows?.find(r => r.id === id);
       if (!previous) throw new Error('ligne introuvable');

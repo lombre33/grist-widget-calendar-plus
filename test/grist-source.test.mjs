@@ -153,3 +153,56 @@ test('le volet de gauche ne montre la table, ses lignes et ses rubriques que qua
   }
   assert.equal(sideDataOf(null, '2026-12-01').table, null);
 });
+
+const READY = { [OPTION_TABLE]: 'Evenements', [OPTION_MAPPING]: { title: 'Titre', start: 'Debut', end: 'Fin', person: 'Qui' } };
+const withAnswer = (port, answer) => { port.apply = async actions => { port.applied.push(...actions); return answer; }; return port; };
+
+test('« Créer la colonne » : une AddColumn dans la table lue, l\'identifiant que Grist rend ; la liste des rubriques n\'est complétée que si elle est enregistrée', async () => {
+  const { templateOf } = await import('../app/grist/attribute-actions.js');
+  const port = withAnswer(fakePort({ options: READY }), [{ colRef: 99, colId: 'Niveau2' }]);
+  const source = await start(port);
+  const made = await source.addAttribute(templateOf('tag'), { name: 'Niveau', values: 'Débutant, Expert' });
+  assert.deepEqual(made, { tableId: 'Evenements', colId: 'Niveau2', label: 'Niveau' });
+  assert.deepEqual(port.applied, [['AddColumn', 'Evenements', 'Niveau', { type: 'ChoiceList', label: 'Niveau', isFormula: false, widgetOptions: '{"choices":["Débutant","Expert"]}' }]]);
+  assert.deepEqual(port.saved, [], 'reconnaissance seule : aucun réglage écrit');
+  const listed = withAnswer(fakePort({ options: { ...READY, cal_attributes: ['Qui'] } }), [{ colRef: 99, colId: 'Accessible' }]);
+  const other = await start(listed);
+  await other.addAttribute(templateOf('bool'), { name: 'Accessible' });
+  assert.deepEqual(listed.saved.map(o => o.cal_attributes), [['Qui', 'Accessible']]);
+  assert.equal(listed.saved[0][OPTION_TABLE], 'Evenements', 'les autres réglages restent');
+});
+
+test('« Créer la colonne » refusée avant Grist : une colonne du même nom, ou une source pas prête ; rien n\'est écrit', async () => {
+  const { templateOf } = await import('../app/grist/attribute-actions.js');
+  const port = fakePort({ options: READY });
+  const source = await start(port);
+  await assert.rejects(source.addAttribute(templateOf('tag'), { name: 'qui', values: 'a' }), /attr\.error\.exists/);
+  const setup = fakePort({ options: null });
+  const waiting = await start(setup);
+  await assert.rejects(waiting.addAttribute(templateOf('bool'), { name: 'Accessible' }), /pas prête/);
+  assert.deepEqual([port.applied, setup.applied], [[], []]);
+});
+
+test('« Annuler » une création : la colonne est retirée tant qu\'elle est vide ; une valeur écrite depuis la protège', async () => {
+  const port = fakePort({ options: { ...READY, cal_attributes: ['Qui', 'Niveau'] } });
+  const source = await start(port);
+  port.data.Evenements.Niveau = [null, ['L']];
+  await source.undoAttribute({ tableId: 'Evenements', colId: 'Niveau' });
+  assert.deepEqual(port.applied, [['RemoveColumn', 'Evenements', 'Niveau']]);
+  assert.deepEqual(port.saved.map(o => o.cal_attributes), [['Qui']]);
+  const filled = fakePort({ options: READY });
+  const other = await start(filled);
+  filled.data.Evenements.Niveau = [['L', 'Expert'], null];
+  await assert.rejects(other.undoAttribute({ tableId: 'Evenements', colId: 'Niveau' }), /attribut rempli/);
+  assert.deepEqual(filled.applied, []);
+});
+
+test('« Retirer l\'attribut » : la colonne reste, seule la liste des rubriques s\'écrit (au geste), à partir de celles montrées', async () => {
+  const port = fakePort({ options: READY });
+  const source = await start(port);
+  assert.deepEqual(source.state.attributes.map(c => c.id), ['Qui']);
+  await source.removeAttribute('Qui');
+  assert.deepEqual(port.applied, []);
+  assert.deepEqual(port.saved.map(o => o.cal_attributes), [[]]);
+  assert.deepEqual(source.state.attributes, []);
+});

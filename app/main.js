@@ -33,8 +33,8 @@ async function start() {
     ? startGrist({ grist: globalThis.grist, root, main, slot, I18n, GfsLink, storage, creerCalendrier })
     : startDemo({ root, main, slot, I18n, storage, creerCalendrier });
 
-  const settings = createSettings({ I18n, Theme, hosted, onLanguage: () => {}, openColumns: host.openColumns });
-  const corner = mountCorner(root, { t: I18n.t, openSettings: () => settings.open() });
+  const settings = createSettings({ I18n, Theme, hosted, host: host.menu ?? {} });
+  const corner = mountCorner(root, { t: I18n.t, openSettings: gear => settings.open(gear) });
   I18n.onChange(() => { host.refresh(); corner.retranslate(); settings.retranslate(); });
   keepClear(root, GfsLink.bar());
   GfsLink.onBar(bar => keepClear(root, bar));

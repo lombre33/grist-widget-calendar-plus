@@ -1,4 +1,4 @@
-// La page de l'app autonome dans un vrai navigateur (Chromium, 700 × 400) : le logo et la roue des Réglages dans le coin haut droit (charte Grist Factory), la fenêtre des Réglages, la langue,
+// La page de l'app autonome dans un vrai navigateur (Chromium, 700 × 400) : le logo et la roue des Réglages dans le coin haut droit (charte Grist Factory), le menu de la roue, la langue,
 // le thème, la gouttière de la barre de GFS, et aucune erreur de politique de sécurité.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -85,37 +85,69 @@ test('la roue est une icône au trait (un masque), pas une image pleine', async 
   await page.contexte.close();
 });
 
-test('un clic sur la roue ouvre les Réglages ; Échap les ferme et rend le focus à la roue', async () => {
+test('un clic sur la roue ouvre son menu ; Échap le ferme et rend le focus à la roue ; un second clic le referme aussi', async () => {
   const page = await ouvrir();
-  await page.locator('#app-settings').click();
-  const fenetre = page.locator('#app-settings-window');
-  assert.equal(await fenetre.isVisible(), true);
-  assert.match(await fenetre.innerText(), /Réglages de Calendrier\+/);
-  assert.match(await fenetre.innerText(), /grist-factory\.fr/);
-  assert.match(await fenetre.innerText(), /GNU GPL v3\.0/);
-  assert.doesNotMatch(await fenetre.innerText(), /lombre33/);
+  const roue = page.locator('#app-settings');
+  assert.equal(await roue.getAttribute('aria-haspopup'), 'menu');
+  await roue.click();
+  const menu = page.locator('#app-settings-menu');
+  assert.equal(await menu.isVisible(), true);
+  assert.equal(await roue.getAttribute('aria-expanded'), 'true');
+  const texte = await menu.innerText();
+  for (const attendu of [/Table et colonnes…/, /Ajouter un attribut…/, /Langue/, /Thème/, /grist-factory\.fr/, /GNU GPL v3\.0/]) assert.match(texte, attendu);
+  assert.doesNotMatch(texte, /lombre33/);
   await page.keyboard.press('Escape');
-  assert.equal(await fenetre.isVisible(), false);
+  assert.equal(await menu.count(), 0);
   assert.equal(await page.evaluate(() => document.activeElement.id), 'app-settings');
+  await roue.click();
+  await roue.click();
+  assert.equal(await page.locator('#app-settings-menu').count(), 0);
+  assert.deepEqual(page.erreurs, []);
   await page.contexte.close();
 });
 
-test('la fenêtre des Réglages tient dans 700 × 400 : titre et bouton visibles', async () => {
+test('le menu de la roue tient dans 700 × 400, sous la roue, calé à droite ; les flèches vont d\'une ligne à l\'autre', async () => {
   const page = await ouvrir();
   await page.locator('#app-settings').click();
-  const cadre = await page.locator('#app-settings-window .pp-modal-box').boundingBox();
-  assert.ok(cadre.y >= 0 && cadre.y + cadre.height <= 400, JSON.stringify(cadre));
-  assert.equal(await page.locator('#app-settings-window .pp-modal-primary').isVisible(), true);
+  const cadre = await page.locator('#app-settings-menu').boundingBox();
+  const roue = await page.locator('#app-settings').boundingBox();
+  assert.ok(cadre.y >= roue.y + roue.height && cadre.y + cadre.height <= 400 && cadre.x >= 0 && cadre.x + cadre.width <= 700, JSON.stringify(cadre));
+  // Hors de Grist, les deux premières lignes sont grisées : le clavier arrive sur la première utilisable, et les flèches passent aussi par les grisées.
+  const actif = () => page.evaluate(() => document.activeElement.textContent);
+  assert.equal(await actif(), 'Français');
+  await page.keyboard.press('ArrowDown');
+  assert.equal(await actif(), 'English');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowUp');
+  assert.match(await actif(), /^Ajouter un attribut/, 'une ligne grisée reste atteignable');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowUp');
+  assert.equal(await actif(), 'Sombre', 'du haut, on repart du bas');
   await page.contexte.close();
 });
 
-test('choisir l\'anglais retraduit le calendrier, la roue et les Réglages sans recharger', async () => {
+test('hors de Grist, « Table et colonnes » et « Ajouter un attribut » restent visibles, grisés, et disent pourquoi au clic', async () => {
   const page = await ouvrir();
   await page.locator('#app-settings').click();
-  await page.locator('#app-settings-window select').first().selectOption('en');
+  const ligne = page.locator('#app-settings-menu [data-id="attribute"]');
+  assert.equal(await ligne.getAttribute('aria-disabled'), 'true');
+  assert.match(await ligne.getAttribute('title'), /Dans Grist seulement/);
+  await ligne.click({ force: true }); // Playwright ne clique pas d'office un élément aria-disabled ; une personne, si
+  assert.equal(await page.locator('#app-settings-menu').isVisible(), true, 'le menu reste ouvert');
+  assert.match(await page.locator('.app-menu-reason').innerText(), /Dans Grist seulement/);
+  assert.equal(await page.locator('#app-settings-menu [data-id="columns"]').getAttribute('aria-disabled'), 'true');
+  await page.contexte.close();
+});
+
+test('choisir l\'anglais retraduit le calendrier, la roue et le menu sans recharger', async () => {
+  const page = await ouvrir();
+  await page.locator('#app-settings').click();
+  await page.locator('#app-settings-menu .app-menu-radio', { hasText: 'English' }).click();
   assert.equal(await page.locator('.cal-aujourdhui').innerText(), 'Today');
   assert.equal(await page.locator('#app-settings').getAttribute('aria-label'), 'Settings');
-  assert.match(await page.locator('#app-settings-window').innerText(), /Calendar\+ settings/);
+  assert.match(await page.locator('#app-settings-menu').innerText(), /Table and columns…/);
+  assert.equal(await page.locator('#app-settings-menu .app-menu-radio', { hasText: 'English' }).getAttribute('aria-checked'), 'true');
+  assert.equal(await page.evaluate(() => document.activeElement.textContent), 'English', 'le clavier reste sur le choix');
   assert.equal(await page.locator('html').getAttribute('lang'), 'en');
   assert.deepEqual(page.erreurs, []);
   await page.contexte.close();
@@ -131,9 +163,10 @@ test('choisir le thème sombre change les jetons de la page', async () => {
   const page = await ouvrir();
   const avant = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   await page.locator('#app-settings').click();
-  await page.locator('#app-settings-window select').nth(1).selectOption('dark');
+  await page.locator('#app-settings-menu .app-menu-radio', { hasText: 'Sombre' }).click();
   const apres = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   assert.notEqual(avant, apres);
+  assert.equal(await page.locator('#app-settings-menu .app-menu-radio', { hasText: 'Sombre' }).getAttribute('aria-checked'), 'true');
   await page.contexte.close();
 });
 
