@@ -2,6 +2,7 @@
 // menu « … ») et « Ajouter un attribut ». Elle ne lit ni n'écrit Grist : l'hôte lui donne la table, les attributs et les lignes, reçoit les filtres (`onFilters`), le jour choisi
 // (`onGoTo`), et fait les gestes sur les attributs (`actions`). Ses choix d'affichage (rubriques repliées ou masquées) restent dans le navigateur de la personne, par le stockage du kit.
 import { h } from '../../kit/js/dom.js';
+import { reasonLine } from '../reason.js';
 import { activeCount, emptyFilters, keepColumns } from './filters.js';
 import { shiftMonth } from './month.js';
 import { addLine, hiddenLine, rubricMore, rubricRows } from './rubrics.js';
@@ -66,9 +67,7 @@ function footLines(panel, searchField) {
 // « Créer » en tête du volet quand la barre de l'hôte est là (lot C) : grisé avec sa raison en lecture seule, dite dessous au clic.
 function createArea() {
   const slot = h('div', { class: 'side-create-slot' });
-  const why = h('p', { class: 'side-hint side-create-why', role: 'status' });
-  why.hidden = true;
-  const explain = text => { why.textContent = text ?? ''; why.hidden = !text; };
+  const { element: why, show: explain } = reasonLine('side-hint side-create-why');
   return {
     slot,
     render(create) {

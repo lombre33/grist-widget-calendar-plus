@@ -6,6 +6,7 @@
 //   { label, disabled, onPick }, onPick rend { value, decDisabled, incDisabled }) · { separator: true } · { note } (un lien d'une note est une ligne du menu : role="menuitem")
 import { h } from '../kit/js/dom.js';
 import { Layers } from '../kit/js/layers.js';
+import { reasonLine } from './reason.js';
 
 const GAP = 4;
 const MARGIN = 8;
@@ -113,13 +114,11 @@ function moveFocus(element, step) {
 
 export function openMenu({ anchor, items, label, id, align = 'start', host = document.getElementById('app') ?? document.body }) {
   closeMenu();
-  const reasonLine = h('p', { class: 'app-menu-reason', role: 'status' });
-  reasonLine.hidden = true;
-  const showReason = text => { reasonLine.textContent = text ?? ''; reasonLine.hidden = !text; };
+  const { element: reason, show: showReason } = reasonLine('app-menu-reason');
   // Le menu (role="menu") ne porte que des lignes, des groupes et des séparateurs ; la raison d'une ligne grisée (role="status") se lit sous lui, dans la même boîte (axe-core,
   // aria-required-children).
   const list = h('div', { class: 'app-menu-list', role: 'menu', 'aria-label': label, id }, items.filter(Boolean).map(item => row(item, showReason)));
-  const element = h('div', { class: 'app-menu' }, list, reasonLine);
+  const element = h('div', { class: 'app-menu' }, list, reason);
   host.append(element);
   place(element, anchor, host, align);
   Layers.raise(element);

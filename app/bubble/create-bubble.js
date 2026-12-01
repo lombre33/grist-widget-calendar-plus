@@ -3,6 +3,7 @@
 import { h } from '../../kit/js/dom.js';
 import { icon } from '../bar/bar.js';
 import { DURATIONS, draftFrom, draftWhen, isPicked, pickDuration, requestOf } from './draft.js';
+import { reasonLine } from '../reason.js';
 import { openBubble } from './popover.js';
 
 const durationLabel = (t, minutes) => (minutes ? t(`create.min${minutes}`) : t('create.allDay'));
@@ -24,9 +25,7 @@ export function createBubbleContent({ t, language, request, info, save, more, cl
   const when = h('span');
   const durations = h('div', { class: 'app-chips app-chips-indent' });
   const choices = h('div', { class: 'app-chips' });
-  const reason = h('p', { class: 'app-bubble-reason', role: 'status' });
-  reason.hidden = true;
-  const explain = text => { reason.textContent = text ?? ''; reason.hidden = !text; };
+  const { element: reason, show: explain } = reasonLine('app-bubble-reason');
   // Une durée demande une colonne Début qui garde l'heure et une colonne Fin ; « Journée » marche toujours.
   const durationReason = !info.timed ? t('create.dateOnly') : (!info.withEnd ? t('create.noEnd') : null);
 

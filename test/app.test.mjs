@@ -28,6 +28,13 @@ test('la page a un seul repère principal, <main id="main">, qui porte le calend
   assert.match(html, /<main id="main">\s*<div id="calendar"><\/div>\s*<\/main>/);
 });
 
+test('la raison d\'un geste grisé se fabrique en un seul endroit (app/reason.js) : aucun autre paragraphe role="status" caché à la main', () => {
+  for (const file of scripts.filter(f => f !== 'app/reason.js')) {
+    assert.doesNotMatch(lire(file), /role: 'status' \}\);\s*\n\s*\w+\.hidden = true;/, file);
+  }
+  assert.match(lire('app/reason.js'), /export function reasonLine/);
+});
+
 test('l\'app : pas de console, pas de window.onmessage, pas de HTML par chaîne, pas d\'attribut style, stockage dans un try/catch', () => {
   assert.ok(scripts.length >= 4);
   for (const chemin of scripts) {

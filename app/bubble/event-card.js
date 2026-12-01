@@ -2,6 +2,7 @@
 // sa date, puis son lieu, ses personnes, son agenda (la table) et ses attributs remplis. « Afficher dans Grist » sélectionne la ligne dans Grist, où sa fiche complète se lit et se modifie.
 import { h } from '../../kit/js/dom.js';
 import { icon } from '../bar/bar.js';
+import { reasonLine } from '../reason.js';
 import { openBubble } from './popover.js';
 import { eventWhen } from './when.js';
 
@@ -19,9 +20,7 @@ function tool({ name, label, disabled, reason, run, showReason }) {
 
 // line : la ligne du module ; details : { agenda, kind, rows } (details.js) ; showInGrist : { disabled, reason, run } ; close : fermer la bulle.
 export function eventCardContent({ t, language, line, details, showInGrist, close }) {
-  const reason = h('p', { class: 'app-bubble-reason', role: 'status' });
-  reason.hidden = true;
-  const showReason = text => { reason.textContent = text ?? ''; reason.hidden = !text; };
+  const { element: reason, show: showReason } = reasonLine('app-bubble-reason');
   const square = h('span', { class: 'app-bubble-square', 'aria-hidden': 'true' });
   if (line.couleur?.texte || line.couleur?.fond) square.style.setProperty('--event-ink', line.couleur.texte || line.couleur.fond);
   const place = line.lieu ? row('pin', line.lieu) : null;

@@ -1,0 +1,145 @@
+From e730cc72ad33ff57ed05b7bc0eaf2a8977b23c38 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 1 Dec 2026 16:39:58 +0000
+Subject: [PATCH] =?UTF-8?q?Fen=C3=AAtres=20:=20le=20titre=20au=20niveau=20?=
+ =?UTF-8?q?2=20(h2),=20m=C3=AAme=20apparence=20;=20touche=20toutes=20les?=
+ =?UTF-8?q?=20apps?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Correctif 0005 de Calendar+ (après le 0004) : une app qui a son titre de niveau 1 ne saute plus de niveau à l'ouverture d'une fenêtre
+(RGAA 9.1, axe-core heading-order, relevé par l'audit gwaudit). .pp-modal-header h3 devient .pp-modal-header h2 ; scénarios mis à jour,
+une vérification de plus (fenêtre libre). Kit : 835 essais sous Node, 1024 vérifications dans Chromium.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01TbSoW1whVp7ERn8ocpGBv6
+---
+ CHANGELOG.md                      | 9 +++++++++
+ css/windows.css                   | 2 +-
+ js/modal-base.js                  | 5 +++--
+ navigateur/scenarios-couleur.mjs  | 4 ++--
+ navigateur/scenarios-fenetres.mjs | 4 +++-
+ navigateur/scenarios-noms.mjs     | 4 ++--
+ 6 files changed, 20 insertions(+), 8 deletions(-)
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 141b994..059c93f 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -25,6 +25,15 @@ Quatrième correctif de Calendar+ (`docs/demandes-gfs/0004-*.patch` de son dép
+ - **Noyau** : `ongletVoisin(jours, courant, touche)` (`noyau/cartes.js`).
+ - **Essais** : 1 sous Node ; 2 dans Chromium (aucun rôle de tableau hors d'un tableau dans les six vues ; les onglets au clavier). Ils échouent sur le 0003 seul.
+ 
++## Prochaine version, suite : le titre des fenêtres au niveau 2 (demande de Calendar+, 01/12/2026)
++
++Cinquième correctif de Calendar+ (`docs/demandes-gfs/0005-*.patch` de son dépôt, après le 0004). **Touche toutes les apps** : à GFS de juger.
++
++- **`ModalBase`** : le titre d'une fenêtre est un `<h2>` (il était `<h3>`) ; même apparence (`.pp-modal-header h2`, 14,5 px en gras). Une app dont la page a son titre de niveau 1
++  ne saute plus de niveau à l'ouverture d'une fenêtre (RGAA 9.1, axe-core `heading-order`, relevé par l'audit gwaudit de Calendar+). **Une app qui stylait ou cherchait
++  `.pp-modal-header h3` (ou `h3` dans une fenêtre) passe à `h2`.**
++- **Essais** : 1 vérification de plus dans Chromium (la fenêtre libre : un `h2` à 14,5 px en gras) ; les scénarios des saisies, de la couleur et des noms cherchent `h2`.
++
+ ## 0.34.0 : la grille des heures v4 et les réglages d'affichage du calendrier (demande de Calendar+, 01/12/2026)
+ 
+ Deuxième correctif de Calendar+ pour la maquette v4.1 (`docs/demandes-gfs/0002-*.patch` de son dépôt, à appliquer après le 0001). Les réglages sont des options : sans elles, la grille garde ses 24 heures, ses heures « 09:30 », ses sept jours et ses numéros de semaine.
+diff --git a/css/windows.css b/css/windows.css
+index 63e5922..595445c 100644
+--- a/css/windows.css
++++ b/css/windows.css
+@@ -27,7 +27,7 @@
+ /* Deux écarts propres à chaque fenêtre : sous le titre (ou sous ce que l'en-tête porte en plus : onglets, recherche) et au-dessus des boutons. Une fenêtre les règle en posant
+    --pp-modal-title-gap et --pp-modal-actions-gap sur son cadre. */
+ .pp-modal-header { flex: none; padding: 18px 20px var(--pp-modal-title-gap, 6px); }
+-.pp-modal-header h3 { margin: 0; font-size: 14.5px; font-weight: 700; color: var(--text); overflow-wrap: anywhere; }
++.pp-modal-header h2 { margin: 0; font-size: 14.5px; font-weight: 700; color: var(--text); overflow-wrap: anywhere; }
+ /* overscroll-behavior : au bout de la zone, la molette ne fait pas défiler la page derrière le voile. */
+ .pp-modal-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 20px; }
+ .pp-modal-actions { flex: none; display: flex; align-items: center; gap: 8px; padding: var(--pp-modal-actions-gap, 20px) 20px 18px; }
+diff --git a/js/modal-base.js b/js/modal-base.js
+index 4b9f3a1..011262e 100644
+--- a/js/modal-base.js
++++ b/js/modal-base.js
+@@ -58,10 +58,11 @@ function giveFocusBack(win, back) {
+ }
+ 
+ // Le cadre de la fenêtre, sans rien dedans : à remplir par `win.title`, `win.body` (contenu) et `win.actions` (boutons, ou `win.addButtons`), puis à ouvrir par `win.show()`.
+-// Options : id (du voile : styles et tests s'y accrochent), titleId (du <h3>, aria-labelledby), boxClass et actionsClass, size ('sm' 400 px, 'md' 480 px par défaut, 'lg' 960 px,
++// Options : id (du voile : styles et tests s'y accrochent), titleId (du <h2>, aria-labelledby), boxClass et actionsClass, size ('sm' 400 px, 'md' 480 px par défaut, 'lg' 960 px,
+ // plafonné à la largeur du panneau), onEscape (défaut : fermer), restoreFocus (rendre le focus à l'élément qui l'avait à l'ouverture, vrai par défaut).
+ function create(opts) {
+-  const title = h('h3', { id: opts.titleId });
++  // Un titre de niveau 2 : sous le titre de niveau 1 de l'app, sans sauter de niveau (RGAA 9.1, axe-core heading-order).
++  const title = h('h2', { id: opts.titleId });
+   const body = h('div', { class: 'pp-modal-body' });
+   const actions = h('div', { class: opts.actionsClass ? `pp-modal-actions ${opts.actionsClass}` : 'pp-modal-actions' });
+   const box = h('div', {
+diff --git a/navigateur/scenarios-couleur.mjs b/navigateur/scenarios-couleur.mjs
+index ff861e0..49fc18d 100644
+--- a/navigateur/scenarios-couleur.mjs
++++ b/navigateur/scenarios-couleur.mjs
+@@ -255,7 +255,7 @@ async function dialogStart(page, tag, words) {
+   const body = await page.$eval(`${BOX} .pp-modal-body`, el => [el.scrollHeight, el.clientHeight]);
+   check(`[${tag}] la fenêtre tient dans le panneau de 700 × 400 (marge de 12 px) sans défilement : ${Math.round(box.width)} × ${Math.round(box.height)}, contenu ${body[0]} px dans ${body[1]}`, inside(box) && body[0] <= body[1], { box, body });
+   check(`[${tag}] dialogue modal nommé « ${words.title} » par son titre`, await page.$eval(BOX, el => el.getAttribute('role') === 'dialog' && el.getAttribute('aria-modal') === 'true'
+-    && document.getElementById(el.getAttribute('aria-labelledby')).textContent === el.querySelector('h3').textContent) && (await texts(page, `${BOX} h3`)).join() === words.title);
++    && document.getElementById(el.getAttribute('aria-labelledby')).textContent === el.querySelector('h2').textContent) && (await texts(page, `${BOX} h2`)).join() === words.title);
+   const hex = await page.evaluate(() => { const input = document.querySelector('.cp-hex'); return { active: document.activeElement === input, value: input.value, from: input.selectionStart, to: input.selectionEnd }; });
+   check(`[${tag}] le focus arrive sur le code hexadécimal, sélectionné en entier : taper remplace la couleur`, hex.active && hex.value === START.toUpperCase() && hex.from === 0 && hex.to === hex.value.length, hex);
+   const fields = await fieldsOf(page);
+@@ -416,7 +416,7 @@ async function dialogContrast(page, tag, system) {
+   await openDialog(page);
+   await page.keyboard.type('#1');
+   const wrong = [];
+-  for (const selector of ['h3', '.cp-label', '.cp-caption', '.cp-hint', '.cp-keep legend', '.cp-keep-row span', '.cp-channel span']) {
++  for (const selector of ['h2', '.cp-label', '.cp-caption', '.cp-hint', '.cp-keep legend', '.cp-keep-row span', '.cp-channel span']) {
+     const color = await page.$eval(`${BOX} ${selector}`, el => getComputedStyle(el).color);
+     const value = contrastOf(color, await backdrop(page, `${BOX} ${selector}`));
+     if (value < 4.5) wrong.push({ selector, value });
+diff --git a/navigateur/scenarios-fenetres.mjs b/navigateur/scenarios-fenetres.mjs
+index 9d9dbb6..958441a 100644
+--- a/navigateur/scenarios-fenetres.mjs
++++ b/navigateur/scenarios-fenetres.mjs
+@@ -121,7 +121,7 @@ async function colours(page, tag, theme) {
+   const scrim = (await paint(page, MODAL)).background;
+   check(`[${tag}] le cadre est sur --surface et le voile sur --pp-scrim du thème`, box.background === cssRgb(tokens['--surface']) && JSON.stringify(numbers(scrim).map(n => Math.round(n * 100) / 100)) === JSON.stringify(numbers(tokens['--pp-scrim']).map(n => Math.round(n * 100) / 100)), { box, scrim, expected: tokens['--pp-scrim'] });
+   const pairs = {
+-    'le titre': [await paint(page, `${BOX} h3`), box.background],
++    'le titre': [await paint(page, `${BOX} h2`), box.background],
+     'le message': [await paint(page, '#pp-dialog-message'), box.background],
+     '« Annuler »': [await paint(page, `${MODAL} .pp-modal-actions button:first-of-type`), box.background],
+     'le bouton principal (blanc sur --accent-solid)': [await paint(page, `${MODAL} .pp-modal-primary`), null],
+@@ -163,6 +163,8 @@ export async function ownWindow(env, system) {
+   const [first, cancel] = [await rect(page, '#own-modal .pp-modal-danger'), await rect(page, '#own-modal .pp-modal-actions button:nth-of-type(2)')];
+   check(`[${tag}] l'espace pousse « Annuler » et le principal à droite, le bouton de tête reste à gauche`, first.x < 60 && cancel.x > 350, { first, cancel });
+   check(`[${tag}] le focus arrive sur le premier champ du contenu`, (await focused(page)) === 'own-name');
++  const titre = await page.$eval('#own-modal .pp-modal-header > :first-child', node => ({ tag: node.tagName.toLowerCase(), size: getComputedStyle(node).fontSize, weight: getComputedStyle(node).fontWeight }));
++  check(`[${tag}] le titre de la fenêtre est de niveau 2, sous celui de l'app (RGAA 9.1, axe-core heading-order), à 14,5 px en gras`, titre.tag === 'h2' && titre.size === '14.5px' && titre.weight === '700', titre);
+   const danger = await paint(page, '#own-modal .pp-modal-danger');
+   const surface = (await paint(page, '#own-modal .pp-modal-box')).background;
+   check(`[${tag}] le bouton de tête (--danger-ink) tient 4,5:1 sur le cadre : ${contrastOf(danger.color, surface).toFixed(2)}:1`, contrastOf(danger.color, surface) >= 4.5);
+diff --git a/navigateur/scenarios-noms.mjs b/navigateur/scenarios-noms.mjs
+index 8bd7e92..74508d3 100644
+--- a/navigateur/scenarios-noms.mjs
++++ b/navigateur/scenarios-noms.mjs
+@@ -42,7 +42,7 @@ async function contrasts(page, tag, what, selectors) {
+ // La fenêtre avant le clic : ce qu'elle dit, où elle tient, qui a le focus, et le fait qu'elle ne se ferme pas sans qu'on ait cliqué.
+ async function ready(env, tag, system, locale, words) {
+   const { page, warnings } = await open(env, tag, 'ready', system, locale, true);
+-  check(`[${tag}] la fenêtre s'ouvre toute seule pour un propriétaire, titre « ${words.title} »`, (await isOpen(page)) && (await page.$eval(`${BOX} h3`, el => el.textContent)) === words.title);
++  check(`[${tag}] la fenêtre s'ouvre toute seule pour un propriétaire, titre « ${words.title} »`, (await isOpen(page)) && (await page.$eval(`${BOX} h2`, el => el.textContent)) === words.title);
+   check(`[${tag}] elle tient dans le panneau de 700 × 400, 12 px de marge, titre et bouton visibles`, inside(await rect(page, BOX)) && (await rect(page, `${BOX} .pp-modal-actions`)).bottom <= 388.5, await rect(page, BOX));
+   check(`[${tag}] un seul bouton, « ${words.start} » (pas d'Annuler : la fenêtre est bloquante), et le focus dessus`, (await buttons(page)).join() === words.start && (await focused(page)) === words.start, await buttons(page));
+   const text = await bodyText(page);
+@@ -70,7 +70,7 @@ async function ready(env, tag, system, locale, words) {
+   check(`[${tag}] Entrée referme la liste`, !(await opened()));
+   await press(page, 'Tab');
+   check(`[${tag}] rien n'est écrit dans le document tant qu'on n'a pas cliqué`, unseen === 0);
+-  await contrasts(page, tag, 'avant le clic', ['.nu-box h3', '.nu-text', '.nu-pairs code', '.pp-modal-primary']);
++  await contrasts(page, tag, 'avant le clic', ['.nu-box h2', '.nu-text', '.nu-pairs code', '.pp-modal-primary']);
+   check(`[${tag}] aucun avertissement de la console (clé de traduction inconnue…)`, warnings.length === 0, warnings);
+ 
+   await clickButton(page, words.start);
+-- 
+2.43.0
+
