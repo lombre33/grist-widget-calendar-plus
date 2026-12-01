@@ -9,6 +9,7 @@ Ce dossier sert aussi aux autres projets de GFS : Tuesday (même module de calen
 | Fichier | Contenu |
 | --- | --- |
 | [recensement-et-extensions.md](recensement-et-extensions.md) | Le document de travail : réponses du porteur, 34 demandes des forums et de GitHub, paysage des widgets, études des extensions, interop avec les apps de GFS, enjeux, paliers et décisions. |
+| [couverture.md](couverture.md) | Chaque fonctionnalité de chaque projet de départ et son état dans le prototype : présente, partielle, à ajouter, confiée à une autre app. |
 | [cdc-agenda-evenements-pui.md](cdc-agenda-evenements-pui.md) | Le cahier des charges de l'agenda partagé des événements innovation (PUI Bordeaux). |
 | [captures/](captures/) | Les écrans du prototype à 700 × 400 (taille du panneau de Grist), données fictives. |
 | [prototype/](prototype/) | Les sources du prototype (`Prototype.dc.html` : tout se clique) et des planches de la première version. |
