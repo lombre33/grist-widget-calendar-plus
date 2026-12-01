@@ -1,0 +1,1748 @@
+From abbe4b4bffc316cbbc4d6c275b9566805b4e03d0 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 1 Dec 2026 15:46:09 +0000
+Subject: [PATCH] =?UTF-8?q?Calendrier=20:=20vues=20Ann=C3=A9e=20et=20Liste?=
+ =?UTF-8?q?,=20mode=20=C3=89v=C3=A9nements,=20en-t=C3=AAte=20des=20jours?=
+ =?UTF-8?q?=20v4=20;=20additif?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Troisième demande de Calendar+ (maquette v4.1). Lignes : categorie et lieu. Options :
+vue 'annee' et 'liste', modeSemaine: 'evenements' (Semaine et Jour en colonnes de cartes,
+onglets sous 900 px), fuseau (le coin de l'en-tête). etat() et onEtat portent vues.
+
+Pour tous les hôtes : l'en-tête des jours v4 (nom court, numéro en grand, clic vers le jour),
+le coin sans numéro de semaine quand l'hôte a sa barre, la bande « Journée », la première
+heure écrite en haut de la grille.
+
+Noyau : cartes.js, annee.js, liste.js (neufs) ; navigation et titre de l'année et de la liste ;
+nomLong, jourMoisCourt, moisAnneeCourt, nomDuMois, jourEtMois. Vues : entete.js, cartes.js,
+annee.js, liste.js. Essais : Node (calendrier-vues.test.mjs, trois fuseaux) et 12 essais dans
+le navigateur (scenarios-calendrier-vues.mjs), contrastes des nouvelles vues.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01TbSoW1whVp7ERn8ocpGBv6
+---
+ CHANGELOG.md                               |  11 +
+ README.md                                  |  16 +-
+ css/calendrier.css                         | 170 +++++++++++++-
+ js/calendrier/index.js                     |  70 ++++--
+ js/calendrier/noyau/annee.js               |  37 ++++
+ js/calendrier/noyau/cartes.js              |  34 +++
+ js/calendrier/noyau/evenements.js          |   2 +
+ js/calendrier/noyau/format.js              |  16 +-
+ js/calendrier/noyau/liste.js               |  29 +++
+ js/calendrier/noyau/navigation.js          |  15 +-
+ js/calendrier/textes.js                    |  28 +++
+ js/calendrier/vue/annee.js                 |  48 ++++
+ js/calendrier/vue/cartes.js                |  99 +++++++++
+ js/calendrier/vue/entete.js                |  32 +++
+ js/calendrier/vue/heures.js                |  16 +-
+ js/calendrier/vue/horaire.js               |   2 +-
+ js/calendrier/vue/liste.js                 |  92 ++++++++
+ js/calendrier/vue/semaines.js              |   5 +-
+ navigateur/essais.mjs                      |   2 +
+ navigateur/scenarios-calendrier-gestes.mjs |   8 +-
+ navigateur/scenarios-calendrier-grille.mjs |   8 +-
+ navigateur/scenarios-calendrier-hote.mjs   |  12 +-
+ navigateur/scenarios-calendrier-rendu.mjs  |  26 ++-
+ navigateur/scenarios-calendrier-vues.mjs   | 244 +++++++++++++++++++++
+ test/calendrier-evenements.test.mjs        |   9 +-
+ test/calendrier-navigation.test.mjs        |  31 ++-
+ test/calendrier-vues.test.mjs              | 117 ++++++++++
+ 27 files changed, 1114 insertions(+), 65 deletions(-)
+ create mode 100644 js/calendrier/noyau/annee.js
+ create mode 100644 js/calendrier/noyau/cartes.js
+ create mode 100644 js/calendrier/noyau/liste.js
+ create mode 100644 js/calendrier/vue/annee.js
+ create mode 100644 js/calendrier/vue/cartes.js
+ create mode 100644 js/calendrier/vue/entete.js
+ create mode 100644 js/calendrier/vue/liste.js
+ create mode 100644 navigateur/scenarios-calendrier-vues.mjs
+ create mode 100644 test/calendrier-vues.test.mjs
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 2746a91..6162e23 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -2,6 +2,17 @@
+ 
+ Une version = une étiquette Git (`v0.1.0`). Une app avance sa référence au kit quand elle le décide ; chaque ligne ci-dessous dit ce qui change pour elle.
+ 
++## Prochaine version : les vues Année et Liste, le mode « Événements » et l'en-tête des jours v4 du calendrier (demande de Calendar+, 01/12/2026)
++
++Troisième correctif de Calendar+ pour la maquette v4.1 (`docs/demandes-gfs/0003-*.patch` de son dépôt, à appliquer sur la 0.34.0). Tout est additif pour l'API : un hôte qui ne demande ni `annee`, ni `liste`, ni `modeSemaine` garde ses trois vues ; le numéro de version est à choisir par GFS.
++
++- **Lignes** : `categorie` et `lieu` (du texte, `''` sinon), écrits par les cartes et la Liste.
++- **Options** : `vue: 'annee'` et `vue: 'liste'` ; `modeSemaine: 'evenements'` (Semaine et Jour en colonnes de cartes ; `'heures'` par défaut) ; `fuseau` (le texte court du coin de l'en-tête des jours). **`etat()` et `onEtat`** portent `vues`, les vues que le module sait dessiner : un hôte ne propose que celles-là. `naviguer` avance d'une année en Année, d'une semaine en Liste. La barre du module garde ses trois vues.
++- **Pour tous les hôtes, Tuesday compris** (ce qui se voit sans rien demander) : l'en-tête des vues Semaine et Jour, le nom court du jour au-dessus de son numéro en grand (aujourd'hui en bleu, le week-end en gris ; en Semaine, un clic ouvre le jour) ; le coin ne dit plus le numéro de semaine que si le module dessine sa barre (sinon `fuseau`, ou rien) ; la bande des jours entiers s'appelle « Journée » ; la première heure de la grille est écrite, en haut, comme les autres (la grille gagne 8 px en haut pour elle).
++- **Noyau** : `cartesDuJour`, `heureDeLaCarte`, `colonnesDeCartes` (`noyau/cartes.js`, neuf) ; `niveauDuJour`, `nombresParJour`, `moisDeLAnnee` (`noyau/annee.js`, neuf) ; `listeAPartirDe`, `motifDe`, `PAR_PAGE` (`noyau/liste.js`, neuf) ; `VUES`, `voisin` et `periodeDe` pour `annee` et `liste` (`noyau/navigation.js`) ; `nomLong`, `jourMoisCourt`, `moisAnneeCourt`, `nomDuMois`, `jourEtMois`, et `titreDeLaPeriode` pour l'année et la liste (`noyau/format.js`). Vues : `vue/entete.js`, `vue/cartes.js`, `vue/annee.js`, `vue/liste.js` (neuves).
++- **Feuille** : `.cal` devient un conteneur (`container: cal / inline-size`) : les cartes passent en onglets sous 900 px de large. `.cal-tete*`, `.cal-carte*`, `.cal-cartes*`, `.cal-onglet*`, `.cal-an-*`, `.cal-agenda-*`, `.cal-affiche` (et ses six motifs), les pictogrammes du lieu et de « Ajouter » en masques ; des jetons seulement.
++- **Essais** : sous Node, `test/calendrier-vues.test.mjs` (neuf, 10 essais : cartes, année, liste, sous les trois fuseaux), la navigation et le titre de l'année et de la liste, `categorie` et `lieu` ; dans le navigateur, `navigateur/scenarios-calendrier-vues.mjs` (12 essais : l'en-tête et son coin, les cartes et leur glisser, les onglets du cadre étroit, l'Année et ses dépôts, la Liste groupée et sa suite, la lecture seule), et les contrastes des trois nouvelles vues en clair et en sombre (`scenarios-calendrier-rendu.mjs`). Les essais qui lisaient l'ancien contrat ont changé exprès : `VUES` à cinq, l'objet événement avec `categorie` et `lieu`, la première heure écrite, la bande « Journée », `etat()` avec `vues`.
++
+ ## 0.34.0 : la grille des heures v4 et les réglages d'affichage du calendrier (demande de Calendar+, 01/12/2026)
+ 
+ Deuxième correctif de Calendar+ pour la maquette v4.1 (`docs/demandes-gfs/0002-*.patch` de son dépôt, à appliquer après le 0001). Les réglages sont des options : sans elles, la grille garde ses 24 heures, ses heures « 09:30 », ses sept jours et ses numéros de semaine.
+diff --git a/README.md b/README.md
+index 9c2ae85..8b539c5 100644
+--- a/README.md
++++ b/README.md
+@@ -1,6 +1,6 @@
+ # Grist Factory Kit
+ 
+-Le kit commun des apps Grist Factory (Publipostage+, Form+, Automation+, Grist-BI…) : les jetons de la charte, le thème, la traduction français / anglais, les fenêtres, les saisies et confirmations, l'empilement des couches, le sélecteur de couleur, le lien avec GFS, le widget qui héberge les apps (les liens entre apps, les fichiers qu'il leur passe, les exports qu'il range), l'ambiance qu'il leur donne, et le calendrier (mois, semaine, jour) qu'une app monte dans sa page. Des modules ES pour le navigateur et quatre feuilles de style, **aucune bibliothèque tierce**, aucune adresse externe.
++Le kit commun des apps Grist Factory (Publipostage+, Form+, Automation+, Grist-BI…) : les jetons de la charte, le thème, la traduction français / anglais, les fenêtres, les saisies et confirmations, l'empilement des couches, le sélecteur de couleur, le lien avec GFS, le widget qui héberge les apps (les liens entre apps, les fichiers qu'il leur passe, les exports qu'il range), l'ambiance qu'il leur donne, et le calendrier (mois, semaine, jour, année, liste) qu'une app monte dans sa page. Des modules ES pour le navigateur et quatre feuilles de style, **aucune bibliothèque tierce**, aucune adresse externe.
+ 
+ Une app ne copie pas le kit : elle le **référence**, en sous-module Git (`kit/`), à une étiquette. Un changement du kit est une nouvelle étiquette ; l'app avance sa référence quand elle le décide (Dependabot le propose). Version actuelle : **0.27.0** ([CHANGELOG](CHANGELOG.md)).
+ 
+@@ -199,7 +199,7 @@ const correcteurs = createCorrecteurs({ link: monLien }).start();
+ 
+ ## Le calendrier
+ 
+-Un calendrier que Tuesday et Calendar+ montent chacun chez eux : un mois, une semaine ou un jour, des événements qui s'étendent sur plusieurs jours ou ont une heure, le glisser-déposer pour changer le jour ou l'heure, un plateau « Sans date », une saisie rapide du titre. Écrit dans le dépôt de Calendar+ (`grist-widget-calendar-plus`), rangé ici par GFS : une app qui n'en veut pas ne le charge pas, et rien d'autre dans `js/` ne l'importe.
++Un calendrier que Tuesday et Calendar+ montent chacun chez eux : un mois, une semaine, un jour, une année ou une liste, des événements qui s'étendent sur plusieurs jours ou ont une heure, le glisser-déposer pour changer le jour ou l'heure, un plateau « Sans date », une saisie rapide du titre. Écrit dans le dépôt de Calendar+ (`grist-widget-calendar-plus`), rangé ici par GFS : une app qui n'en veut pas ne le charge pas, et rien d'autre dans `js/` ne l'importe.
+ 
+ ```html
+ <link rel="stylesheet" href="kit/css/tokens.css">
+@@ -216,12 +216,16 @@ calendrier.definir({ lignes, options });     // à rappeler à chaque changement
+ 
+ `creerCalendrier(rappels)` rend `{ element, definir({ lignes, options }), aller(jour), aujourdhui(), naviguer(sens), changerVue(vue), basculerPlateau(ouvert?), etat(), detruire() }`.
+ 
+-- **Les lignes** : `{ id, titre, debut, fin, avecHeure, statut, couleur, responsables, modifiable }`. `debut` et `fin` sont des **jours civils en texte**, `AAAA-MM-JJ` ou `AAAA-MM-JJTHH:mm`, **sans fuseau** (l'hôte convertit les secondes de Grist) ; `fin` est inclusive pour un jour sans heure ; un début seul ou une fin seule est un événement d'un jour ; ni l'un ni l'autre : le plateau « Sans date ». Une date illisible ou une fin avant le début n'est jamais réparée en silence : la ligne est écartée et un avis le dit. `couleur` est `{ fond, texte }` tels que Grist les donne (une donnée de la personne, posée par le CSSOM : `--cal-fond` et `--cal-texte`) ; absente, un jeton du kit. `modifiable: false` grise le glisser, avec sa raison.
+-- **Les options** : `debutSemaine` (1 = lundi, par défaut), `vue` (`mois`, `semaine` ou `jour`), `jourCourant`, `langue` (`fr` ou `en`, celle que l'hôte affiche : le module n'a pas de réglage de langue à lui), `maintenant` (une horloge injectée), `lectureSeule`, `maxPistes`, `barre` (`false` : l'hôte dessine sa propre barre, voir plus bas), `saisie` (`'hote'` : l'hôte ouvre sa propre bulle de création, par `onCreer`), `plageHoraire` (`{ debut: 8, fin: 20 }` : les heures entières que montre la grille des vues Semaine et Jour ; la journée entière par défaut), `weekEnds` (`false` : la Semaine va du lundi au vendredi), `formatHeure` (`'lisible'` : « 9 h 30 » en français, « 9:30 AM » en anglais ; « 09:30 » par défaut), `numerosSemaine` (`false` : sans la colonne des numéros de semaine) et `heureDansLeMois` (`false` : les barres du mois sans l'heure devant le titre). Une vue ou un jour demandés ne comptent qu'à la première fois et quand la demande change : le calendrier s'ouvre sur aujourd'hui, jamais sur la date de la première ligne.
+-- **Les rappels** : `onOuvrir(id, { ancre })` (`ancre` : l'élément cliqué ou choisi au clavier, la barre, le bloc ou la puce ; depuis la liste « +n », qui se ferme, la case du jour) ; `onDeplacer({ id, debut, fin })` rend une promesse (refusée, ou `false` : l'événement **revient à sa place**) ; `onAjouter({ debut, titre })` rend une promesse (refusée, le champ garde son titre) ; `onCreer({ debut, fin, ancre })`, avec `saisie: 'hote'` seulement (voir plus bas) ; `onEtat({ vue, jourCourant, titre, debut, fin, sansDate, plateau })` à chaque changement de vue ou de jour, d'où qu'il vienne, pour que l'hôte retienne la vue et suive la période. Un rappel absent grise le geste (pas de `onDeplacer` : lecture seule ; avec `saisie: 'hote'`, pas de `onCreer` : pas de création). L'ancre est remplacée au prochain dessin du calendrier : l'hôte lit sa position tout de suite.
+-- **La barre de l'hôte** (`barre: false`) : le module ne dessine plus la sienne ; l'hôte lit `etat()`, qui rend `{ vue, jourCourant, titre, debut, fin, sansDate, plateau }` (`titre` : celui de la barre du module, dans la langue de l'hôte ; `debut` et `fin` : le mois entier, la semaine ou le jour, sans les jours des mois voisins que la grille complète ; `sansDate` : le nombre de lignes sans date ; `plateau` : le plateau « Sans date » est-il ouvert), et agit par `naviguer(-1 | 1)`, `changerVue('mois' | 'semaine' | 'jour')`, `aller(jour)`, `aujourdhui()` et `basculerPlateau(ouvert?)`, qui rendent l'état d'après. Une vue inconnue, un sens nul ou un jour illisible ne changent rien. Le plateau n'appelle pas `onEtat` (ce n'est pas un réglage que l'hôte retient). Sa barre dit elle-même le titre aux lecteurs d'écran (`aria-live`), et grise « Sans date » quand `sansDate` vaut 0.
++- **Les lignes** : `{ id, titre, debut, fin, avecHeure, statut, couleur, responsables, modifiable, categorie, lieu }`. `debut` et `fin` sont des **jours civils en texte**, `AAAA-MM-JJ` ou `AAAA-MM-JJTHH:mm`, **sans fuseau** (l'hôte convertit les secondes de Grist) ; `fin` est inclusive pour un jour sans heure ; un début seul ou une fin seule est un événement d'un jour ; ni l'un ni l'autre : le plateau « Sans date ». Une date illisible ou une fin avant le début n'est jamais réparée en silence : la ligne est écartée et un avis le dit. `couleur` est `{ fond, texte }` tels que Grist les donne (une donnée de la personne, posée par le CSSOM : `--cal-fond` et `--cal-texte`) ; absente, un jeton du kit. `modifiable: false` grise le glisser, avec sa raison. `categorie` (le texte de la colonne des couleurs, par exemple) et `lieu` sont du texte, facultatifs : les cartes et la Liste les écrivent, la Liste groupe par catégorie.
++- **Les options** : `debutSemaine` (1 = lundi, par défaut), `vue` (`mois`, `semaine`, `jour`, `annee` ou `liste`), `jourCourant`, `langue` (`fr` ou `en`, celle que l'hôte affiche : le module n'a pas de réglage de langue à lui), `maintenant` (une horloge injectée), `lectureSeule`, `maxPistes`, `barre` (`false` : l'hôte dessine sa propre barre, voir plus bas), `saisie` (`'hote'` : l'hôte ouvre sa propre bulle de création, par `onCreer`), `plageHoraire` (`{ debut: 8, fin: 20 }` : les heures entières que montre la grille des vues Semaine et Jour ; la journée entière par défaut), `weekEnds` (`false` : la Semaine va du lundi au vendredi), `formatHeure` (`'lisible'` : « 9 h 30 » en français, « 9:30 AM » en anglais ; « 09:30 » par défaut), `numerosSemaine` (`false` : sans la colonne des numéros de semaine) `heureDansLeMois` (`false` : les barres du mois sans l'heure devant le titre), `modeSemaine` (`'evenements'` : les vues Semaine et Jour en colonnes de cartes, sans la grille des heures ; `'heures'` par défaut) et `fuseau` (un texte court, « UTC+1 » : le coin de l'en-tête des jours le montre). Une vue ou un jour demandés ne comptent qu'à la première fois et quand la demande change : le calendrier s'ouvre sur aujourd'hui, jamais sur la date de la première ligne.
++- **Les rappels** : `onOuvrir(id, { ancre })` (`ancre` : l'élément cliqué ou choisi au clavier, la barre, le bloc ou la puce ; depuis la liste « +n », qui se ferme, la case du jour) ; `onDeplacer({ id, debut, fin })` rend une promesse (refusée, ou `false` : l'événement **revient à sa place**) ; `onAjouter({ debut, titre })` rend une promesse (refusée, le champ garde son titre) ; `onCreer({ debut, fin, ancre })`, avec `saisie: 'hote'` seulement (voir plus bas) ; `onEtat({ vue, jourCourant, titre, debut, fin, sansDate, plateau, vues })` à chaque changement de vue ou de jour, d'où qu'il vienne, pour que l'hôte retienne la vue et suive la période. Un rappel absent grise le geste (pas de `onDeplacer` : lecture seule ; avec `saisie: 'hote'`, pas de `onCreer` : pas de création). L'ancre est remplacée au prochain dessin du calendrier : l'hôte lit sa position tout de suite.
++- **La barre de l'hôte** (`barre: false`) : le module ne dessine plus la sienne ; l'hôte lit `etat()`, qui rend `{ vue, jourCourant, titre, debut, fin, sansDate, plateau, vues }` (`titre` : celui de la barre du module, dans la langue de l'hôte ; `debut` et `fin` : le mois entier, la semaine, le jour, l'année, ou la semaine d'où part la Liste, sans les jours des mois voisins que la grille complète ; `vues` : les vues que ce module sait dessiner, pour qu'un hôte ne propose que celles-là ; `sansDate` : le nombre de lignes sans date ; `plateau` : le plateau « Sans date » est-il ouvert), et agit par `naviguer(-1 | 1)`, `changerVue('mois' | 'semaine' | 'jour' | 'annee' | 'liste')`, `aller(jour)`, `aujourdhui()` et `basculerPlateau(ouvert?)`, qui rendent l'état d'après. Une vue inconnue, un sens nul ou un jour illisible ne changent rien. Le plateau n'appelle pas `onEtat` (ce n'est pas un réglage que l'hôte retient). Sa barre dit elle-même le titre aux lecteurs d'écran (`aria-live`), et grise « Sans date » quand `sansDate` vaut 0.
+ - **La bulle de création de l'hôte** (`saisie: 'hote'`) : un clic sur un jour (ou Entrée sur son numéro), dans la bande des jours entiers ou dans la grille horaire n'ouvre plus la saisie rapide ; le module appelle `onCreer({ debut, fin, ancre })`. Un jour : `debut` et `fin` valent ce jour, `ancre` est sa case ; une heure : le quart d'heure cliqué et une heure de durée (quitte à finir le lendemain), `ancre` est un **bloc fantôme** posé dans la grille à cette place. Tant que la promesse rendue par `onCreer` n'est pas tenue (la bulle reste ouverte), la case reste marquée (`.cal-en-creation`) et le fantôme reste là ; tenue ou refusée, la marque part. Une nouvelle demande efface la marque de la précédente.
+ - **La grille des heures** (vues Semaine et Jour) : des lignes à l'heure et, plus claires, à la demi-heure ; la ligne de l'heure dans la colonne d'aujourd'hui (elle avance toutes les 30 secondes, et le calendrier se redessine quand le jour change) ; un bloc d'au moins trois quarts d'heure dit son heure de début et de fin ; un bloc tout entier hors de `plageHoraire` est posé contre le bord, en pointillés, avec sa vraie heure en infobulle (jamais caché). **Étirer un bloc** : la poignée au pied d'un bloc modifiable, au dernier jour de l'événement, se tire au quart d'heure ; au clavier, Maj + ↓ ou Maj + ↑ sur le bloc. La nouvelle fin passe par `onDeplacer({ id, debut, fin })` (le début ne change pas) : refusée, le bloc revient. Un événement qui a le clavier le garde quand le calendrier se redessine.
++- **L'en-tête des jours** (vues Semaine et Jour) : le nom court du jour au-dessus de son numéro en grand, aujourd'hui en bleu, le week-end en gris ; en Semaine, un clic ouvre le jour en vue Jour. Le coin dit `fuseau` s'il est donné, sinon le numéro de la semaine (« S45 ») quand le module dessine sa barre et que `numerosSemaine` n'est pas `false` ; la bande des jours entiers s'appelle « Journée ». La première heure de la grille est écrite, en haut, comme les autres.
++- **Le mode « Événements »** (`modeSemaine: 'evenements'`) : une colonne de cartes par jour, triées les journées d'abord puis à l'heure. Une carte dit l'heure (« 9 h – 9 h 30 », « 9 h → » si elle finit un autre jour, « jusqu'à 11 h » si elle a commencé avant, « Journée »), la catégorie, le titre, le lieu et les responsables ; elle s'ouvre par `onOuvrir` et se glisse sur un autre jour (`onDeplacer`, l'heure garde sa place). Un jour vide de la semaine se réduit à une colonne mince (« Rien de prévu », « Week-end ») ; « Ajouter » crée ce jour-là. Dans un cadre de moins de 900 px de large, les jours deviennent des onglets (avec leur nombre d'événements) au-dessus de la seule colonne du jour courant.
++- **La vue Année** : douze petits mois. L'en-tête d'un mois dit son nombre d'événements et l'ouvre en vue Mois ; un jour est teinté selon le nombre d'événements qu'il porte (trois teintes, la légende les dit), aujourd'hui cerclé, le mois en cours encadré ; un clic sur un jour y crée (saisie rapide ou `onCreer`), ou l'ouvre en vue Jour quand on ne peut pas créer. Une puce du plateau « Sans date » se dépose sur un jour.
++- **La vue Liste** : tout ce qui n'est pas fini avant le premier jour de la semaine courante, à la suite ; `naviguer` avance d'une semaine et le titre dit « À partir du 23 novembre 2026 ». « Grouper par » : la Date (le jour à gauche, ses cartes à droite, chacune avec une affiche teintée de la couleur de l'événement, l'heure en grand et l'heure de fin ou le dernier jour en petit) ou la Catégorie (une section par catégorie, une ligne par événement, « Sans catégorie » en dernier ; grisé, jamais caché, quand aucune ligne n'a de catégorie). Les 40 premiers seulement : « Afficher la suite » en ajoute 40. Un clic sur un jour y crée.
+ - **Le module ne parle jamais à Grist**, ni à la fenêtre : l'hôte écrit, et garde Annuler / Rétablir. Il ne prend au kit que `h` et `createI18n` (`js/calendrier/lien-kit.js`).
+ - **Les événements qui glissent sont des `<div role="button" draggable="true">`**, jamais des `<button>` : un `<button draggable>` ne glisse pas sous Firefox avant la 147.
+ - **La feuille** ne porte que des jetons (couleurs, formes avec leur valeur d'origine en repli, `--z-menu`) : l'ambiance de GFS la suit, en clair et en sombre.
+diff --git a/css/calendrier.css b/css/calendrier.css
+index e081dbb..a62a990 100644
+--- a/css/calendrier.css
++++ b/css/calendrier.css
+@@ -1,5 +1,6 @@
+-/* Le calendrier : les jetons de la charte (kit/css/tokens.css), jamais de couleur en dur ; les jetons de forme avec leur valeur d'origine en repli (consigne 010 de GFS). */
+-.cal { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; box-sizing: border-box; background: var(--surface); color: var(--text); font-family: var(--font-ui); font-size: 13px; line-height: 1.3; }
++/* Le calendrier : les jetons de la charte (kit/css/tokens.css), jamais de couleur en dur ; les jetons de forme avec leur valeur d'origine en repli (consigne 010 de GFS). Le calendrier est
++   un conteneur : ses vues suivent sa largeur à lui (@container cal), pas celle de la fenêtre. */
++.cal { container: cal / inline-size; position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; box-sizing: border-box; background: var(--surface); color: var(--text); font-family: var(--font-ui); font-size: 13px; line-height: 1.3; }
+ .cal *, .cal *::before, .cal *::after { box-sizing: border-box; }
+ 
+ /* La barre */
+@@ -87,7 +88,7 @@
+ .cal-bande .cal-zone { min-height: 52px; }
+ .cal-bande-jour { position: relative; flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px; min-height: 36px; padding: 4px 0; cursor: cell; }
+ .cal-bande-jour .cal-evt { grid-column: auto; grid-row: auto; }
+-.cal-heures { display: flex; flex: 1 1 auto; min-height: 0; overflow-y: scroll; }
++.cal-heures { display: flex; flex: 1 1 auto; min-height: 0; overflow-y: scroll; padding-top: 8px; }
+ .cal-etiquettes { flex: 0 0 40px; }
+ .cal-etiquette { height: var(--cal-heure-h); padding: 0 4px 0 0; text-align: right; font-size: 10px; color: var(--text-muted); font-variant-numeric: tabular-nums; transform: translateY(-6px); }
+ .cal-colonnes { display: grid; grid-template-columns: repeat(var(--cal-n, 7), minmax(0, 1fr)); flex: 1 1 auto; }
+@@ -117,4 +118,165 @@
+ .cal-bloc:hover .cal-poignee::after, .cal-bloc:focus-visible .cal-poignee::after, .cal-etire .cal-poignee::after { opacity: 1; }
+ .cal-etire { cursor: ns-resize; box-shadow: var(--shadow-float); }
+ .cal-sans-semaines .cal-entete .cal-sem, .cal-sans-semaines .cal-corps .cal-sem { display: none; }
+-.cal-sans-semaines .cal-bande .cal-sem { visibility: hidden; }
++
++/* Correctif 0003 (maquette v4.1). L'en-tête des jours des vues Semaine et Jour : le jour en abrégé, son numéro en grand, aujourd'hui dans un rond ; le fuseau dans le coin ; « Journée » devant
++   la bande des jours entiers. La première heure de la plage garde son étiquette (la grille laisse 8 px au-dessus d'elle). */
++.cal-tete { display: flex; flex: 0 0 auto; }
++.cal-coin, .cal-journee { min-width: 0; overflow: hidden; text-align: right; font-size: 9.5px; color: var(--text-muted); white-space: nowrap; }
++.cal-coin { align-self: flex-end; padding: 0 4px 4px 0; }
++.cal-tetes { display: grid; grid-template-columns: repeat(var(--cal-n, 7), minmax(0, 1fr)); flex: 1 1 auto; min-width: 0; }
++.cal-tete-jour { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; padding: 6px 0 4px; font: inherit; color: var(--text); background: none; border: 0; }
++button.cal-tete-jour { cursor: pointer; }
++.cal-tete-nom { font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--text-muted); }
++.cal-tete-num { display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; font-size: 21px; font-weight: 500; font-variant-numeric: tabular-nums; }
++button.cal-tete-jour:hover .cal-tete-num { background: var(--surface-sunken); }
++.cal-tete-we .cal-tete-nom, .cal-tete-we .cal-tete-num { color: var(--text-muted); }
++.cal-tete-aujourdhui .cal-tete-nom { color: var(--accent-ink); }
++.cal-tete-aujourdhui .cal-tete-num, button.cal-tete-aujourdhui:hover .cal-tete-num { background: var(--accent-solid, var(--accent)); color: var(--on-accent); }
++.cal-vue-jour .cal-tete-jour { align-items: flex-start; padding-left: 10px; }
++.cal-journee { padding: 7px 4px 0 0; }
++.cal-tete + .cal-bande .cal-zone { min-height: 28px; }
++.cal-tete + .cal-bande .cal-jours { padding-top: 3px; }
++@container cal (max-width: 899px) {
++  .cal-tete-num { width: 28px; height: 28px; font-size: 15px; }
++  .cal-tete-nom { font-size: 9.5px; }
++}
++
++/* Les pictogrammes du module : un masque au trait, de la couleur du texte qui l'entoure (ou de l'accent). */
++.cal-icone-lieu, .cal-icone-plus { display: inline-block; flex: none; background-color: currentColor; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-size: contain; mask-size: contain; }
++.cal-icone-lieu { width: 13px; height: 13px; margin-top: 1px; background-color: var(--accent); -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z'/%3E%3Ccircle cx='12' cy='9.5' r='2.5'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z'/%3E%3Ccircle cx='12' cy='9.5' r='2.5'/%3E%3C/svg%3E"); }
++.cal-icone-plus { width: 12px; height: 12px; -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E"); }
++
++/* Le mode « Événements » des vues Semaine et Jour : une colonne de cartes par jour, l'en-tête bleu en semaine, gris le week-end ; un jour vide en colonne mince. Cadre étroit : les jours en
++   onglets, une seule colonne. */
++.cal-cartes { display: flex; align-items: flex-start; gap: 8px; flex: 1 1 auto; min-height: 0; overflow: auto; padding: 10px 12px; background: var(--surface-sunken); }
++.cal-cartes-col { display: flex; flex-direction: column; flex: 1 1 0; min-width: 140px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow-card); }
++.cal-cartes-un-jour .cal-cartes-col { min-width: 0; }
++.cal-cartes-tete { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; padding: 9px 12px 10px; font: inherit; text-align: left;
++  color: var(--on-accent); background: var(--accent-solid, var(--accent)); border: 0; border-radius: 9px 9px 0 0; }
++button.cal-cartes-tete { cursor: pointer; }
++button.cal-cartes-tete:hover { background: var(--accent-solid-hover, var(--accent-solid, var(--accent))); }
++.cal-we .cal-cartes-tete, .cal-we button.cal-cartes-tete:hover { background: var(--text-muted); color: var(--surface); }
++.cal-cartes-nom { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
++.cal-cartes-date { font-size: 19px; font-weight: 650; line-height: 22px; }
++.cal-court { display: none; }
++.cal-cartes-aujourdhui { position: absolute; right: 10px; top: 9px; padding: 1px 7px; border-radius: 9px; font-size: 10px; font-weight: 700; background: var(--surface); color: var(--accent-ink); }
++.cal-cartes-note { padding: 10px 12px; font-size: 12px; color: var(--text-muted); }
++.cal-carte { display: flex; flex-direction: column; gap: 4px; padding: 11px 12px 12px; border-top: 1px solid var(--border); cursor: grab; }
++.cal-cartes-tete + .cal-carte { border-top: 0; }
++.cal-carte:hover { background: var(--surface-sunken); }
++.cal-carte.cal-grise { cursor: pointer; }
++.cal-carte-haut { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; }
++.cal-carte-heure { font-size: 13px; font-weight: 700; color: var(--accent-ink); white-space: nowrap; }
++.cal-carte-type { font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--cal-texte, var(--text-muted)); }
++.cal-carte-titre { font-size: 15px; font-weight: 700; line-height: 19px; overflow-wrap: anywhere; }
++.cal-carte-lieu, .cal-agenda-lieu { display: flex; gap: 5px; font-size: 12px; line-height: 16px; color: var(--text-muted); }
++.cal-carte-qui { font-size: 12px; color: var(--text-muted); }
++.cal-cartes-ajouter { display: flex; flex: none; align-items: center; justify-content: center; gap: 6px; height: 30px; margin: 4px 10px 10px; font: inherit; font-size: 12px; color: var(--text-muted);
++  background: none; border: 1px dashed var(--border-strong); border-radius: 8px; cursor: pointer; }
++.cal-cartes-ajouter:hover { border-color: var(--accent); color: var(--accent-ink); background: var(--accent-soft); }
++.cal-cartes-onglets { display: none; }
++.cal-onglet { position: relative; display: flex; flex: 1 1 0; flex-direction: column; align-items: center; min-width: 0; padding: 3px 0; font: inherit; font-size: 11px; color: var(--text);
++  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm, 7px); cursor: pointer; }
++.cal-onglet b { font-size: 14px; }
++.cal-onglet-nom { color: var(--text-muted); }
++.cal-onglet[aria-selected="true"], .cal-onglet[aria-selected="true"] .cal-onglet-nom { background: var(--accent-solid, var(--accent)); border-color: var(--accent-solid, var(--accent)); color: var(--on-accent); }
++.cal-onglet-compte { position: absolute; top: -6px; right: -3px; min-width: 16px; padding: 0 4px; border-radius: 8px; font-size: 10px; font-weight: 700; line-height: 14px; background: var(--accent-soft);
++  color: var(--accent-ink); border: 1px solid var(--accent-soft-border); }
++@container cal (min-width: 900px) {
++  .cal-mince { flex: 0 0 58px; min-width: 58px; }
++  .cal-mince .cal-cartes-tete, .cal-mince button.cal-cartes-tete:hover { padding: 9px 8px 10px; background: var(--surface-sunken); color: var(--text-muted); }
++  .cal-mince .cal-long, .cal-mince .cal-cartes-aujourdhui, .cal-mince > :not(.cal-cartes-tete) { display: none; }
++  .cal-mince .cal-court { display: inline; }
++}
++@container cal (max-width: 899px) {
++  .cal-cartes-onglets { display: flex; flex: 0 0 auto; gap: 4px; padding: 8px 8px 2px; background: var(--surface-sunken); }
++  .cal-cartes { padding: 8px; }
++  .cal-cartes-col { display: none; min-width: 0; }
++  .cal-cartes-col.cal-courant { display: flex; }
++  .cal-cartes-date { font-size: 16px; }
++  .cal-carte-titre { font-size: 14px; }
++}
++
++/* La vue Année : douze petits mois, les jours teintés selon ce qu'ils portent, aujourd'hui cerclé, le mois en cours encadré. */
++.cal-annee { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(min-content, 1fr); gap: 10px; flex: 1 1 auto; min-height: 0; overflow: auto; padding: 12px 14px 4px; }
++.cal-an-mois { display: flex; flex-direction: column; min-width: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; }
++.cal-an-courant { border-color: var(--accent); }
++.cal-an-tete { display: flex; justify-content: space-between; align-items: baseline; width: 100%; margin-bottom: 4px; padding: 2px 3px; font: inherit; font-size: 13px; font-weight: 700; text-align: left;
++  color: var(--text); background: none; border: 0; border-radius: 6px; cursor: pointer; }
++.cal-an-tete:hover { background: var(--surface-sunken); color: var(--accent-ink); }
++.cal-an-nombre { font-size: 11px; font-weight: 500; color: var(--text-muted); }
++.cal-an-jours { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
++.cal-an-jour { height: 17px; padding: 0; font: inherit; font-size: 10px; line-height: 17px; text-align: center; font-variant-numeric: tabular-nums; color: var(--text-muted); background: none; border: 0;
++  border-radius: 4px; cursor: pointer; }
++.cal-an-jour:hover { outline: 1.5px solid var(--accent); outline-offset: -1px; }
++.cal-an-n1 { background: var(--accent-soft); color: var(--accent-ink); }
++.cal-an-n2 { background: var(--accent-soft-border); color: var(--text); font-weight: 700; }
++.cal-an-n3 { background: var(--accent-solid, var(--accent)); color: var(--on-accent); font-weight: 700; }
++.cal-an-aujourdhui { outline: 1.5px solid var(--accent); outline-offset: -1px; }
++.cal-an-jour.cal-survol { outline: 2px dashed var(--accent); }
++.cal-an-legende { display: flex; flex: 0 0 auto; justify-content: flex-end; align-items: center; gap: 8px; padding: 2px 16px 6px; font-size: 11px; color: var(--text-muted); }
++.cal-an-teinte { display: inline-block; width: 14px; height: 12px; border-radius: 3px; }
++@container cal (max-width: 560px) { .cal-annee { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
++@container cal (max-width: 400px) { .cal-annee { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
++
++/* La vue Liste : « Grouper par », puis les jours (la date à gauche, les cartes à droite : une affiche teintée de la couleur de la catégorie, au motif de la catégorie), ou les catégories. */
++.cal-agenda-entete { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; height: 42px; padding: 0 16px; border-bottom: 1px solid var(--border); }
++.cal-agenda-grouper { font-size: 12px; color: var(--text-muted); white-space: nowrap; }
++.cal-agenda-choix-groupe { display: inline-flex; }
++.cal-agenda-choix { margin-left: -1px; padding: 3px 9px; font: inherit; font-size: 12px; color: var(--text); background: var(--surface); border: 1px solid var(--border-strong); cursor: pointer; }
++.cal-agenda-choix:first-child { margin-left: 0; border-radius: var(--radius-sm, 7px) 0 0 var(--radius-sm, 7px); }
++.cal-agenda-choix:last-child { border-radius: 0 var(--radius-sm, 7px) var(--radius-sm, 7px) 0; }
++.cal-agenda-choix[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent-soft-border); color: var(--accent-ink); font-weight: 600; }
++.cal-agenda-note { margin-left: auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; color: var(--text-muted); }
++.cal-agenda-corps { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 12px 16px; background: var(--surface-sunken); }
++.cal-agenda-jour { display: flex; gap: 14px; margin-bottom: 14px; }
++.cal-agenda-date { position: sticky; top: 0; align-self: flex-start; display: flex; flex: none; flex-direction: column; align-items: center; width: 62px; padding: 4px 0 6px; font: inherit; color: var(--text);
++  background: none; border: 0; border-radius: 10px; }
++button.cal-agenda-date { cursor: pointer; }
++button.cal-agenda-date:hover { background: var(--surface); }
++.cal-agenda-date small { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
++.cal-agenda-date b { font-size: 28px; line-height: 30px; color: var(--accent-ink); }
++.cal-agenda-date span, .cal-agenda-mini span { font-size: 11px; color: var(--text-muted); }
++.cal-agenda-cartes { display: flex; flex: 1 1 auto; flex-direction: column; gap: 10px; min-width: 0; }
++.cal-agenda-carte { display: flex; min-height: 118px; overflow: hidden; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-card); cursor: pointer; }
++.cal-agenda-carte:hover, .cal-agenda-ligne:hover { border-color: var(--border-strong); }
++.cal-affiche { position: relative; display: flex; flex: none; flex-direction: column; justify-content: space-between; align-items: flex-start; width: 180px; padding: 10px; color: var(--on-accent);
++  background-color: var(--cal-texte, var(--accent-solid, var(--accent))); background-image: linear-gradient(135deg, transparent 15%, var(--accent-solid, var(--accent))); }
++.cal-affiche::before { content: ""; position: absolute; inset: 0; pointer-events: none; --cal-voile: color-mix(in srgb, var(--on-accent) 20%, transparent); }
++.cal-affiche > * { position: relative; }
++.cal-motif-0::before { background: radial-gradient(circle at 18% 30%, var(--cal-voile) 0 34px, transparent 35px), radial-gradient(circle at 80% 82%, var(--cal-voile) 0 46px, transparent 47px),
++  radial-gradient(circle at 62% 12%, var(--cal-voile) 0 20px, transparent 21px); }
++.cal-motif-1::before { background: repeating-radial-gradient(circle at 100% 100%, transparent 0 16px, var(--cal-voile) 16px 22px); }
++.cal-motif-2::before { background: radial-gradient(circle, var(--cal-voile) 0 2px, transparent 2.5px) 0 0 / 16px 16px; }
++.cal-motif-3::before { background: repeating-linear-gradient(45deg, var(--cal-voile) 0 9px, transparent 9px 22px); }
++.cal-motif-4::before { background: repeating-conic-gradient(var(--cal-voile) 0 25%, transparent 0 50%) 0 0 / 36px 36px; }
++.cal-motif-5::before { background: radial-gradient(circle at 50% 0, transparent 12px, var(--cal-voile) 12px 16px, transparent 16px) 0 0 / 36px 18px; }
++.cal-affiche-type { padding: 2px 7px; border: 1px solid color-mix(in srgb, var(--on-accent) 55%, transparent); border-radius: 8px; font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
++.cal-affiche-type:empty { visibility: hidden; }
++.cal-affiche-heure { font-size: 24px; font-weight: 700; line-height: 26px; }
++.cal-affiche-heure small { display: block; font-size: 11px; font-weight: 600; letter-spacing: .04em; line-height: 14px; }
++.cal-agenda-texte { display: flex; flex: 1 1 auto; flex-direction: column; align-items: flex-start; gap: 5px; min-width: 0; padding: 12px 14px; }
++.cal-agenda-titre { font-size: 16px; font-weight: 700; line-height: 20px; overflow-wrap: anywhere; }
++.cal-agenda-qui { font-size: 12px; color: var(--text-muted); }
++.cal-agenda-statut { flex: none; padding: 1px 8px; border: 1px solid var(--border-strong); border-radius: 9px; font-size: 11px; font-weight: 600; color: var(--text-muted); }
++.cal-agenda-groupe-titre { margin: 6px 0; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
++.cal-agenda-ligne { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; padding: 8px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; cursor: pointer; }
++.cal-agenda-mini { display: flex; flex: none; flex-direction: column; align-items: center; width: 48px; }
++.cal-agenda-mini b { font-size: 18px; color: var(--cal-texte, var(--accent-ink)); }
++.cal-agenda-ligne-texte { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
++.cal-agenda-ligne-texte span { font-size: 12px; color: var(--text-muted); }
++.cal-agenda-suite { display: block; margin: 4px auto 8px; padding: 6px 14px; font: inherit; color: var(--accent-ink); background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-sm, 7px); cursor: pointer; }
++.cal-agenda-suite:hover { background: var(--accent-soft); }
++.cal-agenda-vide { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 40px 12px; color: var(--text-muted); }
++.cal-agenda-vide b { color: var(--text); }
++@container cal (max-width: 899px) {
++  .cal-agenda-entete { height: 36px; padding: 0 8px; }
++  .cal-agenda-note { display: none; }
++  .cal-agenda-corps { padding: 8px; }
++  .cal-agenda-jour { gap: 8px; }
++  .cal-agenda-date { width: 48px; }
++  .cal-agenda-carte { min-height: 100px; }
++  .cal-affiche { width: 96px; }
++  .cal-affiche-heure { font-size: 16px; line-height: 18px; }
++}
+diff --git a/js/calendrier/index.js b/js/calendrier/index.js
+index 46e21ca..c138ef9 100644
+--- a/js/calendrier/index.js
++++ b/js/calendrier/index.js
+@@ -3,12 +3,14 @@
+ //   conteneur.append(calendrier.element);
+ //   calendrier.definir({ lignes, options });     // à rappeler à chaque changement de données
+ // Rend { element, definir, aller, aujourdhui, naviguer, changerVue, basculerPlateau, etat, detruire }. Le module ne parle jamais à Grist : il reçoit des lignes ({ id, titre, debut, fin,
+-// avecHeure, statut, couleur, responsables, modifiable }, dates en AAAA-MM-JJ ou AAAA-MM-JJTHH:mm) et rend des gestes par les rappels, que l'hôte exécute (docs/plan.md, section 3).
++// avecHeure, statut, couleur, responsables, modifiable, categorie, lieu }, dates en AAAA-MM-JJ ou AAAA-MM-JJTHH:mm) et rend des gestes par les rappels, que l'hôte exécute (docs/plan.md,
++// section 3). `categorie` et `lieu` (des textes, facultatifs) s'écrivent sur les cartes et dans la Liste.
+ //   onOuvrir(id, { ancre }) · onDeplacer({ id, debut, fin }) -> promesse (refusée ou `false` : l'événement revient) · onAjouter({ debut, titre }) -> promesse
+-//   onCreer({ debut, fin, ancre }) -> promesse (options.saisie : 'hote') · onEtat({ vue, jourCourant, titre, debut, fin, sansDate, plateau })
+-// options : debutSemaine (1 = lundi), vue ('mois' | 'semaine' | 'jour'), jourCourant, langue ('fr' | 'en'), maintenant (horloge injectée), lectureSeule, maxPistes,
++//   onCreer({ debut, fin, ancre }) -> promesse (options.saisie : 'hote') · onEtat({ vue, jourCourant, titre, debut, fin, sansDate, plateau, vues })
++// options : debutSemaine (1 = lundi), vue ('mois' | 'semaine' | 'jour' | 'annee' | 'liste'), jourCourant, langue ('fr' | 'en'), maintenant (horloge injectée), lectureSeule, maxPistes,
+ //   barre (false : l'hôte dessine la barre), saisie ('hote' : l'hôte ouvre sa propre bulle de création, par onCreer), plageHoraire ({ debut: 8, fin: 20 }), weekEnds (false : la
+-//   Semaine du lundi au vendredi), formatHeure ('lisible' : « 9 h 30 »), numerosSemaine (false), heureDansLeMois (false).
++//   Semaine du lundi au vendredi), formatHeure ('lisible' : « 9 h 30 »), numerosSemaine (false), heureDansLeMois (false), modeSemaine ('evenements' : les vues Semaine et Jour en
++//   cartes, une colonne par jour), fuseau (un texte court, « UTC+1 », dans le coin de l'en-tête des jours). `etat().vues` dit les vues que ce module dessine.
+ import { h } from './lien-kit.js';
+ import { creerTraduction } from './textes.js';
+ import { aujourdhui as aujourdhuiDe, estJour } from './noyau/dates.js';
+@@ -17,7 +19,11 @@ import { deplacerHoraire, etirerHoraire, plageValide } from './noyau/horaire.js'
+ import { normaliser } from './noyau/evenements.js';
+ import { formatHeure, titreDeLaPeriode } from './noyau/format.js';
+ import { jourInitial, lignesDeLaVue, periodeDe, VUES, vueValide, voisin } from './noyau/navigation.js';
++import { PAR_PAGE } from './noyau/liste.js';
++import { construireAnnee } from './vue/annee.js';
+ import { construireBarre } from './vue/barre.js';
++import { construireCartes } from './vue/cartes.js';
++import { construireListe } from './vue/liste.js';
+ import { HEURE_AU_DEFILEMENT, placerMaintenant } from './vue/horaire.js';
+ import { construirePlateau } from './vue/plateau.js';
+ import { construireVueHoraire } from './vue/heures.js';
+@@ -87,11 +93,34 @@ function selecteurDuFocus(element) {
+   return `.${actif.classList[0]}[data-id="${CSS.escape(actif.dataset.id)}"]`;
+ }
+ 
++// Ce que montre le milieu : la grille du mois, les heures ou les cartes de la Semaine et du Jour, l'Année, la Liste.
++function construirePrincipal(ctx) {
++  const { vue, jour } = ctx.etat;
++  if (vue === 'annee') return construireAnnee(ctx);
++  if (vue === 'liste') return construireListe(ctx);
++  const lignes = lignesDeLaVue(vue, jour, ctx.premierJour(), AVEC_LES_WEEK_ENDS(ctx.options));
++  if (vue === 'mois') return construireGrille(ctx, lignes);
++  if (ctx.options.modeSemaine === 'evenements') return construireCartes(ctx, lignes[0].map(cellule => cellule.jour));
++  return construireVueHoraire(ctx, lignes[0]);
++}
++
++// Ce qui défile dans les cartes, l'Année et la Liste garde sa place quand le calendrier se redessine sur la même vue, au même jour (l'hôte redonne ses lignes, « Afficher la suite »).
++const DEFILANTS = '.cal-cartes, .cal-annee, .cal-agenda-corps';
++function retenirDefilement(element, memeVue) {
++  const defilant = memeVue ? element.querySelector(DEFILANTS) : null;
++  const place = defilant ? { haut: defilant.scrollTop, gauche: defilant.scrollLeft } : null;
++  return () => {
++    const nouveau = element.querySelector(DEFILANTS);
++    if (nouveau && place) { nouveau.scrollTop = place.haut; nouveau.scrollLeft = place.gauche; }
++  };
++}
++
+ // Dessiner le calendrier dans son élément : la barre, la grille du mois ou les heures, le plateau, l'avis, et la couche flottante des saisies et des listes ; mesurer une ligne pour savoir
+ // combien de barres tiennent (et redessiner si la mesure change le compte), et suivre la taille de l'élément. Tout ce que les vues lisent passe par `ctx`.
+ function creerRendu(element, ctx) {
+   let flottant = h('div', { class: 'cal-flottant' });
+   let hauteurLigne = 0;
++  let cleAvant = null;
+ 
+   function capaciteDe(hauteur) {
+     const { maxPistes } = ctx.options;
+@@ -106,23 +135,28 @@ function creerRendu(element, ctx) {
+ 
+   function dessiner() {
+     const { etat, modele } = ctx;
+-    const lignesDeVue = lignesDeLaVue(etat.vue, etat.jour, premierJourValide(ctx.options.debutSemaine), AVEC_LES_WEEK_ENDS(ctx.options));
++    const cartes = (etat.vue === 'semaine' || etat.vue === 'jour') && ctx.options.modeSemaine === 'evenements';
+     element.classList.toggle('cal-sans-semaines', ctx.options.numerosSemaine === false);
+     const barre = ctx.options.barre === false ? null : construireBarre(ctx, { titre: ctx.etatComplet().titre });
+     const defile = element.querySelector('.cal-heures');
+     const hautDefile = defile ? defile.scrollTop : null;
+-    const principal = etat.vue === 'mois' ? construireGrille(ctx, lignesDeVue) : construireVueHoraire(ctx, lignesDeVue[0]);
++    const cle = `${etat.vue}|${etat.jour}|${cartes}`;
++    const remettre = retenirDefilement(element, cle === cleAvant);
++    cleAvant = cle;
++    const principal = construirePrincipal(ctx);
+     const plateau = etat.plateau && modele.sansDate.length ? construirePlateau(ctx) : null;
+     const avis = modele.invalides.length ? h('div', { class: 'cal-avis', role: 'status' }, ctx.t('cal.ecartees', { n: modele.invalides.length })) : null;
+     flottant = h('div', { class: 'cal-flottant' });
+     const retrouver = selecteurDuFocus(element);
+-    element.replaceChildren(...[barre, avis, h('div', { class: 'cal-milieu' }, h('div', { class: `cal-principal cal-vue-${etat.vue}` }, principal), plateau), flottant].filter(Boolean));
++    element.replaceChildren(...[barre, avis, h('div', { class: 'cal-milieu' }, h('div', { class: `cal-principal cal-vue-${etat.vue}${cartes ? ' cal-mode-cartes' : ''}` }, principal), plateau), flottant].filter(Boolean));
+     if (retrouver) { const cible = element.querySelector(retrouver); if (cible) cible.focus(); }
++    remettre();
+     const heures = element.querySelector('.cal-heures');
+     if (heures) {
+       const etiquette = element.querySelector('.cal-etiquette');
+       const avant = Math.max(0, HEURE_AU_DEFILEMENT - ctx.plage().debut);
+-      heures.scrollTop = hautDefile === null ? Math.max(0, avant * (etiquette ? etiquette.offsetHeight : 40) - 8) : hautDefile;
++      // La grille laisse 8 px au-dessus de la première heure : défiler jusqu'à 7 h laisse son étiquette entière en haut.
++      heures.scrollTop = hautDefile === null ? avant * (etiquette ? etiquette.offsetHeight : 40) : hautDefile;
+     }
+   }
+ 
+@@ -153,13 +187,14 @@ function creerRendu(element, ctx) {
+ }
+ 
+ // L'état que l'hôte lit pour dessiner sa barre : la vue, le jour, le titre et les bornes de la période, le nombre de lignes sans date et si leur plateau est ouvert.
+-function etatDe({ etat, options, modele, langue }) {
++function etatDe({ etat, options, modele, traduction }) {
+   const premier = premierJourValide(options.debutSemaine);
+   const sansDate = modele.sansDate.length;
+   const semaine = AVEC_LES_WEEK_ENDS(options);
++  const aPartirDu = jour => traduction.t('cal.aPartirDu', { jour });
+   return {
+-    vue: etat.vue, jourCourant: etat.jour, titre: titreDeLaPeriode(etat.vue, etat.jour, langue, premier, semaine), ...periodeDe(etat.vue, etat.jour, premier, semaine),
+-    sansDate, plateau: Boolean(etat.plateau && sansDate),
++    vue: etat.vue, jourCourant: etat.jour, titre: titreDeLaPeriode(etat.vue, etat.jour, traduction.language, premier, { ...semaine, aPartirDu }), ...periodeDe(etat.vue, etat.jour, premier, semaine),
++    sansDate, plateau: Boolean(etat.plateau && sansDate), vues: [...VUES],
+   };
+ }
+ 
+@@ -177,7 +212,7 @@ function porteDeLaBarre(ctx, lire) {
+ 
+ export function creerCalendrier(rappels = {}) {
+   let options = {};
+-  const etat = { vue: 'mois', jour: jourInitial(undefined, undefined), plateau: false };
++  const etat = { vue: 'mois', jour: jourInitial(undefined, undefined), plateau: false, groupe: 'date', listeMax: PAR_PAGE };
+   const glisse = { courant: null };
+   let lignes = [];
+   let modele = { evenements: [], sansDate: [], invalides: [] };
+@@ -196,7 +231,7 @@ export function creerCalendrier(rappels = {}) {
+     remodeler();
+     rendu.rendre();
+   };
+-  const lire = () => etatDe({ etat, options, modele, langue: traduction.language });
++  const lire = () => etatDe({ etat, options, modele, traduction });
+   const notifier = () => { if (typeof rappels.onEtat === 'function') rappels.onEtat(lire()); };
+   const lectureSeule = () => Boolean(options.lectureSeule) || typeof rappels.onDeplacer !== 'function';
+   const parHote = () => options.saisie === 'hote';
+@@ -215,6 +250,7 @@ export function creerCalendrier(rappels = {}) {
+     get parHote() { return parHote(); },
+     t: (cle, variables) => traduction.t(cle, variables),
+     aujourdhui: () => aujourdhuiDe(options.maintenant),
++    premierJour: () => premierJourValide(options.debutSemaine),
+     etatComplet: lire,
+     plage: () => plageValide(options.plageHoraire),
+     ecrireHeure: minutes => formatHeure(minutes, traduction.language, options.formatHeure),
+@@ -227,8 +263,12 @@ export function creerCalendrier(rappels = {}) {
+     deposerHoraire: deplacements.deposerHoraire,
+     appliquerCouleur,
+     naviguer(sens) { ctx.aller(voisin(etat.vue, etat.jour, sens)); },
+-    aller(jour) { if (estJour(jour)) { etat.jour = jour; notifier(); rendu.rendre(); } },
+-    changerVue(vue) { etat.vue = vueValide(vue); notifier(); rendu.rendre(); },
++    aller(jour) { if (estJour(jour)) { etat.jour = jour; etat.listeMax = PAR_PAGE; notifier(); rendu.rendre(); } },
++    changerVue(vue) { etat.vue = vueValide(vue); etat.listeMax = PAR_PAGE; notifier(); rendu.rendre(); },
++    // Ouvrir un jour en vue Jour, un mois en vue Mois (en-têtes des cartes et de l'Année) : un seul rappel onEtat.
++    allerVers(vue, jour) { if (!estJour(jour)) return; etat.vue = vueValide(vue); etat.jour = jour; etat.listeMax = PAR_PAGE; notifier(); rendu.rendre(); },
++    grouper(groupe) { etat.groupe = groupe === 'categorie' ? 'categorie' : 'date'; etat.listeMax = PAR_PAGE; rendu.rendre(); },
++    voirPlus() { etat.listeMax += PAR_PAGE; rendu.rendre(); },
+     basculerPlateau(ouvert) { etat.plateau = typeof ouvert === 'boolean' ? ouvert : !etat.plateau; rendu.rendre(); },
+   };
+ 
+diff --git a/js/calendrier/noyau/annee.js b/js/calendrier/noyau/annee.js
+new file mode 100644
+index 0000000..b2db4be
+--- /dev/null
++++ b/js/calendrier/noyau/annee.js
+@@ -0,0 +1,37 @@
++// La vue Année (maquette v4.1) : douze petits mois, chacun avec le nombre de ses événements, chaque jour teinté selon ce qu'il porte (rien, 1, 2 ou 3, 4 et plus). Pur : aucun DOM.
++import { ajouterJours, dernierDuMois, joursDuMois, rangDansLaSemaine } from './dates.js';
++
++const deux = n => String(n).padStart(2, '0');
++
++// Le niveau de teinte d'un jour : 0 (rien), 1 (un), 2 (deux ou trois), 3 (quatre et plus).
++export const niveauDuJour = nombre => (nombre >= 4 ? 3 : nombre >= 2 ? 2 : nombre > 0 ? 1 : 0);
++
++// Combien d'événements tombent chaque jour de l'année : Map(AAAA-MM-JJ → nombre). Un événement de plusieurs jours compte sur chacun.
++export function nombresParJour(evenements, annee) {
++  const [premier, dernier] = [`${annee}-01-01`, `${annee}-12-31`];
++  const nombres = new Map();
++  for (const e of evenements) {
++    if (e.sansDate || e.fin < premier || e.debut > dernier) continue;
++    for (let jour = e.debut < premier ? premier : e.debut; jour <= e.fin && jour <= dernier; jour = ajouterJours(jour, 1)) nombres.set(jour, (nombres.get(jour) || 0) + 1);
++  }
++  return nombres;
++}
++
++// Les douze mois de l'année : { mois (AAAA-MM-01), nombre (événements qui touchent le mois), cases }. Les cases suivent la semaine (lundi d'abord par défaut) : des cases vides (jour null)
++// avant le premier du mois, puis { jour, nombre, niveau }.
++export function moisDeLAnnee(evenements, annee, premierJour = 1) {
++  const an = String(annee).padStart(4, '0');
++  const nombres = nombresParJour(evenements, an);
++  return Array.from({ length: 12 }, (_, i) => {
++    const mois = `${an}-${deux(i + 1)}-01`;
++    const fin = dernierDuMois(mois);
++    const vides = Array.from({ length: rangDansLaSemaine(mois, premierJour) }, () => ({ jour: null, nombre: 0, niveau: 0 }));
++    const jours = Array.from({ length: joursDuMois(Number(an), i + 1) }, (_, j) => {
++      const jour = `${an}-${deux(i + 1)}-${deux(j + 1)}`;
++      const nombre = nombres.get(jour) || 0;
++      return { jour, nombre, niveau: niveauDuJour(nombre) };
++    });
++    const nombre = evenements.filter(e => !e.sansDate && e.debut <= fin && e.fin >= mois).length;
++    return { mois, nombre, cases: [...vides, ...jours] };
++  });
++}
+diff --git a/js/calendrier/noyau/cartes.js b/js/calendrier/noyau/cartes.js
+new file mode 100644
+index 0000000..9e679cc
+--- /dev/null
++++ b/js/calendrier/noyau/cartes.js
+@@ -0,0 +1,34 @@
++// Le mode « Événements » des vues Semaine et Jour (maquette v4.1, l'agenda PUI) : une colonne de cartes par jour, ce qui dure toute la journée d'abord, puis par heure ; un jour vide, entre
++// des jours remplis ou un week-end, se réduit à une colonne mince. Et l'heure à écrire sur une carte, un jour donné. Pur : aucun DOM.
++import { estWeekEnd } from './dates.js';
++import { enMinutes } from './horaire.js';
++
++const comparerTexte = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
++
++// Ce qui se passe un jour : toute la journée (sans heure, ou commencé avant et fini après ce jour) d'abord, puis par heure de début, puis par titre.
++export function cartesDuJour(evenements, jour) {
++  const heure = e => (e.avecHeure && e.debut === jour && e.heureDebut ? e.heureDebut : '');
++  return evenements
++    .filter(e => !e.sansDate && e.debut <= jour && jour <= e.fin)
++    .sort((a, b) => comparerTexte(heure(a), heure(b)) || comparerTexte(a.titre, b.titre) || comparerTexte(String(a.id), String(b.id)));
++}
++
++// L'heure d'une carte ce jour-là : { sorte, debut, fin } en minutes. `journee` : sans heure, ou un jour au milieu ; `jour` : commence et finit ce jour (fin null si elle n'est pas dite) ;
++// `debut` : commence ce jour et finit plus tard ; `fin` : a commencé avant et finit ce jour.
++export function heureDeLaCarte(evenement, jour) {
++  if (!evenement.avecHeure) return { sorte: 'journee', debut: null, fin: null };
++  const [premier, dernier] = [evenement.debut === jour, evenement.fin === jour];
++  const debut = premier && evenement.heureDebut ? enMinutes(evenement.heureDebut) : null;
++  const fin = dernier && evenement.heureFin ? enMinutes(evenement.heureFin) : null;
++  if (premier && dernier) return { sorte: debut === null ? 'journee' : 'jour', debut, fin: fin !== null && fin > debut ? fin : null };
++  if (premier && debut !== null) return { sorte: 'debut', debut, fin: null };
++  if (dernier && fin !== null) return { sorte: 'fin', debut: null, fin };
++  return { sorte: 'journee', debut: null, fin: null };
++}
++
++// Les colonnes : { jour, cartes, mince }. Une colonne est mince quand son jour est vide et que c'est un week-end ou qu'un autre jour a quelque chose (jamais dans la vue Jour).
++export function colonnesDeCartes(evenements, jours) {
++  const colonnes = jours.map(jour => ({ jour, cartes: cartesDuJour(evenements, jour) }));
++  const remplie = colonnes.some(colonne => colonne.cartes.length);
++  return colonnes.map(colonne => ({ ...colonne, mince: jours.length > 1 && !colonne.cartes.length && (estWeekEnd(colonne.jour) || remplie) }));
++}
+diff --git a/js/calendrier/noyau/evenements.js b/js/calendrier/noyau/evenements.js
+index 0d5e131..82b4b00 100644
+--- a/js/calendrier/noyau/evenements.js
++++ b/js/calendrier/noyau/evenements.js
+@@ -39,6 +39,8 @@ export function normaliserLigne(ligne) {
+     id: ligne.id,
+     titre: VIDE(ligne.titre) ? '' : String(ligne.titre),
+     statut: VIDE(ligne.statut) ? '' : String(ligne.statut),
++    categorie: VIDE(ligne.categorie) ? '' : String(ligne.categorie),
++    lieu: VIDE(ligne.lieu) ? '' : String(ligne.lieu),
+     couleur: couleurValide(ligne.couleur),
+     responsables: listeDeTextes(ligne.responsables),
+     modifiable: ligne.modifiable !== false,
+diff --git a/js/calendrier/noyau/format.js b/js/calendrier/noyau/format.js
+index fe17466..3ecaae0 100644
+--- a/js/calendrier/noyau/format.js
++++ b/js/calendrier/noyau/format.js
+@@ -1,5 +1,5 @@
+ // Les noms des jours et des mois, par Intl, sur des jours civils (lus en UTC pour qu'aucun fuseau ne décale un jour).
+-import { joursDeSemaine, numeroDeJour } from './dates.js';
++import { debutDeSemaine, joursDeSemaine, numeroDeJour } from './dates.js';
+ 
+ const MS_PAR_JOUR = 86400000;
+ const date = jour => new Date(numeroDeJour(jour) * MS_PAR_JOUR);
+@@ -30,9 +30,19 @@ export const libelleJour = (jour, langue) => formateur(langue, { weekday: 'long'
+ export const numeroDuJour = jour => String(Number(jour.slice(8, 10)));
+ export const premierDuMoisAffiche = (jour, langue) => formateur(langue, { month: 'short' }).format(date(jour)).replace(/\.$/, '');
+ 
+-// Le titre de la période, celui de la barre : « Novembre 2026 », « 2 – 8 nov. 2026 », « Mercredi 4 novembre 2026 ». L'hôte qui dessine sa barre le reçoit tel quel (onEtat, etat()).
+-export function titreDeLaPeriode(vue, jour, langue, premier = 1, { weekEnds = true } = {}) {
++// « Lundi », « 23 nov. », « novembre » : l'en-tête des cartes, la Liste, les mois de l'Année.
++export const nomLong = (jour, langue) => majuscule(formateur(langue, { weekday: 'long' }).format(date(jour)));
++export const jourMoisCourt = (jour, langue) => formateur(langue, { day: 'numeric', month: 'short' }).format(date(jour));
++export const moisAnneeCourt = (jour, langue) => formateur(langue, { month: 'short', year: 'numeric' }).format(date(jour));
++export const nomDuMois = (jour, langue) => formateur(langue, { month: 'long' }).format(date(jour));
++export const jourEtMois = (jour, langue) => formateur(langue, { day: 'numeric', month: 'long', year: 'numeric' }).format(date(jour));
++
++// Le titre de la période, celui de la barre : « Novembre 2026 », « 2 – 8 nov. 2026 », « Mercredi 4 novembre 2026 », « 2026 » ; pour la Liste, `aPartirDu` reçoit le jour d'où elle part
++// (« 23 novembre 2026 ») et rend la phrase de la langue. L'hôte qui dessine sa barre le reçoit tel quel (onEtat, etat()).
++export function titreDeLaPeriode(vue, jour, langue, premier = 1, { weekEnds = true, aPartirDu = texte => texte } = {}) {
+   if (vue === 'jour') return majuscule(libelleJour(jour, langue));
++  if (vue === 'annee') return jour.slice(0, 4);
++  if (vue === 'liste') return aPartirDu(jourEtMois(debutDeSemaine(jour, premier), langue));
+   if (vue === 'semaine') return titreDeSemaine(joursDeSemaine(jour, premier, { weekEnds }), langue);
+   return titreDuMois(jour, langue);
+ }
+diff --git a/js/calendrier/noyau/liste.js b/js/calendrier/noyau/liste.js
+new file mode 100644
+index 0000000..85b8101
+--- /dev/null
++++ b/js/calendrier/noyau/liste.js
+@@ -0,0 +1,29 @@
++// La vue Liste (maquette v4.1) : tout ce qui n'est pas fini avant le jour de départ, à la suite, par date de début ; groupé par jour (« Date »), ou par catégorie dans l'ordre où elles
++// viennent. Les premiers seulement (`max`) : la liste défile en continu, la suite s'ajoute à la demande. Pur : aucun DOM.
++const comparerTexte = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
++
++export const PAR_PAGE = 40;
++
++const comparer = (a, b) => comparerTexte(a.debut, b.debut) || comparerTexte(a.heureDebut || '', b.heureDebut || '') || comparerTexte(a.titre, b.titre) || comparerTexte(String(a.id), String(b.id));
++
++// Rend { groupes: [{ cle, evenements }], total, montres }. `groupe` : 'date' (cle : le jour de début) ou 'categorie' (cle : la catégorie, '' pour celles qui n'en ont pas, à la fin).
++export function listeAPartirDe(evenements, debut, { groupe = 'date', max = PAR_PAGE } = {}) {
++  const suite = evenements.filter(e => !e.sansDate && e.fin >= debut).sort(comparer);
++  const montres = suite.slice(0, Math.max(0, max));
++  const groupes = new Map();
++  for (const e of montres) {
++    const cle = groupe === 'categorie' ? e.categorie : e.debut;
++    if (!groupes.has(cle)) groupes.set(cle, []);
++    groupes.get(cle).push(e);
++  }
++  const ranges = [...groupes].map(([cle, liste]) => ({ cle, evenements: liste }));
++  if (groupe === 'categorie') ranges.sort((a, b) => Number(a.cle === '') - Number(b.cle === ''));
++  return { groupes: ranges, total: suite.length, montres: montres.length };
++}
++
++// Le motif de l'affiche d'une carte (six dessins, comme la maquette) : le même pour une même catégorie (ou un même titre quand il n'y en a pas).
++export function motifDe(texte) {
++  let somme = 0;
++  for (const caractere of String(texte || '')) somme = (somme * 31 + caractere.codePointAt(0)) % 9973;
++  return somme % 6;
++}
+diff --git a/js/calendrier/noyau/navigation.js b/js/calendrier/noyau/navigation.js
+index 9a74f50..2fcadd0 100644
+--- a/js/calendrier/noyau/navigation.js
++++ b/js/calendrier/noyau/navigation.js
+@@ -1,7 +1,8 @@
+-// Où est le calendrier : s'ouvrir sur aujourd'hui (et non sur la date du premier enregistrement, le défaut du calendrier officiel), avancer et reculer d'un mois ou d'une semaine.
+-import { ajouterJours, ajouterMois, aujourdhui, dernierDuMois, estJour, grilleDuMois, joursDeSemaine, premierDuMois } from './dates.js';
++// Où est le calendrier : s'ouvrir sur aujourd'hui (et non sur la date du premier enregistrement, le défaut du calendrier officiel), avancer et reculer d'un mois, d'une semaine, d'un jour
++// ou d'une année. La Liste part du premier jour de la semaine du jour courant et avance d'une semaine.
++import { ajouterJours, ajouterMois, aujourdhui, debutDeSemaine, dernierDuMois, estJour, grilleDuMois, joursDeSemaine, premierDuMois } from './dates.js';
+ 
+-export const VUES = Object.freeze(['mois', 'semaine', 'jour']);
++export const VUES = Object.freeze(['mois', 'semaine', 'jour', 'annee', 'liste']);
+ 
+ export const vueValide = vue => (VUES.includes(vue) ? vue : 'mois');
+ 
+@@ -11,7 +12,8 @@ export function jourInitial(jourCourant, maintenant) {
+ 
+ export function voisin(vue, jour, sens) {
+   if (vue === 'jour') return ajouterJours(jour, sens);
+-  return vue === 'semaine' ? ajouterJours(jour, 7 * sens) : ajouterMois(jour, sens);
++  if (vue === 'semaine' || vue === 'liste') return ajouterJours(jour, 7 * sens);
++  return ajouterMois(jour, vue === 'annee' ? 12 * sens : sens);
+ }
+ 
+ // Les lignes à dessiner : un mois en 4 à 6 lignes de sept jours, une semaine en une (cinq jours sans les week-ends), un jour en une ligne d'un seul jour.
+@@ -21,9 +23,12 @@ export function lignesDeLaVue(vue, jour, premier = 1, { weekEnds = true } = {})
+   return grilleDuMois(jour, premier);
+ }
+ 
+-// La période montrée, du premier au dernier jour : le mois entier (sans les jours des mois voisins que la grille complète), la semaine, ou le jour. Rend { debut, fin } (AAAA-MM-JJ).
++// La période montrée, du premier au dernier jour : le mois entier (sans les jours des mois voisins que la grille complète), la semaine, le jour, l'année ; la Liste, qui défile sans fin,
++// dit le jour d'où elle part. Rend { debut, fin } (AAAA-MM-JJ).
+ export function periodeDe(vue, jour, premier = 1, { weekEnds = true } = {}) {
+   if (vue === 'jour') return { debut: jour, fin: jour };
++  if (vue === 'annee') return { debut: `${jour.slice(0, 4)}-01-01`, fin: `${jour.slice(0, 4)}-12-31` };
++  if (vue === 'liste') { const debut = debutDeSemaine(jour, premier); return { debut, fin: debut }; }
+   if (vue === 'semaine') {
+     const jours = joursDeSemaine(jour, premier, { weekEnds });
+     return { debut: jours[0], fin: jours[jours.length - 1] };
+diff --git a/js/calendrier/textes.js b/js/calendrier/textes.js
+index f41fc7b..b1ff0e4 100644
+--- a/js/calendrier/textes.js
++++ b/js/calendrier/textes.js
+@@ -25,6 +25,34 @@ export const TEXTES = {
+   'cal.lectureSeule': { fr: 'Lecture seule : les dates ne se modifient pas', en: 'Read only: dates cannot be changed' },
+   'cal.nonModifiable': { fr: 'Cette tâche ne peut pas être déplacée', en: 'This task cannot be moved' },
+   'cal.sansTitre': { fr: 'Sans titre', en: 'Untitled' },
++  // Correctif 0003 (maquette v4.1) : l'en-tête des jours, le mode « Événements », les vues Année et Liste.
++  'cal.annee': { fr: 'Année', en: 'Year' },
++  'cal.liste': { fr: 'Liste', en: 'List' },
++  'cal.journee': { fr: 'Journée', en: 'All day' },
++  'cal.depuis': { fr: '{heure} →', en: '{heure} →' },
++  'cal.jusqua': { fr: 'jusqu\'à {heure}', en: 'until {heure}' },
++  'cal.jusquAu': { fr: 'jusqu\'au {jour}', en: 'until {jour}' },
++  'cal.ouvrirJour': { fr: 'Ouvrir le {jour} en vue Jour', en: 'Open {jour} in Day view' },
++  'cal.ouvrirMois': { fr: 'Ouvrir {mois} en vue Mois', en: 'Open {mois} in Month view' },
++  'cal.rienDePrevu': { fr: 'Rien de prévu', en: 'Nothing planned' },
++  'cal.weekEnd': { fr: 'Week-end', en: 'Weekend' },
++  'cal.ajouter': { fr: 'Ajouter', en: 'Add' },
++  'cal.creerLe': { fr: 'Créer le {jour}', en: 'Create on {jour}' },
++  'cal.moins': { fr: 'Moins', en: 'Less' },
++  'cal.davantage': { fr: 'Plus', en: 'More' },
++  'cal.legendeCreer': { fr: 'cliquez un jour pour créer', en: 'click a day to create' },
++  'cal.legendeOuvrir': { fr: 'cliquez un jour pour l\'ouvrir', en: 'click a day to open it' },
++  'cal.aPartirDu': { fr: 'À partir du {jour}', en: 'From {jour}' },
++  'cal.grouperPar': { fr: 'Grouper par', en: 'Group by' },
++  'cal.parDate': { fr: 'Date', en: 'Date' },
++  'cal.parCategorie': { fr: 'Catégorie', en: 'Category' },
++  'cal.aucuneCategorie': { fr: 'Aucune ligne n\'a de catégorie', en: 'No row has a category' },
++  'cal.sansCategorie': { fr: 'Sans catégorie', en: 'No category' },
++  'cal.listePremiers': { fr: '{n} premiers sur {total} · la liste défile en continu', en: 'First {n} of {total} · the list scrolls on' },
++  'cal.listeContinue': { fr: 'La liste défile en continu', en: 'The list scrolls on' },
++  'cal.listeSuite': { fr: 'Afficher la suite ({n})', en: 'Show more ({n})' },
++  'cal.listeVide': { fr: 'Rien à afficher', en: 'Nothing to show' },
++  'cal.listeVideAide': { fr: 'Rien à partir de cette date.', en: 'Nothing from this date on.' },
+   'cal.ecartees': { fr: '{n|Une tâche écartée : date illisible ou fin avant le début|{n} tâches écartées : date illisible ou fin avant le début}', en: '{n|One task left out: unreadable date or end before start|{n} tasks left out: unreadable date or end before start}' },
+ };
+ 
+diff --git a/js/calendrier/vue/annee.js b/js/calendrier/vue/annee.js
+new file mode 100644
+index 0000000..bf86dc4
+--- /dev/null
++++ b/js/calendrier/vue/annee.js
+@@ -0,0 +1,48 @@
++// La vue Année (maquette v4.1) : douze petits mois. L'en-tête d'un mois dit son nombre d'événements et l'ouvre en vue Mois ; chaque jour est teinté selon ce qu'il porte, aujourd'hui
++// est cerclé, le mois en cours encadré ; un clic sur un jour y crée (la saisie rapide ou la bulle de l'hôte), ou l'ouvre en vue Jour quand on ne peut pas créer. Une puce du plateau
++// « Sans date » se dépose sur un jour. La légende dit les teintes.
++import { h } from '../lien-kit.js';
++import { moisDeLAnnee } from '../noyau/annee.js';
++import { libelleJour, majuscule, nomDuMois, numeroDuJour, titreDuMois } from '../noyau/format.js';
++import { accepterLeDepot } from './glisser.js';
++import { demanderCreation } from './saisie.js';
++
++function accepterSurLeJour(ctx, bouton, jour) {
++  bouton.addEventListener('dragover', glisser => { if (!ctx.glisse.courant) return; accepterLeDepot(glisser); bouton.classList.add('cal-survol'); });
++  bouton.addEventListener('dragleave', () => bouton.classList.remove('cal-survol'));
++  bouton.addEventListener('drop', glisser => {
++    if (!ctx.glisse.courant) return;
++    glisser.preventDefault();
++    bouton.classList.remove('cal-survol');
++    ctx.deposer(jour);
++  });
++}
++
++function caseDuJour(ctx, { jour, nombre, niveau }, peutAjouter) {
++  const aujourdhui = jour === ctx.aujourdhui();
++  const libelle = libelleJour(jour, ctx.langue);
++  const agir = () => (peutAjouter ? demanderCreation(ctx, { jour, cellule: bouton, decalage: 0 }) : ctx.allerVers('jour', jour));
++  const bouton = h('button', {
++    type: 'button', class: `cal-an-jour cal-an-n${niveau}${aujourdhui ? ' cal-an-aujourdhui' : ''}`, dataset: { jour }, 'aria-current': aujourdhui ? 'date' : undefined,
++    title: nombre ? `${libelle} · ${nombre}` : libelle, 'aria-label': peutAjouter ? ctx.t('cal.creerLe', { jour: libelle }) : ctx.t('cal.ouvrirJour', { jour: libelle }), on: { click: agir },
++  }, numeroDuJour(jour));
++  accepterSurLeJour(ctx, bouton, jour);
++  return bouton;
++}
++
++function petitMois(ctx, { mois, nombre, cases }, peutAjouter) {
++  const courant = mois.slice(0, 7) === ctx.aujourdhui().slice(0, 7);
++  const tete = h('button', { type: 'button', class: 'cal-an-tete', title: ctx.t('cal.ouvrirMois', { mois: titreDuMois(mois, ctx.langue) }), on: { click: () => ctx.allerVers('mois', mois) } },
++    h('span', { class: 'cal-an-nom' }, majuscule(nomDuMois(mois, ctx.langue))), h('span', { class: 'cal-an-nombre' }, nombre ? String(nombre) : ''));
++  const jours = cases.map(c => (c.jour ? caseDuJour(ctx, c, peutAjouter) : h('span', { class: 'cal-an-vide', 'aria-hidden': 'true' })));
++  return h('section', { class: `cal-an-mois${courant ? ' cal-an-courant' : ''}`, dataset: { mois: mois.slice(0, 7) }, 'aria-label': titreDuMois(mois, ctx.langue) }, tete, h('div', { class: 'cal-an-jours' }, jours));
++}
++
++export function construireAnnee(ctx) {
++  const peutAjouter = ctx.peutAjouter();
++  const mois = moisDeLAnnee(ctx.modele.evenements, Number(ctx.etat.jour.slice(0, 4)), ctx.premierJour());
++  const legende = h('div', { class: 'cal-an-legende' },
++    h('span', {}, ctx.t('cal.moins')), [1, 2, 3].map(n => h('span', { class: `cal-an-teinte cal-an-n${n}`, 'aria-hidden': 'true' })), h('span', {}, ctx.t('cal.davantage')),
++    h('span', {}, `· ${ctx.t(peutAjouter ? 'cal.legendeCreer' : 'cal.legendeOuvrir')}`));
++  return [h('div', { class: 'cal-annee' }, mois.map(m => petitMois(ctx, m, peutAjouter))), legende];
++}
+diff --git a/js/calendrier/vue/cartes.js b/js/calendrier/vue/cartes.js
+new file mode 100644
+index 0000000..9b3b98f
+--- /dev/null
++++ b/js/calendrier/vue/cartes.js
+@@ -0,0 +1,99 @@
++// Le mode « Événements » des vues Semaine et Jour (options.modeSemaine : 'evenements', maquette v4.1, l'agenda PUI) : une colonne de cartes par jour. L'en-tête de la colonne dit le jour
++// (bleu en semaine, gris le week-end, « Aujourd'hui ») et l'ouvre en vue Jour ; chaque carte dit l'heure, la catégorie, le titre et le lieu, s'ouvre au clic et se glisse sur un autre jour ;
++// « Ajouter » crée ce jour-là. Un jour vide se réduit à une colonne mince. Dans un cadre étroit, la feuille montre les jours en onglets et la seule colonne du jour courant.
++import { h } from '../lien-kit.js';
++import { colonnesDeCartes, heureDeLaCarte } from '../noyau/cartes.js';
++import { estWeekEnd } from '../noyau/dates.js';
++import { jourMoisCourt, libelleJour, nomCourt, nomLong, numeroDuJour } from '../noyau/format.js';
++import { accepterLeDepot, rendreGlissable } from './glisser.js';
++import { demanderCreation } from './saisie.js';
++
++const surTouche = action => touche => {
++  if (touche.key === 'Enter' || touche.key === ' ') { touche.preventDefault(); action(); }
++};
++
++// L'heure écrite sur la carte : « 9 h – 9 h 30 », « 9 h », « 9 h → » (finit un autre jour), « jusqu'à 11 h » (a commencé avant), « Journée ».
++export function texteDeLHeure(ctx, evenement, jour) {
++  const { sorte, debut, fin } = heureDeLaCarte(evenement, jour);
++  if (sorte === 'journee') return ctx.t('cal.journee');
++  if (sorte === 'debut') return ctx.t('cal.depuis', { heure: ctx.ecrireHeure(debut) });
++  if (sorte === 'fin') return ctx.t('cal.jusqua', { heure: ctx.ecrireHeure(fin) });
++  return fin === null ? ctx.ecrireHeure(debut) : `${ctx.ecrireHeure(debut)} – ${ctx.ecrireHeure(fin)}`;
++}
++
++export const iconeDuLieu = () => h('span', { class: 'cal-icone-lieu', 'aria-hidden': 'true' });
++
++function construireCarte(ctx, evenement, jour, colonne) {
++  const modifiable = !ctx.lectureSeule && evenement.modifiable;
++  const ouvrir = () => ctx.ouvrir(evenement.id, carte);
++  const titre = evenement.titre || ctx.t('cal.sansTitre');
++  const carte = h('div', {
++    class: `cal-carte${modifiable ? '' : ' cal-grise'}`, role: 'button', tabindex: '0', dataset: { id: String(evenement.id) },
++    title: modifiable ? titre : `${titre} · ${ctx.t(ctx.lectureSeule ? 'cal.lectureSeule' : 'cal.nonModifiable')}`, on: { click: ouvrir, keydown: surTouche(ouvrir) },
++  },
++  h('div', { class: 'cal-carte-haut' }, h('span', { class: 'cal-carte-heure' }, texteDeLHeure(ctx, evenement, jour)), evenement.categorie ? h('span', { class: 'cal-carte-type' }, evenement.categorie) : null),
++  h('div', { class: 'cal-carte-titre' }, titre),
++  evenement.lieu ? h('div', { class: 'cal-carte-lieu' }, iconeDuLieu(), h('span', {}, evenement.lieu)) : null,
++  evenement.responsables.length ? h('div', { class: 'cal-carte-qui' }, evenement.responsables.join(', ')) : null);
++  if (modifiable) rendreGlissable(carte, { id: evenement.id, jours: [jour], zone: colonne, glisse: ctx.glisse });
++  ctx.appliquerCouleur(carte, evenement);
++  return carte;
++}
++
++// L'en-tête d'une colonne : le nom du jour et sa date en toutes lettres, ou en court quand la colonne est mince (la feuille choisit) ; un bouton en Semaine, qui ouvre le jour en vue Jour.
++function construireTete(ctx, jour, cliquable) {
++  const contenu = [
++    h('span', { class: 'cal-cartes-nom' }, h('span', { class: 'cal-long' }, nomLong(jour, ctx.langue)), h('span', { class: 'cal-court' }, nomCourt(jour, ctx.langue))),
++    h('span', { class: 'cal-cartes-date' }, h('span', { class: 'cal-long' }, jourMoisCourt(jour, ctx.langue)), h('span', { class: 'cal-court' }, numeroDuJour(jour))),
++    jour === ctx.aujourdhui() ? h('span', { class: 'cal-cartes-aujourdhui' }, ctx.t('cal.aujourdhui')) : null,
++  ];
++  if (!cliquable) return h('div', { class: 'cal-cartes-tete' }, contenu);
++  return h('button', { type: 'button', class: 'cal-cartes-tete', title: ctx.t('cal.ouvrirJour', { jour: libelleJour(jour, ctx.langue) }), on: { click: () => ctx.allerVers('jour', jour) } }, contenu);
++}
++
++// Une colonne accepte qu'on y dépose une carte (d'un autre jour) ou une puce du plateau « Sans date » : le module calcule les dates, l'hôte écrit.
++function accepterSurLaColonne(ctx, colonne, jour) {
++  colonne.addEventListener('dragover', glisser => { if (!ctx.glisse.courant) return; accepterLeDepot(glisser); colonne.classList.add('cal-survol'); });
++  colonne.addEventListener('dragleave', glisser => { if (!colonne.contains(glisser.relatedTarget)) colonne.classList.remove('cal-survol'); });
++  colonne.addEventListener('drop', glisser => {
++    if (!ctx.glisse.courant) return;
++    glisser.preventDefault();
++    colonne.classList.remove('cal-survol');
++    ctx.deposer(jour);
++  });
++}
++
++function construireColonne(ctx, { jour, cartes, mince }, { cliquable, courant }) {
++  const classes = ['cal-cartes-col', mince ? 'cal-mince' : '', estWeekEnd(jour) ? 'cal-we' : '', jour === ctx.aujourdhui() ? 'cal-aujourdhui-col' : '', jour === courant ? 'cal-courant' : ''];
++  const colonne = h('section', { class: classes.filter(Boolean).join(' '), dataset: { jour }, 'aria-label': libelleJour(jour, ctx.langue) }, construireTete(ctx, jour, cliquable));
++  if (!cartes.length) colonne.append(h('div', { class: 'cal-cartes-note' }, ctx.t(estWeekEnd(jour) ? 'cal.weekEnd' : 'cal.rienDePrevu')));
++  for (const evenement of cartes) colonne.append(construireCarte(ctx, evenement, jour, colonne));
++  if (ctx.peutAjouter()) {
++    const bouton = h('button', {
++      type: 'button', class: 'cal-cartes-ajouter', dataset: { jour }, title: ctx.t('cal.creerLe', { jour: libelleJour(jour, ctx.langue) }),
++      on: { click: () => demanderCreation(ctx, { jour, cellule: bouton, decalage: 0 }) },
++    }, h('span', { class: 'cal-icone-plus', 'aria-hidden': 'true' }), ctx.t('cal.ajouter'));
++    colonne.append(bouton);
++  }
++  accepterSurLaColonne(ctx, colonne, jour);
++  return colonne;
++}
++
++// Les onglets des jours, pour un cadre étroit (la feuille ne les montre que là) : le jour court, son numéro et le nombre de ses événements ; un clic en fait le jour courant.
++function construireOnglets(ctx, colonnes, courant) {
++  return h('div', { class: 'cal-cartes-onglets', role: 'tablist' }, colonnes.map(({ jour, cartes }) => h('button', {
++    type: 'button', class: 'cal-onglet', role: 'tab', dataset: { jour }, 'aria-selected': String(jour === courant), title: libelleJour(jour, ctx.langue),
++    on: { click: () => ctx.aller(jour) },
++  }, h('span', { class: 'cal-onglet-nom' }, nomCourt(jour, ctx.langue)), h('b', {}, numeroDuJour(jour)), cartes.length ? h('span', { class: 'cal-onglet-compte' }, String(cartes.length)) : null)));
++}
++
++export function construireCartes(ctx, jours) {
++  const colonnes = colonnesDeCartes(ctx.modele.evenements, jours);
++  const semaine = jours.length > 1;
++  // Le jour courant peut manquer à une Semaine sans les week-ends (un samedi) : le premier jour montré le remplace.
++  const courant = jours.includes(ctx.etat.jour) ? ctx.etat.jour : jours[0];
++  return [
++    semaine ? construireOnglets(ctx, colonnes, courant) : null,
++    h('div', { class: `cal-cartes${semaine ? '' : ' cal-cartes-un-jour'}` }, colonnes.map(colonne => construireColonne(ctx, colonne, { cliquable: semaine, courant }))),
++  ].filter(Boolean);
++}
+diff --git a/js/calendrier/vue/entete.js b/js/calendrier/vue/entete.js
+new file mode 100644
+index 0000000..decc5c6
+--- /dev/null
++++ b/js/calendrier/vue/entete.js
+@@ -0,0 +1,32 @@
++// L'en-tête des vues Semaine et Jour (maquette v4.1) : au-dessus de chaque colonne, le jour en abrégé puis son numéro en grand, aujourd'hui dans un rond de la couleur d'accent, le week-end en
++// gris ; dans le coin, le fuseau que l'hôte donne (options.fuseau, « UTC+1 »). Le numéro de semaine passe dans le titre que l'hôte écrit ; sans barre de l'hôte, le coin le garde. En Semaine,
++// un clic sur un jour l'ouvre en vue Jour.
++import { h } from '../lien-kit.js';
++import { estWeekEnd, semaineDeLaLigne } from '../noyau/dates.js';
++import { libelleJour, nomCourt, numeroDuJour } from '../noyau/format.js';
++
++// Le texte du coin : le fuseau s'il est donné ; sinon le numéro de semaine, seulement quand le module dessine sa barre (sinon il est dans le titre de l'hôte).
++function texteDuCoin(ctx, jours) {
++  const { fuseau, barre, numerosSemaine } = ctx.options;
++  if (typeof fuseau === 'string' && fuseau.trim()) return fuseau.trim().slice(0, 16);
++  if (ctx.etat.vue !== 'semaine' || barre === false || numerosSemaine === false) return '';
++  return ctx.t('cal.semaineNumero', { n: semaineDeLaLigne(jours) });
++}
++
++function teteDuJour(ctx, jour, cliquable) {
++  const aujourdhui = jour === ctx.aujourdhui();
++  const classes = ['cal-tete-jour', aujourdhui ? 'cal-tete-aujourdhui' : '', estWeekEnd(jour) ? 'cal-tete-we' : ''].filter(Boolean).join(' ');
++  const contenu = [h('span', { class: 'cal-tete-nom' }, nomCourt(jour, ctx.langue)), h('span', { class: 'cal-tete-num' }, numeroDuJour(jour))];
++  if (!cliquable) return h('div', { class: classes, role: 'columnheader', 'aria-current': aujourdhui ? 'date' : undefined, dataset: { jour } }, contenu);
++  return h('button', {
++    type: 'button', class: classes, role: 'columnheader', dataset: { jour }, 'aria-current': aujourdhui ? 'date' : undefined,
++    title: ctx.t('cal.ouvrirJour', { jour: libelleJour(jour, ctx.langue) }), on: { click: () => ctx.allerVers('jour', jour) },
++  }, contenu);
++}
++
++export function construireEntete(ctx, jours) {
++  const cliquable = ctx.etat.vue === 'semaine';
++  return h('div', { class: 'cal-ligne cal-tete', role: 'row' },
++    h('div', { class: 'cal-sem cal-coin' }, texteDuCoin(ctx, jours)),
++    h('div', { class: 'cal-tetes', vars: { '--cal-n': jours.length } }, jours.map(jour => teteDuJour(ctx, jour, cliquable))));
++}
+diff --git a/js/calendrier/vue/heures.js b/js/calendrier/vue/heures.js
+index c31812f..9247857 100644
+--- a/js/calendrier/vue/heures.js
++++ b/js/calendrier/vue/heures.js
+@@ -1,7 +1,8 @@
+-// Les vues Semaine et Jour : en haut la bande des jours entiers (les jours de la semaine avec leurs barres, ou la liste du jour), en dessous la grille horaire qui défile.
++// Les vues Semaine et Jour : en haut l'en-tête des jours (maquette v4.1), puis la bande « Journée » des jours entiers (leurs barres sur la semaine, ou la liste du jour), en dessous la
++// grille horaire qui défile.
+ import { h } from '../lien-kit.js';
+-import { semaineDeLaLigne } from '../noyau/dates.js';
+ import { toutesLaJournee } from '../noyau/horaire.js';
++import { construireEntete } from './entete.js';
+ import { construireHoraire } from './horaire.js';
+ import { accepterDepots } from './glisser.js';
+ import { demanderCreation } from './saisie.js';
+@@ -9,12 +10,11 @@ import { construireEvenement, construireZone } from './semaines.js';
+ 
+ const BARRES_DE_LA_BANDE = 3;
+ 
++const etiquetteJournee = ctx => h('div', { class: 'cal-sem cal-journee' }, ctx.t('cal.journee'));
++
+ function bandeSemaine(ctx, ligne) {
+-  const numero = semaineDeLaLigne(ligne.map(cellule => cellule.jour));
+   const joursEntiers = ctx.modele.evenements.filter(evenement => !evenement.avecHeure);
+-  return h('div', { class: 'cal-ligne cal-bande', role: 'row' },
+-    h('div', { class: 'cal-sem', 'aria-label': ctx.t('cal.semaineAria', { n: numero }) }, ctx.t('cal.semaineNumero', { n: numero })),
+-    construireZone(ctx, ligne, joursEntiers, BARRES_DE_LA_BANDE));
++  return h('div', { class: 'cal-ligne cal-bande', role: 'row' }, etiquetteJournee(ctx), construireZone(ctx, ligne, joursEntiers, BARRES_DE_LA_BANDE, { numeros: false }));
+ }
+ 
+ function bandeJour(ctx, jour) {
+@@ -26,12 +26,12 @@ function bandeJour(ctx, jour) {
+   }
+   bande.addEventListener('click', clic => { if (clic.target === bande && ctx.peutAjouter()) demanderCreation(ctx, { jour, cellule: bande, decalage: 0 }); });
+   accepterDepots(bande, jours, ctx.glisse, { survol: cible => bande.classList.toggle('cal-survol', Boolean(cible)), depose: () => ctx.deposer(jour) });
+-  return h('div', { class: 'cal-ligne cal-bande' }, h('div', { class: 'cal-sem' }), bande);
++  return h('div', { class: 'cal-ligne cal-bande' }, etiquetteJournee(ctx), bande);
+ }
+ 
+ export function construireVueHoraire(ctx, ligne) {
+   const jours = ligne.map(cellule => cellule.jour);
+   const bande = ctx.etat.vue === 'semaine' ? bandeSemaine(ctx, ligne) : bandeJour(ctx, jours[0]);
+   const horaire = construireHoraire(ctx, jours);
+-  return [bande, horaire];
++  return [construireEntete(ctx, jours), bande, horaire];
+ }
+diff --git a/js/calendrier/vue/horaire.js b/js/calendrier/vue/horaire.js
+index 21b0617..5fe5421 100644
+--- a/js/calendrier/vue/horaire.js
++++ b/js/calendrier/vue/horaire.js
+@@ -120,7 +120,7 @@ function construireColonne(ctx, jour, plage) {
+ export function construireHoraire(ctx, jours) {
+   const plage = ctx.plage();
+   const heures = Array.from({ length: plage.fin - plage.debut }, (_, i) => plage.debut + i);
+-  const etiquettes = h('div', { class: 'cal-etiquettes', 'aria-hidden': 'true' }, heures.map(heure => h('div', { class: 'cal-etiquette' }, heure === plage.debut ? '' : ctx.ecrireHeure(heure * 60))));
++  const etiquettes = h('div', { class: 'cal-etiquettes', 'aria-hidden': 'true' }, heures.map(heure => h('div', { class: 'cal-etiquette' }, ctx.ecrireHeure(heure * 60))));
+   const colonnes = h('div', { class: 'cal-colonnes', vars: { '--cal-n': jours.length } }, jours.map(jour => construireColonne(ctx, jour, plage)));
+   const grille = h('div', { class: 'cal-heures', vars: { '--cal-heures-n': heures.length } }, etiquettes, colonnes);
+   placerMaintenant(ctx, grille);
+diff --git a/js/calendrier/vue/liste.js b/js/calendrier/vue/liste.js
+new file mode 100644
+index 0000000..d7f5687
+--- /dev/null
++++ b/js/calendrier/vue/liste.js
+@@ -0,0 +1,92 @@
++// La vue Liste (maquette v4.1) : tout ce qui n'est pas fini avant le premier jour de la semaine courante, à la suite. « Grouper par » : la Date (un jour à gauche, ses cartes à droite :
++// une affiche teintée de la couleur de la catégorie, l'heure en grand, puis le titre et le lieu), ou la Catégorie (une section par catégorie, une ligne par événement). Les premiers
++// seulement : « Afficher la suite » en ajoute. Un clic sur un jour y crée ; une carte ou une ligne s'ouvre au clic.
++import { h } from '../lien-kit.js';
++import { debutDeSemaine } from '../noyau/dates.js';
++import { jourMoisCourt, libelleJour, moisAnneeCourt, nomCourt, numeroDuJour } from '../noyau/format.js';
++import { enMinutes } from '../noyau/horaire.js';
++import { listeAPartirDe, motifDe, PAR_PAGE } from '../noyau/liste.js';
++import { iconeDuLieu } from './cartes.js';
++import { demanderCreation } from './saisie.js';
++
++const surTouche = action => touche => {
++  if (touche.key === 'Enter' || touche.key === ' ') { touche.preventDefault(); action(); }
++};
++
++// L'heure de l'affiche, au jour de début : { grand: « 9 h » ou « Journée », petit: « jusqu'à 9 h 30 », « jusqu'au 25 nov. » ou rien }.
++function heureDeLAffiche(ctx, e) {
++  const grand = e.avecHeure && e.heureDebut ? ctx.ecrireHeure(enMinutes(e.heureDebut)) : ctx.t('cal.journee');
++  if (e.fin !== e.debut) return { grand, petit: ctx.t('cal.jusquAu', { jour: jourMoisCourt(e.fin, ctx.langue) }) };
++  const fin = e.avecHeure && e.heureFin && e.heureDebut && e.heureFin > e.heureDebut ? ctx.t('cal.jusqua', { heure: ctx.ecrireHeure(enMinutes(e.heureFin)) }) : null;
++  return { grand, petit: fin };
++}
++
++function ouvrable(ctx, element, id) {
++  const ouvrir = () => ctx.ouvrir(id, element);
++  element.addEventListener('click', ouvrir);
++  element.addEventListener('keydown', surTouche(ouvrir));
++  return element;
++}
++
++function carteDeListe(ctx, e) {
++  const { grand, petit } = heureDeLAffiche(ctx, e);
++  const carte = h('div', { class: 'cal-agenda-carte', role: 'button', tabindex: '0', dataset: { id: String(e.id) } },
++    h('div', { class: `cal-affiche cal-motif-${motifDe(e.categorie || e.titre)}` },
++      h('span', { class: 'cal-affiche-type' }, e.categorie || ''), h('span', { class: 'cal-affiche-heure' }, grand, petit ? h('small', {}, petit) : null)),
++    h('div', { class: 'cal-agenda-texte' },
++      h('div', { class: 'cal-agenda-titre' }, e.titre || ctx.t('cal.sansTitre')),
++      e.lieu ? h('div', { class: 'cal-agenda-lieu' }, iconeDuLieu(), h('span', {}, e.lieu)) : null,
++      e.responsables.length ? h('div', { class: 'cal-agenda-qui' }, e.responsables.join(', ')) : null,
++      e.statut ? h('span', { class: 'cal-agenda-statut' }, e.statut) : null));
++  ctx.appliquerCouleur(carte, e);
++  return ouvrable(ctx, carte, e.id);
++}
++
++// Le jour à gauche de ses cartes : « LUN. 23 nov. 2026 » ; un bouton qui crée ce jour-là quand on peut créer.
++function dateDuGroupe(ctx, jour) {
++  const contenu = [h('small', {}, nomCourt(jour, ctx.langue)), h('b', {}, numeroDuJour(jour)), h('span', {}, moisAnneeCourt(jour, ctx.langue))];
++  if (!ctx.peutAjouter()) return h('div', { class: 'cal-agenda-date', dataset: { jour } }, contenu);
++  const bouton = h('button', {
++    type: 'button', class: 'cal-agenda-date', dataset: { jour }, title: ctx.t('cal.creerLe', { jour: libelleJour(jour, ctx.langue) }),
++    on: { click: () => demanderCreation(ctx, { jour, cellule: bouton, decalage: 0 }) },
++  }, contenu);
++  return bouton;
++}
++
++const groupeParDate = (ctx, { cle, evenements }) => h('div', { class: 'cal-agenda-jour', dataset: { jour: cle } },
++  dateDuGroupe(ctx, cle), h('div', { class: 'cal-agenda-cartes' }, evenements.map(e => carteDeListe(ctx, e))));
++
++function ligneDeGroupe(ctx, e) {
++  const { grand } = heureDeLAffiche(ctx, e);
++  const ligne = h('div', { class: 'cal-agenda-ligne', role: 'button', tabindex: '0', dataset: { id: String(e.id) } },
++    h('div', { class: 'cal-agenda-mini' }, h('b', {}, numeroDuJour(e.debut)), h('span', {}, moisAnneeCourt(e.debut, ctx.langue))),
++    h('div', { class: 'cal-agenda-ligne-texte' }, h('b', {}, e.titre || ctx.t('cal.sansTitre')), h('span', {}, [grand, e.lieu].filter(Boolean).join(' · '))),
++    e.statut ? h('span', { class: 'cal-agenda-statut' }, e.statut) : null);
++  ctx.appliquerCouleur(ligne, e);
++  return ouvrable(ctx, ligne, e.id);
++}
++
++const groupeParCategorie = (ctx, { cle, evenements }) => h('section', { class: 'cal-agenda-groupe' },
++  h('h3', { class: 'cal-agenda-groupe-titre' }, `${cle || ctx.t('cal.sansCategorie')} · ${evenements.length}`), evenements.map(e => ligneDeGroupe(ctx, e)));
++
++function choixDuGroupe(ctx, groupe, avecCategories) {
++  const bouton = (nom, texte, desactive) => h('button', {
++    type: 'button', class: 'cal-agenda-choix', 'aria-pressed': String(groupe === nom), 'aria-disabled': desactive ? 'true' : undefined, title: desactive ? ctx.t('cal.aucuneCategorie') : undefined,
++    dataset: { groupe: nom }, on: { click: () => { if (!desactive) ctx.grouper(nom); } },
++  }, texte);
++  return h('div', { class: 'cal-agenda-choix-groupe', role: 'group', 'aria-label': ctx.t('cal.grouperPar') }, bouton('date', ctx.t('cal.parDate'), false), bouton('categorie', ctx.t('cal.parCategorie'), !avecCategories));
++}
++
++export function construireListe(ctx) {
++  const avecCategories = ctx.modele.evenements.some(e => e.categorie);
++  const groupe = avecCategories && ctx.etat.groupe === 'categorie' ? 'categorie' : 'date';
++  const debut = debutDeSemaine(ctx.etat.jour, ctx.premierJour());
++  const { groupes, total, montres } = listeAPartirDe(ctx.modele.evenements, debut, { groupe, max: ctx.etat.listeMax });
++  const entete = h('div', { class: 'cal-agenda-entete' },
++    h('span', { class: 'cal-agenda-grouper' }, ctx.t('cal.grouperPar')), choixDuGroupe(ctx, groupe, avecCategories),
++    h('span', { class: 'cal-agenda-note' }, total > montres ? ctx.t('cal.listePremiers', { n: montres, total }) : ctx.t('cal.listeContinue')));
++  const vide = h('div', { class: 'cal-agenda-vide' }, h('b', {}, ctx.t('cal.listeVide')), h('span', {}, ctx.t('cal.listeVideAide')));
++  const suite = total > montres ? h('button', { type: 'button', class: 'cal-agenda-suite', on: { click: () => ctx.voirPlus() } }, ctx.t('cal.listeSuite', { n: Math.min(PAR_PAGE, total - montres) })) : null;
++  const contenu = total ? groupes.map(g => (groupe === 'date' ? groupeParDate(ctx, g) : groupeParCategorie(ctx, g))) : vide;
++  return [entete, h('div', { class: 'cal-agenda-corps' }, contenu, suite)];
++}
+diff --git a/js/calendrier/vue/semaines.js b/js/calendrier/vue/semaines.js
+index 1a43bc7..0b5f9af 100644
+--- a/js/calendrier/vue/semaines.js
++++ b/js/calendrier/vue/semaines.js
+@@ -54,12 +54,13 @@ function construireJour(ctx, { jour, dansLeMois }, colonne) {
+   return { fond, numero };
+ }
+ 
+-export function construireZone(ctx, ligne, evenements, maxPistes) {
++// `numeros` : false pour la bande « Journée » des vues Semaine et Jour, dont l'en-tête porte déjà les jours (la case du jour reste cliquable).
++export function construireZone(ctx, ligne, evenements, maxPistes, { numeros = true } = {}) {
+   const jours = ligne.map(cellule => cellule.jour);
+   const placement = placerSemaine(evenements, jours, { maxPistes });
+   const cellules = ligne.map((cellule, colonne) => construireJour(ctx, cellule, colonne));
+   const fonds = h('div', { class: 'cal-fonds' }, cellules.map(c => c.fond));
+-  const grille = h('div', { class: 'cal-jours', vars: { '--cal-pistes': maxPistes } }, cellules.map(c => c.numero));
++  const grille = h('div', { class: 'cal-jours', vars: { '--cal-pistes': maxPistes } }, numeros ? cellules.map(c => c.numero) : null);
+   const zone = h('div', { class: 'cal-zone', vars: { '--cal-n': jours.length } }, fonds, grille);
+   for (const segment of placement.segments) grille.append(construireEvenement(ctx, segment, jours, zone));
+   placement.caches.forEach((nombre, colonne) => {
+diff --git a/navigateur/essais.mjs b/navigateur/essais.mjs
+index 5f82e1e..91a7c3e 100644
+--- a/navigateur/essais.mjs
++++ b/navigateur/essais.mjs
+@@ -12,6 +12,7 @@ import { gestes } from './scenarios-calendrier-gestes.mjs';
+ import { rendu } from './scenarios-calendrier-rendu.mjs';
+ import { hote } from './scenarios-calendrier-hote.mjs';
+ import { grille } from './scenarios-calendrier-grille.mjs';
++import { vues } from './scenarios-calendrier-vues.mjs';
+ import { namesUpdate } from './scenarios-noms.mjs';
+ 
+ const shots = process.env.KIT_CAPTURES || join(ROOT, 'navigateur', 'captures');
+@@ -39,6 +40,7 @@ await run('lien avec GFS, dans un cadre isolé', () => gfsLink(env));
+ await run('calendrier : gestes', () => gestes(env));
+ await run('calendrier : ce que l\'hôte prend en main', () => hote(env));
+ await run('calendrier : la grille des heures v4', () => grille(env));
++await run('calendrier : en-tête des jours, cartes, Année et Liste (correctif 0003)', () => vues(env));
+ for (const system of ['light', 'dark']) {
+   for (const locale of ['fr-FR', 'en-US']) {
+     await run(`saisies et confirmations (${system}, ${locale})`, () => dialogs(env, system, locale));
+diff --git a/navigateur/scenarios-calendrier-gestes.mjs b/navigateur/scenarios-calendrier-gestes.mjs
+index a6b6ad3..2f8760a 100644
+--- a/navigateur/scenarios-calendrier-gestes.mjs
++++ b/navigateur/scenarios-calendrier-gestes.mjs
+@@ -19,6 +19,8 @@ export const LIGNES = [
+   { id: 8, titre: 'Autre à planifier', modifiable: true },
+   { id: 9, titre: 'Date cassée', debut: 'demain' },
+ ];
++// Les vues que le module dessine (etat().vues, correctif 0003).
++export const VUES = ['mois', 'semaine', 'jour', 'annee', 'liste'];
+ export const HEURES = [
+   { id: 20, titre: 'Point équipe', debut: '2026-11-03T09:30', fin: '2026-11-03T10:30' },
+   { id: 21, titre: 'Atelier', debut: '2026-11-03T10:00', fin: '2026-11-03T12:00' },
+@@ -210,7 +212,7 @@ const ESSAIS = [
+     assert.equal(await page.locator('.cal-fond').last().getAttribute('data-jour'), '2026-11-08');
+     assert.equal(await page.locator('.cal-colonne').count(), 7);
+     assert.match(await titre(page), /2.*8 nov.*2026/);
+-    assert.deepEqual((await appels(page, 'etat')).at(-1), { vue: 'semaine', jourCourant: '2026-11-03', titre: await titre(page), debut: '2026-11-02', fin: '2026-11-08', sansDate: 2, plateau: false });
++    assert.deepEqual((await appels(page, 'etat')).at(-1), { vue: 'semaine', jourCourant: '2026-11-03', titre: await titre(page), debut: '2026-11-02', fin: '2026-11-08', sansDate: 2, plateau: false, vues: VUES });
+     assert.equal(await page.locator('.cal-bande .cal-evt[data-id="1"]').count(), 1);
+     await page.getByRole('button', { name: 'Suivant' }).click();
+     assert.equal(await page.locator('.cal-fond').first().getAttribute('data-jour'), '2026-11-09');
+@@ -224,7 +226,7 @@ const ESSAIS = [
+     await page.getByRole('button', { name: 'Suivant' }).click();
+     assert.equal(await titre(page), 'Mercredi 4 novembre 2026');
+     assert.equal(await page.locator('.cal-colonne').getAttribute('data-jour'), '2026-11-04');
+-    assert.deepEqual((await appels(page, 'etat')).at(-1), { vue: 'jour', jourCourant: '2026-11-04', titre: 'Mercredi 4 novembre 2026', debut: '2026-11-04', fin: '2026-11-04', sansDate: 2, plateau: false });
++    assert.deepEqual((await appels(page, 'etat')).at(-1), { vue: 'jour', jourCourant: '2026-11-04', titre: 'Mercredi 4 novembre 2026', debut: '2026-11-04', fin: '2026-11-04', sansDate: 2, plateau: false, vues: VUES });
+   }],
+   ['les blocs horaires : à leur heure, de leur durée, côte à côte quand ils se chevauchent', async ({ ouvrir }) => {
+     const page = await ouvrir({ lignes: HEURES, options: { vue: 'semaine' } });
+@@ -316,7 +318,7 @@ const ESSAIS = [
+     assert.equal(await titre(page), 'Octobre 2026');
+     await page.getByRole('button', { name: 'Aujourd\'hui' }).click();
+     assert.equal(await titre(page), 'Novembre 2026');
+-    assert.deepEqual((await appels(page, 'etat')).at(-1), { vue: 'mois', jourCourant: '2026-11-03', titre: 'Novembre 2026', debut: '2026-11-01', fin: '2026-11-30', sansDate: 2, plateau: false });
++    assert.deepEqual((await appels(page, 'etat')).at(-1), { vue: 'mois', jourCourant: '2026-11-03', titre: 'Novembre 2026', debut: '2026-11-01', fin: '2026-11-30', sansDate: 2, plateau: false, vues: VUES });
+   }],
+   ['en anglais : les textes, les noms des jours et les numéros de semaine suivent', async ({ ouvrir }) => {
+     const page = await ouvrir({ options: { langue: 'en' } });
+diff --git a/navigateur/scenarios-calendrier-grille.mjs b/navigateur/scenarios-calendrier-grille.mjs
+index b7cc0bc..b31ab1f 100644
+--- a/navigateur/scenarios-calendrier-grille.mjs
++++ b/navigateur/scenarios-calendrier-grille.mjs
+@@ -31,7 +31,7 @@ const ESSAIS = [
+     const colonne = await boite(page, '.cal-colonne[data-jour="2026-11-03"]');
+     assert.equal(Math.round(colonne.height), 12 * 40);
+     const etiquettes = await page.locator('.cal-etiquette').allInnerTexts();
+-    assert.deepEqual([etiquettes.length, etiquettes[0], etiquettes[1], etiquettes.at(-1)], [12, '', '09:00', '19:00']);
++    assert.deepEqual([etiquettes.length, etiquettes[0], etiquettes[1], etiquettes.at(-1)], [12, '08:00', '09:00', '19:00']);
+     assert.equal(await page.locator('.cal-heures').evaluate(e => e.scrollTop), 0, 'la plage commence après 7 h : rien à défiler');
+     const point = await boite(page, '.cal-bloc[data-id="20"]');
+     assert.deepEqual([ecart(point, colonne), Math.round(point.height)], [60, 40]);
+@@ -90,7 +90,7 @@ const ESSAIS = [
+     assert.match(await page.locator('.cal-titre').innerText(), /^2\s*–\s*6 nov\. 2026$/);
+     const etat = await page.evaluate(() => kit.calendrier.etat());
+     assert.deepEqual([etat.debut, etat.fin], ['2026-11-02', '2026-11-06']);
+-    await page.locator('.cal-bande .cal-fond[data-jour="2026-11-06"]').click({ position: { x: 30, y: 40 } });
++    await page.locator('.cal-bande .cal-fond[data-jour="2026-11-06"]').click({ position: { x: 30, y: 12 } });
+     await page.keyboard.type('Vendredi');
+     await page.keyboard.press('Enter');
+     assert.deepEqual(await appels(page, 'ajouter'), [{ debut: '2026-11-06', titre: 'Vendredi' }], 'le dernier fond est bien le vendredi');
+@@ -107,13 +107,13 @@ const ESSAIS = [
+     const mois = await ouvrir({ options: { formatHeure: 'lisible' } });
+     assert.equal(await mois.locator('.cal-evt[data-id="4"]').innerText(), '9 h 30 Atelier');
+   }],
+-  ['l\'hôte retire les numéros de semaine : plus de colonne dans le mois ; dans la Semaine, la bande garde la place vide, au-dessus des colonnes', async ({ ouvrir }) => {
++  ['l\'hôte retire les numéros de semaine : plus de colonne dans le mois ; dans la Semaine, le coin de l\'en-tête se vide, la bande garde « Journée », au-dessus des colonnes', async ({ ouvrir }) => {
+     const mois = await ouvrir({ options: { numerosSemaine: false } });
+     assert.equal(await mois.locator('.cal-corps .cal-sem:visible').count(), 0);
+     const [entete, fond] = [await boite(mois, '.cal-entete'), await boite(mois, '.cal-corps .cal-fond')];
+     assert.ok(fond.x - entete.x < 2, 'la grille commence au bord gauche');
+     const semaine = await ouvrir({ lignes: HEURES, options: { vue: 'semaine', numerosSemaine: false } });
+-    assert.equal(await semaine.locator('.cal-bande .cal-sem').evaluate(e => getComputedStyle(e).visibility), 'hidden');
++    assert.deepEqual([await semaine.locator('.cal-coin').innerText(), await semaine.locator('.cal-bande .cal-sem').innerText()], ['', 'Journée']);
+     const [bande, colonne] = [await boite(semaine, '.cal-bande .cal-fond[data-jour="2026-11-04"]'), await boite(semaine, '.cal-colonne[data-jour="2026-11-04"]')];
+     assert.ok(Math.abs(bande.x - colonne.x) < 2, JSON.stringify({ bande, colonne }));
+     const avec = await ouvrir();
+diff --git a/navigateur/scenarios-calendrier-hote.mjs b/navigateur/scenarios-calendrier-hote.mjs
+index fce7728..01d4bd0 100644
+--- a/navigateur/scenarios-calendrier-hote.mjs
++++ b/navigateur/scenarios-calendrier-hote.mjs
+@@ -3,7 +3,7 @@
+ // onCreer({ debut, fin, ancre }), la case marquée ou le bloc fantôme de la grille horaire tant que la bulle reste ouverte). Demande de Calendar+ (maquette v4.1, lots B et C).
+ import assert from 'node:assert/strict';
+ import { check } from './aide.mjs';
+-import { HEURES, LIGNES, ouvrirCalendrier } from './scenarios-calendrier-gestes.mjs';
++import { HEURES, LIGNES, VUES, ouvrirCalendrier } from './scenarios-calendrier-gestes.mjs';
+ 
+ const appels = (page, nom) => page.evaluate(n => kit.appels.filter(a => a.nom === n).map(a => a.valeur), nom);
+ const porte = (page, nom, ...args) => page.evaluate(([n, a]) => kit.calendrier[n](...a), [nom, args]);
+@@ -18,13 +18,13 @@ const ESSAIS = [
+     assert.equal(await page.locator('.cal-corps .cal-ligne').count(), 6);
+     const [cal, entete] = [await page.locator('.cal').boundingBox(), await page.locator('.cal-entete').boundingBox()];
+     assert.ok(entete.y - cal.y < 4, `la grille commence en haut : ${entete.y - cal.y} px`);
+-    assert.deepEqual(await porte(page, 'etat'), { vue: 'mois', jourCourant: '2026-11-03', titre: 'Novembre 2026', debut: '2026-11-01', fin: '2026-11-30', sansDate: 2, plateau: false });
++    assert.deepEqual(await porte(page, 'etat'), { vue: 'mois', jourCourant: '2026-11-03', titre: 'Novembre 2026', debut: '2026-11-01', fin: '2026-11-30', sansDate: 2, plateau: false, vues: VUES });
+     assert.deepEqual(page.erreurs, []);
+   }],
+   ['la porte de la barre : naviguer, changerVue, aller et aujourdhui rendent l\'état d\'après et appellent onEtat avec le même', async ({ ouvrir }) => {
+     const page = await ouvrir({ options: { barre: false } });
+     const suivant = await porte(page, 'naviguer', 1);
+-    assert.deepEqual(suivant, { vue: 'mois', jourCourant: '2026-12-03', titre: 'Décembre 2026', debut: '2026-12-01', fin: '2026-12-31', sansDate: 2, plateau: false });
++    assert.deepEqual(suivant, { vue: 'mois', jourCourant: '2026-12-03', titre: 'Décembre 2026', debut: '2026-12-01', fin: '2026-12-31', sansDate: 2, plateau: false, vues: VUES });
+     assert.deepEqual((await appels(page, 'etat')).at(-1), suivant);
+     const semaine = await porte(page, 'changerVue', 'semaine');
+     assert.equal(semaine.vue, 'semaine');
+@@ -33,14 +33,14 @@ const ESSAIS = [
+     assert.equal(await page.locator('.cal-colonne').count(), 7);
+     assert.equal((await porte(page, 'naviguer', -1)).debut, '2026-11-23');
+     assert.equal((await porte(page, 'aller', '2027-02-10')).jourCourant, '2027-02-10');
+-    assert.deepEqual(await porte(page, 'aujourdhui'), { vue: 'semaine', jourCourant: '2026-11-03', titre: (await porte(page, 'etat')).titre, debut: '2026-11-02', fin: '2026-11-08', sansDate: 2, plateau: false });
++    assert.deepEqual(await porte(page, 'aujourdhui'), { vue: 'semaine', jourCourant: '2026-11-03', titre: (await porte(page, 'etat')).titre, debut: '2026-11-02', fin: '2026-11-08', sansDate: 2, plateau: false, vues: VUES });
+     assert.equal((await porte(page, 'changerVue', 'jour')).titre, 'Mardi 3 novembre 2026');
+     assert.deepEqual((await appels(page, 'etat')).at(-1), await porte(page, 'etat'));
+   }],
+   ['la porte ignore ce qu\'elle ne connaît pas : une vue inconnue, un sens nul ou illisible, un jour illisible (ni changement ni onEtat)', async ({ ouvrir }) => {
+     const page = await ouvrir({ options: { barre: false, vue: 'semaine' } });
+     const avant = await porte(page, 'etat');
+-    for (const [nom, valeur] of [['changerVue', 'annee'], ['changerVue', ''], ['naviguer', 0], ['naviguer', 'loin'], ['aller', 'demain']]) assert.deepEqual(await porte(page, nom, valeur), avant, `${nom}(${valeur})`);
++    for (const [nom, valeur] of [['changerVue', 'year'], ['changerVue', ''], ['naviguer', 0], ['naviguer', 'loin'], ['aller', 'demain']]) assert.deepEqual(await porte(page, nom, valeur), avant, `${nom}(${valeur})`);
+     assert.deepEqual(await appels(page, 'etat'), []);
+     assert.equal((await porte(page, 'naviguer', 3)).debut, '2026-11-09', 'un sens positif avance d\'une période, jamais de trois');
+   }],
+@@ -60,7 +60,7 @@ const ESSAIS = [
+   ['avec la barre du module, onEtat porte aussi l\'état complet, dans la langue de l\'hôte', async ({ ouvrir }) => {
+     const page = await ouvrir({ options: { langue: 'en' } });
+     await page.getByRole('button', { name: 'Next' }).click();
+-    assert.deepEqual((await appels(page, 'etat')).at(-1), { vue: 'mois', jourCourant: '2026-12-03', titre: 'December 2026', debut: '2026-12-01', fin: '2026-12-31', sansDate: 2, plateau: false });
++    assert.deepEqual((await appels(page, 'etat')).at(-1), { vue: 'mois', jourCourant: '2026-12-03', titre: 'December 2026', debut: '2026-12-01', fin: '2026-12-31', sansDate: 2, plateau: false, vues: VUES });
+     assert.equal(await page.locator('.cal-titre').innerText(), 'December 2026', 'la barre du module et l\'état ont le même titre');
+   }],
+   ['onOuvrir reçoit l\'ancre : la barre cliquée, ou choisie au clavier', async ({ ouvrir }) => {
+diff --git a/navigateur/scenarios-calendrier-rendu.mjs b/navigateur/scenarios-calendrier-rendu.mjs
+index 19e991e..01ec3b1 100644
+--- a/navigateur/scenarios-calendrier-rendu.mjs
++++ b/navigateur/scenarios-calendrier-rendu.mjs
+@@ -5,6 +5,7 @@ import { join } from 'node:path';
+ import { check, click, visibleTexts } from './aide.mjs';
+ import { light, dark, cssRgb, ratio } from '../test/jetons.mjs';
+ import { HEURES, LIGNES, ouvrirCalendrier } from './scenarios-calendrier-gestes.mjs';
++import { AGENDA } from './scenarios-calendrier-vues.mjs';
+ 
+ const MOTS = {
+   fr: { titre: 'Novembre 2026', jours: ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'], semaine: 'S44', aujourdhui: 'Aujourd\'hui', sansDate: 'Sans date', mois: 'Mois', ecartee: 'Une tâche écartée', titreJour: 'Mardi 3 novembre 2026', listeJour: 'Tâches du', jourListe: 'Vendredi 13 novembre 2026' },
+@@ -12,7 +13,16 @@ const MOTS = {
+ };
+ const PLEIN = ['.cal-titre', '.cal-fleche', '.cal-aujourdhui', '.cal-vue', '.cal-plateau-bouton', '.cal-compte', '.cal-nom', '.cal-sem', '.cal-num', '.cal-evt:not([data-id="1"])', '.cal-plus', '.cal-avis',
+   '.cal-plateau-aide', '.cal-puce'];
+-const HORAIRE = ['.cal-titre', '.cal-vue', '.cal-nom', '.cal-sem', '.cal-num', '.cal-etiquette', '.cal-bloc', '.cal-evt', '.cal-heure'];
++const HORAIRE = ['.cal-titre', '.cal-vue', '.cal-nom', '.cal-sem', '.cal-num', '.cal-etiquette', '.cal-bloc', '.cal-evt', '.cal-heure', '.cal-tete-nom', '.cal-tete-num', '.cal-coin', '.cal-journee'];
++// Les vues du correctif 0003, sur des lignes sans couleur de Grist (les couleurs d'une personne ne se mesurent pas ici).
++const V4 = {
++  cartes: ['.cal-cartes-nom .cal-long', '.cal-cartes-date .cal-long', '.cal-cartes-aujourdhui', '.cal-cartes-note', '.cal-carte-heure', '.cal-carte-type', '.cal-carte-titre', '.cal-carte-lieu',
++    '.cal-carte-qui', '.cal-cartes-ajouter', '.cal-mince .cal-court'],
++  annee: ['.cal-an-nom', '.cal-an-nombre', '.cal-an-jour', '.cal-an-legende span'],
++  liste: ['.cal-agenda-grouper', '.cal-agenda-choix', '.cal-agenda-note', '.cal-agenda-date small', '.cal-agenda-date b', '.cal-agenda-date span', '.cal-affiche-type', '.cal-affiche-heure',
++    '.cal-agenda-titre', '.cal-agenda-lieu', '.cal-agenda-statut'],
++};
++const OPTIONS_V4 = { cartes: { vue: 'semaine', modeSemaine: 'evenements' }, annee: { vue: 'annee' }, liste: { vue: 'liste' } };
+ const shot = (env, page, system, lang, name) => page.screenshot({ path: join(env.shots, `calendrier-${name}-${system === 'dark' ? 'sombre' : 'clair'}-${lang}.png`) });
+ 
+ // Le contraste de chaque texte visible qui répond à `selectors` : la liste de ceux qui tiennent moins de 4,5:1, et combien ont été mesurés (un essai qui ne mesure rien ne prouve rien).
+@@ -67,6 +77,17 @@ async function semaineOuJour(env, page, tag, lang, system, vue) {
+   await shot(env, page, system, lang, vue);
+ }
+ 
++// Les cartes, l'Année et la Liste, à 1200 × 640 : chaque texte tient 4,5:1 sur ses fonds, en clair et en sombre.
++async function vuesV4(env, ouvertes, base, tag, lang, system) {
++  const lignes = AGENDA.map(({ couleur, ...ligne }) => ligne);
++  for (const [vue, selecteurs] of Object.entries(V4)) {
++    const page = await ouvrirCalendrier(env, ouvertes, { ...base, lignes, largeur: 1200, hauteur: 640, options: OPTIONS_V4[vue] });
++    const { mesures, trop } = await contrastes(page, selecteurs);
++    check(`[${tag}] ${vue} (correctif 0003) : chaque texte tient 4,5:1 (${mesures} textes mesurés)`, mesures >= 20 && trop.length === 0, trop.length ? trop : `${mesures} mesurés`);
++    await shot(env, page, system, lang, `vue-${vue}`);
++  }
++}
++
+ export async function rendu(env, system, locale) {
+   const lang = locale.startsWith('fr') ? 'fr' : 'en';
+   const tag = `${system === 'dark' ? 'sombre' : 'clair'} ${lang}`;
+@@ -80,6 +101,7 @@ export async function rendu(env, system, locale) {
+     const horaire = await ouvrirCalendrier(env, ouvertes, { ...base, lignes: HEURES });
+     await semaineOuJour(env, horaire, tag, lang, system, vue);
+   }
+-  check(`[${tag}] aucune erreur ni avertissement de console dans les quatre vues`, ouvertes.every(ouverte => (ouverte.erreurs || []).length === 0), ouvertes.map(ouverte => ouverte.erreurs));
++  await vuesV4(env, ouvertes, base, tag, lang, system);
++  check(`[${tag}] aucune erreur ni avertissement de console dans les sept vues`, ouvertes.every(ouverte => (ouverte.erreurs || []).length === 0), ouvertes.map(ouverte => ouverte.erreurs));
+   for (const ouverte of ouvertes) await ouverte.context().close();
+ }
+diff --git a/navigateur/scenarios-calendrier-vues.mjs b/navigateur/scenarios-calendrier-vues.mjs
+new file mode 100644
+index 0000000..aa05a2b
+--- /dev/null
++++ b/navigateur/scenarios-calendrier-vues.mjs
+@@ -0,0 +1,244 @@
++// Les essais du correctif 0003 (maquette v4.1), dans un vrai navigateur (Chromium, Playwright), à la vraie souris : l'en-tête des jours des vues Semaine et Jour (grands numéros, fuseau,
++// « Journée », la première heure lisible), le mode « Événements » (options.modeSemaine : cartes, colonnes minces, onglets dans un cadre étroit, ouvrir, créer, glisser), la vue Année
++// (teintes, nombres, ouvrir un mois, créer un jour) et la vue Liste (départ, groupes, « Afficher la suite », titre). Demande de Calendar+.
++import assert from 'node:assert/strict';
++import { check } from './aide.mjs';
++import { ouvrirCalendrier } from './scenarios-calendrier-gestes.mjs';
++
++const appels = (page, nom) => page.evaluate(n => kit.appels.filter(a => a.nom === n).map(a => a.valeur), nom);
++const porte = (page, nom, ...args) => page.evaluate(([n, a]) => kit.calendrier[n](...a), [nom, args]);
++const derniereAncre = (page, selecteur) => page.evaluate(s => { const ancre = kit.ancres.at(-1); return Boolean(ancre && ancre.isConnected && ancre.matches(s)); }, selecteur);
++// Les heures « 9 h 30 » s'écrivent avec des espaces insécables : les essais les lisent comme des espaces.
++const net = texte => texte.replace(/\u00a0/g, ' ');
++const textes = async (page, selecteur) => (await page.locator(selecteur).allInnerTexts()).map(net);
++const texte = async locator => net(await locator.innerText());
++const LARGE = { largeur: 1200, hauteur: 640 };
++
++// La semaine du 2 au 8 novembre 2026 (aujourd'hui : mardi 3), et une ligne sans date pour le plateau.
++export const AGENDA = [
++  { id: 1, titre: 'Point hebdo', debut: '2026-11-02T09:00', fin: '2026-11-02T09:30', categorie: 'Réunion', lieu: 'Salle Turing', couleur: { fond: '#dff5e8', texte: '#146c48' } },
++  { id: 2, titre: 'Répondre au sondage', debut: '2026-11-02', categorie: 'Tâche' },
++  { id: 3, titre: 'Atelier de cadrage', debut: '2026-11-02T10:00', fin: '2026-11-02T11:30', categorie: 'Atelier', lieu: 'Salle Lovelace' },
++  { id: 4, titre: 'Comité technique', debut: '2026-11-03T14:00', fin: '2026-11-03T16:00', categorie: 'Réunion', responsables: ['Personne A'] },
++  { id: 5, titre: 'Séminaire', debut: '2026-11-04T14:00', fin: '2026-11-05T12:00' },
++  { id: 6, titre: 'Brocante', debut: '2026-11-07T10:00', fin: '2026-11-07T12:00', lieu: 'Place du marché' },
++  { id: 7, titre: 'Bilan annuel', debut: '2026-12-15', fin: '2026-12-15', statut: 'Prévu' },
++  { id: 8, titre: 'À planifier' },
++];
++const CARTES = { vue: 'semaine', modeSemaine: 'evenements' };
++
++const ESSAIS = [
++  ['l\'en-tête des jours : le jour en abrégé et son numéro, aujourd\'hui dans un rond, le fuseau dans le coin, « Journée » devant la bande, la première heure lisible', async ({ ouvrir }) => {
++    const page = await ouvrir({ ...LARGE, lignes: AGENDA, options: { vue: 'semaine', barre: false, fuseau: 'UTC+1', plageHoraire: { debut: 8, fin: 20 } } });
++    assert.deepEqual(await textes(page, '.cal-tete-nom'), ['LUN', 'MAR', 'MER', 'JEU', 'VEN', 'SAM', 'DIM']);
++    assert.deepEqual(await textes(page, '.cal-tete-num'), ['2', '3', '4', '5', '6', '7', '8']);
++    const aujourdhui = page.locator('.cal-tete-aujourdhui');
++    assert.deepEqual([await aujourdhui.getAttribute('data-jour'), await aujourdhui.getAttribute('aria-current')], ['2026-11-03', 'date']);
++    const rond = await aujourdhui.locator('.cal-tete-num').evaluate(e => ({ fond: getComputedStyle(e).backgroundColor, rayon: getComputedStyle(e).borderRadius }));
++    assert.ok(rond.fond !== 'rgba(0, 0, 0, 0)' && rond.rayon === '50%', JSON.stringify(rond));
++    assert.deepEqual([await page.locator('.cal-coin').innerText(), await page.locator('.cal-bande .cal-sem').innerText()], ['UTC+1', 'Journée']);
++    assert.equal(await page.locator('.cal-bande .cal-num').count(), 0, 'les jours sont dans l\'en-tête, plus dans la bande');
++    const [etiquette, grille] = [await page.locator('.cal-etiquette').first().boundingBox(), await page.locator('.cal-heures').boundingBox()];
++    assert.equal(await page.locator('.cal-etiquette').first().innerText(), '08:00');
++    assert.ok(etiquette.y >= grille.y, `la première heure n'est pas coupée en haut : ${etiquette.y} / ${grille.y}`);
++    const [tete, colonne] = [await page.locator('.cal-tete-jour[data-jour="2026-11-05"]').boundingBox(), await page.locator('.cal-colonne[data-jour="2026-11-05"]').boundingBox()];
++    assert.ok(Math.abs(tete.x - colonne.x) < 2 && Math.abs(tete.width - colonne.width) < 2, 'chaque en-tête au-dessus de sa colonne');
++    await page.locator('.cal-tete-jour[data-jour="2026-11-05"]').click();
++    assert.deepEqual([(await porte(page, 'etat')).vue, (await porte(page, 'etat')).jourCourant], ['jour', '2026-11-05']);
++    assert.equal((await appels(page, 'etat')).at(-1).vue, 'jour', 'onEtat suit');
++    assert.equal(await page.locator('button.cal-tete-jour').count(), 0, 'en vue Jour, l\'en-tête n\'est plus un bouton');
++    assert.deepEqual(page.erreurs, []);
++  }],
++  ['le coin : le numéro de semaine quand le module dessine sa barre et qu\'aucun fuseau n\'est donné ; rien quand l\'hôte dessine la sienne', async ({ ouvrir }) => {
++    const module = await ouvrir({ lignes: AGENDA, options: { vue: 'semaine' } });
++    assert.equal(await module.locator('.cal-coin').innerText(), 'S45');
++    const hote = await ouvrir({ lignes: AGENDA, options: { vue: 'semaine', barre: false } });
++    assert.equal(await hote.locator('.cal-coin').innerText(), '');
++  }],
++  ['les cartes : une colonne par jour, la journée puis l\'heure, la catégorie, le lieu, un jour vide en colonne mince ; ouvrir une carte donne son ancre', async ({ ouvrir }) => {
++    const page = await ouvrir({ ...LARGE, lignes: AGENDA, options: { ...CARTES, barre: false, formatHeure: 'lisible' } });
++    assert.equal(await page.locator('.cal-colonne').count(), 0, 'pas de grille horaire');
++    assert.equal(await page.locator('.cal-cartes-col').count(), 7);
++    assert.deepEqual(await page.locator('.cal-cartes-col[data-jour="2026-11-02"] .cal-carte').evaluateAll(es => es.map(e => e.dataset.id)), ['2', '1', '3']);
++    const point = page.locator('.cal-carte[data-id="1"]');
++    assert.deepEqual([await texte(point.locator('.cal-carte-heure')), await point.locator('.cal-carte-type').innerText(), await point.locator('.cal-carte-lieu').innerText()], ['9 h – 9 h 30', 'RÉUNION', 'Salle Turing']);
++    assert.equal(await page.locator('.cal-carte[data-id="2"] .cal-carte-heure').innerText(), 'Journée');
++    assert.deepEqual(await textes(page, '.cal-carte[data-id="5"] .cal-carte-heure'), ['14 h →', 'jusqu\'à 12 h'], 'un événement sur deux jours : une carte chaque jour');
++    assert.equal(await page.locator('.cal-carte[data-id="4"] .cal-carte-qui').innerText(), 'Personne A');
++    assert.equal(await page.locator('.cal-carte[data-id="1"]').evaluate(e => e.style.getPropertyValue('--cal-texte')), '#146c48', 'la couleur de Grist, par le CSSOM');
++    assert.deepEqual(await page.locator('.cal-mince').evaluateAll(es => es.map(e => e.dataset.jour)), ['2026-11-06', '2026-11-08']);
++    assert.ok((await page.locator('.cal-mince').first().boundingBox()).width < 70, 'une colonne mince est étroite');
++    assert.equal(await page.locator('.cal-aujourdhui-col .cal-cartes-aujourdhui').innerText(), 'Aujourd\'hui');
++    await point.click();
++    assert.deepEqual(await appels(page, 'ouvrir'), [1]);
++    assert.ok(await derniereAncre(page, '.cal-carte[data-id="1"]'));
++    await page.locator('.cal-carte[data-id="3"]').focus();
++    await page.keyboard.press('Enter');
++    assert.deepEqual(await appels(page, 'ouvrir'), [1, 3], 'au clavier aussi');
++    await page.locator('.cal-cartes-col[data-jour="2026-11-03"] .cal-cartes-tete').click();
++    assert.deepEqual([(await porte(page, 'etat')).vue, (await porte(page, 'etat')).jourCourant], ['jour', '2026-11-03']);
++    assert.equal(await page.locator('.cal-cartes-col').count(), 1, 'la vue Jour en cartes : une colonne');
++    assert.equal(await page.locator('.cal-cartes-onglets').count(), 0);
++    assert.deepEqual(page.erreurs, []);
++  }],
++  ['les cartes : « Ajouter » crée ce jour-là (saisie du module ou bulle de l\'hôte), glisser une carte la pose sur un autre jour à la même heure, une puce du plateau se dépose', async ({ ouvrir }) => {
++    const page = await ouvrir({ ...LARGE, lignes: AGENDA, options: CARTES });
++    await page.locator('.cal-cartes-col[data-jour="2026-11-04"] .cal-cartes-ajouter').click();
++    await page.keyboard.type('Rappel');
++    await page.keyboard.press('Enter');
++    assert.deepEqual(await appels(page, 'ajouter'), [{ debut: '2026-11-04', titre: 'Rappel' }]);
++    await page.dragAndDrop('.cal-carte[data-id="1"]', '.cal-cartes-col[data-jour="2026-11-05"]');
++    assert.deepEqual(await appels(page, 'deplacer'), [{ id: 1, debut: '2026-11-05T09:00', fin: '2026-11-05T09:30' }]);
++    await page.locator('.cal-plateau-bouton').click();
++    await page.dragAndDrop('.cal-puce[data-id="8"]', '.cal-cartes-col[data-jour="2026-11-06"]');
++    assert.deepEqual((await appels(page, 'deplacer')).at(-1), { id: 8, debut: '2026-11-06', fin: '2026-11-06' });
++    const hote = await ouvrir({ ...LARGE, lignes: AGENDA, options: { ...CARTES, saisie: 'hote' } });
++    await hote.locator('.cal-cartes-col[data-jour="2026-11-04"] .cal-cartes-ajouter').click();
++    assert.deepEqual(await appels(hote, 'creer'), [{ debut: '2026-11-04', fin: '2026-11-04' }]);
++    assert.ok(await derniereAncre(hote, '.cal-cartes-ajouter.cal-en-creation'));
++  }],
++  ['les cartes en lecture seule : ni « Ajouter » ni glisser, chaque carte le dit, et s\'ouvre toujours', async ({ ouvrir }) => {
++    const page = await ouvrir({ ...LARGE, lignes: AGENDA, options: { ...CARTES, lectureSeule: true } });
++    assert.equal(await page.locator('.cal-cartes-ajouter').count(), 0);
++    const carte = page.locator('.cal-carte[data-id="1"]');
++    assert.equal(await carte.getAttribute('draggable'), null);
++    assert.match(await carte.getAttribute('title'), /Lecture seule/);
++    await carte.click();
++    assert.deepEqual(await appels(page, 'ouvrir'), [1]);
++  }],
++  ['les cartes dans un cadre étroit (700 × 400) : les jours en onglets avec leur nombre, la seule colonne du jour courant ; un onglet change de jour', async ({ ouvrir }) => {
++    const page = await ouvrir({ lignes: AGENDA, options: { ...CARTES, barre: false } });
++    assert.equal(await page.locator('.cal-cartes-onglets').isVisible(), true);
++    assert.deepEqual(await page.locator('.cal-onglet').evaluateAll(es => es.map(e => e.querySelector('.cal-onglet-compte')?.textContent ?? '')), ['3', '1', '1', '1', '', '1', '']);
++    assert.equal(await page.locator('.cal-onglet[aria-selected="true"]').getAttribute('data-jour'), '2026-11-03');
++    assert.deepEqual(await page.locator('.cal-cartes-col:visible').evaluateAll(es => es.map(e => e.dataset.jour)), ['2026-11-03']);
++    assert.ok((await page.locator('.cal-cartes-col:visible').boundingBox()).width > 600, 'la colonne prend toute la largeur');
++    await page.locator('.cal-onglet[data-jour="2026-11-02"]').click();
++    assert.equal((await appels(page, 'etat')).at(-1).jourCourant, '2026-11-02');
++    assert.equal((await porte(page, 'etat')).vue, 'semaine', 'on reste en Semaine');
++    assert.deepEqual(await page.locator('.cal-cartes-col:visible .cal-carte').evaluateAll(es => es.map(e => e.dataset.id)), ['2', '1', '3']);
++    const sansWeekEnds = await ouvrir({ lignes: AGENDA, options: { ...CARTES, weekEnds: false, jourCourant: '2026-11-07' } });
++    assert.deepEqual(await sansWeekEnds.locator('.cal-cartes-col:visible').evaluateAll(es => es.map(e => e.dataset.jour)), ['2026-11-02'], 'un samedi hors de la Semaine sans week-ends : le lundi');
++    assert.deepEqual(page.erreurs, []);
++  }],
++  ['l\'Année : douze mois, le nombre de chacun, les jours teintés, aujourd\'hui cerclé, le mois en cours encadré ; l\'en-tête d\'un mois l\'ouvre en vue Mois', async ({ ouvrir }) => {
++    const page = await ouvrir({ ...LARGE, lignes: AGENDA, options: { vue: 'annee', barre: false } });
++    assert.equal((await porte(page, 'etat')).titre, '2026');
++    assert.deepEqual([(await porte(page, 'etat')).debut, (await porte(page, 'etat')).fin], ['2026-01-01', '2026-12-31']);
++    assert.equal(await page.locator('.cal-an-mois').count(), 12);
++    assert.deepEqual(await textes(page, '.cal-an-nom'), ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre']);
++    assert.deepEqual([await page.locator('.cal-an-mois[data-mois="2026-11"] .cal-an-nombre').innerText(), await page.locator('.cal-an-mois[data-mois="2026-12"] .cal-an-nombre').innerText(), await page.locator('.cal-an-mois[data-mois="2026-01"] .cal-an-nombre').innerText()], ['6', '1', '']);
++    const classes = jour => page.locator(`.cal-an-jour[data-jour="${jour}"]`).getAttribute('class');
++    assert.match(await classes('2026-11-02'), /cal-an-n2/, 'trois le 2 novembre');
++    assert.match(await classes('2026-11-04'), /cal-an-n1/);
++    assert.match(await classes('2026-11-06'), /cal-an-n0/);
++    assert.match(await classes('2026-11-03'), /cal-an-aujourdhui/);
++    assert.equal(await page.locator('.cal-an-courant').getAttribute('data-mois'), '2026-11');
++    assert.equal(await page.locator('.cal-an-mois[data-mois="2026-11"] .cal-an-vide').count(), 6, 'le 1er novembre 2026 est un dimanche');
++    assert.match(await page.locator('.cal-an-legende').innerText(), /Moins.*Plus.*cliquez un jour pour créer/s);
++    await page.locator('.cal-an-mois[data-mois="2026-03"] .cal-an-tete').click();
++    assert.deepEqual([(await porte(page, 'etat')).vue, (await porte(page, 'etat')).jourCourant], ['mois', '2026-03-01']);
++    assert.deepEqual(page.erreurs, []);
++  }],
++  ['l\'Année : un clic sur un jour y crée (saisie du module ou bulle de l\'hôte) ; en lecture seule, il l\'ouvre en vue Jour ; une puce du plateau s\'y dépose ; précédent et suivant changent d\'année', async ({ ouvrir }) => {
++    const page = await ouvrir({ ...LARGE, lignes: AGENDA, options: { vue: 'annee' } });
++    await page.locator('.cal-an-jour[data-jour="2026-06-10"]').click();
++    await page.keyboard.type('Pique-nique');
++    await page.keyboard.press('Enter');
++    assert.deepEqual(await appels(page, 'ajouter'), [{ debut: '2026-06-10', titre: 'Pique-nique' }]);
++    await page.locator('.cal-plateau-bouton').click();
++    await page.dragAndDrop('.cal-puce[data-id="8"]', '.cal-an-jour[data-jour="2026-09-15"]');
++    assert.deepEqual(await appels(page, 'deplacer'), [{ id: 8, debut: '2026-09-15', fin: '2026-09-15' }]);
++    assert.equal((await porte(page, 'naviguer', 1)).titre, '2027');
++    assert.equal(await page.locator('.cal-an-jour[data-jour="2027-02-28"]').count(), 1);
++    const hote = await ouvrir({ ...LARGE, lignes: AGENDA, options: { vue: 'annee', saisie: 'hote' } });
++    await hote.locator('.cal-an-jour[data-jour="2026-06-10"]').click();
++    assert.deepEqual(await appels(hote, 'creer'), [{ debut: '2026-06-10', fin: '2026-06-10' }]);
++    assert.ok(await derniereAncre(hote, '.cal-an-jour.cal-en-creation'));
++    const lecture = await ouvrir({ ...LARGE, lignes: AGENDA, options: { vue: 'annee', lectureSeule: true } });
++    assert.match(await lecture.locator('.cal-an-legende').innerText(), /cliquez un jour pour l'ouvrir/);
++    await lecture.locator('.cal-an-jour[data-jour="2026-06-10"]').click();
++    assert.deepEqual([(await porte(lecture, 'etat')).vue, (await porte(lecture, 'etat')).jourCourant], ['jour', '2026-06-10']);
++  }],
++  ['la Liste : à partir du lundi de la semaine, par jour ; l\'affiche dit la catégorie et l\'heure, la carte le titre, le lieu et le statut ; une carte s\'ouvre, un jour crée', async ({ ouvrir }) => {
++    const page = await ouvrir({ ...LARGE, lignes: AGENDA, options: { vue: 'liste', barre: false, formatHeure: 'lisible', jourCourant: '2026-11-04' } });
++    const etat = await porte(page, 'etat');
++    assert.deepEqual([etat.titre, etat.debut, etat.fin], ['À partir du 2 novembre 2026', '2026-11-02', '2026-11-02']);
++    assert.deepEqual(await page.locator('.cal-agenda-jour').evaluateAll(es => es.map(e => e.dataset.jour)), ['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-07', '2026-12-15']);
++    assert.deepEqual(await page.locator('.cal-agenda-jour[data-jour="2026-11-02"] .cal-agenda-carte').evaluateAll(es => es.map(e => e.dataset.id)), ['2', '1', '3']);
++    const point = page.locator('.cal-agenda-carte[data-id="1"]');
++    assert.deepEqual([await point.locator('.cal-affiche-type').innerText(), await texte(point.locator('.cal-affiche-heure'))], ['RÉUNION', '9 h\njusqu\'à 9 h 30']);
++    assert.match(await texte(page.locator('.cal-agenda-carte[data-id="5"] .cal-affiche-heure')), /^14 h\njusqu'au 5 nov\.$/);
++    assert.equal(await page.locator('.cal-agenda-carte[data-id="2"] .cal-affiche-heure').innerText(), 'Journée');
++    assert.deepEqual([await point.locator('.cal-agenda-titre').innerText(), await point.locator('.cal-agenda-lieu').innerText()], ['Point hebdo', 'Salle Turing']);
++    assert.equal(await page.locator('.cal-agenda-carte[data-id="7"] .cal-agenda-statut').innerText(), 'Prévu');
++    assert.match(await page.locator('.cal-agenda-jour[data-jour="2026-11-02"] .cal-agenda-date').innerText(), /LUN\s+2\s+nov\. 2026/);
++    assert.equal(await page.locator('.cal-agenda-note').innerText(), 'La liste défile en continu');
++    await point.click();
++    assert.deepEqual(await appels(page, 'ouvrir'), [1]);
++    assert.ok(await derniereAncre(page, '.cal-agenda-carte[data-id="1"]'));
++    await page.locator('.cal-agenda-jour[data-jour="2026-11-07"] .cal-agenda-date').click();
++    await page.keyboard.type('Marché');
++    await page.keyboard.press('Enter');
++    assert.deepEqual(await appels(page, 'ajouter'), [{ debut: '2026-11-07', titre: 'Marché' }]);
++    assert.equal((await porte(page, 'naviguer', 1)).titre, 'À partir du 9 novembre 2026');
++    assert.deepEqual(page.erreurs, []);
++  }],
++  ['la Liste par catégorie : une section par catégorie, celles sans catégorie à la fin ; « Catégorie » grisé quand aucune ligne n\'en a', async ({ ouvrir }) => {
++    const page = await ouvrir({ ...LARGE, lignes: AGENDA, options: { vue: 'liste', jourCourant: '2026-11-02' } });
++    await page.locator('.cal-agenda-choix[data-groupe="categorie"]').click();
++    assert.equal(await page.locator('.cal-agenda-choix[data-groupe="categorie"]').getAttribute('aria-pressed'), 'true');
++    assert.deepEqual(await textes(page, '.cal-agenda-groupe-titre'), ['TÂCHE · 1', 'RÉUNION · 2', 'ATELIER · 1', 'SANS CATÉGORIE · 3']);
++    await page.locator('.cal-agenda-ligne[data-id="4"]').click();
++    assert.deepEqual(await appels(page, 'ouvrir'), [4]);
++    await page.locator('.cal-agenda-choix[data-groupe="date"]').click();
++    assert.equal(await page.locator('.cal-agenda-groupe').count(), 0);
++    const sans = await ouvrir({ ...LARGE, lignes: AGENDA.map(({ categorie, ...reste }) => reste), options: { vue: 'liste', jourCourant: '2026-11-02' } });
++    const choix = sans.locator('.cal-agenda-choix[data-groupe="categorie"]');
++    assert.deepEqual([await choix.getAttribute('aria-disabled'), await choix.getAttribute('title')], ['true', 'Aucune ligne n\'a de catégorie']);
++    await choix.click({ force: true });
++    assert.equal(await sans.locator('.cal-agenda-groupe').count(), 0, 'grisé : rien ne change');
++  }],
++  ['la Liste : les 40 premiers, « Afficher la suite » en ajoute sans perdre la place ; vide, elle le dit', async ({ ouvrir }) => {
++    const beaucoup = Array.from({ length: 95 }, (_, i) => ({ id: i + 1, titre: `Revue ${i + 1}`, debut: `2026-11-${String(2 + (i % 28)).padStart(2, '0')}T${String(8 + (i % 9)).padStart(2, '0')}:00` }));
++    const page = await ouvrir({ ...LARGE, lignes: beaucoup, options: { vue: 'liste' } });
++    assert.equal(await page.locator('.cal-agenda-carte').count(), 40);
++    assert.equal(await page.locator('.cal-agenda-note').innerText(), '40 premiers sur 95 · la liste défile en continu');
++    const corps = page.locator('.cal-agenda-corps');
++    await corps.evaluate(e => { e.scrollTop = e.scrollHeight; });
++    const avant = await corps.evaluate(e => e.scrollTop);
++    await page.locator('.cal-agenda-suite').click();
++    assert.equal(await page.locator('.cal-agenda-carte').count(), 80);
++    assert.equal(await corps.evaluate(e => e.scrollTop), avant, 'la liste garde sa place');
++    assert.equal(await page.locator('.cal-agenda-suite').innerText(), 'Afficher la suite (15)');
++    await page.locator('.cal-agenda-suite').click();
++    assert.deepEqual([await page.locator('.cal-agenda-carte').count(), await page.locator('.cal-agenda-suite').count()], [95, 0]);
++    const vide = await ouvrir({ ...LARGE, lignes: [], options: { vue: 'liste' } });
++    assert.match(await vide.locator('.cal-agenda-vide').innerText(), /Rien à afficher\s+Rien à partir de cette date\./);
++  }],
++  ['en anglais : les en-têtes, les cartes, l\'Année et la Liste suivent la langue de l\'hôte', async ({ ouvrir }) => {
++    const semaine = await ouvrir({ ...LARGE, lignes: AGENDA, options: { ...CARTES, langue: 'en', formatHeure: 'lisible' } });
++    assert.deepEqual([await semaine.locator('.cal-cartes-col[data-jour="2026-11-02"] .cal-cartes-nom .cal-long').innerText(), await semaine.locator('.cal-cartes-col[data-jour="2026-11-02"] .cal-cartes-date .cal-long').innerText()], ['MONDAY', 'Nov 2']);
++    assert.deepEqual([await semaine.locator('.cal-carte[data-id="2"] .cal-carte-heure').innerText(), await semaine.locator('.cal-cartes-col[data-jour="2026-11-06"] .cal-cartes-note').count()], ['All day', 1]);
++    const liste = await ouvrir({ ...LARGE, lignes: AGENDA, options: { vue: 'liste', langue: 'en', formatHeure: 'lisible' } });
++    assert.equal((await porte(liste, 'etat')).titre, 'From November 2, 2026');
++    assert.equal(await texte(liste.locator('.cal-agenda-carte[data-id="1"] .cal-affiche-heure')), '9 AM\nuntil 9:30 AM');
++    const annee = await ouvrir({ ...LARGE, lignes: AGENDA, options: { vue: 'annee', langue: 'en' } });
++    assert.equal(await annee.locator('.cal-an-nom').first().innerText(), 'January');
++    assert.match(await annee.locator('.cal-an-legende').innerText(), /Less.*More.*click a day to create/s);
++  }],
++];
++
++// Chaque essai rend sa propre page (les siennes sont fermées à la fin) ; un essai qui échoue dit où, et les suivants se jouent quand même.
++export async function vues(env) {
++  for (const [nom, essai] of ESSAIS) {
++    const ouvertes = [];
++    try {
++      await essai({ ouvrir: options => ouvrirCalendrier(env, ouvertes, options) });
++      check(`calendrier, vues : ${nom}`, true);
++    } catch (erreur) {
++      check(`calendrier, vues : ${nom}`, false, String(erreur && erreur.message || erreur).slice(0, 700));
++    }
++    for (const page of ouvertes) await page.context().close();
++  }
++}
+diff --git a/test/calendrier-evenements.test.mjs b/test/calendrier-evenements.test.mjs
+index 541dc2f..2298670 100644
+--- a/test/calendrier-evenements.test.mjs
++++ b/test/calendrier-evenements.test.mjs
+@@ -8,11 +8,18 @@ const raison = ligne => normaliserLigne(ligne).erreur;
+ test('une ligne complète devient un événement', () => {
+   const e = un({ id: 7, titre: 'Rédiger', debut: '2026-11-03', fin: '2026-11-05', statut: 'En cours', couleur: { fond: '#aabbcc', texte: '#000' }, responsables: ['Personne A', 'Personne B'] });
+   assert.deepEqual(e, {
+-    id: 7, titre: 'Rédiger', statut: 'En cours', couleur: { fond: '#aabbcc', texte: '#000' }, responsables: ['Personne A', 'Personne B'], modifiable: true,
++    id: 7, titre: 'Rédiger', statut: 'En cours', categorie: '', lieu: '', couleur: { fond: '#aabbcc', texte: '#000' }, responsables: ['Personne A', 'Personne B'], modifiable: true,
+     debut: '2026-11-03', fin: '2026-11-05', heureDebut: null, heureFin: null, avecHeure: false, sansDate: false,
+   });
+ });
+ 
++test('la catégorie et le lieu (correctif 0003) : des textes, vides par défaut, jamais réparés', () => {
++  const e = un({ id: 8, titre: 'Atelier', debut: '2026-11-03', categorie: 'Atelier', lieu: 'Salle Lovelace' });
++  assert.deepEqual([e.categorie, e.lieu], ['Atelier', 'Salle Lovelace']);
++  assert.deepEqual([un({ id: 9, debut: '2026-11-03', categorie: 12, lieu: null }).categorie, un({ id: 9, debut: '2026-11-03', lieu: null }).lieu], ['12', '']);
++  assert.deepEqual([un({ id: 10, categorie: 'Tâche' }).categorie, un({ id: 10, categorie: 'Tâche' }).sansDate], ['Tâche', true], 'une ligne sans date garde sa catégorie');
++});
++
+ test('début seul ou fin seule : un événement d\'un jour', () => {
+   assert.deepEqual([un({ id: 1, debut: '2026-11-03' }).debut, un({ id: 1, debut: '2026-11-03' }).fin], ['2026-11-03', '2026-11-03']);
+   assert.deepEqual([un({ id: 1, fin: '2026-11-04' }).debut, un({ id: 1, fin: '2026-11-04' }).fin], ['2026-11-04', '2026-11-04']);
+diff --git a/test/calendrier-navigation.test.mjs b/test/calendrier-navigation.test.mjs
+index 6ed0af2..3a4f542 100644
+--- a/test/calendrier-navigation.test.mjs
++++ b/test/calendrier-navigation.test.mjs
+@@ -13,11 +13,32 @@ test('un jour demandé par l\'hôte est respecté', () => {
+   assert.equal(jourInitial('2026-02-10', new Date(2026, 10, 3)), '2026-02-10');
+ });
+ 
+-test('vueValide : mois par défaut', () => {
+-  assert.deepEqual([...VUES], ['mois', 'semaine', 'jour']);
+-  assert.equal(vueValide('jour'), 'jour');
+-  assert.equal(vueValide('semaine'), 'semaine');
+-  for (const faux of ['annee', '', null, undefined, 3]) assert.equal(vueValide(faux), 'mois');
++test('vueValide : mois par défaut ; Année et Liste viennent avec le correctif 0003', () => {
++  assert.deepEqual([...VUES], ['mois', 'semaine', 'jour', 'annee', 'liste']);
++  for (const vue of VUES) assert.equal(vueValide(vue), vue);
++  for (const faux of ['year', 'Annee', '', null, undefined, 3]) assert.equal(vueValide(faux), 'mois');
++});
++
++test('voisin : une année plus loin pour l\'Année (le 29 février ramené au 28), une semaine pour la Liste', () => {
++  assert.equal(voisin('annee', '2026-11-24', 1), '2027-11-24');
++  assert.equal(voisin('annee', '2028-02-29', -1), '2027-02-28');
++  assert.equal(voisin('liste', '2026-11-24', 1), '2026-12-01');
++  assert.equal(voisin('liste', '2026-11-24', -1), '2026-11-17');
++});
++
++test('periodeDe : l\'année entière ; la Liste part du premier jour de la semaine (lundi, ou dimanche si l\'hôte le demande)', () => {
++  assert.deepEqual(periodeDe('annee', '2026-11-24'), { debut: '2026-01-01', fin: '2026-12-31' });
++  assert.deepEqual(periodeDe('liste', '2026-11-24'), { debut: '2026-11-23', fin: '2026-11-23' });
++  assert.deepEqual(periodeDe('liste', '2026-11-24', 0), { debut: '2026-11-22', fin: '2026-11-22' });
++  assert.deepEqual(periodeDe('liste', '2027-01-01'), { debut: '2026-12-28', fin: '2026-12-28' });
++});
++
++test('titreDeLaPeriode : « 2026 » pour l\'Année, « À partir du 23 novembre 2026 » pour la Liste (la phrase vient des textes du module)', () => {
++  assert.equal(titreDeLaPeriode('annee', '2026-11-24', 'fr'), '2026');
++  assert.equal(titreDeLaPeriode('annee', '2026-11-24', 'en'), '2026');
++  assert.equal(titreDeLaPeriode('liste', '2026-11-24', 'fr', 1, { aPartirDu: jour => `À partir du ${jour}` }), 'À partir du 23 novembre 2026');
++  assert.equal(titreDeLaPeriode('liste', '2026-11-24', 'en', 1, { aPartirDu: jour => `From ${jour}` }), 'From November 23, 2026');
++  assert.equal(titreDeLaPeriode('liste', '2026-11-24', 'fr'), '23 novembre 2026', 'sans phrase, le jour seul');
+ });
+ 
+ test('voisin : un mois ou une semaine plus loin', () => {
+diff --git a/test/calendrier-vues.test.mjs b/test/calendrier-vues.test.mjs
+new file mode 100644
+index 0000000..25dd9dc
+--- /dev/null
++++ b/test/calendrier-vues.test.mjs
+@@ -0,0 +1,117 @@
++// Les vues du correctif 0003 (maquette v4.1) : les cartes du mode « Événements » (ordre, heure écrite, colonnes minces), l'Année (teintes, nombres, cases vides selon le premier jour de
++// la semaine) et la Liste (départ, ordre, groupes, pages, motif des affiches). Le noyau seulement : le dessin se mesure dans le navigateur (navigateur/scenarios-calendrier-vues.mjs).
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import { normaliser } from '../js/calendrier/noyau/evenements.js';
++import { cartesDuJour, colonnesDeCartes, heureDeLaCarte } from '../js/calendrier/noyau/cartes.js';
++import { moisDeLAnnee, niveauDuJour, nombresParJour } from '../js/calendrier/noyau/annee.js';
++import { listeAPartirDe, motifDe, PAR_PAGE } from '../js/calendrier/noyau/liste.js';
++import { joursDeSemaine } from '../js/calendrier/noyau/dates.js';
++
++const evenements = lignes => normaliser(lignes).evenements;
++const ids = liste => liste.map(e => e.id);
++
++const SEMAINE = evenements([
++  { id: 1, titre: 'Point hebdo', debut: '2026-11-23T09:00', fin: '2026-11-23T09:30', categorie: 'Réunion' },
++  { id: 2, titre: 'Répondre au sondage', debut: '2026-11-23' },
++  { id: 3, titre: 'Atelier', debut: '2026-11-23T10:00', fin: '2026-11-23T11:30' },
++  { id: 4, titre: 'Séminaire', debut: '2026-11-24T14:00', fin: '2026-11-26T12:00' },
++  { id: 5, titre: 'Congé', debut: '2026-11-25', fin: '2026-11-27' },
++  { id: 6, titre: 'Brocante', debut: '2026-11-28T10:00', fin: '2026-11-28T12:00' },
++  { id: 7, titre: 'À planifier' },
++]);
++
++test('cartes d\'un jour : la journée d\'abord, puis par heure ; un événement de plusieurs jours sur chacun', () => {
++  assert.deepEqual(ids(cartesDuJour(SEMAINE, '2026-11-23')), [2, 1, 3]);
++  assert.deepEqual(ids(cartesDuJour(SEMAINE, '2026-11-25')), [5, 4], 'le séminaire, commencé la veille, compte comme une journée ; puis par titre');
++  assert.deepEqual(ids(cartesDuJour(SEMAINE, '2026-11-29')), []);
++});
++
++test('l\'heure d\'une carte : début et fin le même jour, « dès » le premier jour, « jusqu\'à » le dernier, « journée » au milieu et sans heure', () => {
++  const [point, sondage, , seminaire] = SEMAINE;
++  assert.deepEqual(heureDeLaCarte(point, '2026-11-23'), { sorte: 'jour', debut: 540, fin: 570 });
++  assert.deepEqual(heureDeLaCarte(sondage, '2026-11-23'), { sorte: 'journee', debut: null, fin: null });
++  assert.deepEqual(heureDeLaCarte(seminaire, '2026-11-24'), { sorte: 'debut', debut: 840, fin: null });
++  assert.deepEqual(heureDeLaCarte(seminaire, '2026-11-25'), { sorte: 'journee', debut: null, fin: null });
++  assert.deepEqual(heureDeLaCarte(seminaire, '2026-11-26'), { sorte: 'fin', debut: null, fin: 720 });
++  const [sansFin] = evenements([{ id: 1, debut: '2026-11-23T09:00' }]);
++  assert.deepEqual(heureDeLaCarte(sansFin, '2026-11-23'), { sorte: 'jour', debut: 540, fin: null }, 'une fin non dite ne s\'invente pas');
++});
++
++test('colonnes minces : un jour vide se réduit quand c\'est un week-end ou qu\'un autre jour a quelque chose ; jamais dans la vue Jour', () => {
++  const jours = joursDeSemaine('2026-11-23');
++  const minces = colonnesDeCartes(SEMAINE, jours).filter(c => c.mince).map(c => c.jour);
++  assert.deepEqual(minces, ['2026-11-29']);
++  const vide = colonnesDeCartes([], jours);
++  assert.deepEqual(vide.filter(c => c.mince).map(c => c.jour), ['2026-11-28', '2026-11-29'], 'une semaine vide garde ses jours ouvrés pleins');
++  assert.equal(colonnesDeCartes([], ['2026-11-29'])[0].mince, false);
++});
++
++test('Année : le niveau de teinte d\'un jour (rien, 1, 2 ou 3, 4 et plus)', () => {
++  assert.deepEqual([0, 1, 2, 3, 4, 9].map(niveauDuJour), [0, 1, 2, 2, 3, 3]);
++});
++
++test('Année : les nombres par jour, un événement de plusieurs jours sur chacun, coupé aux bornes de l\'année', () => {
++  const lignes = evenements([
++    { id: 1, debut: '2026-12-30', fin: '2027-01-02' },
++    { id: 2, debut: '2026-12-31T09:00', fin: '2026-12-31T10:00' },
++    { id: 3, debut: '2025-06-01', fin: '2025-06-03' },
++  ]);
++  const nombres = nombresParJour(lignes, '2026');
++  assert.deepEqual([...nombres], [['2026-12-30', 1], ['2026-12-31', 2]]);
++  assert.deepEqual([...nombresParJour(lignes, '2027')], [['2027-01-01', 1], ['2027-01-02', 1]]);
++});
++
++test('Année : douze mois, le nombre des événements qui touchent chacun, des cases vides avant le premier selon le premier jour de la semaine', () => {
++  const mois = moisDeLAnnee(SEMAINE, 2026);
++  assert.equal(mois.length, 12);
++  assert.deepEqual(mois.map(m => m.mois).slice(0, 2), ['2026-01-01', '2026-02-01']);
++  const novembre = mois[10];
++  assert.equal(novembre.nombre, 6, 'six événements datés en novembre ; la ligne sans date n\'y est pas');
++  assert.equal(novembre.cases.filter(c => c.jour === null).length, 6, 'le 1er novembre 2026 est un dimanche : six cases vides avant, la semaine commençant le lundi');
++  assert.equal(moisDeLAnnee(SEMAINE, 2026, 0)[10].cases.filter(c => c.jour === null).length, 0, 'la semaine qui commence le dimanche : aucune');
++  assert.equal(novembre.cases.filter(c => c.jour).length, 30);
++  const le23 = novembre.cases.find(c => c.jour === '2026-11-23');
++  assert.deepEqual([le23.nombre, le23.niveau], [3, 2]);
++  assert.equal(mois[1].cases.filter(c => c.jour).length, 28);
++  assert.equal(moisDeLAnnee([], 2028)[1].cases.filter(c => c.jour).length, 29, '2028 est bissextile');
++  assert.equal(mois[0].nombre, 0);
++});
++
++test('Liste : ce qui n\'est pas fini avant le départ, par début puis heure puis titre, groupé par jour de début', () => {
++  const { groupes, total, montres } = listeAPartirDe(SEMAINE, '2026-11-24');
++  assert.deepEqual([total, montres], [3, 3], 'les trois du 23 sont finis ; la ligne sans date n\'y est pas');
++  assert.deepEqual(groupes.map(g => [g.cle, ids(g.evenements)]), [['2026-11-24', [4]], ['2026-11-25', [5]], ['2026-11-28', [6]]]);
++  const avant = listeAPartirDe(SEMAINE, '2026-11-25');
++  assert.deepEqual(avant.groupes.map(g => g.cle), ['2026-11-24', '2026-11-25', '2026-11-28'], 'commencé la veille et pas fini : sous son jour de début');
++  assert.deepEqual(ids(listeAPartirDe(SEMAINE, '2026-11-23').groupes[0].evenements), [2, 1, 3]);
++});
++
++test('Liste : par catégorie, dans l\'ordre où elles viennent, celles sans catégorie à la fin', () => {
++  const lignes = evenements([
++    { id: 1, titre: 'B', debut: '2026-11-24', categorie: 'Réunion' },
++    { id: 2, titre: 'A', debut: '2026-11-23' },
++    { id: 3, titre: 'C', debut: '2026-11-25', categorie: 'Atelier' },
++    { id: 4, titre: 'D', debut: '2026-11-26', categorie: 'Réunion' },
++  ]);
++  const { groupes } = listeAPartirDe(lignes, '2026-11-23', { groupe: 'categorie' });
++  assert.deepEqual(groupes.map(g => [g.cle, ids(g.evenements)]), [['Réunion', [1, 4]], ['Atelier', [3]], ['', [2]]]);
++});
++
++test('Liste : les premiers seulement, la suite à la demande', () => {
++  const beaucoup = evenements(Array.from({ length: 95 }, (_, i) => ({ id: i + 1, titre: `E${i + 1}`, debut: `2026-12-${String(1 + (i % 28)).padStart(2, '0')}` })));
++  assert.equal(PAR_PAGE, 40);
++  const premiere = listeAPartirDe(beaucoup, '2026-11-30');
++  assert.deepEqual([premiere.total, premiere.montres], [95, 40]);
++  assert.equal(premiere.groupes.reduce((n, g) => n + g.evenements.length, 0), 40);
++  assert.deepEqual([listeAPartirDe(beaucoup, '2026-11-30', { max: 80 }).montres, listeAPartirDe(beaucoup, '2026-11-30', { max: 200 }).montres], [80, 95]);
++  assert.equal(listeAPartirDe(beaucoup, '2026-11-30', { max: -3 }).montres, 0);
++});
++
++test('le motif d\'une affiche : six dessins, le même pour un même texte', () => {
++  const motifs = ['Réunion', 'Atelier', 'Formation', 'Convivialité', 'Personnel', 'Travail', 'Rendez-vous', ''].map(motifDe);
++  assert.ok(motifs.every(m => Number.isInteger(m) && m >= 0 && m < 6), motifs);
++  assert.equal(motifDe('Réunion'), motifDe('Réunion'));
++  assert.ok(new Set(motifs).size >= 3, 'des catégories différentes ne tombent pas toutes sur le même dessin');
++  assert.equal(motifDe(null), motifDe(''));
++});
+-- 
+2.43.0
+

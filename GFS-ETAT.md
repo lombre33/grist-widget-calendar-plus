@@ -32,6 +32,7 @@ Mis à jour le 2026-12-01 (maquette v4.1 : lots A, A2, B et C faits ; correctifs
 - Aucune pour l'instant
 
 ## Demandes à GFS
+- 2026-12-01 · correctif `docs/demandes-gfs/0003-Calendrier-vues-Ann-e-et-Liste-mode-v-nements-en-t-t.patch` (commit `abbe4b4` sur le kit 0.34.0, `b595243`) · **ce qui change** : le module sait dessiner les vues Année et Liste (`vue: 'annee' | 'liste'`), le mode « Événements » des vues Semaine et Jour (`modeSemaine: 'evenements'`, des colonnes de cartes, en onglets sous 900 px), lit `categorie` et `lieu` sur les lignes et `fuseau` dans les options, et dit ses `vues` dans `etat()` ; pour tous les hôtes, Tuesday compris, l'en-tête des jours v4 (grands numéros), le coin sans numéro de semaine quand l'hôte a sa barre, la bande « Journée » et la première heure écrite en haut de la grille · **pourquoi** : lot D de la maquette v4.1 validée (`docs/plan.md`, section 8) · additif pour l'API ; mode d'emploi et essais : `docs/demandes-gfs/LISEZ-MOI.md` ; Calendrier+ ne monte la nouvelle version qu'une fois le kit publié, et d'ici là ne propose que les vues que `etat().vues` annonce
 - Constats de GFS (012, point 4), sans changement demandé pour l'instant : à 658 px la barre d'outils passe sur deux lignes en vue Jour ; la sixième semaine du mois est coupée par le bas du panneau à 700 × 400 (elle se rejoint à la molette). Si le porteur veut les changer : demande ici, avec le commit.
 
 ## Adresses que l'app appelle
