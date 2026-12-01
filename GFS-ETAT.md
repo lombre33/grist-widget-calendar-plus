@@ -1,6 +1,6 @@
 # GFS-ETAT : Calendrier+
 
-Mis à jour le 2026-11-25 (règles de sécurité 017 à 019 ; adaptateur Grist, 013 et 014 faites ; consigne 020 faite), au commit `4954599` (le dernier commit de code que cette page décrit : le code de `app/` en anglais).
+Mis à jour le 2026-12-01 (maquette v4.1 : lots A et A2 faits, correctif 0001 du module demandé à GFS), au commit `1415666` (le dernier commit que cette page décrit : la demande du correctif 0001).
 
 ## Consignes
 - 006 · lue · voie A : le module s'écrit dans `calendrier/` de ce dépôt, GFS le déplace dans le kit (`js/calendrier/index.js`, `css/calendrier.css`) ; porte d'entrée accordée avec Tuesday : `creerCalendrier(rappels)` rend `{ element, definir({ lignes, options }), aller, aujourdhui, detruire }` (`docs/plan.md`, section 3) ; tous les imports du kit passent par un seul fichier, `calendrier/lien-kit.js`
@@ -29,7 +29,8 @@ Mis à jour le 2026-11-25 (règles de sécurité 017 à 019 ; adaptateur Grist, 
 - Aucune pour l'instant
 
 ## Demandes à GFS
-- Aucune. Constats de GFS (012, point 4), sans changement demandé pour l'instant : à 658 px la barre d'outils passe sur deux lignes en vue Jour ; la sixième semaine du mois est coupée par le bas du panneau à 700 × 400 (elle se rejoint à la molette). Si le porteur veut les changer : demande ici, avec le commit.
+- 2026-12-01 · `1415666` · **correctif 0001 du module du calendrier**, prêt à appliquer (`git am docs/demandes-gfs/0001-*.patch` sur le kit `bdf0a6a`, 0.32.0 ; mode d'emploi : `docs/demandes-gfs/LISEZ-MOI.md`). Ce qui change, tout additif : `options.barre: false` (l'hôte dessine sa barre), `etat()` et la porte `naviguer` / `changerVue` / `basculerPlateau`, `onEtat` avec l'état complet (`titre`, `debut`, `fin`, `sansDate`, `plateau`), `onOuvrir(id, { ancre })`, `options.saisie: 'hote'` et `onCreer({ debut, fin, ancre })` (case marquée ou bloc fantôme tant que la bulle de l'hôte est ouverte) ; README et CHANGELOG du kit compris (« Prochaine version » : le numéro est à GFS). Pourquoi : la maquette v4.1 validée le 01/12 (barre unique, fiche en bulle, bulle de création : `docs/plan.md`, section 8, lots B et C). Tuesday ne voit rien changer, sauf s'il compare `onEtat` à l'égalité stricte (les essais du kit le faisaient, ils lisent maintenant l'état complet). Essais du kit : 812 sous Node, trois fuseaux, 96 vérifications du calendrier dans Chromium dont 17 nouvelles. Calendrier+ montera le kit qui le contient dès sa publication ; d'autres correctifs suivront (grille des heures v4, vues Année et Liste).
+- Constats de GFS (012, point 4), sans changement demandé pour l'instant : à 658 px la barre d'outils passe sur deux lignes en vue Jour ; la sixième semaine du mois est coupée par le bas du panneau à 700 × 400 (elle se rejoint à la molette). Si le porteur veut les changer : demande ici, avec le commit.
 
 ## Adresses que l'app appelle
 - https://docs.getgrist.com/grist-plugin-api.js · script · le script d'API des widgets de Grist, chargé par la page pour l'adaptateur Grist (`3a8a1a9`) · envoie des données de la personne : non (il parle au Grist qui contient le widget, par messages)
