@@ -139,3 +139,5 @@ Par lots, l'hôte d'abord (visible tout de suite sur Pages), le module ensuite (
 | E | hôte | Plusieurs agendas (V2 : plusieurs tables, une couleur chacune) ; le partage attend la réponse sur les tables Agendas et Partages (le widget n'en crée pas). |
 
 Chaque lot : essais unitaires d'abord, passe ciblée avant le push, mesure dans un vrai Grist 1.7.19 pour ce qui dépend de ce que Grist envoie.
+
+État : **lot A fait le 1er décembre 2026** (`e46aa34`, version 0.3.0). Le menu de l'agenda relié ouvre la fenêtre « Table et colonnes ». Les rubriques se reconnaissent seules ; la liste `cal_attributes` est lue mais rien ne l'écrit encore (lot A2). À 700 × 400, la barre du module tient sur une ligne en vue Mois grâce à un resserrement posé par l'hôte ; en vues Semaine et Jour elle passait déjà sur deux lignes en français, ce que règle la barre de l'hôte (lots B et C).
