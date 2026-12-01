@@ -1,6 +1,6 @@
 # Couverture des fonctionnalités par la maquette unifiée
 
-État au 1er décembre 2026, prototype v3 (`prototype/ProtoComplet.dc.html`, quatre jeux de données, même code). Ce tableau reprend chaque fonctionnalité de chaque projet de départ et dit où elle en est dans le prototype. L'état v2 du même jour est dans l'historique de git.
+État au 1er décembre 2026 après-midi, prototype v4 (`prototype/ProtoV4.dc.html`, cinq jeux de données, même code). Ce tableau reprend chaque fonctionnalité de chaque projet de départ et dit où elle en est dans le prototype. Les états v2 et v3 du même jour sont dans l'historique de git.
 
 **Légende de l'état :**
 - **Oui** : présente et cliquable ;
@@ -9,7 +9,7 @@
 - **Confié à X** : une autre app de GFS s'en charge, Calendar+ n'y donne que l'accès ;
 - **Hors** : hors du périmètre actuel.
 
-La colonne « Jeu » dit dans quel jeu de données la voir le mieux : **PUI** (Agenda PUI), **Éq.** (Congés et présences), **Inst.** (Instances), **Fest.** (Festival, avec Planning+).
+La colonne « Jeu » dit dans quel jeu de données la voir le mieux : **Ag.** (Mon agenda), **PUI** (Agenda PUI), **Éq.** (Congés et présences), **Inst.** (Instances), **Fest.** (Festival, avec Planning+).
 
 ## Bilan
 
@@ -22,7 +22,8 @@ La colonne « Jeu » dit dans quel jeu de données la voir le mieux : **PUI** (A
 | Instances (vue deux colonnes) | 5 | 0 | 0 | 0 |
 | Interop GFS | 7 | 0 | 0 | 3 |
 | Retours et demandes du 1er décembre | 7 | 1 | 0 | 0 |
-| **Total** | **74** | **8** | **5** | **13** |
+| Retours sur la v3 (1er décembre, 13 h) | 7 | 1 | 0 | 0 |
+| **Total** | **81** | **9** | **5** | **13** |
 
 En v2 : 33 oui, 15 partiels, 36 à ajouter. Les cinq « à ajouter » restants sont tous dans Planning+ et dépendent de son moteur ou de son CDC (binômes, glisser un bénévole, algorithme, vues équipe et artistes), plus la vue des absences sur 12 mois.
 
@@ -32,20 +33,20 @@ En v2 : 33 oui, 15 partiels, 36 à ajouter. Les cinq « à ajouter » restants s
 | --- | --- | --- | --- |
 | Semaine au lundi, numéros de semaine ISO | Oui | tous | colonne S. du Mois, réglage « Numéros de semaine » |
 | Ouverture sur aujourd'hui, bouton Aujourd'hui | Oui | tous | |
-| Mois, Semaine | Oui | PUI | la Semaine réduit les jours vides pour laisser la place aux cartes |
-| Vue Jour (heures) | Oui | PUI | chevauchements côte à côte, ligne de l'heure, clic sur une heure pour ajouter |
+| Mois, Semaine | Oui | Ag., PUI | Semaine en grille des heures, ou en cartes avec « Événements » (les jours vides se réduisent) |
+| Vue Jour (heures) | Oui | Ag. | même grille que la Semaine, sur un jour : chevauchements côte à côte, ligne de l'heure, clic sur une demi-heure pour créer |
 | Liste en continu (mobile, impression) | Oui | Inst. | affiches de dates ; groupée par date, instance, catégorie, organisateur ou macro-événement |
 | Liste par défaut sur petit écran | Oui | tous | à 700 × 400, Mois et Année passent en Liste (réglage « Liste sur petit écran ») |
 | Vue Année | Oui | PUI | intensité par jour, absences comprises si la source est reliée |
 | « +n autres » qui ouvre la liste du jour | Oui | PUI | ouvre la vue Jour |
 | Couleur par catégorie (Choix de Grist) | Oui | tous | |
 | Ligne secondaire dans l'événement (lieu, personne) | Oui | PUI | réglage « Heure dans le Mois » |
-| Filtres en pastilles, recherche | Oui | PUI | public en pastilles, « Plus de filtres » pour le reste |
+| Filtres, recherche | Oui | PUI | cases à cocher dans la colonne de gauche, une section repliable par champ ; recherche dans la barre |
 | Jours ouvrés, week-end grisé, plage horaire | Oui | Éq. | réglages « Jours ouvrés seulement », début et fin de la journée |
-| Glisser un événement | Oui | PUI | dans le Mois, écrit la date, avec Annuler |
+| Glisser un événement | Oui | Ag. | sur un autre jour (Mois) ou une autre heure (Jour, Semaine), écrit le début, avec Annuler |
 | Étirer un événement par ses bords | Partiel | PUI | poignée du bas dans le Jour, de 15 minutes ; le module du kit ne le fait pas encore (demande à GFS) |
 | Pas de 15 minutes, réglable | Oui | tous | Réglages › Affichage |
-| Saisie rapide (titre + début) | Oui | tous | clic sur un jour, une heure, ou le bouton d'ajout |
+| Saisie rapide (titre + début) | Oui | tous | bulle de création sur un clic dans n'importe quelle vue, ou le bouton « Créer » ; « Plus d'options » ouvre le formulaire complet |
 | Ouvrir la fiche Grist de la ligne | Oui | tous | « Ouvrir dans Grist » |
 | Lecture seule grisée avec sa raison | Oui | tous | rôle Visite : chaque bouton d'écriture grisé, sa raison au survol |
 | Plusieurs tables sur un calendrier | Oui | Éq. | Sources : événements, absences, séances, tâches, créneaux ; chacune reliée ou non |
@@ -162,3 +163,17 @@ Source : `lombre33/planningPlus`, `docs/cahier-des-charges.md` (parcours §1.1, 
 | Jeux de données par cas d'usage, même code | Oui | tous | Agenda PUI, Congés et présences, Instances, Festival |
 | Tests d'UI/UX | Oui | tous | panneau Scénarios, chaque étape se coche quand le geste est fait |
 | Demandes de la communauté reliées aux fonctions | Oui | | [veille-communaute-2026-12-01.md](veille-communaute-2026-12-01.md) |
+
+## 8. Retours sur la v3 (1er décembre, 13 h) : la v4
+
+| Retour | État | Jeu | Ce qui est fait |
+| --- | --- | --- | --- |
+| Moins d'options et de menus imbriqués, une interface plus légère | Oui | tous | une seule barre de 52 px au lieu de quatre bandeaux ; filtres, agendas et macro-événements dans la colonne de gauche, repliable ; un menu des vues à plat, avec ses raccourcis ; plus de « Plus de filtres » |
+| Semaine et Jour en heures, comme Google Agenda | Oui | Ag. | grille des heures, ligne « Journée » (tâches à cocher, absences), ligne de l'heure, chevauchements, glisser sur une autre heure, étirer |
+| Un clic dans n'importe quelle vue crée un événement | Oui | tous | demi-heure (Jour, Semaine), ligne Journée, jour (Mois, Année, Liste), demi-journée d'une personne (Équipe : absence), case vide (Créneaux, gestion), mois d'une instance (séance) |
+| Option « ne montrer que les événements positionnés » | Oui | Ag., PUI | « Heures / Événements » en haut à droite, pour Jour et Semaine ; « Événements » reprend les cartes de l'agenda PUI, et le jeu PUI s'ouvre ainsi |
+| Jeu de données d'agenda classique : rendez-vous, tâches | Oui | Ag. | « Mon agenda » : rendez-vous, réunions récurrentes, tâches à cocher, invitations à accepter, jours fériés |
+| Partager son agenda à des collègues, agendas d'équipe (groupes et espaces de GFS) | Partiel | Ag. | partage en trois niveaux (disponibilités, détails, modifier) avec un groupe, un espace ou une personne de GFS ; agenda d'équipe rattaché à un groupe ; agenda d'un·e collègue ajouté. Reste à décider où vivent les tables Agendas et Partages (le widget n'en crée pas) et comment les règles d'accès de Grist s'en servent |
+| Quatre propositions pour la fiche d'un événement | Oui | tous | Volet (v3), Bulle (près de l'événement), Carte (fenêtre au centre), Pleine page ; bande du bas « Fiche » |
+| Voir la maquette en grand | Oui | | maquette fluide : elle prend toute la fenêtre ; le panneau de 700 × 400 reste dans la bande du bas |
+

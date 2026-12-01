@@ -1,186 +1,239 @@
 {
- "v": 3,
- "createdOnFiles": {
-  "v": 1,
-  "at": "2026-11-30T14:30:00Z"
- },
- "title": "Calendar+ maquette unifiée",
- "launch": {
-  "view": "focused",
-  "file": "ProtoComplet.dc.html"
- },
- "pages": [],
- "boards": {
-  "Main.dc.html": {
-   "x": 0,
-   "y": 0,
-   "w": 700,
-   "h": 400,
-   "title": "Mois (cœur) · usage Événements",
-   "is_interactive": true
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "Annee.dc.html": {
+      "h": 400,
+      "is_interactive": true,
+      "title": "Année · usage Événements",
+      "w": 700,
+      "x": 0,
+      "y": 820
+    },
+    "Equipe.dc.html": {
+      "h": 400,
+      "is_interactive": true,
+      "title": "Équipe · congés et présences",
+      "w": 700,
+      "x": 780,
+      "y": 820
+    },
+    "Export.dc.html": {
+      "h": 400,
+      "is_interactive": true,
+      "title": "Aperçu d'export LinkedIn",
+      "w": 700,
+      "x": 780,
+      "y": 1640
+    },
+    "Fiche.dc.html": {
+      "h": 400,
+      "is_interactive": true,
+      "title": "Fiche d'un événement",
+      "w": 700,
+      "x": 1560,
+      "y": 0
+    },
+    "Instances.dc.html": {
+      "h": 400,
+      "is_interactive": true,
+      "title": "Deux colonnes · instances (hypothèse)",
+      "w": 700,
+      "x": 1560,
+      "y": 820
+    },
+    "Liste.dc.html": {
+      "h": 400,
+      "is_interactive": true,
+      "title": "Liste en cartes (palier 1)",
+      "w": 700,
+      "x": 780,
+      "y": 0
+    },
+    "Main.dc.html": {
+      "h": 400,
+      "is_interactive": true,
+      "title": "Mois (cœur) · usage Événements",
+      "w": 700,
+      "x": 0,
+      "y": 0
+    },
+    "ProtoComplet.dc.html": {
+      "h": 800,
+      "is_interactive": true,
+      "title": "Prototype v3 (1er décembre matin), remplacé par la v4 au-dessus",
+      "w": 1180,
+      "x": 0,
+      "y": -2140
+    },
+    "Prototype.dc.html": {
+      "h": 400,
+      "is_interactive": true,
+      "title": "Prototype v2 (remplacé par le prototype complet au-dessus)",
+      "w": 700,
+      "x": 0,
+      "y": -1100
+    },
+    "Usage.dc.html": {
+      "h": 400,
+      "is_interactive": true,
+      "title": "Table et colonnes · choix de l'usage",
+      "w": 700,
+      "x": 0,
+      "y": 1640
+    },
+    "ProtoV4.dc.html": {
+      "x": 0,
+      "y": -3300,
+      "w": 1280,
+      "h": 820,
+      "title": "Prototype v4 · plus léger, grille des heures, création au clic, 4 fiches (1er décembre)",
+      "is_interactive": true,
+      "expand": "fill"
+    }
   },
-  "Liste.dc.html": {
-   "x": 780,
-   "y": 0,
-   "w": 700,
-   "h": 400,
-   "title": "Liste en cartes (palier 1)",
-   "is_interactive": true
+  "createdOnFiles": {
+    "at": "2026-11-30T14:30:00Z",
+    "v": 1
   },
-  "Fiche.dc.html": {
-   "x": 1560,
-   "y": 0,
-   "w": 700,
-   "h": 400,
-   "title": "Fiche d'un événement",
-   "is_interactive": true
+  "designSystems": [],
+  "launch": {
+    "view": "focused",
+    "file": "ProtoV4.dc.html"
   },
-  "Annee.dc.html": {
-   "x": 0,
-   "y": 820,
-   "w": 700,
-   "h": 400,
-   "title": "Année · usage Événements",
-   "is_interactive": true
+  "noteOrder": [
+    "t1",
+    "t2",
+    "t3",
+    "n1",
+    "n2",
+    "n3",
+    "t0",
+    "n0",
+    "tc",
+    "nc",
+    "nc2",
+    "tv4",
+    "nv4",
+    "nv4b"
+  ],
+  "notes": {
+    "n0": {
+      "color": "blue",
+      "text": "À essayer : la roue (usage Simple, Événements, Équipe, Instances ; extensions Planning+ et Publipostage+ à activer ou couper), les vues de la barre (une vue grisée dit pourquoi), les pastilles et la recherche, un clic sur un événement (fiche, Publier, Annuler), un clic sur un jour (ajout), l'export LinkedIn (deux formats ; image et PDF fabriqués par Publipostage+ en fond, « Modifier le modèle »), en Équipe Valider ou Refuser, avec Planning+ la vue Créneaux (affecter un bénévole). Les planches ci-dessous sont la première version, écran par écran.",
+      "w": 420,
+      "x": 780,
+      "y": -1100
+    },
+    "n1": {
+      "color": "gray",
+      "text": "Chaque écran est à la taille du panneau de Grist (700 × 400), aux couleurs de la charte Grist Factory : gris, un seul bleu, icônes au trait. Les couleurs des événements sont celles des choix de Grist (données). Les données sont fictives. Cliquez sur la barre des vues en mode Play pour passer d'un écran à l'autre.",
+      "w": 340,
+      "x": 2340,
+      "y": 0
+    },
+    "n2": {
+      "color": "orange",
+      "text": "La vue deux colonnes est une hypothèse : je n'ai pas encore vu celle du Suivi projet innovation. Planning+ devient une extension GFS de Calendar+, désactivée par défaut et installée depuis l'app store de GFS ; elle remplace Planning+ avec une UI refaite (dans le prototype : la vue Créneaux).",
+      "w": 340,
+      "x": 2340,
+      "y": 820
+    },
+    "n3": {
+      "color": "blue",
+      "text": "Ce qui n'est pas activé reste visible, grisé, avec sa raison (charte). Exemple : Année est grisée dans l'usage Équipe, Équipe est grisée dans l'usage Événements.",
+      "w": 340,
+      "x": 1560,
+      "y": 1640
+    },
+    "nc": {
+      "color": "gray",
+      "text": "Même code, mêmes fonctions : la barre du bas change de jeu de données (Agenda PUI, Congés, Instances, Festival), de rôle (Visite, Participation, Contribution, Gestion) et de taille (page ou panneau 700 × 400). Le bouton « Scénarios » donne 5 à 7 tâches par jeu, cochées toutes seules quand vous les réussissez. Tout ce qui écrit dans Grist s'annule (Annuler/Rétablir). Les vues absentes d'un jeu restent visibles, grisées, avec leur raison. Données fictives, sauf le programme de la Semaine de l'innovation 2026.",
+      "w": 380,
+      "x": 1260,
+      "y": -2140
+    },
+    "nc2": {
+      "text": "Identité visuelle : la couleur, le logo et la police (Bitter) viennent des données du macro-événement ; sans macro-événement, c'est la charte grise et bleue. Réglable dans Réglages › Affichage. À valider avec la charte.",
+      "w": 380,
+      "x": 1260,
+      "y": -1700
+    },
+    "t0": {
+      "kind": "title1",
+      "maxW": 2260,
+      "text": "0. Le prototype : un seul écran où tout se clique",
+      "w": 240,
+      "x": 0,
+      "y": -1360
+    },
+    "t1": {
+      "kind": "title1",
+      "maxW": 2260,
+      "text": "1. Le cœur : un calendrier, une seule barre",
+      "w": 240,
+      "x": 0,
+      "y": -260
+    },
+    "t2": {
+      "kind": "title1",
+      "maxW": 2260,
+      "text": "2. Les usages ajoutent une vue, jamais une barre",
+      "w": 240,
+      "x": 0,
+      "y": 560
+    },
+    "t3": {
+      "kind": "title1",
+      "maxW": 2260,
+      "text": "3. Configurer une fois, publier",
+      "w": 240,
+      "x": 0,
+      "y": 1380
+    },
+    "tc": {
+      "kind": "title1",
+      "maxW": 2260,
+      "text": "Prototype v3 : un widget, quatre jeux de données",
+      "w": 240,
+      "x": 0,
+      "y": -2297
+    },
+    "tv4": {
+      "x": 0,
+      "y": -3400,
+      "text": "Prototype v4 : plus léger, comme un agenda que l’on connaît déjà",
+      "kind": "title1",
+      "maxW": 2260
+    },
+    "nv4": {
+      "x": 1360,
+      "y": -3300,
+      "w": 400,
+      "color": "gray",
+      "text": "Ce qui change depuis la v3 : une seule barre (au lieu de quatre bandeaux), les filtres dans la colonne de gauche, repliable, un menu des vues à plat avec ses raccourcis (J, S, M, A, L). Jour et Semaine en grille des heures ; « Événements » en haut à droite revient aux cartes de l’agenda PUI. Un clic sur n’importe quelle case vide ouvre la bulle de création, dans toutes les vues. La fiche d’un événement existe en quatre versions (bande du bas : Fiche). Nouveau jeu « Mon agenda » : rendez-vous, tâches, agendas d’équipe, partage avec les groupes et espaces de GFS."
+    },
+    "nv4b": {
+      "x": 1360,
+      "y": -2820,
+      "w": 400,
+      "color": "blue",
+      "text": "À essayer : cliquez une heure vide, tapez un titre, Entrée. Glissez un événement sur une autre heure, puis Ctrl+Z. Cochez une tâche dans la ligne « Journée ». Partagez « Mon agenda » (icône à droite de son nom). Ouvrez un événement et changez de fiche en bas. Ouvrez la maquette en plein écran : elle prend toute la largeur."
+    }
   },
-  "Equipe.dc.html": {
-   "x": 780,
-   "y": 820,
-   "w": 700,
-   "h": 400,
-   "title": "Équipe · congés et présences",
-   "is_interactive": true
-  },
-  "Instances.dc.html": {
-   "x": 1560,
-   "y": 820,
-   "w": 700,
-   "h": 400,
-   "title": "Deux colonnes · instances (hypothèse)",
-   "is_interactive": true
-  },
-  "Usage.dc.html": {
-   "x": 0,
-   "y": 1640,
-   "w": 700,
-   "h": 400,
-   "title": "Table et colonnes · choix de l'usage",
-   "is_interactive": true
-  },
-  "Export.dc.html": {
-   "x": 780,
-   "y": 1640,
-   "w": 700,
-   "h": 400,
-   "title": "Aperçu d'export LinkedIn",
-   "is_interactive": true
-  },
-  "Prototype.dc.html": {
-   "x": 0,
-   "y": -1100,
-   "w": 700,
-   "h": 400,
-   "title": "Prototype v2 (remplacé par le prototype complet au-dessus)",
-   "is_interactive": true
-  },
-  "ProtoComplet.dc.html": {
-   "x": 0,
-   "y": -2140,
-   "w": 1180,
-   "h": 800,
-   "title": "Prototype complet · tous les CDC, 4 jeux de données (1er décembre)",
-   "is_interactive": true
-  }
- },
- "order": [
-  "ProtoComplet.dc.html",
-  "Prototype.dc.html",
-  "Main.dc.html",
-  "Liste.dc.html",
-  "Fiche.dc.html",
-  "Annee.dc.html",
-  "Equipe.dc.html",
-  "Instances.dc.html",
-  "Usage.dc.html",
-  "Export.dc.html"
- ],
- "notes": {
-  "t1": {
-   "x": 0,
-   "y": -260,
-   "text": "1. Le cœur : un calendrier, une seule barre",
-   "kind": "title1",
-   "maxW": 2260
-  },
-  "t2": {
-   "x": 0,
-   "y": 560,
-   "text": "2. Les usages ajoutent une vue, jamais une barre",
-   "kind": "title1",
-   "maxW": 2260
-  },
-  "t3": {
-   "x": 0,
-   "y": 1380,
-   "text": "3. Configurer une fois, publier",
-   "kind": "title1",
-   "maxW": 2260
-  },
-  "n1": {
-   "x": 2340,
-   "y": 0,
-   "w": 340,
-   "text": "Chaque écran est à la taille du panneau de Grist (700 × 400), aux couleurs de la charte Grist Factory : gris, un seul bleu, icônes au trait. Les couleurs des événements sont celles des choix de Grist (données). Les données sont fictives. Cliquez sur la barre des vues en mode Play pour passer d'un écran à l'autre.",
-   "color": "gray"
-  },
-  "n2": {
-   "x": 2340,
-   "y": 820,
-   "w": 340,
-   "text": "La vue deux colonnes est une hypothèse : je n'ai pas encore vu celle du Suivi projet innovation. Planning+ devient une extension GFS de Calendar+, désactivée par défaut et installée depuis l'app store de GFS ; elle remplace Planning+ avec une UI refaite (dans le prototype : la vue Créneaux).",
-   "color": "orange"
-  },
-  "n3": {
-   "x": 1560,
-   "y": 1640,
-   "w": 340,
-   "text": "Ce qui n'est pas activé reste visible, grisé, avec sa raison (charte). Exemple : Année est grisée dans l'usage Équipe, Équipe est grisée dans l'usage Événements.",
-   "color": "blue"
-  },
-  "t0": {
-   "x": 0,
-   "y": -1360,
-   "text": "0. Le prototype : un seul écran où tout se clique",
-   "kind": "title1",
-   "maxW": 2260
-  },
-  "n0": {
-   "x": 780,
-   "y": -1100,
-   "w": 420,
-   "text": "À essayer : la roue (usage Simple, Événements, Équipe, Instances ; extensions Planning+ et Publipostage+ à activer ou couper), les vues de la barre (une vue grisée dit pourquoi), les pastilles et la recherche, un clic sur un événement (fiche, Publier, Annuler), un clic sur un jour (ajout), l'export LinkedIn (deux formats ; image et PDF fabriqués par Publipostage+ en fond, « Modifier le modèle »), en Équipe Valider ou Refuser, avec Planning+ la vue Créneaux (affecter un bénévole). Les planches ci-dessous sont la première version, écran par écran.",
-   "color": "blue"
-  },
-  "tc": {
-   "x": 0,
-   "y": -2230,
-   "text": "Prototype complet : un widget, quatre jeux de données",
-   "kind": "title1",
-   "maxW": 2260
-  },
-  "nc": {
-   "x": 1260,
-   "y": -2140,
-   "w": 380,
-   "color": "gray",
-   "text": "Même code, mêmes fonctions : la barre du bas change de jeu de données (Agenda PUI, Congés, Instances, Festival), de rôle (Visite, Participation, Contribution, Gestion) et de taille (page ou panneau 700 × 400). Le bouton « Scénarios » donne 5 à 7 tâches par jeu, cochées toutes seules quand vous les réussissez. Tout ce qui écrit dans Grist s'annule (Annuler/Rétablir). Les vues absentes d'un jeu restent visibles, grisées, avec leur raison. Données fictives, sauf le programme de la Semaine de l'innovation 2026."
-  },
-  "nc2": {
-   "x": 1260,
-   "y": -1700,
-   "w": 380,
-   "color": "yellow",
-   "text": "Identité visuelle : la couleur, le logo et la police (Bitter) viennent des données du macro-événement ; sans macro-événement, c'est la charte grise et bleue. Réglable dans Réglages › Affichage. À valider avec la charte."
-  }
- }
+  "order": [
+    "ProtoV4.dc.html",
+    "ProtoComplet.dc.html",
+    "Prototype.dc.html",
+    "Main.dc.html",
+    "Liste.dc.html",
+    "Fiche.dc.html",
+    "Annee.dc.html",
+    "Equipe.dc.html",
+    "Instances.dc.html",
+    "Usage.dc.html",
+    "Export.dc.html"
+  ],
+  "pages": [],
+  "title": "Calendar+ maquette unifiée"
 }
