@@ -8,6 +8,7 @@ import { createPending } from './pending.js';
 import { OPTION_ATTRIBUTES, attributeColumns, cleanAttributes } from '../side/attributes.js';
 import { addAttributeAction, isColumnEmpty, withAttribute, withoutAttribute } from './attribute-actions.js';
 import { personAction } from './people.js';
+import { newTableAction } from './new-table.js';
 
 export const OPTION_TABLE = 'cal_table';
 export const OPTION_MAPPING = 'cal_mapping';
@@ -100,6 +101,25 @@ function attributeGestures({ state, port, pending, columns, reload, saveOption, 
     // « Retirer l'attribut » : la colonne reste dans Grist ; seule la liste des rubriques de la vue change.
     async removeAttribute(colId) {
       await saveOption({ [OPTION_ATTRIBUTES]: withoutAttribute(savedAttributes(), state.attributes.map(c => c.id), colId) });
+      await reload();
+    },
+  };
+}
+
+// « Créer la table Événements » (choix du porteur du 01/12) : la table et sa page, au seul clic dans la fenêtre Table et colonnes ; les réglages de la vue ne s'écrivent qu'à son
+// « Enregistrer ». « Annuler » la retire, mais seulement tant qu'elle n'a aucune ligne (Calendrier+ n'efface jamais ce qu'on y a écrit).
+function tableGestures({ state, port, pending, reload }) {
+  return {
+    async createTable(language, zone) {
+      if (!['ready', 'setup'].includes(state.status)) throw new Error('écriture refusée : source pas prête');
+      const action = newTableAction(language, zone);
+      const [answer] = await pending.track(port.apply([action]));
+      await reload();
+      return { tableId: typeof answer?.table_id === 'string' ? answer.table_id : action[1] };
+    },
+    async undoTable(tableId) {
+      if (rowsOf(await port.fetchTable(tableId)).length) throw new Error('écriture refusée : table remplie');
+      await pending.track(port.apply([['RemoveTable', tableId]]));
       await reload();
     },
   };
@@ -214,6 +234,7 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
       return check;
     },
     ...attributeGestures({ state, port, pending, columns, reload, saveOption, savedAttributes }),
+    ...tableGestures({ state, port, pending, reload }),
     ...calendarGestures({ state, port, columns, write }),
   };
 }

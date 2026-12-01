@@ -439,6 +439,63 @@ const agenda = {
     assert.deepEqual(await doc.api.table(doc.id, 'Programme'), avant, 'regarder n\'écrit rien');
   });
 
+  // Choix du porteur du 01/12 : sans table qui convienne, « Table et colonnes » propose de créer la table Événements, au seul clic, avec Annuler.
+  const notes = { id: 'Notes', colonnes: [{ id: 'Texte', type: 'Text' }], lignes: { Texte: ['à garder'] } };
+  const ouvrirSansTable = async () => {
+    const doc = await creerDocument(labo, { tables: [notes], tableWidget: 'Notes' });
+    const cadre = await ouvrir(labo, doc);
+    await cadre.waitForSelector('#app-columns-window .pp-modal-box', { state: 'visible' });
+    return { doc, cadre };
+  };
+  const mappingEcrit = async doc => (await doc.api.table(doc.id, '_grist_Views_section')).some(v => String(v.fields.options || '').includes('cal_mapping'));
+
+  await essai('table manquante : « Créer la table Événements » crée la table, ses six colonnes et sa page, les relie seule ; rien d\'autre avant « Enregistrer » ; un événement créé y va', async () => {
+    const { doc, cadre } = await ouvrirSansTable();
+    assert.match(await cadre.locator('.columns-new').innerText(), /Aucune table de ce document n'a un titre et une date/);
+    await shot('table-proposee');
+    await cadre.click('#col-new');
+    await cadre.waitForSelector('#col-new-undo');
+    assert.match(await cadre.locator('.columns-new').innerText(), /Table Evenements créée, avec sa page/);
+    const choisi = async role => cadre.locator(`#col-${role}`).inputValue();
+    assert.deepEqual([await choisi('table'), await choisi('title'), await choisi('start'), await choisi('end'), await choisi('color'), await choisi('place'), await choisi('person')],
+      ['Evenements', 'Titre', 'Debut', 'Fin', 'Categorie', 'Lieu', 'Personne']);
+    assert.deepEqual(await doc.api.tables(doc.id), ['Table1', 'Notes', 'Evenements'], 'Table1 : celle de tout document neuf');
+    const colonnes = await doc.api.colonnes(doc.id, 'Evenements');
+    assert.deepEqual(colonnes.map(c => [c.id, c.fields.label, c.fields.type.split(':')[0], c.fields.isFormula]), [['Titre', 'Titre', 'Text', false], ['Debut', 'Début', 'DateTime', false],
+      ['Fin', 'Fin', 'DateTime', false], ['Categorie', 'Catégorie', 'Choice', false], ['Lieu', 'Lieu', 'Text', false], ['Personne', 'Personne', 'Text', false]]);
+    const pages = async () => (await doc.api.table(doc.id, '_grist_Views')).map(v => v.fields.name);
+    assert.equal((await pages()).filter(n => n === 'Evenements').length, 1, 'sa page, comme « Ajouter une table » de Grist');
+    assert.deepEqual(await doc.api.table(doc.id, 'Evenements'), [], 'aucune ligne');
+    assert.equal(await mappingEcrit(doc), false, 'aucun réglage de la vue avant « Enregistrer »');
+    await shot('table-creee');
+    await cadre.click('#app-columns-window .pp-modal-primary');
+    await cadre.waitForSelector('#app-columns-window .pp-modal-box', { state: 'hidden' });
+    await cadre.click('#app-create');
+    await cadre.fill('.app-create-title', 'Premier rendez-vous');
+    await cadre.click('.app-create .app-primary');
+    const ligne = await attendreLigne(doc, 'Evenements', l => l.fields.Titre === 'Premier rendez-vous');
+    assert.ok(ligne && typeof ligne.fields.Debut === 'number', 'la ligne s\'écrit dans la table créée');
+    assert.deepEqual((await doc.api.table(doc.id, 'Notes')).map(l => l.fields.Texte), ['à garder']);
+  });
+
+  await essai('table manquante : « Annuler » ne retire pas une table qui a reçu une ligne ; vide, il la retire avec sa page et la fenêtre revient à la table d\'avant', async () => {
+    const { doc, cadre } = await ouvrirSansTable();
+    await cadre.click('#col-new');
+    await cadre.waitForSelector('#col-new-undo');
+    await doc.api.actions(doc.id, [['AddRecord', 'Evenements', null, { Titre: 'écrit dans Grist' }]]);
+    await cadre.click('#col-new-undo');
+    await cadre.locator('.columns-new', { hasText: 'a reçu des lignes' }).waitFor();
+    assert.deepEqual(await doc.api.tables(doc.id), ['Table1', 'Notes', 'Evenements'], 'la table et sa ligne restent');
+    await doc.api.actions(doc.id, [['RemoveRecord', 'Evenements', 1]]);
+    await cadre.click('#col-new-undo');
+    await cadre.locator('.columns-new', { hasText: 'retirée du document' }).waitFor();
+    assert.deepEqual(await doc.api.tables(doc.id), ['Table1', 'Notes']);
+    assert.ok(!(await doc.api.table(doc.id, '_grist_Views')).some(v => v.fields.name === 'Evenements'), 'sa page part avec elle');
+    assert.equal(await cadre.locator('#col-table').inputValue(), 'Notes');
+    assert.equal(await cadre.locator('#col-new').getAttribute('aria-disabled'), 'false', 'on peut la recréer');
+    assert.equal(await mappingEcrit(doc), false);
+  });
+
   await essai('aucune violation de la politique de sécurité, aucune erreur de page', async () => {
     assert.deepEqual(labo.violations, []);
   });

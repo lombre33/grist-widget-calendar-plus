@@ -287,3 +287,29 @@ test('addPerson : une colonne Personne en Référence refuse avant Grist, sans r
   await assert.rejects(source.addPerson(1, 'Camille'), /person\.ref/);
   assert.deepEqual(port.applied, []);
 });
+
+test('« Créer la table Événements » : une AddTable, le nom que Grist rend, aucune écriture des réglages ; « Annuler » la retire tant qu\'elle est vide', async () => {
+  const port = withAnswer(fakePort({ options: null }), [{ id: 3, table_id: 'Evenements2', columns: [] }]);
+  const source = await start(port);
+  assert.equal(source.state.status, 'setup');
+  const made = await source.createTable('fr', 'Europe/Paris');
+  assert.deepEqual(made, { tableId: 'Evenements2' }, 'le nom que Grist a donné (le premier était pris)');
+  assert.equal(port.applied[0][0], 'AddTable');
+  assert.equal(port.applied[0][1], 'Evenements');
+  assert.deepEqual(port.saved, [], 'les réglages de la vue attendent « Enregistrer »');
+  port.data.Evenements2 = { id: [] };
+  await source.undoTable('Evenements2');
+  assert.deepEqual(port.applied.at(-1), ['RemoveTable', 'Evenements2']);
+  port.applied.length = 0;
+  port.data.Evenements2 = { id: [1], Titre: ['Déjà écrit'] };
+  await assert.rejects(source.undoTable('Evenements2'), /table remplie/);
+  assert.deepEqual(port.applied, [], 'une table qui a des lignes ne se retire jamais');
+});
+
+test('« Créer la table Événements » refusée avant Grist tant que la source n\'a pas lu le document (accès incomplet)', async () => {
+  const port = fakePort({ options: null, metaError: new Error('access denied') });
+  const source = await start(port);
+  assert.equal(source.state.status, 'access');
+  await assert.rejects(source.createTable('fr', 'UTC'), /pas prête/);
+  assert.deepEqual(port.applied, []);
+});

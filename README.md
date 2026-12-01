@@ -16,14 +16,16 @@ that are written back to your own columns. The interface speaks French and Engli
 - Dans Grist Factory Suite : choisir la personne d'un événement dans l'annuaire de GFS, à la création ou depuis la fiche ; son nom s'écrit dans la colonne Personne.
 - Filtrer par agenda et par attribut dans le volet de gauche ; Annuler et Rétablir tout ce que Calendrier+ a écrit.
 
-Calendrier+ ne calcule rien et ne crée aucune table : il travaille **avec** les colonnes du document, jamais à leur place.
+Calendrier+ ne calcule rien et ne crée une table que si vous le lui demandez (« Créer la table Événements », quand le document n'en a aucune qui convienne) :
+il travaille **avec** les colonnes du document, jamais à leur place.
 
 ## Configuration dans Grist
 
 1. Ajouter un widget personnalisé à la page, avec l'adresse GitHub Pages du dépôt (`https://lombre33.github.io/grist-widget-calendar-plus/`).
 2. Accorder l'accès complet au document (voir plus bas pourquoi).
 3. Choisir la table et ses colonnes dans la fenêtre « Table et colonnes » (le bouton ⚙ de Grist, ou le volet de gauche). Calendrier+ propose de lui-même
-   les colonnes dont le nom et le type conviennent ; rien n'est enregistré avant que vous ne confirmiez.
+   les colonnes dont le nom et le type conviennent ; rien n'est enregistré avant que vous ne confirmiez. Si aucune table n'a un titre et une date, la fenêtre
+   propose « Créer la table Événements » (Titre, Début, Fin, Catégorie, Lieu, Personne), avec sa page et sans ligne ; « Annuler la création » la retire tant qu'elle est vide.
 
 | Rôle | Types de colonne acceptés | Obligatoire | Écrit par Calendrier+ |
 |---|---|---|---|
@@ -45,7 +47,8 @@ Calendrier+ demande `requiredAccess: 'full'` (`app/grist-host.js`). Ce qu'il en 
 - **Écriture**, toujours sur un geste de la personne : `UpdateRecord` sur Début et Fin, et sur Personne quand on y ajoute quelqu'un de l'annuaire de GFS ;
   `AddRecord` pour un nouvel événement (Titre, Début, Fin, la valeur choisie d'une colonne Choix, la personne choisie dans l'annuaire) ; `RemoveRecord`
   seulement pour annuler une création. Jamais une colonne absente, jamais une formule.
-- **Structure** : `AddColumn` seulement au geste « Nouvel attribut » (et `RemoveColumn` seulement pour l'annuler). Aucune table n'est créée ni supprimée.
+- **Structure** : `AddColumn` seulement au geste « Nouvel attribut » (et `RemoveColumn` seulement pour l'annuler) ; `AddTable` seulement au geste « Créer la table
+  Événements » (et `RemoveTable` seulement pour l'annuler, tant que la table est vide). Aucune autre table n'est créée ni supprimée.
 
 Pourquoi un accès inférieur ne suffit pas : « lire la table sélectionnée » ne donne ni les métadonnées (types, choix, couleurs) ni les tables référencées,
 et ne permet aucune écriture. Calendrier+ choisit sa table lui-même, sans dépendre de la table liée à la vue.

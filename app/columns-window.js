@@ -2,7 +2,11 @@
 // une phrase). Elle n'écrit rien d'elle-même : seul « Enregistrer » enregistre les réglages de la vue (règle du dépôt). Grisé jamais masqué : un type qui ne convient pas reste visible.
 import { h } from '../kit/js/dom.js';
 import { ModalBase } from '../kit/js/modal-base.js';
+import { browserZone } from './bar/zone.js';
+import { refusalReason } from './grist/entries.js';
 import { ROLES, REQUIRED, choicesFor, verify } from './grist/mapping.js';
+import { newTableOffer } from './grist/new-table.js';
+import { reasonLine } from './reason.js';
 
 function reasonText(reason, t) {
   const [kind, other] = String(reason).split('.');
@@ -36,6 +40,23 @@ function tableSelect(source, tableId, t, onTable) {
   return h('div', { class: 'columns-role' }, h('label', { for: 'col-table' }, t('col.table')), select, h('p', { class: 'columns-consequence' }, t('col.consequence.table')));
 }
 
+// « Créer la table Événements » (choix du porteur du 01/12) : toujours là, sous la table ; la phrase dit quand aucune table ne convient ; grisé avec sa raison quand la table existe
+// déjà, ou sans l'accès complet. Une fois créée : ce qui a été fait, et « Annuler ». `note` : { key, vars } d'un résultat ou d'un refus.
+function newTableBlock({ source, t, language, created, note, onCreate, onUndo }) {
+  const said = note ? h('p', { class: 'columns-notice', role: 'status' }, t(note.key, note.vars)) : null;
+  if (created) {
+    return h('div', { class: 'columns-new' }, h('p', { class: 'columns-notice', role: 'status' }, t('col.new.done', { table: created.tableId })),
+      h('button', { type: 'button', class: 'app-link-button', id: 'col-new-undo', on: { click: onUndo } }, t('col.new.undo')), said);
+  }
+  const offer = newTableOffer(source.state.model?.tables ?? {}, language);
+  const reason = source.state.status === 'access' ? 'status.access' : offer.reason;
+  const why = reason ? t(reason, { table: offer.table }) : null;
+  const { element: line, show } = reasonLine('columns-notice');
+  const button = h('button', { type: 'button', class: 'app-link-button', id: 'col-new', 'aria-disabled': reason ? 'true' : 'false', title: why ?? t('col.new.tip', { table: offer.table }),
+    on: { click: () => { if (reason) { said?.remove(); show(why); } else onCreate(); } } }, t('col.new.button'));
+  return h('div', { class: 'columns-new' }, offer.needed ? h('p', { class: 'columns-notice' }, t('col.new.none')) : null, button, said, line);
+}
+
 function summary(check, t) {
   if (!check.ok) return h('p', { class: 'columns-error', role: 'status' }, check.errors.map(e => t(`col.error.${e.reason}`, { role: t(`col.role.${e.role}`) })).join(' '));
   if (check.readOnly.length) return h('p', { class: 'columns-notice', role: 'status' }, t('col.formula', { roles: check.readOnly.map(r => t(`col.role.${r.role}`)).join(', ') }));
@@ -48,6 +69,36 @@ export function createColumnsWindow({ I18n, source, onSaved = () => {}, onError 
   const { cancel, ok } = win.addButtons();
   let tableId = null;
   let mapping = null;
+  let created = null;
+  let note = null;
+
+  async function createTable() {
+    try {
+      const made = await source.createTable(I18n.language, browserZone());
+      created = { tableId: made.tableId, before: { tableId, mapping } };
+      tableId = made.tableId;
+      mapping = source.propose(tableId).mapping;
+      note = null;
+    } catch (error) {
+      note = { key: refusalReason(error) };
+    }
+    fill();
+  }
+
+  // « Annuler » : la table repart si elle est restée vide, et la fenêtre revient à la table d'avant.
+  async function undoTable() {
+    const vars = { table: created.tableId };
+    try {
+      await source.undoTable(created.tableId);
+      ({ tableId, mapping } = created.before);
+      if (!source.tables().includes(tableId)) { tableId = source.tables()[0] ?? null; mapping = source.propose(tableId).mapping; }
+      created = null;
+      note = { key: 'col.new.undone', vars };
+    } catch (error) {
+      note = { key: /table remplie/.test(String(error?.message)) ? 'col.new.filled' : refusalReason(error), vars };
+    }
+    fill();
+  }
 
   function fill() {
     const columns = source.columnsOf(tableId);
@@ -59,7 +110,8 @@ export function createColumnsWindow({ I18n, source, onSaved = () => {}, onError 
     ok.title = check.ok ? '' : t('col.saveReason');
     const pick = (role, colId) => { mapping = { ...mapping, [role]: colId }; fill(); };
     const table = tableSelect(source, tableId, t, next => { tableId = next; mapping = source.propose(next).mapping; fill(); });
-    win.body.replaceChildren(h('p', { class: 'columns-intro' }, t('col.intro')), table, ...ROLES.map(role => roleRow(role, columns, mapping, t, pick)), summary(check, t) ?? '');
+    const offer = newTableBlock({ source, t, language: I18n.language, created, note, onCreate: createTable, onUndo: undoTable });
+    win.body.replaceChildren(h('p', { class: 'columns-intro' }, t('col.intro')), table, offer, ...ROLES.map(role => roleRow(role, columns, mapping, t, pick)), summary(check, t) ?? '');
   }
 
   cancel.addEventListener('click', () => win.hide());
@@ -78,6 +130,8 @@ export function createColumnsWindow({ I18n, source, onSaved = () => {}, onError 
     open() {
       tableId = source.state.tableId ?? source.tables()[0] ?? null;
       mapping = source.propose(tableId).mapping;
+      created = null;
+      note = null;
       fill();
       win.show();
     },
