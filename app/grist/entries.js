@@ -1,4 +1,4 @@
-// Des lignes de Grist aux lignes du module ({ id, titre, debut, fin, avecHeure, couleur, responsables, modifiable }, docs/plan.md section 3), et des gestes du module aux actions
+// Des lignes de Grist aux lignes du module ({ id, titre, debut, fin, avecHeure, couleur, responsables, modifiable, categorie, lieu }, docs/plan.md section 3), et des gestes du module aux actions
 // de Grist. On n'écrit que Début et Fin à un déplacement, Titre et Début à une saisie rapide ; jamais une colonne absente, à formule, ou non reliée. Pur : aucun Grist, aucun DOM.
 import { baseType, fromGrist, toGrist } from './dates.js';
 import { verify } from './mapping.js';
@@ -22,6 +22,13 @@ function colorOf(value, column) {
   return choice && (choice.fill || choice.text) ? { fond: choice.fill, texte: choice.text } : null;
 }
 
+// Le lieu : le texte d'une colonne Texte ou Choix, ou celui de la ligne citée par une Référence (« #id » quand sa table ne se lit pas).
+function placeOf(value, column, labels) {
+  if (!column || EMPTY(value)) return '';
+  if (baseType(column.type) !== 'Ref') return textOf(value);
+  return typeof value === 'number' && value > 0 ? String(labels?.get(value) ?? `#${value}`) : '';
+}
+
 function peopleOf(value, column, labels) {
   if (!column || EMPTY(value)) return [];
   const base = baseType(column.type);
@@ -30,11 +37,11 @@ function peopleOf(value, column, labels) {
   return items.filter(item => !EMPTY(item)).map(String);
 }
 
-// rows : lignes de `fetchTable` ; columns : celles de la table (model.js) ; refLabels : Map(identifiant → texte) de la colonne Personne quand c'est une Référence.
-// Rend { lines, unreadable } : `unreadable` compte les lignes écartées pour une date illisible (l'hôte le dit).
-export function toLines(rows, { mapping, columns, refLabels = null, canMove = true }) {
+// rows : lignes de `fetchTable` ; columns : celles de la table (model.js) ; refLabels, placeLabels : Map(identifiant → texte) des colonnes Personne et Lieu quand ce sont des
+// Références. La catégorie est le texte de la colonne des couleurs. Rend { lines, unreadable } : `unreadable` compte les lignes écartées pour une date illisible (l'hôte le dit).
+export function toLines(rows, { mapping, columns, refLabels = null, placeLabels = null, canMove = true }) {
   const col = role => (mapping[role] ? columns.find(c => c.id === mapping[role]) ?? null : null);
-  const [title, start, end, color, person] = ['title', 'start', 'end', 'color', 'person'].map(col);
+  const [title, start, end, color, person, place] = ['title', 'start', 'end', 'color', 'person', 'place'].map(col);
   const lines = [];
   let unreadable = 0;
   for (const row of rows) {
@@ -49,6 +56,8 @@ export function toLines(rows, { mapping, columns, refLabels = null, canMove = tr
       couleur: color ? colorOf(row[color.id], color) : null,
       responsables: person ? peopleOf(row[person.id], person, refLabels) : [],
       modifiable: canMove,
+      categorie: color ? textOf(row[color.id]) : '',
+      lieu: place ? placeOf(row[place.id], place, placeLabels) : '',
     });
   }
   return { lines, unreadable };

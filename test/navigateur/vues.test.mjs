@@ -1,0 +1,154 @@
+// Le lot D dans un vrai navigateur (maquette v4.1) : Heures | Événements et « Grille des heures », les vues Année et Liste, la Catégorie et le Lieu sur les cartes, la Liste
+// et la fiche, le fuseau dans le coin de l'en-tête des jours, la Liste à la place du Mois quand le cadre devient étroit. Sur la démonstration, avec le kit qui porte le
+// correctif 0003 (le module dit ses vues dans `etat().vues`).
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { demarrer } from './banc.mjs';
+import { utcLabel } from '../../app/bar/zone.js';
+
+let banc;
+before(async () => {
+  assert.ok(existsSync(new URL('../../kit/js/calendrier/vue/annee.js', import.meta.url)), 'ces essais demandent le kit avec le correctif 0003 (docs/demandes-gfs/)');
+  banc = await demarrer();
+});
+after(async () => { await banc?.arreter(); });
+
+const GRAND = { viewport: { width: 1440, height: 850 }, locale: 'fr', timezoneId: 'Europe/Paris' };
+
+async function essai(options, corps) {
+  const contexte = await banc.nouveauContexte({ ...GRAND, ...options });
+  const page = await banc.ouvrir({ contexte });
+  try {
+    await corps(page, contexte);
+    assert.deepEqual(page.erreurs, []);
+  } finally {
+    await contexte.close();
+  }
+}
+
+const periode = page => page.locator('#app-period').innerText();
+const net = texte => texte.replace(/\s+/g, ' ').trim();
+const choixGardes = page => page.evaluate(() => JSON.parse(Object.entries(localStorage).find(([key]) => key.endsWith('cal_display'))?.[1] ?? 'null'));
+
+test('Heures | Événements : les cartes à la place de la grille, la même case que « Grille des heures », gardée à la visite suivante ; caché hors de Jour et Semaine', async () => {
+  await essai({}, async (page, contexte) => {
+    await page.keyboard.press('s');
+    const titre = await periode(page);
+    await page.locator('#app-mode-events').click();
+    assert.equal(await page.locator('.cal-heures').count(), 0);
+    assert.equal(await page.locator('.cal-cartes-col').count(), 7);
+    assert.equal(await page.locator('#app-mode-events').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('#app-mode-hours').getAttribute('aria-pressed'), 'false');
+    assert.equal(await periode(page), titre, 'la période ne change pas');
+    await page.locator('#app-views').click();
+    const grille = page.locator('#app-views-menu [role="menuitemcheckbox"]', { hasText: 'Grille des heures' });
+    assert.equal(await grille.getAttribute('aria-checked'), 'false');
+    await page.keyboard.press('Escape');
+    assert.equal((await choixGardes(page)).hours, false);
+    await page.close();
+    const encore = await banc.ouvrir({ contexte });
+    await encore.keyboard.press('s');
+    assert.equal(await encore.locator('.cal-cartes-col').count(), 7, 'gardé dans le navigateur');
+    await encore.locator('#app-views').click();
+    await encore.locator('#app-views-menu [role="menuitemcheckbox"]', { hasText: 'Grille des heures' }).click();
+    assert.equal(await encore.locator('.cal-heures').count(), 1);
+    assert.equal(await encore.locator('#app-mode-hours').getAttribute('aria-pressed'), 'true');
+    await encore.keyboard.press('Escape');
+    await encore.keyboard.press('m');
+    assert.equal(await encore.locator('.app-bar-mode').isVisible(), false, 'en Mois, comme la maquette');
+    assert.deepEqual(encore.erreurs, []);
+  });
+});
+
+test('les cartes disent l\'heure, la catégorie (la colonne des couleurs), le titre et le lieu ; la fiche en bulle dit le lieu', async () => {
+  await essai({}, async page => {
+    await page.keyboard.press('s');
+    await page.locator('#app-mode-events').click();
+    const carte = page.locator('.cal-carte', { hasText: 'Point d\'équipe' });
+    assert.equal(net(await carte.locator('.cal-carte-heure').innerText()), '9 h 30 – 10 h 30');
+    assert.equal(await carte.locator('.cal-carte-type').textContent(), 'Réunion');
+    assert.equal(await carte.locator('.cal-carte-lieu').innerText(), 'Salle 2');
+    await carte.click();
+    const bulle = page.locator('.app-bubble[role="dialog"]');
+    assert.equal(await bulle.locator('.app-bubble-row').first().innerText(), 'Salle 2', 'le lieu en tête des lignes de la fiche');
+    assert.equal(await bulle.locator('.app-bubble-row .app-icon-pin').count(), 1);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.id), '3', 'Échap rend le clavier à la carte');
+  });
+});
+
+test('le coin de l\'en-tête des jours dit le fuseau (« UTC+1 ») ; le numéro de semaine est dans le titre de la barre', async () => {
+  await essai({}, async page => {
+    await page.keyboard.press('s');
+    assert.equal(await page.locator('.cal-coin').innerText(), utcLabel('Europe/Paris'));
+    assert.match(await periode(page), / · S\d+$/);
+    assert.equal(await page.locator('.cal-tete-jour').count(), 7);
+  });
+});
+
+test('l\'Année : douze mois ; l\'en-tête d\'un mois l\'ouvre en vue Mois ; un jour ouvre la bulle de création de l\'app', async () => {
+  await essai({}, async page => {
+    await page.keyboard.press('a');
+    assert.equal(await page.locator('.cal-an-mois').count(), 12);
+    const annee = await periode(page);
+    await page.locator('.cal-an-mois').nth(2).locator('.cal-an-tete').click();
+    assert.equal(await page.locator('#app-views').innerText(), 'Mois');
+    assert.match(await periode(page), new RegExp(`^Mars ${annee}$`));
+    await page.keyboard.press('a');
+    await page.locator('.cal-an-jour').nth(40).click();
+    assert.equal(await page.locator('.app-create').isVisible(), true, 'la bulle de création de l\'app, pas la saisie du module');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('.app-create').count(), 0);
+  });
+});
+
+test('la Liste : par Date, les cartes avec leur affiche ; par Catégorie, une section par valeur de « Catégorie » ; une carte ouvre la fiche', async () => {
+  await essai({}, async page => {
+    await page.keyboard.press('l');
+    assert.match(await periode(page), /^À partir du \d+ \S+$/);
+    assert.ok(await page.locator('.cal-agenda-jour').count() >= 3);
+    const point = page.locator('.cal-agenda-carte', { hasText: 'Point d\'équipe' });
+    assert.equal(await point.locator('.cal-affiche-type').textContent(), 'Réunion');
+    assert.equal(await point.locator('.cal-agenda-lieu').innerText(), 'Salle 2');
+    await page.locator('.cal-agenda-choix[data-groupe="categorie"]').click();
+    const titres = await page.locator('.cal-agenda-groupe-titre').allTextContents();
+    assert.ok(titres.some(t => /^Réunion · 2$/.test(t)), titres.join(' | '));
+    assert.ok(titres.at(-1).startsWith('Sans catégorie'), 'les lignes sans catégorie en dernier');
+    await page.locator('.cal-agenda-ligne', { hasText: 'Atelier maquettes' }).click();
+    assert.equal(await page.locator('.app-bubble-title').innerText(), 'Atelier maquettes');
+  });
+});
+
+test('le cadre devient étroit : le Mois passe en Liste ; la Semaine en cartes montre ses jours en onglets', async () => {
+  await essai({ viewport: { width: 1200, height: 700 } }, async page => {
+    await page.keyboard.press('m');
+    await page.setViewportSize({ width: 700, height: 400 });
+    await page.waitForFunction(() => document.querySelector('#app-views')?.textContent.includes('Liste'));
+    assert.equal(await page.locator('.cal-agenda-corps').count(), 1);
+    await page.keyboard.press('m');
+    assert.equal(await page.locator('#app-views').innerText(), 'Mois', 'déjà étroit : le Mois choisi reste');
+    await page.keyboard.press('s');
+    assert.equal(await page.locator('.app-bar-mode').isVisible(), false, 'en panneau, Heures | Événements laisse sa place (maquette) : le menu des vues le garde');
+    await page.locator('#app-views').click();
+    await page.locator('#app-views-menu [role="menuitemcheckbox"]', { hasText: 'Grille des heures' }).click();
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('.cal-onglet').count(), 7);
+    assert.equal(await page.locator('.cal-cartes-col:visible').count(), 1, 'la seule colonne du jour courant');
+    const largeur = await page.evaluate(() => document.documentElement.scrollWidth);
+    assert.ok(largeur <= 700, `rien ne déborde : ${largeur}`);
+  });
+});
+
+test('en anglais : « From November 23 », les vues et Heures | Événements parlent anglais', async () => {
+  await essai({ locale: 'en-US' }, async page => {
+    await page.keyboard.press('l');
+    assert.match(await periode(page), /^From [A-Z][a-z]+ \d+$/);
+    assert.equal(await page.locator('#app-views').innerText(), 'List');
+    await page.keyboard.press('y');
+    assert.equal(await page.locator('#app-views').innerText(), 'Year');
+    await page.keyboard.press('w');
+    assert.equal(await page.locator('#app-mode-events').innerText(), 'Events');
+    assert.equal(await page.locator('#app-mode-events').getAttribute('title'), 'Only the events, as cards');
+  });
+});

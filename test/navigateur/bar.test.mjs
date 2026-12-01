@@ -1,5 +1,5 @@
 // Le lot C dans un vrai navigateur (maquette v4.1) : la barre unique de l'app, le menu des vues et ses choix d'affichage, la fiche en bulle, la bulle de création, Annuler /
-// Rétablir et les raccourcis, sur la démonstration (kit 0.34.0 : le module laisse sa barre et sa création à l'app).
+// Rétablir et les raccourcis, sur la démonstration (kit 0.34.0 : le module laisse sa barre et sa création à l'app ; avec le correctif 0003, ses cinq vues et ses cartes).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { demarrer } from './banc.mjs';
@@ -51,8 +51,8 @@ test('1440 × 850 : la barre unique de la maquette, dans son ordre, sur une lign
     assert.equal(await page.locator('.app-bar-table').innerText(), 'Démonstration');
     assert.match(await periode(page), /^\d+ .* 20\d\d · S\d+$/);
     assert.equal(await page.locator('#app-mode-hours').getAttribute('aria-pressed'), 'true');
-    assert.equal(await page.locator('#app-mode-events').getAttribute('aria-disabled'), 'true', 'Événements : grisé, jamais masqué');
-    assert.equal(await page.locator('#app-mode-events').getAttribute('title'), 'Bientôt disponible');
+    assert.equal(await page.locator('#app-mode-events').getAttribute('aria-disabled'), 'false', 'Événements : le module sait les cartes (correctif 0003)');
+    assert.equal(await page.locator('#app-mode-events').getAttribute('title'), 'Seulement les événements, en cartes');
     assert.equal(await page.locator('#app-undo').getAttribute('aria-disabled'), 'true');
     assert.equal(await page.locator('#app-undo').getAttribute('title'), 'Rien à annuler');
   });
@@ -94,7 +94,7 @@ test('de 700 à 1440 px, la semaine au titre le plus long : la période n\'est j
   });
 });
 
-test('naviguer : ‹ › et Aujourd\'hui ; les touches T, ← →, J, S, M ; A et L disent « Bientôt disponible » ; une touche tapée dans la recherche reste dans la recherche', async () => {
+test('naviguer : ‹ › et Aujourd\'hui ; les touches T, ← →, J, S, M, A et L ; une touche tapée dans la recherche reste dans la recherche', async () => {
   await avecLaBarre(GRAND, async page => {
     await page.keyboard.press('m');
     assert.equal(await page.locator('#app-views').innerText(), 'Mois');
@@ -114,16 +114,20 @@ test('naviguer : ‹ › et Aujourd\'hui ; les touches T, ← →, J, S, M ; A e
     assert.equal(await page.locator('#app-views').innerText(), 'Jour');
     assert.equal(await page.locator('.cal-colonne').count(), 1);
     await page.keyboard.press('a');
-    assert.equal(await avis(page), 'Bientôt disponible');
-    assert.equal(await page.locator('#app-views').innerText(), 'Jour', 'la vue ne change pas');
+    assert.equal(await page.locator('#app-views').innerText(), 'Année');
+    assert.equal(await page.locator('.cal-an-mois').count(), 12);
+    assert.match(await periode(page), /^20\d\d$/);
+    await page.keyboard.press('l');
+    assert.equal(await page.locator('#app-views').innerText(), 'Liste');
+    assert.match(await periode(page), /^À partir du \d+ \S+$/, 'l\'année d\'aujourd\'hui ne s\'écrit pas (maquette)');
     await page.locator('#app-search').click();
     await page.keyboard.type('sm');
     assert.equal(await page.locator('#app-search').inputValue(), 'sm');
-    assert.equal(await page.locator('#app-views').innerText(), 'Jour');
+    assert.equal(await page.locator('#app-views').innerText(), 'Liste');
   });
 });
 
-test('le menu des vues : la vue courante en tête du clavier, Année et Liste grisées avec leur raison ; Week-ends donne 5 jours, gardé à la visite suivante ; Journée se règle', async () => {
+test('le menu des vues : la vue courante en tête du clavier, les cinq vues ouvertes ; Week-ends donne 5 jours, gardé à la visite suivante ; Journée se règle', async () => {
   const contexte = await banc.nouveauContexte({ viewport: { width: 1440, height: 850 }, locale: 'fr' });
   await avecLaBarre({ contexte }, async page => {
     await page.keyboard.press('s');
@@ -134,10 +138,8 @@ test('le menu des vues : la vue courante en tête du clavier, Année et Liste gr
     assert.match(await page.evaluate(() => document.activeElement.textContent), /Semaine/);
     assert.deepEqual(await menu.locator('.app-menu-key').allInnerTexts(), ['J', 'S', 'M', 'A', 'L']);
     const annee = menu.locator('[role="menuitem"]', { hasText: 'Année' });
-    assert.equal(await annee.getAttribute('aria-disabled'), 'true');
-    assert.equal(await annee.getAttribute('title'), 'Bientôt disponible');
-    await annee.click({ force: true }); // Playwright ne clique pas d'office un élément aria-disabled ; une personne, si
-    assert.equal(await menu.locator('.app-menu-reason').innerText(), 'Bientôt disponible');
+    assert.notEqual(await annee.getAttribute('aria-disabled'), 'true');
+    assert.equal(await menu.locator('[role="menuitem"][aria-disabled="true"]').count(), 0, 'aucune vue grisée avec le correctif 0003');
     assert.match(await menu.innerText(), /Ces choix d'affichage restent dans votre navigateur/);
     await menu.locator('[role="menuitemcheckbox"]', { hasText: 'Week-ends' }).click();
     assert.equal(await page.locator('.cal-colonne').count(), 5);
@@ -150,7 +152,7 @@ test('le menu des vues : la vue courante en tête du clavier, Année et Liste gr
     await page.keyboard.press('Escape');
     assert.equal(await page.evaluate(() => document.activeElement.id), 'app-views');
     const garde = await page.evaluate(() => Object.entries(localStorage).find(([key]) => key.endsWith('cal_display'))?.[1]);
-    assert.deepEqual(JSON.parse(garde), { weekEnds: false, weekNumbers: true, hourInMonth: true, dayStart: 9, dayEnd: 20 });
+    assert.deepEqual(JSON.parse(garde), { hours: true, weekEnds: false, weekNumbers: true, hourInMonth: true, dayStart: 9, dayEnd: 20 });
     await page.close();
     const encore = await banc.ouvrir({ contexte });
     await encore.keyboard.press('s');
@@ -188,7 +190,7 @@ test('créer dans la grille : une heure libre pose un bloc fantôme et ouvre la 
     await page.keyboard.press('s');
     const dimanche = page.locator('.cal-colonne').nth(6);
     const colonne = await dimanche.boundingBox();
-    await dimanche.click({ position: { x: colonne.width / 2, y: (7.5 / 12) * colonne.height } }); // 15 h 30, la grille allant de 8 h à 20 h
+    await dimanche.click({ position: { x: colonne.width / 2, y: (7.6 / 12) * colonne.height } }); // 15 h 36 : le quart d'heure de 15 h 30, la grille allant de 8 h à 20 h
     const bulle = page.locator('.app-create');
     assert.equal(await bulle.isVisible(), true);
     assert.equal(await page.locator('.cal-fantome').count(), 1, 'le bloc fantôme marque la place');

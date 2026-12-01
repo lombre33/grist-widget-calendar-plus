@@ -2,7 +2,7 @@
 // Le volet de gauche y marche comme dans Grist, sur une colonne « Catégorie » de démonstration ; la coquille du lot C aussi (barre, bulles, Annuler / Rétablir), en mémoire.
 import { h } from '../kit/js/dom.js';
 import { creationChoices, eventDetails } from './bubble/details.js';
-import { DEMO_ATTRIBUTES, demoColor, demoRows } from './demo-rows.js';
+import { DEMO_ATTRIBUTES, demoColor, demoLine, demoRows } from './demo-rows.js';
 import { createFlash, createNotice } from './notice.js';
 import { createShell } from './shell.js';
 import { attachSide } from './side/attach.js';
@@ -42,7 +42,7 @@ export function startDemo({ root, main, slot, I18n, storage, creerCalendrier }) 
   const flasher = createFlash(() => showNotice());
   const banner = h('div', { class: 'demo-banner', role: 'status' }, t('app.demo'));
   const side = attachSide({ app: root, I18n, storage, goTo: day => shell.onState(calendar.aller(day)), onFilters: () => { draw(); shell.onState(); } });
-  const draw = () => calendar.definir({ lignes: side.shown(data.rows, { columns: DEMO_ATTRIBUTES }), options: { ...shell.options(), langue: I18n.language } });
+  const draw = () => calendar.definir({ lignes: side.shown(data.rows, { columns: DEMO_ATTRIBUTES }).map(demoLine), options: { ...shell.options(), langue: I18n.language } });
   const refresh = () => {
     draw();
     side.panel.update({ table: t('app.demoTable'), rowCount: data.rows.length, attributes: DEMO_ATTRIBUTES, rows: data.rows, today: side.today() });

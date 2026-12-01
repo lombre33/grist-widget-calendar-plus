@@ -20,7 +20,7 @@ function barButton({ id, className, content, run, explain }) {
   };
 }
 
-// actions : { today, prev, next, search(texte), undo, redo, undated, views(ancre), create(ancre), explain(raison) }.
+// actions : { today, prev, next, search(texte), undo, redo, mode(heures), undated, views(ancre), create(ancre), explain(raison) }.
 export function createBar({ t, actions }) {
   const explain = actions.explain;
   const start = h('div', { class: 'app-bar-start' });
@@ -32,8 +32,8 @@ export function createBar({ t, actions }) {
   const next = barButton({ id: 'app-next', className: 'app-bar-icon', content: icon('right'), run: actions.next, explain });
   const undo = barButton({ id: 'app-undo', className: 'app-bar-icon', content: icon('undo'), run: actions.undo, explain });
   const redo = barButton({ id: 'app-redo', className: 'app-bar-icon', content: icon('redo'), run: actions.redo, explain });
-  const hours = barButton({ id: 'app-mode-hours', className: 'app-bar-mode-button', content: '', run: () => {}, explain });
-  const cards = barButton({ id: 'app-mode-events', className: 'app-bar-mode-button', content: '', run: () => {}, explain });
+  const hours = barButton({ id: 'app-mode-hours', className: 'app-bar-mode-button', content: '', run: () => actions.mode(true), explain });
+  const cards = barButton({ id: 'app-mode-events', className: 'app-bar-mode-button', content: '', run: () => actions.mode(false), explain });
   // « Sans date » : le plateau des lignes sans date, comme la barre du module (grisé quand il n'y en a aucune). La maquette n'a pas de place pour lui : l'icône et le nombre
   // seulement, le nom en infobulle et pour les lecteurs d'écran.
   const undatedCount = h('span', { class: 'app-bar-count' });
@@ -49,7 +49,8 @@ export function createBar({ t, actions }) {
   const element = h('header', { class: 'app-bar', id: 'app-bar' }, start, table, today.button, prev.button, next.button, period, h('span', { class: 'app-bar-grow' }),
     search, undo.button, redo.button, mode, undated.button, views.button, create.button, end);
 
-  // model : { table, period, viewLabel, timeView, query, undated: { count, open }, undo, redo, create } (undo, redo, create : { disabled, reason, title }).
+  // model : { table, period, viewLabel, timeView, mode: { hours, ready }, query, undated: { count, open }, undo, redo, create } (undo, redo, create : { disabled, reason, title }).
+  // mode.ready : le module sait les cartes (correctif 0003) ; sinon Événements reste grisé, avec sa raison.
   function update(model) {
     table.textContent = model.table ?? '';
     table.hidden = !model.table;
@@ -69,12 +70,13 @@ export function createBar({ t, actions }) {
     prev.set({ title: t('bar.prevTip') }, t('bar.prev'));
     next.set({ title: t('bar.nextTip') }, t('bar.next'));
     views.set({ title: t('bar.viewsTip') });
+    const showHours = model.mode?.hours !== false || !model.mode?.ready;
     hours.button.textContent = t('bar.hours');
-    hours.button.setAttribute('aria-pressed', 'true');
+    hours.button.setAttribute('aria-pressed', String(showHours));
     hours.set({ title: t('bar.hoursTip') });
     cards.button.textContent = t('bar.events');
-    cards.button.setAttribute('aria-pressed', 'false');
-    cards.set({ disabled: true, reason: t('bar.soon') });
+    cards.button.setAttribute('aria-pressed', String(!showHours));
+    cards.set(model.mode?.ready ? { title: t('bar.eventsTip') } : { disabled: true, reason: t('bar.soon') });
     mode.setAttribute('aria-label', t('bar.mode'));
     input.placeholder = t('side.search');
     input.setAttribute('aria-label', t('side.searchLabel'));

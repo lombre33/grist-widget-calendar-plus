@@ -17,7 +17,21 @@ test('toLines : jours, fin incluse, couleur du choix, personnes nommées par la 
   const rows = [{ id: 1, Titre: 'Atelier', Debut: utc(2026, 11, 3), Fin: utc(2026, 11, 5), Type: 'Réunion', Qui: ['L', 1, 2, 9] }];
   const { lines, unreadable } = toLines(rows, { mapping, columns, refLabels: new Map([[1, 'Ada'], [2, 'Linus']]) });
   assert.equal(unreadable, 0);
-  assert.deepEqual(lines, [{ id: 1, titre: 'Atelier', debut: '2026-11-03', fin: '2026-11-05', avecHeure: false, couleur: { fond: '#dff5e8', texte: '#146c48' }, responsables: ['Ada', 'Linus', '#9'], modifiable: true }]);
+  assert.deepEqual(lines, [{ id: 1, titre: 'Atelier', debut: '2026-11-03', fin: '2026-11-05', avecHeure: false, couleur: { fond: '#dff5e8', texte: '#146c48' }, responsables: ['Ada', 'Linus', '#9'], modifiable: true, categorie: 'Réunion', lieu: '' }]);
+});
+
+test('toLines : la catégorie est le texte de la colonne des couleurs, le lieu celui de la colonne Lieu (texte, choix ou référence)', () => {
+  const placeColumns = [...columns, col('Lieu', 'Text'), col('Salle', 'Choice'), col('Site', 'Ref:Sites', { target: 'Sites' })];
+  const row = { id: 7, Titre: 'Forum', Debut: utc(2026, 11, 3), Type: 'Autre', Lieu: 'Amphi B', Salle: 'Salle 2', Site: 4 };
+  const lieu = (place, labels) => toLines([row], { mapping: { ...mapping, place }, columns: placeColumns, placeLabels: labels }).lines[0];
+  assert.deepEqual([lieu('Lieu').categorie, lieu('Lieu').lieu], ['Autre', 'Amphi B']);
+  assert.equal(lieu('Salle').lieu, 'Salle 2');
+  assert.equal(lieu('Site', new Map([[4, 'Campus Nord']])).lieu, 'Campus Nord');
+  assert.equal(lieu('Site', null).lieu, '#4', 'une table de lieux illisible : l\'identifiant, jamais rien');
+  const vide = toLines([{ ...row, Type: null, Lieu: null, Site: 0 }], { mapping: { ...mapping, place: 'Site' }, columns: placeColumns }).lines[0];
+  assert.deepEqual([vide.categorie, vide.lieu], ['', '']);
+  const sans = toLines([row], { mapping: { title: 'Titre', start: 'Debut' }, columns: placeColumns }).lines[0];
+  assert.deepEqual([sans.categorie, sans.lieu], ['', ''], 'ni Catégorie ni Lieu reliées : du texte vide');
 });
 
 test('toLines : sans date va au plateau, choix sans couleur, vides', () => {

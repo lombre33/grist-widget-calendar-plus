@@ -1,7 +1,7 @@
 // Ce que l'hôte dans Grist prête à la coquille du lot C (app/shell.js) : la table lue, ses lignes, les détails d'une fiche, la bulle de création (l'heure, la fin, les pastilles
 // d'une colonne Choix), et les écritures par la source, qui rendent de quoi Annuler et Rétablir. Sans DOM.
 import { eventDetails, creationChoices } from '../bubble/details.js';
-import { baseType } from './dates.js';
+import { baseType, timeZoneOf } from './dates.js';
 import { refusalReason } from './entries.js';
 
 const ready = state => state?.status === 'ready';
@@ -43,6 +43,8 @@ export function gristShellAdapter({ getState, source, side, select, t, today }) 
     demo: false,
     readOnly: () => createRefusal(getState()),
     tableName: () => (ready(getState()) ? getState().tableId : null),
+    // Le fuseau de la colonne Début quand elle a des heures ; une colonne Date n'en a pas : celui du navigateur.
+    timeZone: () => (ready(getState()) ? timeZoneOf(columnFor(getState(), 'start')?.type) : null),
     lineOf: id => (ready(getState()) ? getState().lines.find(line => line.id === id) ?? null : null),
     detailsOf: id => detailsOf(getState(), id, words()),
     showInGrist: id => select(id),

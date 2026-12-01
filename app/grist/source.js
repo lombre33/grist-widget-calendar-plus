@@ -61,10 +61,11 @@ async function refLabelsFor(state, port, columns) {
 async function readLines(state, port, savedAttributes) {
   const columns = columnsOfState(state);
   const rows = rowsOf(await port.fetchTable(state.tableId));
-  const person = state.mapping.person ? columnOf(state.model, state.tableId, state.mapping.person) : null;
+  const [person, place] = ['person', 'place'].map(role => (state.mapping[role] ? columnOf(state.model, state.tableId, state.mapping[role]) : null));
   const attributes = attributeColumns(columns, state.mapping, savedAttributes);
-  const labels = await refLabelsFor(state, port, [person, ...attributes]);
-  const result = toLines(rows, { mapping: state.mapping, columns, refLabels: person ? labels.get(person.id) ?? null : null, canMove: abilities(state.mapping, columns).move });
+  const labels = await refLabelsFor(state, port, [person, place, ...attributes]);
+  const labelsOfRole = column => (column ? labels.get(column.id) ?? null : null);
+  const result = toLines(rows, { mapping: state.mapping, columns, refLabels: labelsOfRole(person), placeLabels: labelsOfRole(place), canMove: abilities(state.mapping, columns).move });
   state.rows = rows;
   state.lines = result.lines;
   state.unreadable = result.unreadable;

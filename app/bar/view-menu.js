@@ -1,11 +1,16 @@
 // Le menu des vues (maquette v4.1, capture 48) : Jour, Semaine, Mois, Année, Liste avec leur touche, puis « Affichage » : la grille des heures, les week-ends, les numéros de
-// semaine, l'heure dans le Mois (en vue Mois), la journée (en vues Jour et Semaine). Année, Liste et les cartes « Événements » arrivent au lot D : grisées, avec leur raison.
+// semaine, l'heure dans le Mois (en vue Mois), la journée (en vues Jour et Semaine). Les vues que le module ne sait pas dessiner (Année, Liste et les cartes « Événements » avant
+// son correctif 0003) restent grisées, avec leur raison : l'hôte lit `etat().vues`.
 import { canStep, stepDay, toggleFlag } from './display.js';
 import { keyOfView } from './shortcuts.js';
 
 export const VIEWS = Object.freeze(['jour', 'semaine', 'mois', 'annee', 'liste']);
-// Les vues que le module dessine aujourd'hui ; les autres viennent avec le correctif 0003 (lot D).
-export const READY_VIEWS = Object.freeze(['jour', 'semaine', 'mois']);
+// Les vues d'un module qui ne dit pas les siennes (kit 0.34.0, avant le correctif 0003).
+export const LEGACY_VIEWS = Object.freeze(['jour', 'semaine', 'mois']);
+// Les vues que le module sait dessiner, dans l'ordre du menu ; state : son état (`etat()`).
+export const readyViews = state => (Array.isArray(state?.vues) ? VIEWS.filter(v => state.vues.includes(v)) : [...LEGACY_VIEWS]);
+// Les cartes « Événements » viennent avec le même correctif que les vues Année et Liste.
+export const cardsReady = state => Array.isArray(state?.vues);
 export const isTimeView = view => view === 'jour' || view === 'semaine';
 
 const hourText = (t, hour) => t('views.hour', { h: hour });
@@ -26,18 +31,18 @@ function dayStepper({ t, display, onDisplay }) {
   return { stepper: { label: t('views.day'), steps: [side('start'), side('end', t('views.to'))] } };
 }
 
-// view : la vue montrée ; display : les choix d'affichage ; onView(vue) ; onDisplay(choix) à chaque case ou réglette.
-export function viewMenuItems({ t, language, view, display, onView, onDisplay }) {
+// view : la vue montrée ; display : les choix d'affichage ; ready : les vues que le module dessine ; cards : il sait les cartes ; onView(vue) ; onDisplay(choix) à chaque case ou réglette.
+export function viewMenuItems({ t, language, view, display, ready = LEGACY_VIEWS, cards = false, onView, onDisplay }) {
   let current = display;
   const flag = (id, label, sub) => ({ check: { id, label: t(label), sub: t(sub), on: current[id], onPick: () => { current = toggleFlag(current, id); onDisplay(current); } } });
   const views = VIEWS.map(v => {
-    const ready = READY_VIEWS.includes(v);
-    return { id: `view-${v}`, label: t(`views.${v}`), key: keyOfView(v, language), current: v === view, disabled: !ready, reason: ready ? undefined : t('bar.soon'), onPick: () => onView(v) };
+    const can = ready.includes(v);
+    return { id: `view-${v}`, label: t(`views.${v}`), key: keyOfView(v, language), current: v === view, disabled: !can, reason: can ? undefined : t('bar.soon'), onPick: () => onView(v) };
   });
   return [
     ...views,
     { separator: true },
-    { check: { id: 'hours', label: t('views.grid'), sub: t('views.gridSub'), on: true, disabled: true, reason: t('bar.soon') } },
+    cards ? flag('hours', 'views.grid', 'views.gridSub') : { check: { id: 'hours', label: t('views.grid'), sub: t('views.gridSub'), on: true, disabled: true, reason: t('bar.soon') } },
     flag('weekEnds', 'views.weekEnds', 'views.weekEndsSub'),
     flag('weekNumbers', 'views.weekNumbers', 'views.weekNumbersSub'),
     view === 'mois' ? flag('hourInMonth', 'views.hourInMonth', 'views.hourInMonthSub') : null,

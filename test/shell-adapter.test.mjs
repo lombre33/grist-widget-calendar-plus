@@ -68,3 +68,11 @@ test('créer par l\'hôte : sans id rendu par Grist, rien à annuler (null), et 
   assert.equal(await adapter.create({ titre: 'Revue' }, { select: true }), null);
   assert.deepEqual(selected, []);
 });
+
+test('le fuseau du coin de l\'en-tête : celui de la colonne Début quand elle a des heures, rien (celui du navigateur) pour une colonne Date ou avant d\'être prêt', () => {
+  const adapter = mapping => gristShellAdapter({ getState: () => state({ mapping }), source: {}, side: {}, select: () => {}, t: k => k, today: () => '2026-12-01' });
+  assert.equal(adapter({ title: 'Titre', start: 'Debut' }).timeZone(), 'Europe/Paris');
+  assert.equal(adapter({ title: 'Titre', start: 'Jour' }).timeZone(), null);
+  const pasPret = gristShellAdapter({ getState: () => state({ status: 'setup' }), source: {}, side: {}, select: () => {}, t: k => k, today: () => '2026-12-01' });
+  assert.equal(pasPret.timeZone(), null);
+});

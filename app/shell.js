@@ -1,12 +1,12 @@
-// La coquille commune aux deux hôtes (Grist et démonstration), lot C de la maquette v4.1 : la barre unique, le menu des vues et ses choix d'affichage, la fiche en bulle, la bulle de
-// création, Annuler / Rétablir et les raccourcis. Le module lui laisse sa barre et sa création (`barre: false`, `saisie: 'hote'`, kit 0.34.0 ou après : correctifs 0001 et 0002).
-// Elle ne lit ni n'écrit Grist : l'hôte lui prête ce qu'il sait faire (`adapter`).
+// La coquille commune aux deux hôtes (Grist et démonstration), lots C et D de la maquette v4.1 : la barre unique, le menu des vues et ses choix d'affichage (dont Heures | Événements),
+// la fiche en bulle, la bulle de création, Annuler / Rétablir et les raccourcis. Le module lui laisse sa barre et sa création (`barre: false`, `saisie: 'hote'`, kit 0.34.0 ou après) ;
+// elle ne propose que les vues qu'il dit savoir dessiner (`etat().vues`, correctif 0003). Elle ne lit ni n'écrit Grist : l'hôte lui prête ce qu'il sait faire (`adapter`).
 import { createBar } from './bar/bar.js';
-import { moduleOptions, readDisplay, writeDisplay } from './bar/display.js';
+import { moduleOptions, readDisplay, setHours, writeDisplay } from './bar/display.js';
 import { fitHours } from './bar/fit-hours.js';
 import { periodTitle } from './bar/period-title.js';
 import { shortcutOf } from './bar/shortcuts.js';
-import { READY_VIEWS, isTimeView, viewMenuItems } from './bar/view-menu.js';
+import { cardsReady, isTimeView, readyViews, viewMenuItems } from './bar/view-menu.js';
 import { openCreateBubble } from './bubble/create-bubble.js';
 import { openEventCard } from './bubble/event-card.js';
 import { shortWhen } from './bubble/when.js';
@@ -14,6 +14,7 @@ import { closeBubble, isBubbleOpen } from './bubble/popover.js';
 import { createHistory } from './history.js';
 import { isMenuOpen, openMenu } from './menu.js';
 import { WIDE_PX } from './side/frame.js';
+import { browserZone, utcLabel } from './bar/zone.js';
 
 const isTyping = target => Boolean(target?.closest?.('input, textarea, select, [contenteditable="true"]'));
 const modalOpen = () => Boolean(document.querySelector('[aria-modal="true"]'));
@@ -24,7 +25,15 @@ export function defaultRequest(state, today) {
   return { debut: day, fin: day };
 }
 
-// adapter : readOnly() → clé de la raison, ou null ; tableName() ; demo ; lineOf(id) ; detailsOf(id) ; showInGrist(id) ou null hors de Grist ; creationInfo() ;
+// Le cadre passe de large à étroit (le panneau de 700 × 400) : le Mois et l'Année y deviennent la Liste, comme dans la maquette, quand le module sait la dessiner. Rend la vue
+// à montrer, ou null pour ne rien changer.
+export function narrowView(state, { wasWide, wide }) {
+  if (!wasWide || wide || !state) return null;
+  return (state.vue === 'mois' || state.vue === 'annee') && readyViews(state).includes('liste') ? 'liste' : null;
+}
+
+// adapter : readOnly() → clé de la raison, ou null ; tableName() ; timeZone() → le fuseau des heures, ou null (celui du navigateur) ; demo ; lineOf(id) ; detailsOf(id) ;
+//   showInGrist(id) ou null hors de Grist ; creationInfo() ;
 //   create(demande, { select }) → promesse de { undo, redo } ; refusal(erreur) → clé de texte ; query() et setQuery(texte) : la recherche du volet ; today().
 // flash(clé, { vars, action, text }) : l'avis passager de l'hôte ; redraw() : redessiner le module avec les options neuves.
 export function createShell({ root, I18n, storage, side, flash, adapter, redraw }) {
@@ -61,9 +70,10 @@ export function createShell({ root, I18n, storage, side, flash, adapter, redraw 
     const back = history.nextRedo();
     return {
       table: adapter.tableName(),
-      period: periodTitle(state, { language: I18n.language, weekNumbers: display.weekNumbers, compact: root.clientWidth < WIDE_PX }),
+      period: periodTitle(state, { language: I18n.language, weekNumbers: display.weekNumbers, compact: root.clientWidth < WIDE_PX, today: adapter.today() }),
       viewLabel: t(`views.${state?.vue ?? 'mois'}`),
       timeView: isTimeView(state?.vue),
+      mode: { hours: display.hours, ready: cardsReady(state) },
       query: adapter.query(),
       undated: { count: state?.sansDate ?? 0, open: Boolean(state?.plateau) },
       undo: history.canUndo ? { title: t('bar.undoTip', { what: labelOf(next) }) } : { disabled: true, reason: t(history.busy ? 'bar.busy' : 'bar.nothingToUndo') },
@@ -86,11 +96,19 @@ export function createShell({ root, I18n, storage, side, flash, adapter, redraw 
   const minTop = () => (bar ? Math.round(bar.element.getBoundingClientRect().bottom - root.getBoundingClientRect().top + 4) : 8);
   const show = next => { state = next ?? state; update(); if (bar) fitHours(calendar.element); };
 
+  // Un choix d'affichage (au geste seulement) : retenu dans le navigateur, puis le module redessiné avec ses options neuves.
+  function setDisplay(next) {
+    display = next;
+    writeDisplay(storage, display);
+    redraw();
+    update();
+  }
+
   function openViews(anchor) {
     openMenu({
       anchor, id: 'app-views-menu', label: t('bar.views'), align: 'end',
-      items: viewMenuItems({ t, language: I18n.language, view: state?.vue, display, onView: view => show(calendar.changerVue(view)),
-        onDisplay: next => { display = next; writeDisplay(storage, display); redraw(); update(); } }),
+      items: viewMenuItems({ t, language: I18n.language, view: state?.vue, display, ready: readyViews(state), cards: cardsReady(state), onView: view => show(calendar.changerVue(view)),
+        onDisplay: setDisplay }),
     });
   }
 
@@ -117,7 +135,7 @@ export function createShell({ root, I18n, storage, side, flash, adapter, redraw 
     if (found.kind === 'undo' || found.kind === 'redo') replay(found.kind);
     else if (found.kind === 'today') show(calendar.aujourdhui());
     else if (found.kind === 'prev' || found.kind === 'next') show(calendar.naviguer(found.kind === 'prev' ? -1 : 1));
-    else if (READY_VIEWS.includes(found.view)) show(calendar.changerVue(found.view));
+    else if (readyViews(state).includes(found.view)) show(calendar.changerVue(found.view));
     else flash('bar.soon');
   }
   document.addEventListener('keydown', shortcut);
@@ -129,6 +147,7 @@ export function createShell({ root, I18n, storage, side, flash, adapter, redraw 
     search: text => adapter.setQuery(text),
     undo: () => replay('undo'),
     redo: () => replay('redo'),
+    mode: hours => { if (hours !== display.hours) setDisplay(setHours(display, hours)); },
     undated: () => show(calendar.basculerPlateau()),
     views: anchor => openViews(anchor),
     create: anchor => createFrom(anchor),
@@ -152,12 +171,19 @@ export function createShell({ root, I18n, storage, side, flash, adapter, redraw 
       root.dataset.bar = 'on';
       root.prepend(bar.element);
       bar.start.append(side.side.toggle);
-      // Au redimensionnement : la hauteur des heures, et le titre de la période (abrégé en panneau).
-      globalThis.addEventListener?.('resize', () => { update(); fitHours(created.element); });
+      // Au redimensionnement : la hauteur des heures, le titre de la période (abrégé en panneau), et la Liste à la place du Mois ou de l'Année quand le cadre devient étroit.
+      let wasWide = root.clientWidth >= WIDE_PX;
+      globalThis.addEventListener?.('resize', () => {
+        const wide = root.clientWidth >= WIDE_PX;
+        const view = narrowView(state, { wasWide, wide });
+        wasWide = wide;
+        if (view) show(created.changerVue(view)); else update();
+        fitHours(created.element);
+      });
       show(created.etat());
     },
-    // Les options du module qui viennent de la coquille : les choix d'affichage, et la barre et la création laissées à l'hôte.
-    options: () => ({ ...moduleOptions(display), barre: false, saisie: 'hote' }),
+    // Les options du module qui viennent de la coquille : les choix d'affichage, la barre et la création laissées à l'hôte, le fuseau du coin de l'en-tête des jours.
+    options: () => ({ ...moduleOptions(display), barre: false, saisie: 'hote', fuseau: utcLabel(adapter.timeZone?.() ?? browserZone()) }),
     // Après un geste du module, son état neuf ; après un nouveau dessin (des lignes filtrées, ajoutées), l'état relu : le nombre « Sans date » en dépend.
     onState: next => show(next ?? calendar?.etat()),
     openEvent(id, anchor) {

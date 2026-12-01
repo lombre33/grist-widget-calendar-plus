@@ -38,6 +38,8 @@ const evenements = {
   },
 };
 const gens = { id: 'Gens', colonnes: [{ id: 'Nom', type: 'Text' }], lignes: { Nom: ['Ada'] } };
+// Le lot D : un programme à heures, sa catégorie (la colonne des couleurs) et son lieu en Référence vers une table de salles.
+const salles = { id: 'Salles', colonnes: [{ id: 'Nom', type: 'Text' }], lignes: { Nom: ['Salle Turing', 'Amphi B'] } };
 // Le lot C : une table à heures (DateTime au fuseau de Paris, Début et Fin), pour la grille, la bulle de création, étirer et Annuler / Rétablir.
 const decalageParis = s => { const d = new Date(s * 1000); return (new Date(d.toLocaleString('en-US', { timeZone: 'Europe/Paris' })) - new Date(d.toLocaleString('en-US', { timeZone: 'UTC' }))) / 1000; };
 const paris = (jour, h, m = 0) => jour + h * 3600 + m * 60 - decalageParis(jour + h * 3600);
@@ -113,7 +115,7 @@ const agenda = {
     const { doc, cadre } = await ouvrirCal();
     await cadre.waitForSelector('#app-columns-window .pp-modal-box', { state: 'visible' });
     const choisi = async role => cadre.locator(`#col-${role}`).inputValue();
-    assert.deepEqual([await choisi('table'), await choisi('title'), await choisi('start'), await choisi('end'), await choisi('color'), await choisi('person')], ['Evenements', 'Titre', 'Debut', 'Fin', 'Type', 'Qui']);
+    assert.deepEqual([await choisi('table'), await choisi('title'), await choisi('start'), await choisi('end'), await choisi('color'), await choisi('place'), await choisi('person')], ['Evenements', 'Titre', 'Debut', 'Fin', 'Type', '', 'Qui']);
     assert.equal(await cadre.locator('#col-start option[value="Note"]').isDisabled(), true, 'une colonne de texte est grisée pour Début, pas retirée');
     const sections = await doc.api.table(doc.id, '_grist_Views_section');
     assert.ok(!sections.some(s => String(s.fields.options || '').includes('cal_mapping')), 'aucun réglage écrit à l\'ouverture');
@@ -398,6 +400,43 @@ const agenda = {
     await bulle.waitFor({ state: 'detached' });
     await cadre.waitForFunction(() => window.labSelection.at(-1) === 1);
     assert.ok((await cadre.evaluate(() => window.labSelection)).includes(2), 'la ligne ouverte est sélectionnée dans Grist');
+  });
+
+  const choisirVue = async (cadre, nom) => {
+    await cadre.click('#app-views');
+    await cadre.locator('#app-views-menu [role="menuitem"]', { hasText: nom }).click();
+  };
+
+  await essai('lot D : le Lieu en Référence reconnu et lu par sa ligne citée, la Catégorie sur les cartes et la Liste, le fuseau de la colonne dans le coin ; Année et Liste ; rien n\'est écrit', async () => {
+    const programme = { ...rdv, id: 'Programme', colonnes: [...rdv.colonnes, { id: 'Lieu', type: 'Ref:Salles' }], lignes: { ...rdv.lignes, Lieu: [1, 0] } };
+    const doc = await creerDocument(labo, { tables: [salles, programme], tableWidget: 'Programme' });
+    const avant = await doc.api.table(doc.id, 'Programme');
+    const cadre = await ouvrir(labo, doc);
+    await cadre.waitForSelector('#app-columns-window .pp-modal-box', { state: 'visible' });
+    assert.equal(await cadre.locator('#col-place').inputValue(), 'Lieu', 'une colonne « Lieu » est reconnue par son nom, même en Référence');
+    assert.equal(await cadre.locator('label[for="col-color"]').innerText(), 'Catégorie');
+    await enregistrer(cadre);
+    await vueSemaine(cadre);
+    const ecart = decalageParis(lundi + JOUR) / 3600;
+    assert.equal(await cadre.locator('.cal-coin').innerText(), `UTC+${ecart}`, 'le fuseau de la colonne Début (Europe/Paris)');
+    await cadre.click('#app-views');
+    await cadre.locator('#app-views-menu [role="menuitemcheckbox"]', { hasText: 'Grille des heures' }).click();
+    await page.keyboard.press('Escape');
+    const point = cadre.locator('.cal-carte', { hasText: 'Point' });
+    await point.waitFor();
+    assert.equal(await point.locator('.cal-carte-type').textContent(), 'Réunion');
+    assert.equal(await point.locator('.cal-carte-lieu').innerText(), 'Salle Turing');
+    assert.equal(await cadre.locator('.cal-carte', { hasText: 'Bilan' }).locator('.cal-carte-lieu').count(), 0, 'une référence vide : pas de lieu');
+    await shot('cartes');
+    await choisirVue(cadre, 'Liste');
+    await cadre.locator('.cal-agenda-carte', { hasText: 'Point' }).waitFor();
+    assert.equal(await cadre.locator('.cal-agenda-carte', { hasText: 'Point' }).locator('.cal-agenda-lieu').innerText(), 'Salle Turing');
+    assert.match(await cadre.locator('#app-period').innerText(), /^À partir du \d+ \S+/);
+    await shot('liste');
+    await choisirVue(cadre, 'Année');
+    assert.equal(await cadre.locator('.cal-an-mois').count(), 12);
+    await shot('annee');
+    assert.deepEqual(await doc.api.table(doc.id, 'Programme'), avant, 'regarder n\'écrit rien');
   });
 
   await essai('aucune violation de la politique de sécurité, aucune erreur de page', async () => {

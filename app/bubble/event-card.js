@@ -1,5 +1,5 @@
 // La fiche d'un événement en bulle près de lui (maquette v4.1, captures 30 et 41 ; choix du porteur du 01/12 : « Bulle près de l'événement ») : le carré de sa couleur, son titre,
-// sa date, puis ses personnes, son agenda (la table) et ses attributs remplis. « Afficher dans Grist » sélectionne la ligne dans Grist, où sa fiche complète se lit et se modifie.
+// sa date, puis son lieu, ses personnes, son agenda (la table) et ses attributs remplis. « Afficher dans Grist » sélectionne la ligne dans Grist, où sa fiche complète se lit et se modifie.
 import { h } from '../../kit/js/dom.js';
 import { icon } from '../bar/bar.js';
 import { openBubble } from './popover.js';
@@ -24,6 +24,7 @@ export function eventCardContent({ t, language, line, details, showInGrist, clos
   const showReason = text => { reason.textContent = text ?? ''; reason.hidden = !text; };
   const square = h('span', { class: 'app-bubble-square', 'aria-hidden': 'true' });
   if (line.couleur?.texte || line.couleur?.fond) square.style.setProperty('--event-ink', line.couleur.texte || line.couleur.fond);
+  const place = line.lieu ? row('pin', line.lieu) : null;
   const people = (line.responsables ?? []).length ? row('person', line.responsables.join(', ')) : null;
   const agenda = details.agenda ? row('calendar', details.agenda, details.kind) : null;
   const tools = h('div', { class: 'app-bubble-tools' },
@@ -32,7 +33,7 @@ export function eventCardContent({ t, language, line, details, showInGrist, clos
   const head = h('div', { class: 'app-bubble-head' }, square, h('div', { class: 'app-bubble-heading' },
     h('h2', { class: 'app-bubble-title' }, line.titre || t('card.untitled')),
     h('p', { class: 'app-bubble-when' }, eventWhen(line, language, { allDay: t('card.allDay'), noDate: t('card.noDate') }))));
-  const rows = h('div', { class: 'app-bubble-rows' }, people, agenda, ...details.rows.map(r => row('tag', r.value, r.label)));
+  const rows = h('div', { class: 'app-bubble-rows' }, place, people, agenda, ...details.rows.map(r => row('tag', r.value, r.label)));
   return [tools, head, rows, reason];
 }
 

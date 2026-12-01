@@ -25,17 +25,27 @@ test('accepts : chaque rôle ne lit que ses types', () => {
 
 test('recognize : par le nom, en français et en anglais', () => {
   const fr = recognize([col('Titre', 'Text'), col('Debut', 'Date'), col('Fin', 'Date'), col('Statut', 'Choice'), col('Responsable', 'Ref:Gens')]);
-  assert.deepEqual(fr.mapping, { title: 'Titre', start: 'Debut', end: 'Fin', color: 'Statut', person: 'Responsable' });
+  assert.deepEqual(fr.mapping, { title: 'Titre', start: 'Debut', end: 'Fin', color: 'Statut', place: null, person: 'Responsable' });
   const en = recognize([col('Name', 'Text'), col('Start_Date', 'DateTime:UTC', { label: 'Start date' }), col('End', 'DateTime:UTC'), col('Owner', 'Text')]);
-  assert.deepEqual(en.mapping, { title: 'Name', start: 'Start_Date', end: 'End', color: null, person: 'Owner' });
+  assert.deepEqual(en.mapping, { title: 'Name', start: 'Start_Date', end: 'End', color: null, place: null, person: 'Owner' });
+  const lieu = recognize([col('Titre', 'Text'), col('Debut', 'Date'), col('Lieu', 'Text'), col('Location', 'Choice', { label: 'Où' })]);
+  assert.equal(lieu.mapping.place, null, 'deux lieux reconnus par leur nom : un choix à faire');
+  assert.deepEqual(lieu.ambiguous.place, ['Lieu', 'Location']);
+  assert.equal(recognize([col('Titre', 'Text'), col('Debut', 'Date'), col('Salle', 'Ref:Salles')]).mapping.place, 'Salle');
 });
 
-test('recognize : par le type quand une seule colonne convient, jamais pour Fin, Couleur ni Personne', () => {
+test('accepts : le Lieu lit un texte, un choix ou une référence', () => {
+  for (const type of ['Text', 'Choice', 'Ref:Lieux']) assert.ok(accepts('place', col('L', type)), type);
+  for (const type of ['ChoiceList', 'RefList:Lieux', 'Date', 'Numeric']) assert.ok(!accepts('place', col('L', type)), type);
+});
+
+test('recognize : par le type quand une seule colonne convient, jamais pour Fin, Catégorie, Lieu ni Personne', () => {
   const { mapping } = recognize([col('Libre', 'Text'), col('Quand_exactement', 'Date'), col('Autre', 'Choice')]);
   assert.equal(mapping.title, 'Libre');
   assert.equal(mapping.start, 'Quand_exactement');
   assert.equal(mapping.end, null);
   assert.equal(mapping.color, null);
+  assert.equal(mapping.place, null);
 });
 
 test('recognize : deux colonnes au même nom reconnu restent un choix à faire', () => {
@@ -72,8 +82,8 @@ test('abilities : une formule sur Début ou Fin interdit le glisser, sur Titre l
 });
 
 test('cleanMapping : seuls les rôles connus, en textes', () => {
-  assert.deepEqual(cleanMapping({ title: 'T', start: 3, bidon: 'X' }), { title: 'T', start: null, end: null, color: null, person: null });
-  assert.deepEqual(cleanMapping('pas un objet'), { title: null, start: null, end: null, color: null, person: null });
+  assert.deepEqual(cleanMapping({ title: 'T', start: 3, bidon: 'X', place: 'L' }), { title: 'T', start: null, end: null, color: null, place: 'L', person: null });
+  assert.deepEqual(cleanMapping('pas un objet'), { title: null, start: null, end: null, color: null, place: null, person: null });
 });
 
 test('choicesFor : toutes les colonnes, grisées avec leur raison, jamais retirées', () => {

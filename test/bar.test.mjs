@@ -1,16 +1,19 @@
-// La barre de l'hôte (lot C) : ses parties pures. Les choix d'affichage (app/bar/display.js), le titre de la période (app/bar/period-title.js).
+// La barre de l'hôte (lots C et D) : ses parties pures. Les choix d'affichage (app/bar/display.js), le menu des vues (app/bar/view-menu.js), le titre de la période
+// (app/bar/period-title.js), le fuseau (app/bar/zone.js), le passage en Liste dans un cadre étroit (app/shell.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_DISPLAY, DISPLAY_KEY, canStep, cleanDisplay, moduleOptions, readDisplay, stepDay, toggleFlag, writeDisplay } from '../app/bar/display.js';
-import { periodTitle, weekRange } from '../app/bar/period-title.js';
+import { DEFAULT_DISPLAY, DISPLAY_KEY, canStep, cleanDisplay, moduleOptions, readDisplay, setHours, stepDay, toggleFlag, writeDisplay } from '../app/bar/display.js';
+import { listStart, periodTitle, weekRange } from '../app/bar/period-title.js';
+import { LEGACY_VIEWS, VIEWS, cardsReady, readyViews, viewMenuItems } from '../app/bar/view-menu.js';
+import { utcLabel } from '../app/bar/zone.js';
 
 const memory = (initial = {}) => {
   const data = { ...initial };
   return { data, get: key => data[key] ?? null, set: (key, value) => { data[key] = value; } };
 };
 
-test('display : par défaut, week-ends, numéros de semaine, heure dans le Mois et la journée de 8 h à 20 h (maquette)', () => {
-  assert.deepEqual(readDisplay(memory()), { weekEnds: true, weekNumbers: true, hourInMonth: true, dayStart: 8, dayEnd: 20 });
+test('display : par défaut, la grille des heures, week-ends, numéros de semaine, heure dans le Mois et la journée de 8 h à 20 h (maquette)', () => {
+  assert.deepEqual(readDisplay(memory()), { hours: true, weekEnds: true, weekNumbers: true, hourInMonth: true, dayStart: 8, dayEnd: 20 });
   assert.equal(DISPLAY_KEY, 'cal_display');
 });
 
@@ -52,8 +55,69 @@ test('display : « Journée » − et + gardent au moins deux heures, de 0 h à 
 });
 
 test('display : les options du module suivent les choix, et les heures sont écrites « 9 h 30 »', () => {
-  assert.deepEqual(moduleOptions({ weekEnds: false, weekNumbers: false, hourInMonth: true, dayStart: 7, dayEnd: 19 }),
-    { weekEnds: false, numerosSemaine: false, heureDansLeMois: true, plageHoraire: { debut: 7, fin: 19 }, formatHeure: 'lisible' });
+  assert.deepEqual(moduleOptions({ hours: true, weekEnds: false, weekNumbers: false, hourInMonth: true, dayStart: 7, dayEnd: 19 }),
+    { modeSemaine: 'heures', weekEnds: false, numerosSemaine: false, heureDansLeMois: true, plageHoraire: { debut: 7, fin: 19 }, formatHeure: 'lisible' });
+  assert.equal(moduleOptions({ ...DEFAULT_DISPLAY, hours: false }).modeSemaine, 'evenements');
+});
+
+test('display : Heures | Événements et « Grille des heures » sont un seul choix, retenu comme les autres', () => {
+  assert.deepEqual(setHours(DEFAULT_DISPLAY, false), { ...DEFAULT_DISPLAY, hours: false });
+  assert.deepEqual(toggleFlag(DEFAULT_DISPLAY, 'hours'), { ...DEFAULT_DISPLAY, hours: false });
+  const storage = memory();
+  writeDisplay(storage, setHours(DEFAULT_DISPLAY, false));
+  assert.equal(readDisplay(storage).hours, false);
+  assert.equal(cleanDisplay({ hours: 'non' }).hours, true, 'une valeur qui n\'est pas un booléen reprend la grille');
+});
+
+test('menu des vues : un module qui dit ses vues (correctif 0003) les ouvre toutes ; un module d\'avant grise Année, Liste et les cartes', () => {
+  const t = key => key;
+  const items = (state, display = DEFAULT_DISPLAY, onDisplay = () => {}) => viewMenuItems({ t, language: 'fr', view: state?.vue, display, ready: readyViews(state), cards: cardsReady(state), onView: () => {}, onDisplay });
+  const neuf = { vue: 'semaine', vues: ['mois', 'semaine', 'jour', 'annee', 'liste'] };
+  assert.deepEqual(readyViews(neuf), VIEWS);
+  assert.deepEqual(readyViews({ vue: 'mois' }), [...LEGACY_VIEWS]);
+  assert.deepEqual(readyViews(null), [...LEGACY_VIEWS]);
+  assert.deepEqual(readyViews({ vues: ['mois', 'inconnue', 'liste'] }), ['mois', 'liste'], 'dans l\'ordre du menu, rien d\'inconnu');
+  assert.deepEqual(items(neuf).filter(i => i.id?.startsWith('view-')).map(i => [i.id, i.disabled]), VIEWS.map(v => [`view-${v}`, false]));
+  const vieux = items({ vue: 'semaine' });
+  assert.deepEqual(vieux.filter(i => i.disabled).map(i => [i.id, i.reason]), [['view-annee', 'bar.soon'], ['view-liste', 'bar.soon']]);
+  assert.deepEqual([vieux.find(i => i.check?.id === 'hours').check.disabled, vieux.find(i => i.check?.id === 'hours').check.reason], [true, 'bar.soon']);
+  let choisi = null;
+  const grille = items(neuf, DEFAULT_DISPLAY, next => { choisi = next; }).find(i => i.check?.id === 'hours').check;
+  assert.deepEqual([grille.on, grille.disabled], [true, undefined]);
+  grille.onPick();
+  assert.equal(choisi.hours, false, 'décocher « Grille des heures » passe aux cartes');
+});
+
+test('titre : la Liste part du premier jour de la semaine, sans l\'année quand c\'est celle d\'aujourd\'hui (maquette)', () => {
+  assert.equal(periodTitle({ vue: 'liste', titre: 'À partir du 23 novembre 2026', debut: '2026-11-23', fin: '2026-11-29' }, { language: 'fr', today: '2026-12-01' }), 'À partir du 23 novembre');
+  assert.equal(periodTitle({ vue: 'liste', debut: '2026-11-23' }, { language: 'en', today: '2026-11-25' }), 'From November 23');
+  assert.equal(listStart('2026-12-28', 'fr', '2027-01-02'), 'À partir du 28 décembre 2026');
+  assert.equal(listStart('2027-01-04', 'en', '2026-12-30'), 'From January 4, 2027');
+  assert.equal(listStart('2026-12-01', 'fr'), 'À partir du 1 décembre 2026', 'sans aujourd\'hui, l\'année reste');
+  assert.equal(periodTitle({ vue: 'annee', titre: '2026', debut: '2026-01-01', fin: '2026-12-31' }, { language: 'fr' }), '2026', 'l\'Année garde le titre du module');
+});
+
+test('fuseau : « UTC+1 » l\'hiver à Paris, « UTC+2 » l\'été ; demi-heures, ouest, UTC, nom inconnu', () => {
+  const hiver = new Date('2026-01-15T12:00:00Z');
+  const ete = new Date('2026-07-15T12:00:00Z');
+  assert.deepEqual([utcLabel('Europe/Paris', hiver), utcLabel('Europe/Paris', ete)], ['UTC+1', 'UTC+2']);
+  assert.equal(utcLabel('America/New_York', hiver), 'UTC\u22125');
+  assert.equal(utcLabel('Asia/Kolkata', hiver), 'UTC+5:30');
+  assert.equal(utcLabel('UTC', hiver), 'UTC');
+  assert.equal(utcLabel('Nulle/Part', hiver), 'UTC', 'un fuseau inconnu du navigateur : l\'UTC, jamais une erreur');
+  assert.equal(utcLabel(null, hiver), 'UTC');
+});
+
+test('cadre étroit : le Mois et l\'Année passent en Liste au seul passage de large à étroit, quand le module sait la Liste', async () => {
+  const { narrowView } = await import('../app/shell.js');
+  const vues = ['mois', 'semaine', 'jour', 'annee', 'liste'];
+  assert.equal(narrowView({ vue: 'mois', vues }, { wasWide: true, wide: false }), 'liste');
+  assert.equal(narrowView({ vue: 'annee', vues }, { wasWide: true, wide: false }), 'liste');
+  assert.equal(narrowView({ vue: 'semaine', vues }, { wasWide: true, wide: false }), null, 'la Semaine montre ses onglets');
+  assert.equal(narrowView({ vue: 'mois', vues }, { wasWide: false, wide: false }), null, 'déjà étroit : la vue choisie reste');
+  assert.equal(narrowView({ vue: 'mois', vues }, { wasWide: false, wide: true }), null);
+  assert.equal(narrowView({ vue: 'mois' }, { wasWide: true, wide: false }), null, 'un module sans Liste garde le Mois');
+  assert.equal(narrowView(null, { wasWide: true, wide: false }), null);
 });
 
 test('titre : la Semaine de la maquette, mois en entier et numéro ISO (« 23 – 29 novembre 2026 · S48 »)', () => {

@@ -103,3 +103,12 @@ test('les textes : chaque clé citée par app/ existe en français et en anglais
     assert.ok(kit.includes(`'${cle}'`), `clé sans texte : ${cle}`);
   }
 });
+
+test('la démonstration : la catégorie des cartes et de la Liste est la valeur de « Catégorie », et quelques lignes ont un lieu', async () => {
+  const { demoLine, demoRows } = await import('../app/demo-rows.js');
+  const lines = demoRows(new Date('2026-11-25T10:00:00Z')).map(demoLine);
+  assert.equal(lines.find(l => l.id === 3).categorie, 'Réunion');
+  assert.equal(lines.find(l => l.id === 3).lieu, 'Salle 2');
+  assert.equal(lines.find(l => l.id === 7).categorie, '', 'sans catégorie : du texte vide');
+  assert.ok(lines.filter(l => l.lieu).length >= 2);
+});

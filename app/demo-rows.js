@@ -1,5 +1,6 @@
 // Les lignes de démonstration (hors de Grist) : des dates relatives à aujourd'hui, pour que le calendrier ne s'ouvre jamais sur un mois vide. Rien n'est écrit nulle part.
-// Une colonne à choix « Catégorie », décrite comme Grist décrit les siennes, donne au volet de gauche une rubrique à filtrer.
+// Une colonne à choix « Catégorie », décrite comme Grist décrit les siennes, donne au volet de gauche une rubrique à filtrer, et aux cartes et à la Liste leur catégorie ; un lieu
+// sur quelques lignes montre la ligne secondaire des cartes.
 import { ajouterJours, aujourdhui, debutDeSemaine } from '../kit/js/calendrier/noyau/dates.js';
 
 const CHOICES = {
@@ -18,9 +19,9 @@ export function demoRows(now) {
   const day = n => ajouterJours(monday, n);
   const rows = [
     { id: 1, titre: 'Rédiger le cahier des charges', debut: day(-2), fin: day(2), Categorie: 'Projet' },
-    { id: 2, titre: 'Arbitrage budget', debut: day(1), Categorie: 'Jalon' },
-    { id: 3, titre: 'Point d\'équipe', debut: `${day(1)}T09:30`, fin: `${day(1)}T10:30`, Categorie: 'Réunion' },
-    { id: 4, titre: 'Atelier maquettes', debut: `${day(1)}T10:00`, fin: `${day(1)}T12:00`, Categorie: 'Réunion' },
+    { id: 2, titre: 'Arbitrage budget', debut: day(1), Categorie: 'Jalon', lieu: 'Salle du conseil' },
+    { id: 3, titre: 'Point d\'équipe', debut: `${day(1)}T09:30`, fin: `${day(1)}T10:30`, Categorie: 'Réunion', lieu: 'Salle 2' },
+    { id: 4, titre: 'Atelier maquettes', debut: `${day(1)}T10:00`, fin: `${day(1)}T12:00`, Categorie: 'Réunion', lieu: 'Visio' },
     { id: 5, titre: 'Choix de l\'hébergeur', debut: day(8), Categorie: 'Décision' },
     { id: 6, titre: 'Charte graphique', debut: day(10), fin: day(12), Categorie: 'Projet' },
     { id: 7, titre: 'Tests utilisateurs', debut: day(16) },
@@ -29,3 +30,6 @@ export function demoRows(now) {
   ];
   return rows.map(row => (CHOICES[row.Categorie] ? { ...row, couleur: demoColor(row.Categorie) } : row));
 }
+
+// Une ligne de démonstration telle que le module la lit : sa catégorie est la valeur de la colonne « Catégorie ».
+export const demoLine = row => ({ ...row, categorie: row.Categorie ?? '' });

@@ -1,12 +1,13 @@
-// Les choix d'affichage du menu des vues (maquette v4.1, « Affichage ») : les week-ends dans la Semaine, les numéros de semaine, l'heure dans le Mois, le début et la fin de la journée.
+// Les choix d'affichage du menu des vues (maquette v4.1, « Affichage ») : la grille des heures (ou les cartes « Événements »), les week-ends dans la Semaine, les numéros de semaine,
+// l'heure dans le Mois, le début et la fin de la journée.
 // Ils restent dans le navigateur de la personne (`cal_display`, par le stockage du kit, chez GFS quand il est là), jamais dans la vue de Grist. Pur, sauf la lecture et l'écriture.
 import { isPlainObject, readStore, writeStore } from '../side/store.js';
 
 export const DISPLAY_KEY = 'cal_display';
 // La journée de la maquette : de 8 h à 20 h ; ce qui tombe avant ou après reste marqué en haut ou en bas de la grille (module, `plageHoraire`).
-export const DEFAULT_DISPLAY = Object.freeze({ weekEnds: true, weekNumbers: true, hourInMonth: true, dayStart: 8, dayEnd: 20 });
+export const DEFAULT_DISPLAY = Object.freeze({ hours: true, weekEnds: true, weekNumbers: true, hourInMonth: true, dayStart: 8, dayEnd: 20 });
 const MIN_SPAN = 2;
-const FLAGS = ['weekEnds', 'weekNumbers', 'hourInMonth'];
+const FLAGS = ['hours', 'weekEnds', 'weekNumbers', 'hourInMonth'];
 
 const isHour = value => Number.isInteger(value) && value >= 0 && value <= 24;
 
@@ -38,8 +39,13 @@ export const canStep = (display, which, step) => {
   return next.dayStart !== display.dayStart || next.dayEnd !== display.dayEnd;
 };
 
-// Les options du module (correctif 0002) qui suivent ces choix ; les heures s'écrivent comme dans la maquette (« 9 h 30 », « 9:30 AM »).
+// Heures | Événements dans la barre, et « Grille des heures » dans le menu des vues : un seul choix, deux places.
+export const setHours = (display, hours) => ({ ...display, hours: Boolean(hours) });
+
+// Les options du module (correctifs 0002 et 0003) qui suivent ces choix ; les heures s'écrivent comme dans la maquette (« 9 h 30 », « 9:30 AM »). Un module d'avant le 0003 ignore
+// `modeSemaine` : il garde la grille des heures, et l'hôte grise alors Événements.
 export const moduleOptions = display => ({
+  modeSemaine: display.hours ? 'heures' : 'evenements',
   weekEnds: display.weekEnds,
   numerosSemaine: display.weekNumbers,
   heureDansLeMois: display.hourInMonth,
