@@ -246,7 +246,7 @@ test('Créer : volet ouvert en grand, « + » laisse sa place à « Créer » en
     await page.locator('#side-create').click();
     assert.equal(await page.locator('.app-create').isVisible(), true);
     assert.match(await page.locator('.app-create-note').innerText(), /Démonstration : la ligne reste dans cette page/);
-    assert.equal(await page.locator('.app-create .app-link-button').getAttribute('aria-disabled'), 'true', 'Plus d\'options : dans Grist seulement');
+    assert.equal(await page.locator('.app-create-foot .app-link-button').getAttribute('aria-disabled'), 'true', 'Plus d\'options : dans Grist seulement');
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('.app-create').count(), 0);
     assert.equal(await page.evaluate(() => document.activeElement.id), 'side-create');
@@ -317,7 +317,7 @@ test('en anglais : la barre, le menu des vues et la bulle de création parlent a
     await page.locator('#app-create').click();
     const bulle = page.locator('.app-create');
     assert.equal(await bulle.locator('.app-primary').innerText(), 'Save');
-    assert.equal(await bulle.locator('.app-link-button').innerText(), 'More options');
+    assert.equal(await bulle.locator('.app-create-foot .app-link-button').innerText(), 'More options');
     assert.equal(await bulle.locator('.app-create-title').getAttribute('placeholder'), 'Add a title');
   });
 });

@@ -16,6 +16,7 @@
 .app-icon-tray { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 13h4l2 3h4l2-3h4'/%3E%3Cpath d='M4 13 6 5h12l2 8v6H4z'/%3E%3C/svg%3E"); }
 .app-icon-search { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-4-4'/%3E%3C/svg%3E"); }
 .app-icon-pin { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z'/%3E%3Ccircle cx='12' cy='9.5' r='2.5'/%3E%3C/svg%3E"); }
+.app-icon-person-plus { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='8' r='4'/%3E%3Cpath d='M2 20c0-4 3-6 7-6s7 2 7 6M19 8v6M16 11h6'/%3E%3C/svg%3E"); }
 /* La page : la barre en haut sur toute la largeur, le volet et le calendrier dessous. */
 #app[data-bar="on"] { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); --app-bar-h: 52px; }
 #app[data-bar="on"][data-side-mode="over"] { --app-bar-h: 44px; }
@@ -145,6 +146,10 @@
 .app-chip[aria-disabled="true"] { opacity: .45; cursor: default; }
 .app-chip-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--chip-dot, var(--accent)); }
 .app-create-note { margin: 0; padding-left: 28px; color: var(--text-muted); font-size: 11.5px; line-height: 16px; }
+/* La personne de l'annuaire de GFS dans la bulle de création : son nom, de quoi le retirer, « Choisir dans l'annuaire… » (le bouton garde sa marge de clic sans grandir la ligne). */
+.app-create-person { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin: -6px 0 -6px -8px; }
+.app-create-person-name { margin-left: 8px; font-weight: 600; }
+.app-create-person-clear { width: 24px; height: 24px; }
 .app-create-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 2px; }
 .app-link-button { padding: 6px 8px; border: 0; border-radius: 8px; background: transparent; color: var(--accent-ink); font: inherit; font-size: 12.5px; font-weight: 650; cursor: pointer; }
 .app-link-button:hover:not([aria-disabled="true"]) { background: var(--accent-soft); }
@@ -152,5 +157,5 @@
 .app-primary { height: 32px; padding: 0 13px; border: 1px solid var(--accent-solid, var(--accent)); border-radius: 8px; background: var(--accent-solid, var(--accent)); color: var(--on-accent); font: inherit; font-weight: 650; cursor: pointer; }
 .app-primary:hover { background: var(--accent-solid-hover, var(--accent-hover)); }
 #app[data-side-mode="over"] .app-bubble { width: 380px; max-height: min(380px, calc(100% - 16px)); }
-#app[data-side-mode="over"] .app-create { width: 340px; gap: 7px; padding: 6px 12px 10px; }
+#app[data-side-mode="over"] .app-create { width: 340px; gap: 6px; padding: 6px 12px 8px; }
 #app[data-side-mode="over"] .app-create-title { padding: 3px 0; font-size: 16px; }

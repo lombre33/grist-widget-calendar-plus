@@ -2,7 +2,7 @@
 // Annuler et Rétablir. Sur des états d'essai : ce que Grist envoie se mesure dans le labo (test/grist/).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRefusal, creationInfoOf, gristShellAdapter } from '../app/grist/shell-adapter.js';
+import { createRefusal, creationInfoOf, gristShellAdapter, personRefusal } from '../app/grist/shell-adapter.js';
 
 const COLUMNS = [
   { id: 'Titre', type: 'Text', isFormula: false },
@@ -75,4 +75,48 @@ test('le fuseau du coin de l\'en-tête : celui de la colonne Début quand elle a
   assert.equal(adapter({ title: 'Titre', start: 'Jour' }).timeZone(), null);
   const pasPret = gristShellAdapter({ getState: () => state({ status: 'setup' }), source: {}, side: {}, select: () => {}, t: k => k, today: () => '2026-12-01' });
   assert.equal(pasPret.timeZone(), null);
+});
+
+// L'annuaire de GFS (contrats de GFS 5.4, point 16).
+const QUI = { id: 'Qui', label: 'Qui', type: 'Choice', isFormula: false, choices: [{ value: 'Ada' }] };
+const withPerson = (mapping, columns = [...COLUMNS, QUI]) => ({ ...state({ mapping }), model: { tables: { Evenements: { columns } } }, attributes: [QUI] });
+
+test('l\'annuaire : grisé hors de GFS d\'abord, puis avant d\'être prêt, puis selon la colonne Personne ; ouvert pour une colonne Texte, Choix ou Choix multiple', () => {
+  const mapping = { title: 'Titre', start: 'Debut', person: 'Qui' };
+  assert.equal(personRefusal(withPerson(mapping), false), 'person.notGfs');
+  assert.equal(personRefusal({ ...withPerson(mapping), status: 'setup' }, true), 'create.notReady');
+  assert.equal(personRefusal(null, true), 'create.notReady');
+  assert.equal(personRefusal(withPerson({ title: 'Titre', start: 'Debut' }), true), 'person.noColumn');
+  assert.equal(personRefusal(withPerson({ ...mapping, person: 'Agent' }, [...COLUMNS, { id: 'Agent', type: 'Ref:Agents', isFormula: false }]), true), 'person.ref');
+  assert.equal(personRefusal(withPerson(mapping), true), null);
+});
+
+test('la bulle de création : la raison de l\'annuaire, et pas de pastilles pour la colonne Personne (elle se remplit par l\'annuaire)', () => {
+  const info = creationInfoOf(withPerson({ title: 'Titre', start: 'Debut', person: 'Qui' }), true);
+  assert.equal(info.person, null);
+  assert.equal(info.choices, null, 'la seule colonne Choix du volet est la colonne Personne');
+  assert.equal(creationInfoOf(withPerson({ title: 'Titre', start: 'Debut' }), true).choices.colId, 'Qui', 'non reliée à Personne, elle garde ses pastilles');
+  assert.equal(creationInfoOf(withPerson({ title: 'Titre', start: 'Debut', person: 'Qui' })).person, 'person.notGfs', 'sans GFS, grisé');
+});
+
+test('l\'annuaire par l\'hôte : la fenêtre de GFS reçoit le titre ; la personne ajoutée rend de quoi Annuler et Rétablir ; déjà là : null', async () => {
+  const asked = [];
+  const replayed = [];
+  const source = {
+    addPerson: async (id, name) => (name === 'Ada' ? null : { undo: ['UpdateRecord', 'Evenements', id, { Qui: 'Ada' }], redo: ['UpdateRecord', 'Evenements', id, { Qui: name }] }),
+    replay: async (action, opposite) => { replayed.push([action[3].Qui, opposite[3].Qui]); },
+  };
+  const directory = { hosted: () => true, choose: async titre => { asked.push(titre); return { nom: 'Camille' }; } };
+  const adapter = gristShellAdapter({ getState: () => withPerson({ title: 'Titre', start: 'Debut', person: 'Qui' }), source, side: {}, select: () => {}, t: k => k, today: () => '', directory });
+  assert.equal(adapter.personRefusal(), null);
+  assert.deepEqual(await adapter.choosePerson('Personne de « Atelier »'), { nom: 'Camille' });
+  assert.deepEqual(asked, ['Personne de « Atelier »']);
+  const steps = await adapter.addPerson(4, 'Camille');
+  await steps.undo();
+  await steps.redo();
+  assert.deepEqual(replayed, [['Ada', 'Camille'], ['Camille', 'Ada']]);
+  assert.equal(await adapter.addPerson(4, 'Ada'), null);
+  assert.equal(adapter.personReason(Object.assign(new Error('x'), { code: 'GFS_REFUSE' })), 'person.refused');
+  const alone = gristShellAdapter({ getState: () => withPerson({ title: 'Titre', start: 'Debut', person: 'Qui' }), source, side: {}, select: () => {}, t: k => k, today: () => '' });
+  assert.equal(alone.personRefusal(), 'person.notGfs', 'sans annuaire donné par l\'hôte : grisé');
 });

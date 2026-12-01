@@ -59,7 +59,9 @@ export function startDemo({ root, main, slot, I18n, storage, creerCalendrier }) 
       lineOf: id => demo.find(id),
       detailsOf: id => eventDetails({ table: t('app.demoTable'), row: demo.find(id), attributes: DEMO_ATTRIBUTES, colorColumn: DEMO_ATTRIBUTES[0], words: { yes: t('side.yes'), no: t('side.no') } }),
       showInGrist: null,
-      creationInfo: () => ({ table: t('app.demoTable'), timed: true, withEnd: true, choices: creationChoices({ colorColumn: DEMO_ATTRIBUTES[0] }), demo: true }),
+      creationInfo: () => ({ table: t('app.demoTable'), timed: true, withEnd: true, choices: creationChoices({ colorColumn: DEMO_ATTRIBUTES[0] }), person: 'person.notGfs', demo: true }),
+      // L'annuaire est celui de Grist Factory Suite : la démonstration (jamais hébergée par GFS) le montre grisé, avec sa raison.
+      personRefusal: () => 'person.notGfs',
       create: async demand => { const made = demo.create(demand); refresh(); return steps(made); },
       refusal: () => 'refusal.other',
       query: () => side.panel.query,

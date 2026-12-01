@@ -140,6 +140,19 @@ test('createAction : refuse un titre vide, une colonne à formule, une colonne C
   assert.throws(() => createAction('E', { titre: 'A', debut: '2026-11-25', choice: { colId: 'Type', value: 'Inventé' } }, { mapping, columns }), /hors de la liste/);
 });
 
+test('createAction : la personne choisie dans l\'annuaire de GFS s\'écrit dans la colonne Personne (Choix multiple : une liste) ; une Référence, une colonne absente ou à formule refusent', async () => {
+  const { createAction } = await import('../app/grist/entries.js');
+  const values = person => createAction('E', { titre: 'Congé', debut: '2026-11-25', fin: '2026-11-25', person }, { mapping: { ...mapping, person: 'Noms' }, columns })[3];
+  assert.deepEqual(values(' Camille Martin '), { Titre: 'Congé', Debut: utc(2026, 11, 25), Noms: ['L', 'Camille Martin'] });
+  assert.deepEqual(values(null), { Titre: 'Congé', Debut: utc(2026, 11, 25) }, 'sans personne choisie, la colonne Personne n\'est pas écrite');
+  assert.deepEqual(values('  '), { Titre: 'Congé', Debut: utc(2026, 11, 25) });
+  assert.throws(() => createAction('E', { titre: 'A', debut: '2026-11-25', person: 'Ada' }, { mapping, columns }), /personne \(person\.ref\)/, 'la colonne Personne « Qui » est une liste de références');
+  assert.throws(() => createAction('E', { titre: 'A', debut: '2026-11-25', person: 'Ada' }, { mapping: { ...mapping, person: null }, columns }), /person\.noColumn/);
+  assert.throws(() => createAction('E', { titre: 'A', debut: '2026-11-25', person: 'Ada' }, { mapping: { ...mapping, person: 'Formule' }, columns: [...columns, col('Formule', 'Text', { isFormula: true })] }), /person\.formula/);
+  assert.throws(() => createAction('E', { titre: 'A', debut: '2026-11-25', person: 'Ada', choice: { colId: 'Type', value: 'Réunion' } }, { mapping: { ...mapping, color: null, person: 'Type' }, columns }), /déjà écrite/,
+    'la même colonne ne reçoit pas une pastille et une personne');
+});
+
 test('undoOfUpdate : les mêmes colonnes, avec les valeurs d\'avant (vide quand il n\'y en avait pas)', async () => {
   const { undoOfUpdate } = await import('../app/grist/entries.js');
   const previous = { id: 2, Titre: 'Atelier', Debut: utc(2026, 11, 3), Fin: null };

@@ -18,8 +18,9 @@ function tool({ name, label, disabled, reason, run, showReason }) {
   }, icon(name));
 }
 
-// line : la ligne du module ; details : { agenda, kind, rows } (details.js) ; showInGrist : { disabled, reason, run } ; close : fermer la bulle.
-export function eventCardContent({ t, language, line, details, showInGrist, close }) {
+// line : la ligne du module ; details : { agenda, kind, rows } (details.js) ; showInGrist et person (« Ajouter une personne de l'annuaire », dans GFS) : { disabled, reason, run } ;
+// close : fermer la bulle. La fiche se ferme avant la fenêtre de l'annuaire : l'avis sous le calendrier dit ensuite ce qui est écrit, avec « Annuler ».
+export function eventCardContent({ t, language, line, details, showInGrist, person = null, close }) {
   const { element: reason, show: showReason } = reasonLine('app-bubble-reason');
   const square = h('span', { class: 'app-bubble-square', 'aria-hidden': 'true' });
   if (line.couleur?.texte || line.couleur?.fond) square.style.setProperty('--event-ink', line.couleur.texte || line.couleur.fond);
@@ -27,6 +28,7 @@ export function eventCardContent({ t, language, line, details, showInGrist, clos
   const people = (line.responsables ?? []).length ? row('person', line.responsables.join(', ')) : null;
   const agenda = details.agenda ? row('calendar', details.agenda, details.kind) : null;
   const tools = h('div', { class: 'app-bubble-tools' },
+    person ? tool({ name: 'person-plus', label: t('person.add'), disabled: person.disabled, reason: person.reason, run: () => { close(); person.run(); }, showReason }) : null,
     tool({ name: 'table', label: t('card.showInGrist'), disabled: showInGrist.disabled, reason: showInGrist.reason, run: () => { showInGrist.run(); close(); }, showReason }),
     tool({ name: 'x', label: t('card.close'), run: () => close({ focusAnchor: true }), showReason }));
   const head = h('div', { class: 'app-bubble-head' }, square, h('div', { class: 'app-bubble-heading' },
@@ -36,9 +38,9 @@ export function eventCardContent({ t, language, line, details, showInGrist, clos
   return [tools, head, rows, reason];
 }
 
-export function openEventCard({ host, anchor, minTop, t, language, line, details, showInGrist }) {
+export function openEventCard({ host, anchor, minTop, t, language, line, details, showInGrist, person = null }) {
   let bubble = null;
   const close = options => bubble?.close(options);
-  bubble = openBubble({ host, anchor, minTop, label: line.titre || t('card.untitled'), className: 'app-event-card', content: eventCardContent({ t, language, line, details, showInGrist, close }) });
+  bubble = openBubble({ host, anchor, minTop, label: line.titre || t('card.untitled'), className: 'app-event-card', content: eventCardContent({ t, language, line, details, showInGrist, person, close }) });
   return bubble;
 }

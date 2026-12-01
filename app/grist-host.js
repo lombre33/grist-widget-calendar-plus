@@ -50,6 +50,8 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   const columns = createColumnsWindow({ I18n, source, onSaved: () => flash('col.keep', { long: true }), onError: error => flash(refusalReason(error)) });
   const attributes = createAttributeHost({ I18n, source, getState: () => state, flash });
   const select = id => { try { grist.setCursorPos?.({ rowId: id }); } catch (error) { /* une autre table que celle de la vue : rien à montrer */ } };
+  // L'annuaire de GFS (contrats de GFS 5.4, point 16) : seulement quand GFS héberge l'app et a répondu ; la fenêtre est la sienne, l'app ne reçoit que la personne choisie.
+  const directory = { hosted: () => GfsLink.context?.() != null, choose: titre => GfsLink.choosePerson({ titre }) };
 
   const guarded = action => async request => {
     try {
@@ -64,7 +66,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   const side = attachSide({ app: root, I18n, storage, goTo: day => shell.onState(calendar.aller(day)), onFilters: () => { drawCalendar(); shell.onState(); }, onOpenColumns: () => columns.open(),
     actions: { addAttribute: attributes.addAttribute, removeAttribute: column => attributes.removeAttribute(column) } });
   const shell = createShell({ root, I18n, storage, side, flash, redraw: () => drawCalendar(),
-    adapter: gristShellAdapter({ getState: () => state, source, side, select, t, today: () => side.today() }) });
+    adapter: gristShellAdapter({ getState: () => state, source, side, select, t, today: () => side.today(), directory }) });
   const lineOf = id => state?.lines?.find(line => line.id === id) ?? null;
   const calendar = creerCalendrier({
     onOuvrir: (id, details) => { select(id); shell.openEvent(id, details?.ancre); },

@@ -7,6 +7,7 @@ import { baseType } from './dates.js';
 import { createPending } from './pending.js';
 import { OPTION_ATTRIBUTES, attributeColumns, cleanAttributes } from '../side/attributes.js';
 import { addAttributeAction, isColumnEmpty, withAttribute, withoutAttribute } from './attribute-actions.js';
+import { personAction } from './people.js';
 
 export const OPTION_TABLE = 'cal_table';
 export const OPTION_MAPPING = 'cal_mapping';
@@ -119,6 +120,17 @@ function calendarGestures({ state, port, columns, write }) {
       const previous = state.rows?.find(r => r.id === id);
       if (!previous) throw new Error('ligne introuvable');
       const action = moveAction(state.tableId, previous, dates, context());
+      await write(action);
+      return { undo: undoOfUpdate(previous, action), redo: action };
+    },
+    // Une personne de l'annuaire de GFS ajoutée à la colonne Personne : la ligne est relue juste avant (la fenêtre de GFS a pu rester ouverte longtemps), pour ajouter le nom
+    // à ce que la cellule a maintenant. Rend null quand la personne y est déjà (rien n'est écrit).
+    async addPerson(id, name) {
+      const tableId = state.tableId;
+      const previous = rowsOf(await port.fetchTable(tableId)).find(r => r.id === id);
+      if (!previous) throw new Error('ligne introuvable');
+      const action = personAction(tableId, previous, name, context());
+      if (!action) return null;
       await write(action);
       return { undo: undoOfUpdate(previous, action), redo: action };
     },

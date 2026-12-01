@@ -257,3 +257,33 @@ test('« Retirer l\'attribut » : la colonne reste, seule la liste des rubriques
   assert.deepEqual(port.saved.map(o => o.cal_attributes), [[]]);
   assert.deepEqual(source.state.attributes, []);
 });
+
+// L'annuaire de GFS : « Ajouter une personne de l'annuaire » dans la fiche. La colonne Personne est ici du texte (« Noms »).
+test('addPerson : la ligne est relue juste avant, le nom s\'ajoute à ce qu\'elle a maintenant ; Annuler rend la cellule d\'avant ; une personne déjà nommée n\'écrit rien', async () => {
+  const port = fakePort({ options: { cal_table: 'Evenements', cal_mapping: { title: 'Titre', start: 'Debut', person: 'Noms' } } });
+  const textMeta = structuredClone(META);
+  textMeta.columns.id.push(14); textMeta.columns.parentId.push(1); textMeta.columns.colId.push('Noms'); textMeta.columns.label.push('Noms');
+  textMeta.columns.type.push('Text'); textMeta.columns.isFormula.push(false); textMeta.columns.formula.push(''); textMeta.columns.widgetOptions.push(''); textMeta.columns.visibleCol.push(0); textMeta.columns.parentPos.push(5);
+  port.metadata = async () => textMeta;
+  port.data.Evenements.Noms = ['', 'Ada'];
+  const source = await start(port);
+  assert.equal(source.state.status, 'ready');
+  // Pendant que la fenêtre de GFS était ouverte, quelqu'un a nommé Ada sur la ligne 1 : le nom s'ajoute après elle, rien ne s'efface.
+  port.data.Evenements = { ...port.data.Evenements, Noms: ['Ada', 'Ada'] };
+  const made = await source.addPerson(1, 'Camille Martin');
+  assert.deepEqual(made.redo, ['UpdateRecord', 'Evenements', 1, { Noms: 'Ada, Camille Martin' }]);
+  assert.deepEqual(made.undo, ['UpdateRecord', 'Evenements', 1, { Noms: 'Ada' }]);
+  assert.deepEqual(port.applied, [made.redo]);
+  port.applied.length = 0;
+  assert.equal(await source.addPerson(2, 'ada'), null, 'Ada est déjà sur la ligne 2');
+  assert.deepEqual(port.applied, []);
+  await assert.rejects(source.addPerson(99, 'Ada'), /introuvable/);
+  assert.deepEqual(port.saved, [], 'aucun réglage de la vue n\'est écrit');
+});
+
+test('addPerson : une colonne Personne en Référence refuse avant Grist, sans rien écrire', async () => {
+  const port = fakePort({ options: { cal_table: 'Evenements', cal_mapping: { title: 'Titre', start: 'Debut', person: 'Qui' } } });
+  const source = await start(port);
+  await assert.rejects(source.addPerson(1, 'Camille'), /person\.ref/);
+  assert.deepEqual(port.applied, []);
+});

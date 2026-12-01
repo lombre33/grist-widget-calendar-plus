@@ -2,6 +2,7 @@
 // de Grist. On n'écrit que Début et Fin à un déplacement, Titre et Début à une saisie rapide ; jamais une colonne absente, à formule, ou non reliée. Pur : aucun Grist, aucun DOM.
 import { baseType, fromGrist, toGrist } from './dates.js';
 import { verify } from './mapping.js';
+import { personTarget, withPerson } from './people.js';
 
 const EMPTY = value => value === null || value === undefined || value === '';
 const isList = value => Array.isArray(value) && value[0] === 'L';
@@ -104,9 +105,10 @@ export function addAction(tableId, { debut, titre }, { mapping, columns }) {
   return ['AddRecord', tableId, null, { [title.id]: name, [start.id]: toGrist(debut, start.type) }];
 }
 
-// La bulle de création (lot C) : une ligne neuve avec son titre, son début, sa fin quand Fin est reliée et que le geste donne une durée, et la valeur choisie d'une colonne Choix
-// (`choice` : { colId, value }, une des valeurs de la colonne). Rien d'autre n'est écrit ; le reste de la fiche se remplit dans Grist (« Plus d'options »).
-export function createAction(tableId, { titre, debut, fin, choice = null }, { mapping, columns }) {
+// La bulle de création (lot C) : une ligne neuve avec son titre, son début, sa fin quand Fin est reliée et que le geste donne une durée, la valeur choisie d'une colonne Choix
+// (`choice` : { colId, value }, une des valeurs de la colonne) et le nom d'une personne choisie dans l'annuaire de GFS (`person`, dans la colonne Personne). Rien d'autre n'est
+// écrit ; le reste de la fiche se remplit dans Grist (« Plus d'options »).
+export function createAction(tableId, { titre, debut, fin, choice = null, person = null }, { mapping, columns }) {
   assertUsable(mapping, columns);
   const name = typeof titre === 'string' ? titre.trim() : '';
   if (!name) throw new Error('écriture refusée : titre vide');
@@ -122,6 +124,12 @@ export function createAction(tableId, { titre, debut, fin, choice = null }, { ma
     if (!column || column.isFormula || baseType(column.type) !== 'Choice') throw new Error(`écriture refusée : ${choice.colId} (colonne absente)`);
     if (!column.choices.some(c => c.value === choice.value)) throw new Error(`écriture refusée : ${choice.colId} (valeur hors de la liste)`);
     values[column.id] = choice.value;
+  }
+  if (typeof person === 'string' && person.trim()) {
+    const target = personTarget(mapping, columns);
+    if (target.reason) throw new Error(`écriture refusée : personne (${target.reason})`);
+    if (target.column.id in values) throw new Error('écriture refusée : personne (colonne déjà écrite)');
+    values[target.column.id] = withPerson(null, person.trim(), target.kind);
   }
   return ['AddRecord', tableId, null, values];
 }

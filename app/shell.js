@@ -9,6 +9,7 @@ import { shortcutOf } from './bar/shortcuts.js';
 import { cardsReady, isTimeView, readyViews, viewMenuItems } from './bar/view-menu.js';
 import { openCreateBubble } from './bubble/create-bubble.js';
 import { openEventCard } from './bubble/event-card.js';
+import { personName, pickTitle } from './grist/people.js';
 import { shortWhen } from './bubble/when.js';
 import { closeBubble, isBubbleOpen } from './bubble/popover.js';
 import { createHistory } from './history.js';
@@ -126,7 +127,37 @@ async function create(ctx, request, anchor, point = null) {
       throw Object.assign(new Error('refusé'), { reasonText: t(adapter.refusal(error)) });
     }
   };
-  await openCreateBubble({ host: ctx.root, anchor, point, minTop: minTop(ctx), t, language: ctx.I18n.language, request, info: adapter.creationInfo(), save: save(false), more: save(true) });
+  await openCreateBubble({ host: ctx.root, anchor, point, minTop: minTop(ctx), t, language: ctx.I18n.language, request, info: adapter.creationInfo(), save: save(false), more: save(true),
+    pickPerson: () => choosePerson(ctx, t('person.pickTitleNew')) });
+}
+
+// La fenêtre de l'annuaire de GFS : le nom de la personne choisie, ou '' quand la personne annule. Un refus de GFS part avec sa raison (`reasonText`).
+export async function choosePerson(ctx, title) {
+  try {
+    return personName(await ctx.adapter.choosePerson(pickTitle(title)));
+  } catch (error) {
+    throw Object.assign(new Error('refusé'), { reasonText: ctx.t(ctx.adapter.personReason(error)) });
+  }
+}
+
+// « Ajouter une personne de l'annuaire » dans la fiche : la fenêtre de GFS, puis le nom ajouté à la colonne Personne de la ligne ; le geste entre dans la pile.
+export async function addPerson(ctx, line) {
+  const title = line.titre || ctx.t('card.untitled');
+  let name;
+  try {
+    name = await choosePerson(ctx, ctx.t('person.pickTitle', { title }));
+  } catch (error) {
+    ctx.flash(null, { text: error.reasonText });
+    return;
+  }
+  if (!name) return;
+  try {
+    const steps = await ctx.adapter.addPerson(line.id, name);
+    if (steps?.undo) record(ctx, { key: 'done.person', vars: { name, title }, undo: steps.undo, redo: steps.redo });
+    else ctx.flash('person.already', { vars: { name, title } });
+  } catch (error) {
+    ctx.flash(ctx.adapter.refusal(error));
+  }
 }
 
 const createFrom = (ctx, anchor) => create(ctx, defaultRequest(ctx.state, ctx.adapter.today()), anchor);
@@ -185,7 +216,9 @@ function openEvent(ctx, id, anchor) {
   const line = anchor ? adapter.lineOf(id) : null;
   if (!line) return;
   const showInGrist = adapter.showInGrist ? { run: () => adapter.showInGrist(id) } : { disabled: true, reason: t('card.demoGrist') };
-  openEventCard({ host: ctx.root, anchor, minTop: minTop(ctx), t, language: ctx.I18n.language, line, details: adapter.detailsOf(id), showInGrist });
+  const refused = adapter.personRefusal?.() ?? 'person.notGfs';
+  const person = refused ? { disabled: true, reason: t(refused) } : { run: () => addPerson(ctx, line) };
+  openEventCard({ host: ctx.root, anchor, minTop: minTop(ctx), t, language: ctx.I18n.language, line, details: adapter.detailsOf(id), showInGrist, person });
 }
 
 // Un déplacement ou un étirement écrit : « « Point équipe » déplacé au mer. 25 nov., 10 h », ou « … finit à … » quand seul le bas du bloc a bougé.
@@ -196,7 +229,8 @@ function recordMove(ctx, line, { debut, fin }, steps) {
 }
 
 // adapter : readOnly() → clé de la raison, ou null ; tableName() ; timeZone() → le fuseau des heures, ou null (celui du navigateur) ; demo ; lineOf(id) ; detailsOf(id) ;
-//   showInGrist(id) ou null hors de Grist ; creationInfo() ;
+//   showInGrist(id) ou null hors de Grist ; creationInfo() ; personRefusal() → la raison de griser l'annuaire de GFS, ou null ; choosePerson(titre) → la personne ou null ;
+//   personReason(erreur) → clé de texte ; addPerson(id, nom) → promesse de { undo, redo }, ou null quand la personne y était déjà ;
 //   create(demande, { select }) → promesse de { undo, redo } ; refusal(erreur) → clé de texte ; query() et setQuery(texte) : la recherche du volet ; today().
 // flash(clé, { vars, action, text }) : l'avis passager de l'hôte ; redraw() : redessiner le module avec les options neuves.
 export function createShell({ root, I18n, storage, side, flash, adapter, redraw }) {

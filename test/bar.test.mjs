@@ -193,3 +193,36 @@ test('grille des heures : une heure remplit la hauteur visible, jamais moins de 
   assert.equal(hourHeight(0, 12), 40);
   assert.equal(hourHeight(500, 0), 40);
 });
+
+// L'annuaire de GFS dans la fiche (app/shell.js) : la fenêtre de GFS, puis le nom ajouté, l'avis et la pile d'Annuler ; sur un hôte d'essai.
+test('« Ajouter une personne de l\'annuaire » : le titre de la fenêtre nomme l\'événement ; le nom ajouté entre dans la pile avec « Annuler » ; déjà là, annulé ou refusé : rien n\'y entre', async () => {
+  const { addPerson } = await import('../app/shell.js');
+  const { createHistory } = await import('../app/history.js');
+  const texts = { 'person.pickTitle': 'Personne de « {title} »', 'person.refused': 'refusé par GFS', 'card.untitled': 'Sans titre' };
+  const t = (key, vars = {}) => (texts[key] ?? key).replace(/\{(\w+)\}/g, (_, name) => vars[name]);
+  const flashes = [];
+  const asked = [];
+  let answer = { nom: 'Camille Martin' };
+  const adapter = {
+    choosePerson: async titre => { asked.push(titre); if (answer instanceof Error) throw answer; return answer; },
+    personReason: () => 'person.refused',
+    addPerson: async (id, name) => (name === 'Ada' ? null : { undo: async () => {}, redo: async () => {} }),
+    refusal: () => 'refusal.other',
+  };
+  const ctx = { t, adapter, history: createHistory(), flash: (key, options = {}) => flashes.push([key, options.vars ?? options.text ?? null]) };
+  await addPerson(ctx, { id: 4, titre: 'Atelier' });
+  assert.deepEqual(asked, ['Personne de « Atelier »']);
+  assert.deepEqual(flashes.at(-1), ['done.person', { name: 'Camille Martin', title: 'Atelier' }]);
+  assert.equal(ctx.history.canUndo, true);
+  answer = { nom: 'Ada' };
+  await addPerson(ctx, { id: 4, titre: '' });
+  assert.deepEqual(flashes.at(-1), ['person.already', { name: 'Ada', title: 'Sans titre' }]);
+  answer = null;
+  const count = flashes.length;
+  await addPerson(ctx, { id: 4, titre: 'Atelier' });
+  assert.equal(flashes.length, count, 'annulé dans la fenêtre de GFS : rien n\'est dit, rien n\'est écrit');
+  answer = Object.assign(new Error('x'), { code: 'GFS_REFUSE' });
+  await addPerson(ctx, { id: 4, titre: 'Atelier' });
+  assert.deepEqual(flashes.at(-1), [null, 'refusé par GFS']);
+  assert.equal(ctx.history.nextUndo().label.key, 'done.person', 'une seule entrée dans la pile');
+});
