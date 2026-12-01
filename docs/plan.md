@@ -122,3 +122,20 @@ Chaque lot : une passe de tests ciblée, push sur `main`, `?v=` monté, run Page
 | 4 | Correspondance de colonnes | La fenêtre de la charte, la même que Tuesday ; réglages écrits seulement par un geste (rappel « Enregistrer ») |
 | 5 | Fin inclusive | Oui |
 | 6 | Ajout depuis un jour vide | **Saisie rapide du titre** sur place (carte d'Antoine, 04/11) ; la fiche complète reste chez l'hôte (clic sur l'événement créé) |
+
+## 8. Mise en œuvre de la maquette v4 (1er décembre 2026)
+
+Antoine a validé la maquette v4.1 (`docs/maquette-unifiee/`, « incroyable ») et donné le feu vert. Deux cartes de décision du même jour cadrent la suite : la fiche d'un événement est **la bulle** ; pour faire évoluer le module du kit, **le fil Calendar+ code et teste les changements sur une copie du kit et les remet à GFS en correctifs prêts** (`git format-patch`, commités dans `docs/demandes-gfs/` et cités dans « Demandes à GFS ») ; GFS reste seul à pousser dans le kit, et Calendar+ ne monte la nouvelle version qu'une fois le kit publié.
+
+Par lots, l'hôte d'abord (visible tout de suite sur Pages), le module ensuite (visible quand GFS a publié) :
+
+| Lot | Où | Contenu |
+|---|---|---|
+| A | hôte | **La colonne de gauche** : mini-mois (clic = aller au jour), l'agenda relié et son menu (Colonnes reliées), **une rubrique par attribut** (colonne Choix, Choix multiple, Référence ou Oui / non de la table ; reconnues seules, la liste enregistrée `cal_attributes` au seul geste les remplace), « À venir seulement », recherche, « Effacer les filtres ». Repliable (☰), fermée par défaut sous 900 px. Les filtres s'appliquent aux lignes avant `definir`. |
+| A2 | hôte | La roue en petit menu (Tables et colonnes, langue et thème grisés dans GFS, crédits) ; « Ajouter un attribut » (`AddColumn` sur un geste, rôle propriétaire ou éditeur de structure, avec Annuler) ; masquer ou retirer une rubrique. |
+| B | module (correctifs à GFS) | Contrat additif : `options.barre: false` et l'état complet dans `onEtat` (titre de la période) pour que l'hôte dessine **la barre unique** ; `onOuvrir(id, { ancre })` pour la bulle ; `options.saisie: 'hote'` et `onCreer({ debut, fin, ancre })` pour la bulle de création ; grille des heures v4 (demi-heures, ligne de l'heure, journée réglable, week-ends), étirer un bloc (V1.1). |
+| C | hôte | La barre unique (Aujourd'hui, ‹ ›, période, recherche, Annuler / Rétablir, Heures / Événements, menu des vues, roue, logo), la fiche en bulle, la bulle de création. |
+| D | module puis hôte | Vues Année et Liste, mode « Événements » (cartes de l'agenda PUI). |
+| E | hôte | Plusieurs agendas (V2 : plusieurs tables, une couleur chacune) ; le partage attend la réponse sur les tables Agendas et Partages (le widget n'en crée pas). |
+
+Chaque lot : essais unitaires d'abord, passe ciblée avant le push, mesure dans un vrai Grist 1.7.19 pour ce qui dépend de ce que Grist envoie.
