@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Calendar+ · Deux colonnes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#2f6fed}a:hover{color:#2558c4}
+.root{width:700px;height:400px;background:#f4f6fa;color:#1b2430;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:12px;display:flex;flex-direction:column;overflow:hidden;position:relative;box-sizing:border-box}
+.bar{height:40px;flex:none;display:flex;align-items:center;gap:6px;padding:0 64px 0 8px;background:#fff;border-bottom:1px solid #dde2ea;box-sizing:border-box}
+.ib{width:26px;height:26px;flex:none;border:1px solid #dde2ea;border-radius:7px;background:#fff;display:inline-flex;align-items:center;justify-content:center;color:#5f6b7e;padding:0;box-sizing:border-box}
+.btn{height:26px;padding:0 9px;border:1px solid #dde2ea;border-radius:7px;background:#fff;font:inherit;color:#1b2430}
+.period{font-weight:600;font-size:13px;margin:0 2px;white-space:nowrap}
+.seg{display:flex;border:1px solid #dde2ea;border-radius:7px;overflow:hidden;margin-left:auto;flex:none}
+.seg a{padding:5px 7px;color:#1b2430;text-decoration:none;border-right:1px solid #dde2ea;background:#fff;line-height:14px}
+.seg a:last-child{border-right:0}
+.seg a.on{background:#e8f0fe;color:#2558c4;font-weight:600}
+.add{background:#2f6fed;border-color:#2f6fed;color:#fff}
+.gear{position:absolute;top:7px;right:36px}
+.logo{position:absolute;top:10px;right:10px;width:20px;height:20px;border-radius:50%;background:#1b2430;opacity:.85;color:#fff;font-size:8px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.chips{height:30px;flex:none;display:flex;align-items:center;gap:6px;padding:0 8px;border-bottom:1px solid #dde2ea;background:#fff;box-sizing:border-box}
+.chip{height:22px;padding:0 8px;border:1px solid #dde2ea;border-radius:11px;background:#fff;font:inherit;color:#1b2430;display:inline-flex;align-items:center;gap:4px}
+.mini{display:flex;border:1px solid #dde2ea;border-radius:7px;overflow:hidden}
+.mini span{padding:3px 8px;font-size:11px}
+.mini .on{background:#e8f0fe;color:#2558c4;font-weight:600}
+.hyp{margin-left:auto;font-size:10.5px;color:#7a4b07;background:#fbecd3;border-radius:10px;padding:2px 8px}
+.two{flex:1;display:flex;min-height:0}
+.left{width:250px;flex:none;border-right:1px solid #dde2ea;background:#fff;overflow:hidden}
+.inst{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-bottom:1px solid #eef1f6;text-decoration:none;color:#1b2430}
+.inst.on{background:#e8f0fe;box-shadow:inset 3px 0 0 #2f6fed}
+.inst b{font-size:12.5px}
+.inst span{color:#5f6b7e;font-size:11px}
+.inst.on span{color:#2558c4}
+.right{flex:1;padding:10px 12px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.rh{display:flex;align-items:baseline;gap:8px}
+.rh h2{margin:0;font-size:14px}
+.rh span{color:#5f6b7e;font-size:11px}
+.strip{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px}
+.strip div{height:30px;border:1px solid #dde2ea;border-radius:5px;background:#fff;font-size:10px;color:#5f6b7e;text-align:center;line-height:13px;padding-top:2px;box-sizing:border-box}
+.strip div.has{background:#e8f0fe;border-color:#c7dbfd;color:#2558c4;font-weight:700}
+.strip div.now{outline:2px solid #2f6fed;outline-offset:-2px}
+.ses{display:flex;flex-direction:column;gap:5px}
+.s{display:flex;gap:10px;align-items:center;background:#fff;border:1px solid #dde2ea;border-radius:8px;padding:6px 8px}
+.sd{width:40px;flex:none;text-align:center}
+.sd b{display:block;font-size:16px;line-height:18px}
+.sd span{font-size:10px;color:#5f6b7e}
+.sb{flex:1;min-width:0}
+.sb div:first-child{font-weight:600}
+.sb div:last-child{color:#5f6b7e;font-size:11px}
+.st{font-size:10.5px;border-radius:10px;padding:2px 7px;flex:none}
+.ok{background:#e5f6ee;color:#146c48}
+.wait{background:#eef1f6;color:#465166}
+.past{opacity:.6}
+</style>
+</helmet>
+<div class="root">
+  <div class="bar">
+    <button class="ib" aria-label="Période précédente"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <button class="ib" aria-label="Période suivante"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
+    <button class="btn">Aujourd'hui</button>
+    <span class="period">2027</span>
+    <nav class="seg" aria-label="Vues">
+      <a href="Main.dc.html">Mois</a>
+      <a href="Main.dc.html">Semaine</a>
+      <a href="Main.dc.html">Jour</a>
+      <a class="on" href="Instances.dc.html">Liste</a>
+      <a href="Annee.dc.html">Année</a>
+    </nav>
+    <button class="ib" aria-label="Rechercher"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
+    <a class="ib add" href="Fiche.dc.html" aria-label="Ajouter une séance"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a>
+  </div>
+  <a class="ib gear" href="Usage.dc.html" aria-label="Réglages"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></a>
+  <div class="logo" aria-label="Grist Factory">GF</div>
+
+  <div class="chips">
+    <span style="color:#5f6b7e">Disposition</span>
+    <span class="mini"><a href="Liste.dc.html" style="text-decoration:none;color:#1b2430"><span>Une colonne</span></a><span class="on">Deux colonnes</span></span>
+    <button class="chip">Projet</button>
+    <span class="hyp">Hypothèse, en attente de la vue de référence</span>
+  </div>
+
+  <div class="two">
+    <div class="left">
+      <a class="inst on" href="Instances.dc.html"><b>Comité de pilotage</b><span>Prochaine séance : 18 mars · 4 par an</span></a>
+      <a class="inst" href="Instances.dc.html"><b>Comité de sélection</b><span>Prochaine séance : 6 avril · 6 par an</span></a>
+      <a class="inst" href="Instances.dc.html"><b>Comité scientifique</b><span>Prochaine séance : 12 mai · 2 par an</span></a>
+      <a class="inst" href="Instances.dc.html"><b>Jury d'amorçage</b><span>Prochaine séance : 23 mars · 3 par an</span></a>
+      <a class="inst" href="Instances.dc.html"><b>Revue de projet</b><span>Prochaine séance : 30 mars · mensuelle</span></a>
+    </div>
+    <div class="right">
+      <div class="rh"><h2>Comité de pilotage</h2><span>4 séances en 2027</span></div>
+      <div class="strip" aria-label="Séances par mois">
+        <div>janv.</div><div>févr.</div><div class="has now">mars<br>18</div><div>avr.</div><div>mai</div><div class="has">juin<br>24</div><div>juil.</div><div>août</div><div class="has">sept.<br>30</div><div>oct.</div><div>nov.</div><div class="has">déc.<br>9</div>
+      </div>
+      <div class="ses">
+        <div class="s"><div class="sd"><b>18</b><span>mars</span></div><div class="sb"><div>Séance 1 · lancement des projets</div><div>14:00 – 16:00 · Salle du conseil</div></div><span class="st ok">Ordre du jour envoyé</span></div>
+        <div class="s"><div class="sd"><b>24</b><span>juin</span></div><div class="sb"><div>Séance 2 · point d'étape</div><div>14:00 – 16:00 · Salle du conseil</div></div><span class="st wait">À préparer</span></div>
+        <div class="s"><div class="sd"><b>30</b><span>sept.</span></div><div class="sb"><div>Séance 3 · arbitrages budgétaires</div><div>Lieu à fixer</div></div><span class="st wait">À préparer</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":700,"height":400}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

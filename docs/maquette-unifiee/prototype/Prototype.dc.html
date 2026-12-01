@@ -1,0 +1,763 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Calendar+ · prototype de bout en bout</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#2f6fed}a:hover{color:#2558c4}
+.root{width:700px;height:400px;background:#f4f6fa;color:#1b2430;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:12px;display:flex;flex-direction:column;overflow:hidden;position:relative;box-sizing:border-box}
+button{font:inherit;color:inherit;cursor:pointer}
+.bar{height:40px;flex:none;display:flex;align-items:center;gap:6px;padding:0 64px 0 8px;background:#fff;border-bottom:1px solid #dde2ea;box-sizing:border-box}
+.ib{width:26px;height:26px;flex:none;border:1px solid #dde2ea;border-radius:7px;background:#fff;display:inline-flex;align-items:center;justify-content:center;color:#5f6b7e;padding:0;box-sizing:border-box}
+.ib.dis{opacity:.45;cursor:default}
+.btn{height:26px;padding:0 9px;border:1px solid #dde2ea;border-radius:7px;background:#fff;color:#1b2430}
+.period{font-weight:600;font-size:13px;margin:0 2px;white-space:nowrap;min-width:84px}
+.seg{display:flex;border:1px solid #dde2ea;border-radius:7px;overflow:hidden;margin-left:auto;flex:none}
+.seg button{padding:5px 6px;font-size:11.5px;border:0;border-right:1px solid #dde2ea;background:#fff;line-height:14px;color:#1b2430}
+.seg button:last-child{border-right:0}
+.seg button.on{background:#e8f0fe;color:#2558c4;font-weight:600}
+.seg button.off{color:#5f6b7e;background:#eef1f6;opacity:.6;cursor:default}
+.add{background:#2f6fed;border-color:#2f6fed;color:#fff}
+.gear{position:absolute;top:7px;right:36px}
+.logo{position:absolute;top:10px;right:10px;width:20px;height:20px;border-radius:50%;background:#1b2430;opacity:.85;color:#fff;font-size:8px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.chips{height:30px;flex:none;display:flex;align-items:center;gap:5px;padding:0 8px;border-bottom:1px solid #dde2ea;background:#fff;box-sizing:border-box;white-space:nowrap}
+.chip{height:22px;padding:0 8px;border:1px solid #dde2ea;border-radius:11px;background:#fff;display:inline-flex;align-items:center;gap:4px;font-size:11.5px}
+.chip.on{background:#e8f0fe;border-color:#c7dbfd;color:#2558c4;font-weight:600}
+.srch{margin-left:auto;height:22px;width:110px;border:1px solid #dde2ea;border-radius:7px;padding:0 7px;font:inherit;font-size:11.5px;color:#1b2430;box-sizing:border-box}
+.cnt{color:#5f6b7e;font-size:11px}
+.pubbar{height:22px;flex:none;background:#fbecd3;color:#7a4b07;font-size:11px;display:flex;align-items:center;justify-content:center;gap:8px}
+.pubbar button{border:0;background:none;color:#7a4b07;text-decoration:underline;padding:0}
+.main{flex:1;min-height:0;display:flex;flex-direction:column;background:#fff;position:relative}
+.heads{display:grid;grid-template-columns:26px repeat(7,minmax(0,1fr));height:18px;flex:none;color:#5f6b7e;font-size:10.5px;align-items:center;text-align:center;border-bottom:1px solid #dde2ea}
+.wk{flex:1;min-height:0;display:grid;grid-template-columns:26px repeat(7,minmax(0,1fr));border-bottom:1px solid #dde2ea}
+.wn{color:#5f6b7e;font-size:10px;text-align:center;padding-top:3px;background:#eef1f6;border-right:1px solid #dde2ea}
+.cell{border-right:1px solid #eef1f6;padding:1px 0 0;display:flex;flex-direction:column;gap:1px;min-width:0;overflow:hidden;text-align:left;background:#fff;border-top:0;border-bottom:0;border-left:0}
+.cell.we{background:#f8f9fb}
+.cell.out .num{opacity:.45}
+.num{font-size:10.5px;text-align:right;padding:0 4px;line-height:13px}
+.cell.today .num span{background:#2f6fed;color:#fff;border-radius:7px;padding:0 4px;font-weight:700}
+.ev{margin:0 2px;border-radius:4px;padding:0 4px;font-size:10px;line-height:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:0;text-align:left;display:block}
+.c-Webinaire{background:#d7f0ec;color:#0f5a50}
+.c-Conférence{background:#ece4fb;color:#4b2a86}
+.c-Salon{background:#fbecd3;color:#7a4b07}
+.c-Atelier{background:#fbe1e6;color:#8a2340}
+.c-Macro{background:#fff;color:#1b2430;font-weight:600;box-shadow:inset 0 0 0 1px #465166}
+.c-Réunion{background:#eef1f6;color:#465166;box-shadow:inset 0 0 0 1px #c3cad6}
+.prop{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.7) 0 3px,transparent 3px 7px)}
+.more{border:0;background:none;color:#2558c4;font-weight:600;font-size:10px;text-align:left;padding:0 5px;line-height:13px}
+.wcols{flex:1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));min-height:0}
+.wcol{border-right:1px solid #eef1f6;display:flex;flex-direction:column;gap:3px;padding:3px 2px;min-width:0;overflow:hidden}
+.wcol.we{background:#f8f9fb}
+.wch{text-align:center;font-size:10.5px;color:#5f6b7e;line-height:13px;padding-bottom:3px;border-bottom:1px solid #eef1f6}
+.wch b{display:block;font-size:14px;color:#1b2430}
+.wch.today b{color:#2558c4}
+.wev{border-radius:5px;padding:3px 4px;font-size:10px;line-height:12px;border:0;text-align:left;white-space:normal}
+.wev i{display:block;font-style:normal;opacity:.8}
+.list{flex:1;overflow:auto;padding:6px 10px;display:flex;flex-direction:column;gap:5px;background:#f4f6fa}
+.lday{display:flex;gap:8px}
+.ldate{width:44px;flex:none;text-align:center;padding-top:5px}
+.ldate b{display:block;font-size:18px;line-height:20px}
+.ldate span{color:#5f6b7e;font-size:10px}
+.lcards{flex:1;display:flex;flex-direction:column;gap:5px;min-width:0}
+.card{display:flex;gap:8px;background:#fff;border:1px solid #dde2ea;border-radius:8px;padding:6px 7px;align-items:center;text-align:left;width:100%;box-sizing:border-box}
+.vis{width:42px;height:42px;flex:none;border-radius:6px;background:#eef1f6;border:1px solid #dde2ea;display:flex;align-items:center;justify-content:center;color:#5f6b7e;font-size:9px}
+.cb{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.ct{font-weight:600;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cm{color:#5f6b7e;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag{font-size:10px;border-radius:9px;padding:1px 7px;flex:none}
+.st-prop{font-size:10px;color:#5f6b7e;border:1px dashed #c3cad6;border-radius:9px;padding:1px 6px;flex:none}
+.empty{color:#5f6b7e;text-align:center;padding:30px 0}
+.year{flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:5px;padding:5px 8px;background:#f4f6fa;min-height:0}
+.mon{background:#fff;border:1px solid #dde2ea;border-radius:8px;padding:3px 6px;display:flex;flex-direction:column;min-height:0;text-align:left}
+.mh{display:flex;justify-content:space-between;font-weight:600;font-size:11px;margin-bottom:1px;width:100%}
+.mh span{color:#5f6b7e;font-weight:400;font-size:10px}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));font-size:9px;text-align:center;line-height:12px;width:100%}
+.yd{color:#5f6b7e;border-radius:3px}
+.yd.ev{background:#e8f0fe;color:#2558c4;font-weight:700}
+.yd.mac{box-shadow:inset 0 0 0 1px #465166;color:#1b2430;font-weight:700}
+.team{flex:1;position:relative;display:flex;flex-direction:column;min-height:0}
+.tg{display:grid;grid-template-columns:96px repeat(14,minmax(0,1fr));align-items:center}
+.tbg{position:absolute;inset:0;pointer-events:none}
+.tbg div{border-left:1px solid #eef1f6}
+.tbg .we{background:#f4f6fa}
+.thd{height:28px;border-bottom:1px solid #dde2ea;font-size:9.5px;color:#5f6b7e;text-align:center;position:relative;line-height:11px}
+.thd b{display:block;font-size:11px;color:#1b2430}
+.trow{height:25px;border-bottom:1px solid #eef1f6;position:relative}
+.tnm{padding-left:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px}
+.tgrp{height:16px;font-size:9.5px;font-weight:700;color:#5f6b7e;padding-left:8px;letter-spacing:.04em;text-transform:uppercase;border-bottom:1px solid #eef1f6;display:flex;align-items:center;position:relative}
+.ab{height:18px;margin:0 2px;border-radius:4px;font-size:9.5px;line-height:18px;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-sizing:border-box;border:0;text-align:left}
+.t-CA{background:#dff3e4;color:#1e6b34}
+.t-RTT{background:#f6ead2;color:#6b4a10}
+.t-Télétravail{background:#eef1f6;color:#465166;box-shadow:inset 0 0 0 1px #c3cad6}
+.t-Formation{background:#ece4fb;color:#4b2a86}
+.t-Absent{background:#e3e6ec;color:#465166}
+.t-Réservation{background:#eef1f6;color:#465166;box-shadow:inset 0 0 0 1px #c3cad6}
+.s-demandée{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.75) 0 3px,transparent 3px 7px);box-shadow:inset 0 0 0 1px #6b8a72}
+.s-refusée{background:#fff;color:#c53030;box-shadow:inset 0 0 0 1px #d84343;text-decoration:line-through}
+.s-conflit{background:#fbe9e9;color:#c53030;box-shadow:inset 0 0 0 1.5px #d84343;font-weight:600}
+.tft{height:20px;font-size:10px;color:#5f6b7e;text-align:center;border-top:1px solid #dde2ea;position:relative;margin-top:auto}
+.two{flex:1;display:flex;min-height:0}
+.ileft{width:230px;flex:none;border-right:1px solid #dde2ea;overflow:auto}
+.inst{display:flex;flex-direction:column;gap:1px;padding:7px 10px;border:0;border-bottom:1px solid #eef1f6;background:#fff;text-align:left;width:100%}
+.inst.on{background:#e8f0fe;box-shadow:inset 3px 0 0 #2f6fed}
+.inst b{font-size:12px}
+.inst span{color:#5f6b7e;font-size:10.5px}
+.iright{flex:1;padding:8px 12px;display:flex;flex-direction:column;gap:7px;min-width:0;background:#f4f6fa;overflow:auto}
+.strip{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px}
+.strip div{height:28px;border:1px solid #dde2ea;border-radius:5px;background:#fff;font-size:9.5px;color:#5f6b7e;text-align:center;line-height:12px;padding-top:2px;box-sizing:border-box}
+.strip div.has{background:#e8f0fe;border-color:#c7dbfd;color:#2558c4;font-weight:700}
+.ses{display:flex;gap:10px;align-items:center;background:#fff;border:1px solid #dde2ea;border-radius:8px;padding:5px 8px}
+.scrim{position:absolute;inset:0;background:rgba(15,23,42,.45);z-index:5}
+.win{position:absolute;background:#fff;border-radius:8px;box-shadow:0 12px 32px rgba(15,23,42,.25);display:flex;flex-direction:column;overflow:hidden;z-index:6}
+.w480{left:110px;top:12px;width:480px;height:376px}
+.w400{left:150px;top:90px;width:400px;height:200px}
+.wfull{left:12px;top:12px;width:676px;height:376px}
+.wh{height:38px;flex:none;display:flex;align-items:center;padding:0 12px;border-bottom:1px solid #dde2ea;gap:8px;font-weight:600;font-size:13px}
+.wb{flex:1;min-height:0;padding:10px 14px;display:flex;flex-direction:column;gap:7px;overflow:hidden}
+.wf{height:44px;flex:none;border-top:1px solid #dde2ea;display:flex;align-items:center;gap:8px;padding:0 14px}
+.pbtn{height:28px;padding:0 12px;border:1px solid #dde2ea;border-radius:7px;background:#fff;color:#1b2430;display:inline-flex;align-items:center}
+.prim{background:#2f6fed;border-color:#2f6fed;color:#fff;font-weight:600}
+.danger{color:#c53030}
+.ban{height:46px;flex:none;background:#eef1f6;border-bottom:1px solid #dde2ea;display:flex;align-items:center;justify-content:center;color:#5f6b7e;font-size:11px}
+.fgrid{display:grid;grid-template-columns:84px minmax(0,1fr);row-gap:5px;column-gap:8px;font-size:11.5px}
+.fgrid span:nth-child(odd){color:#5f6b7e}
+.lg{height:16px;padding:0 5px;border-radius:3px;border:1px solid #c3cad6;font-size:9px;font-weight:700;color:#5f6b7e;display:inline-flex;align-items:center;margin-right:3px}
+.inp{height:30px;border:1px solid #c3cad6;border-radius:7px;padding:0 9px;font:inherit;font-size:13px;color:#1b2430;outline:2px solid #2f6fed;outline-offset:0}
+.uses{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.use{border:1px solid #dde2ea;border-radius:8px;padding:4px 8px;background:#fff;text-align:left;display:flex;flex-direction:column;gap:2px}
+.use b{font-size:12px}
+.use span{font-size:10.5px;color:#5f6b7e;line-height:13px}
+.use.on{border-color:#2f6fed;background:#e8f0fe;box-shadow:0 0 0 1px #2f6fed}
+.use.on span{color:#2558c4}
+.ucols{display:flex;gap:14px;min-height:0;flex:1}
+.ucol{display:flex;flex-direction:column;gap:6px;min-width:0}
+.mrow{display:grid;grid-template-columns:104px minmax(0,1fr) 62px;gap:6px;align-items:center;font-size:11px}
+.mrow .v{height:22px;border:1px solid #dde2ea;border-radius:6px;display:flex;align-items:center;padding:0 6px;white-space:nowrap;overflow:hidden}
+.mrow .v.e{color:#5f6b7e}
+.ok{color:#146c48;font-size:10px}.no{color:#5f6b7e;font-size:10px}
+.req{color:#c53030}
+.sw{display:flex;align-items:center;gap:8px;font-size:11.5px;border:0;background:none;padding:0;text-align:left}
+.swt{width:30px;height:16px;border-radius:8px;background:#c3cad6;position:relative;flex:none}
+.swt i{position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff}
+.swt.on{background:#2f6fed}.swt.on i{left:16px}
+.lbl{font-size:11px;color:#5f6b7e;font-weight:600}
+.tabs{display:flex;border:1px solid #dde2ea;border-radius:7px;overflow:hidden;margin-left:auto}
+.tabs button{border:0;border-right:1px solid #dde2ea;background:#fff;padding:4px 10px;font-weight:400}
+.tabs button:last-child{border-right:0}
+.tabs button.on{background:#e8f0fe;color:#2558c4;font-weight:600}
+.pv{width:270px;height:270px;flex:none;background:#eef1f6;border:1px solid #dde2ea;border-radius:6px;overflow:hidden;position:relative}
+.ptxt{flex:1;border:1px solid #dde2ea;border-radius:7px;padding:7px;font-size:11px;line-height:14px;white-space:pre-line;overflow:auto;color:#1b2430;font-weight:400}
+.mband{position:absolute;left:0;top:0;bottom:0;width:36px;background:#1b2430;color:#fff;writing-mode:vertical-rl;transform:rotate(180deg);text-align:center;font-weight:800;font-size:16px}
+.mhd{position:absolute;left:42px;right:6px;top:6px;height:22px;background:#fff;border-radius:4px;font-weight:800;font-size:11px;display:flex;align-items:center;justify-content:center}
+.mrows{position:absolute;left:42px;right:6px;top:32px;bottom:6px;display:flex;flex-direction:column;gap:4px;overflow:hidden}
+.mr{height:36px;flex:none;background:#fff;border-radius:4px;display:flex;align-items:center;overflow:hidden}
+.md{width:30px;text-align:center;font-weight:800;font-size:13px;line-height:13px}
+.mt{flex:1;min-width:0}
+.mt b{display:block;font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mt span{display:block;font-size:7.5px;color:#5f6b7e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mc{width:12px;align-self:stretch;writing-mode:vertical-rl;transform:rotate(180deg);font-size:5.5px;font-weight:800;color:#fff;background:#465166;text-align:center}
+.wgt{position:absolute;left:6px;right:6px;top:6px;text-align:center;font-weight:800;font-size:12px;line-height:13px}
+.wgt span{display:block;font-weight:600;font-size:8.5px;color:#5f6b7e}
+.wgg{position:absolute;left:6px;right:6px;top:36px;bottom:6px;display:flex;flex-direction:column;gap:3px}
+.wgr{flex:1;display:flex;gap:3px;min-height:0}
+.wgd{width:44px;flex:none;background:#465166;color:#fff;border-radius:4px;font-size:7.5px;font-weight:700;display:flex;align-items:center;justify-content:center;text-align:center;line-height:9px}
+.wge{flex:1;min-width:0;background:#fff;border-radius:4px;font-size:7.5px;padding:2px 3px;line-height:9px;overflow:hidden;border:1px solid #c3cad6}
+.wge i{display:block;font-style:normal;font-size:6px;font-weight:800;color:#2558c4}
+.sg{display:grid;grid-template-columns:118px repeat(22,minmax(0,1fr));align-items:center}
+.sl-full{background:#dff3e4;color:#1e6b34}
+.sl-part{background:#fbecd3;color:#7a4b07}
+.sl-empty{background:#fbe9e9;color:#c53030;box-shadow:inset 0 0 0 1px #d84343}
+.sl-dim{opacity:.35}
+.ext{display:flex;align-items:center;gap:8px;border:1px solid #dde2ea;border-radius:8px;padding:3px 8px;font-size:11px}
+.ext b{display:block;font-size:11.5px}
+.ext span.cnt{line-height:13px}
+.pbtn.dis{opacity:.45;cursor:default}
+.toast.inwin{bottom:58px}
+.toast{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:#1b2430;color:#fff;border-radius:8px;padding:7px 12px;display:flex;gap:12px;align-items:center;font-size:11.5px;z-index:7;white-space:nowrap}
+.toast button{border:0;background:none;color:#9ec0ff;font-weight:700;padding:0}
+</style>
+</helmet>
+<div class="root">
+  <div class="bar">
+    <button class="ib" aria-label="Période précédente" onClick="{{prev}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <button class="ib" aria-label="Période suivante" onClick="{{next}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
+    <button class="btn" onClick="{{today}}">Aujourd'hui</button>
+    <span class="period">{{period}}</span>
+    <nav class="seg" aria-label="Vues">
+      <sc-for list="{{seg}}" as="s" hint-placeholder-count="5"><button class="{{s.cls}}" title="{{s.tip}}" aria-pressed="{{s.pressed}}" onClick="{{s.pick}}">{{s.label}}</button></sc-for>
+    </nav>
+    <button class="ib add {{addCls}}" aria-label="Ajouter" title="{{addTip}}" onClick="{{openAdd}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+  </div>
+  <button class="ib gear" aria-label="Réglages : table, colonnes et usage" onClick="{{openUsage}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
+  <div class="logo" aria-label="Grist Factory">GF</div>
+
+
+  <div class="chips">
+    <sc-for list="{{chips}}" as="c" hint-placeholder-count="4"><button class="chip {{c.cls}}" aria-pressed="{{c.pressed}}" onClick="{{c.pick}}">{{c.label}}</button></sc-for>
+    <input class="srch" type="search" placeholder="Rechercher…" aria-label="Rechercher" value="{{search}}" onInput="{{onSearch}}">
+    <span class="cnt">{{count}}</span>
+    <button class="ib {{exportCls}}" style="width:22px;height:22px" aria-label="Exporter pour LinkedIn" title="{{exportTip}}" onClick="{{openExport}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 21h14"/></svg></button>
+  </div>
+
+  <div class="main">
+    <sc-if value="{{vMois}}" hint-placeholder-val="{{true}}">
+      <div class="heads"><span>S.</span><span>lun.</span><span>mar.</span><span>mer.</span><span>jeu.</span><span>ven.</span><span>sam.</span><span>dim.</span></div>
+      <sc-for list="{{weeks}}" as="w" hint-placeholder-count="5">
+        <div class="wk">
+          <div class="wn">{{w.n}}</div>
+          <sc-for list="{{w.days}}" as="d" hint-placeholder-count="7">
+            <div class="cell {{d.cls}}" onClick="{{d.pick}}" title="{{d.tip}}">
+              <div class="num"><span>{{d.num}}</span></div>
+              <sc-for list="{{d.chips}}" as="e" hint-placeholder-count="1"><button class="ev {{e.cls}}" onClick="{{e.pick}}">{{e.t}}</button></sc-for>
+              <sc-if value="{{d.hasMore}}" hint-placeholder-val="{{false}}"><button class="more" onClick="{{d.morePick}}">{{d.more}}</button></sc-if>
+            </div>
+          </sc-for>
+        </div>
+      </sc-for>
+    </sc-if>
+
+    <sc-if value="{{vSemaine}}" hint-placeholder-val="{{false}}">
+      <div class="wcols">
+        <sc-for list="{{wdays}}" as="d" hint-placeholder-count="7">
+          <div class="wcol {{d.cls}}" onClick="{{d.pick}}">
+            <div class="wch {{d.hcls}}">{{d.dow}}<b>{{d.num}}</b></div>
+            <sc-for list="{{d.evs}}" as="e" hint-placeholder-count="1"><button class="wev {{e.cls}}" onClick="{{e.pick}}"><i>{{e.h}}</i>{{e.t}}</button></sc-for>
+          </div>
+        </sc-for>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{vListe}}" hint-placeholder-val="{{false}}">
+      <div class="list">
+        <sc-if value="{{listEmpty}}" hint-placeholder-val="{{false}}"><div class="empty">Aucun événement sur cette période avec ces filtres.</div></sc-if>
+        <sc-for list="{{lgroups}}" as="g" hint-placeholder-count="3">
+          <div class="lday">
+            <div class="ldate"><b>{{g.num}}</b><span>{{g.sub}}</span></div>
+            <div class="lcards">
+              <sc-for list="{{g.items}}" as="e" hint-placeholder-count="1">
+                <button class="card" onClick="{{e.pick}}">
+                  <div class="vis">{{e.vis}}</div>
+                  <div class="cb"><div class="ct">{{e.t}}</div><div class="cm">{{e.l1}}</div><div class="cm">{{e.l2}}</div></div>
+                  <sc-if value="{{e.prop}}" hint-placeholder-val="{{false}}"><span class="st-prop">Proposé</span></sc-if>
+                  <span class="tag {{e.cls}}">{{e.cat}}</span>
+                </button>
+              </sc-for>
+            </div>
+          </div>
+        </sc-for>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{vDeux}}" hint-placeholder-val="{{false}}">
+      <div class="two">
+        <div class="ileft">
+          <sc-for list="{{insts}}" as="i" hint-placeholder-count="5"><button class="inst {{i.cls}}" onClick="{{i.pick}}"><b>{{i.name}}</b><span>{{i.sub}}</span></button></sc-for>
+        </div>
+        <div class="iright">
+          <div style="display:flex;align-items:baseline;gap:8px"><b style="font-size:14px">{{inst.name}}</b><span class="cnt">{{inst.count}}</span><span class="st-prop" style="margin-left:auto">Hypothèse</span></div>
+          <div class="strip"><sc-for list="{{inst.strip}}" as="m" hint-placeholder-count="12"><div class="{{m.cls}}">{{m.l}}<br>{{m.d}}</div></sc-for></div>
+          <sc-for list="{{inst.ses}}" as="s" hint-placeholder-count="3">
+            <div class="ses"><div style="width:36px;text-align:center"><b style="display:block;font-size:15px">{{s.num}}</b><span class="cnt">{{s.mon}}</span></div><div style="flex:1;min-width:0"><div style="font-weight:600">{{s.t}}</div><div class="cnt">{{s.sub}}</div></div><span class="tag {{s.scls}}">{{s.st}}</span></div>
+          </sc-for>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{vAnnee}}" hint-placeholder-val="{{false}}">
+      <div class="year">
+        <sc-for list="{{months}}" as="m" hint-placeholder-count="12">
+          <button class="mon" onClick="{{m.pick}}">
+            <div class="mh">{{m.name}}<span>{{m.count}}</span></div>
+            <div class="days"><sc-for list="{{m.cells}}" as="c" hint-placeholder-count="35"><span class="yd {{c.cls}}">{{c.n}}</span></sc-for></div>
+          </button>
+        </sc-for>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{vEquipe}}" hint-placeholder-val="{{false}}">
+      <div class="team">
+        <div class="tg tbg" aria-hidden="true"><sc-for list="{{tcols}}" as="c" hint-placeholder-count="15"><div class="{{c.bg}}"></div></sc-for></div>
+        <div class="tg thd"><span></span><sc-for list="{{tdays}}" as="c" hint-placeholder-count="14"><span>{{c.dow}}<b>{{c.num}}</b></span></sc-for></div>
+        <sc-for list="{{trows}}" as="r" hint-placeholder-count="8">
+          <sc-if value="{{r.isGroup}}" hint-placeholder-val="{{false}}"><div class="tgrp">{{r.name}}</div></sc-if>
+          <sc-if value="{{r.isRow}}" hint-placeholder-val="{{true}}">
+            <div class="tg trow"><span class="tnm">{{r.name}}</span><sc-for list="{{r.blocks}}" as="b" hint-placeholder-count="1"><button class="ab {{b.cls}}" style="{{b.style}}" onClick="{{b.pick}}" title="{{b.tip}}">{{b.t}}</button></sc-for></div>
+          </sc-if>
+        </sc-for>
+        <div class="tg tft"><span style="text-align:left;padding-left:8px">Absents</span><sc-for list="{{tcount}}" as="c" hint-placeholder-count="14"><span>{{c.v}}</span></sc-for></div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{vCreneaux}}" hint-placeholder-val="{{false}}">
+      <div class="team">
+        <div class="sg tbg" aria-hidden="true"><sc-for list="{{scols}}" as="c" hint-placeholder-count="23"><div class="{{c.bg}}"></div></sc-for></div>
+        <div class="sg thd" style="height:20px"><span style="text-align:left;padding-left:8px;font-weight:700">Missions</span><sc-for list="{{shours}}" as="h" hint-placeholder-count="11"><span style="grid-column:span 2;text-align:left;padding-left:2px">{{h}}</span></sc-for></div>
+        <sc-for list="{{srows}}" as="r" hint-placeholder-count="5">
+          <div class="sg trow" style="height:38px"><span class="tnm" title="{{r.name}}"><b style="font-weight:600">{{r.name}}</b><br><span class="cnt">{{r.sub}}</span></span><sc-for list="{{r.slots}}" as="b" hint-placeholder-count="2"><button class="ab {{b.cls}}" style="{{b.style}};height:26px;line-height:12px;white-space:normal" onClick="{{b.pick}}">{{b.t}}<br><b>{{b.n}}</b></button></sc-for></div>
+        </sc-for>
+        <div class="tft" style="display:flex;align-items:center;justify-content:space-between;padding:0 8px;height:28px"><span>{{sfoot}}</span><button class="pbtn" style="height:22px;font-size:11px" onClick="{{roadmap}}">Feuille de route du jour</button></div>
+      </div>
+    </sc-if>
+  </div>
+
+  <sc-if value="{{anyModal}}" hint-placeholder-val="{{false}}"><div class="scrim"></div></sc-if>
+
+  <sc-if value="{{mFiche}}" hint-placeholder-val="{{false}}">
+    <section class="win w480" role="dialog" aria-label="Fiche">
+      <div class="ban">{{f.banner}}</div>
+      <div class="wb">
+        <div style="font-size:15px;font-weight:700">{{f.t}}</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap"><sc-for list="{{f.tags}}" as="t" hint-placeholder-count="3"><span class="tag {{t.cls}}">{{t.l}}</span></sc-for></div>
+        <div class="fgrid"><sc-for list="{{f.rows}}" as="r" hint-placeholder-count="5"><span>{{r.k}}</span><span>{{r.v}}</span></sc-for></div>
+        <div style="border-top:1px solid #dde2ea;padding-top:7px;line-height:15px">{{f.desc}}</div>
+      </div>
+      <div class="wf">
+        <sc-for list="{{f.acts}}" as="a" hint-placeholder-count="2"><button class="pbtn {{a.cls}}" onClick="{{a.pick}}">{{a.l}}</button></sc-for>
+        <span style="flex:1"></span>
+        <button class="pbtn" onClick="{{closeModal}}">Fermer</button>
+      </div>
+    </section>
+  </sc-if>
+
+  <sc-if value="{{mAdd}}" hint-placeholder-val="{{false}}">
+    <section class="win w400" role="dialog" aria-label="Ajouter">
+      <div class="wh">{{addTitle}}</div>
+      <div class="wb">
+        <label class="lbl" for="addt">Titre</label>
+        <input id="addt" class="inp" value="{{addText}}" onInput="{{onAddText}}" placeholder="{{addPh}}">
+        <span class="cnt">{{addSub}}</span>
+      </div>
+      <div class="wf" style="justify-content:flex-end"><button class="pbtn" onClick="{{closeModal}}">Annuler</button><button class="pbtn prim" onClick="{{saveAdd}}">Enregistrer</button></div>
+    </section>
+  </sc-if>
+
+  <sc-if value="{{mUsage}}" hint-placeholder-val="{{false}}">
+    <section class="win wfull" role="dialog" aria-label="Table et colonnes">
+      <div class="wh">Table et colonnes <span class="cnt" style="font-weight:400">· Table {{u.table}}</span></div>
+      <div class="wb" style="overflow:auto">
+        <div class="ucols">
+          <div class="ucol" style="width:290px;flex:none">
+            <span class="lbl">À quoi sert ce calendrier ?</span>
+            <div class="uses"><sc-for list="{{u.uses}}" as="x" hint-placeholder-count="4"><button class="use {{x.cls}}" aria-pressed="{{x.pressed}}" onClick="{{x.pick}}"><b>{{x.name}}</b><span>{{x.text}}</span></button></sc-for></div>
+            <span class="cnt"><b style="color:#1b2430">Vues :</b> {{u.views}}</span>
+            <span class="cnt"><b style="color:#1b2430">Grisées :</b> {{u.off}}</span>
+            <span class="lbl" style="margin-top:2px">Extensions (app store de GFS)</span>
+            <sc-for list="{{u.exts}}" as="x" hint-placeholder-count="2"><div class="ext"><span style="flex:1;min-width:0"><b>{{x.name}}</b><span class="cnt">{{x.text}}</span></span><button class="sw" aria-pressed="{{x.pressed}}" aria-label="{{x.aria}}" onClick="{{x.pick}}"><span class="swt {{x.cls}}"><i></i></span></button></div></sc-for>
+          </div>
+          <div class="ucol" style="flex:1">
+            <span class="lbl">Colonnes, reconnues par leur nom</span>
+            <sc-for list="{{u.rows}}" as="r" hint-placeholder-count="6"><div class="mrow"><span>{{r.k}}<span class="req">{{r.req}}</span></span><span class="v {{r.vc}}">{{r.v}}</span><span class="{{r.sc}}">{{r.s}}</span></div></sc-for>
+            <span class="cnt" style="margin-top:auto;line-height:14px">{{u.cons}}</span>
+          </div>
+        </div>
+      </div>
+      <div class="wf" style="justify-content:flex-end"><button class="pbtn" onClick="{{closeModal}}">Annuler</button><button class="pbtn prim" onClick="{{saveUsage}}">Enregistrer</button></div>
+    </section>
+  </sc-if>
+
+  <sc-if value="{{mExport}}" hint-placeholder-val="{{false}}">
+    <section class="win wfull" role="dialog" aria-label="Exporter pour LinkedIn">
+      <div class="wh">Exporter pour LinkedIn <span class="cnt" style="font-weight:400">{{x.sub}}</span>
+        <div class="tabs" role="tablist"><sc-for list="{{x.tabs}}" as="t" hint-placeholder-count="2"><button class="{{t.cls}}" role="tab" aria-selected="{{t.sel}}" onClick="{{t.pick}}">{{t.l}}</button></sc-for></div>
+      </div>
+      <div class="wb" style="flex-direction:row;gap:12px">
+        <div class="pv">
+          <sc-if value="{{x.isMonth}}" hint-placeholder-val="{{true}}">
+            <div class="mband">{{x.monthName}}</div>
+            <div class="mhd">AGENDA : innovation et écosystème</div>
+            <div class="mrows"><sc-for list="{{x.mrows}}" as="r" hint-placeholder-count="5"><div class="mr"><span class="md">{{r.d}}</span><span class="mt"><b>{{r.t}}</b><span>{{r.s}}</span></span><span class="lg">LOGO</span><span class="mc">{{r.c}}</span></div></sc-for></div>
+          </sc-if>
+          <sc-if value="{{x.isWeek}}" hint-placeholder-val="{{false}}">
+            <div class="wgt">AGENDA<span>{{x.weekLabel}}</span></div>
+            <div class="wgg"><sc-for list="{{x.wrows}}" as="r" hint-placeholder-count="6"><div class="wgr"><div class="wgd">{{r.d}}</div><sc-for list="{{r.evs}}" as="e" hint-placeholder-count="1"><div class="wge"><i>{{e.c}}</i>{{e.t}}</div></sc-for></div></sc-for></div>
+          </sc-if>
+        </div>
+        <div style="flex:1;display:flex;flex-direction:column;gap:6px;min-width:0">
+          <span class="lbl">Texte du post (gabarit modifiable)</span>
+          <div class="ptxt">{{x.post}}</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="pbtn prim" onClick="{{copyText}}">Copier le texte</button><sc-for list="{{x.acts}}" as="a" hint-placeholder-count="3"><button class="pbtn {{a.cls}}" title="{{a.tip}}" onClick="{{a.pick}}">{{a.l}}</button></sc-for></div>
+          <span class="cnt" style="line-height:14px">{{x.note}}</span>
+        </div>
+      </div>
+      <div class="wf" style="justify-content:flex-end"><button class="pbtn" onClick="{{closeModal}}">Fermer</button></div>
+    </section>
+  </sc-if>
+
+  <sc-if value="{{hasToast}}" hint-placeholder-val="{{false}}">
+    <div class="toast {{toastCls}}" role="status">{{toast}}<sc-if value="{{canUndo}}" hint-placeholder-val="{{false}}"><button onClick="{{undo}}">Annuler</button></sc-if><button onClick="{{hideToast}}" aria-label="Fermer le message">×</button></div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":700,"height":400}}'>
+var MOIS = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+var MOIS_C = ['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
+var JOURS = ['lun.','mar.','mer.','jeu.','ven.','sam.','dim.'];
+var JOURS_L = ['lundi','mardi','mercredi','jeudi','vendredi','samedi','dimanche'];
+var TODAY = '2027-03-16';
+function pad(n) { return (n < 10 ? '0' : '') + n; }
+function iso(y, m, d) { var t = new Date(Date.UTC(y, m, d)); return t.getUTCFullYear() + '-' + pad(t.getUTCMonth() + 1) + '-' + pad(t.getUTCDate()); }
+function ms(s) { return Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)); }
+function add(s, n) { var t = new Date(ms(s) + n * 864e5); return iso(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate()); }
+function dow(s) { return (new Date(ms(s)).getUTCDay() + 6) % 7; }
+function monday(s) { return add(s, -dow(s)); }
+function week(s) { var th = add(s, 3 - dow(s)); var y = +th.slice(0, 4); return Math.floor((ms(th) - ms(iso(y, 0, 1))) / 864e5 / 7) + 1; }
+function dd(s) { return +s.slice(8, 10); }
+function mo(s) { return +s.slice(5, 7) - 1; }
+function inR(s, a, b) { return s >= a && s <= b; }
+function frDate(s) { return JOURS_L[dow(s)] + ' ' + dd(s) + ' ' + MOIS[mo(s)] + ' ' + s.slice(0, 4); }
+var CATS = ['Conférence', 'Webinaire', 'Atelier', 'Salon'];
+var TYPES = ['CA', 'RTT', 'Télétravail', 'Formation'];
+var EVENTS = [
+  { id: 'e1', t: 'Appels à projets 2027 : ce qui change', d: '2027-02-04', e: '2027-02-04', h: '11:00', cat: 'Webinaire', place: 'En ligne', org: 'PART. A', parts: '', cible: 'Chercheurs', parent: '', st: 'Publié' },
+  { id: 'e2', t: 'Innovation et commande publique', d: '2027-02-18', e: '2027-02-18', h: '14:00', cat: 'Conférence', place: 'Amphithéâtre principal', org: 'PART. B', parts: 'PART. C', cible: 'Tous publics', parent: '', st: 'Publié' },
+  { id: 'e3', t: 'Financer son projet : France 2030', d: '2027-03-02', e: '2027-03-02', h: '10:00', cat: 'Webinaire', place: 'En ligne', org: 'PART. A', parts: '', cible: 'Porteurs de projet', parent: '', st: 'Publié' },
+  { id: 'e4', t: 'IA et recherche partenariale', d: '2027-03-04', e: '2027-03-04', h: '14:00', cat: 'Conférence', place: 'Salle du conseil', org: 'PART. C', parts: 'PART. A', cible: 'Chercheurs, entreprises', parent: '', st: 'Publié' },
+  { id: 'e5', t: 'Propriété intellectuelle pour chercheurs', d: '2027-03-09', e: '2027-03-09', h: '9:30', cat: 'Atelier', place: 'Salle 204', org: 'PART. A', parts: '', cible: 'Doctorants', parent: '', st: 'Publié' },
+  { id: 'e6', t: 'Créer sa startup deeptech', d: '2027-03-11', e: '2027-03-11', h: '11:00', cat: 'Webinaire', place: 'En ligne', org: 'PART. D', parts: '', cible: 'Doctorants, chercheurs', parent: '', st: 'Proposé' },
+  { id: 'sdi', t: 'Semaine de l’innovation', d: '2027-03-15', e: '2027-03-19', h: '', cat: 'Macro', place: 'Campus', org: 'PART. A', parts: 'PART. B, PART. C', cible: 'Tous publics', parent: '', st: 'Publié' },
+  { id: 'e7', t: 'Hackathon matériaux durables', d: '2027-03-16', e: '2027-03-16', h: '9:00', cat: 'Atelier', place: 'Campus, bâtiment B', org: 'PART. A', parts: 'PART. B', cible: 'Doctorants, startups', parent: 'sdi', st: 'Publié' },
+  { id: 'e8', t: 'Pitch startups : innovation et territoire', d: '2027-03-17', e: '2027-03-17', h: '14:00', cat: 'Conférence', place: 'Amphithéâtre principal', org: 'PART. C', parts: '', cible: 'Investisseurs', parent: 'sdi', st: 'Publié' },
+  { id: 'e9', t: 'Valoriser sa recherche en 5 étapes', d: '2027-03-17', e: '2027-03-17', h: '10:00', cat: 'Atelier', place: 'Salle 204', org: 'PART. A', parts: '', cible: 'Chercheurs', parent: 'sdi', st: 'Publié' },
+  { id: 'e10', t: 'Rencontre GT souveraineté numérique', d: '2027-03-17', e: '2027-03-17', h: '16:00', cat: 'Conférence', place: 'Salle du conseil', org: 'PART. E', parts: '', cible: 'Tous publics', parent: 'sdi', st: 'Proposé' },
+  { id: 'e11', t: 'Forum valorisation', d: '2027-03-18', e: '2027-03-18', h: '9:00', cat: 'Salon', place: 'Hall d’exposition', org: 'PART. B', parts: 'PART. A', cible: 'Entreprises', parent: 'sdi', st: 'Publié' },
+  { id: 'e12', t: 'Clôture et remise des prix', d: '2027-03-19', e: '2027-03-19', h: '17:00', cat: 'Conférence', place: 'Amphithéâtre principal', org: 'PART. A', parts: '', cible: 'Tous publics', parent: 'sdi', st: 'Publié' },
+  { id: 'e13', t: 'Salon des technologies santé', d: '2027-03-24', e: '2027-03-25', h: '9:00', cat: 'Salon', place: 'Parc des expositions', org: 'PART. F', parts: '', cible: 'Entreprises, cliniciens', parent: '', st: 'Publié' },
+  { id: 'e14', t: 'Recyclage et matériaux durables', d: '2027-03-30', e: '2027-03-30', h: '9:00', cat: 'Conférence', place: 'Centre de recherche', org: 'PART. G', parts: '', cible: 'Recherche, entreprises', parent: '', st: 'Publié' },
+  { id: 'e15', t: 'Atelier dépôt de brevet', d: '2027-04-08', e: '2027-04-08', h: '9:30', cat: 'Atelier', place: 'Salle 204', org: 'PART. A', parts: '', cible: 'Chercheurs', parent: '', st: 'Publié' },
+  { id: 'e16', t: 'Journée entrepreneuriat étudiant', d: '2027-04-15', e: '2027-04-15', h: '10:00', cat: 'Salon', place: 'Campus', org: 'PART. D', parts: '', cible: 'Étudiants', parent: '', st: 'Publié' }
+];
+var PEOPLE = ['Personne A', 'Personne B', 'Personne C', 'Personne D', 'Personne E', 'Personne F', 'Personne G'];
+var ABS = [
+  { id: 'a1', p: 'Personne A', d: '2027-03-15', e: '2027-03-19', ty: 'CA', st: 'validée', half: '' },
+  { id: 'a2', p: 'Personne B', d: '2027-03-16', e: '2027-03-16', ty: 'Télétravail', st: 'validée', half: '' },
+  { id: 'a3', p: 'Personne B', d: '2027-03-18', e: '2027-03-18', ty: 'Télétravail', st: 'validée', half: '' },
+  { id: 'a4', p: 'Personne B', d: '2027-03-23', e: '2027-03-24', ty: 'Formation', st: 'validée', half: '' },
+  { id: 'a5', p: 'Personne C', d: '2027-03-19', e: '2027-03-19', ty: 'RTT', st: 'validée', half: 'pm' },
+  { id: 'a6', p: 'Personne C', d: '2027-03-22', e: '2027-03-25', ty: 'CA', st: 'demandée', half: '' },
+  { id: 'a7', p: 'Personne D', d: '2027-03-16', e: '2027-03-17', ty: 'Absent', st: 'validée', half: '' },
+  { id: 'a8', p: 'Personne E', d: '2027-03-15', e: '2027-03-15', ty: 'Télétravail', st: 'validée', half: '' },
+  { id: 'a9', p: 'Personne E', d: '2027-03-26', e: '2027-03-26', ty: 'CA', st: 'demandée', half: '' },
+  { id: 'a10', p: 'Personne F', d: '2027-03-18', e: '2027-03-18', ty: 'Formation', st: 'validée', half: 'am' },
+  { id: 'a11', p: 'Personne G', d: '2027-03-23', e: '2027-03-25', ty: 'CA', st: 'refusée', half: '' },
+  { id: 'r1', p: 'Salle 204', d: '2027-03-15', e: '2027-03-15', ty: 'Réservation', st: 'validée', half: '', label: 'Réunion' },
+  { id: 'r2', p: 'Salle 204', d: '2027-03-17', e: '2027-03-17', ty: 'Réservation', st: 'conflit', half: '', label: '2 réservations' },
+  { id: 'r3', p: 'Salle 204', d: '2027-03-22', e: '2027-03-23', ty: 'Réservation', st: 'validée', half: '', label: 'Jury' }
+];
+var INSTS = [
+  { id: 'i1', name: 'Comité de pilotage', ses: [['2027-03-18', 'Séance 1 · lancement des projets', '14:00 – 16:00 · Salle du conseil', 'Ordre du jour envoyé'], ['2027-06-24', 'Séance 2 · point d’étape', '14:00 – 16:00 · Salle du conseil', 'À préparer'], ['2027-09-30', 'Séance 3 · arbitrages', 'Lieu à fixer', 'À préparer'], ['2027-12-09', 'Séance 4 · bilan', 'Lieu à fixer', 'À préparer']] },
+  { id: 'i2', name: 'Comité de sélection', ses: [['2027-02-10', 'Vague 1 · dossiers reçus', '9:30 – 12:00 · Salle 204', 'Tenue'], ['2027-04-06', 'Vague 2', '9:30 – 12:00 · Salle 204', 'À préparer'], ['2027-06-08', 'Vague 3', '9:30 – 12:00 · Salle 204', 'À préparer']] },
+  { id: 'i3', name: 'Comité scientifique', ses: [['2027-05-12', 'Avis sur les projets de l’année', '10:00 – 16:00 · Salle du conseil', 'À préparer'], ['2027-11-17', 'Revue annuelle', 'Lieu à fixer', 'À préparer']] },
+  { id: 'i4', name: 'Jury d’amorçage', ses: [['2027-03-23', 'Auditions', '9:00 – 18:00 · Salle 204', 'Ordre du jour envoyé'], ['2027-07-06', 'Auditions d’été', 'Lieu à fixer', 'À préparer']] }
+];
+var USES = {
+  simple: { name: 'Calendrier simple', text: 'Mois, semaine, liste sur n’importe quelle table', table: 'Tasks', views: ['mois', 'semaine', 'liste'], rows: [['Titre', 'Title', 1], ['Début', 'Start', 1], ['Fin', 'End', 0], ['Couleur', 'Category', 0], ['Personne', '', 0]], cons: 'Sans Fin, chaque événement dure un jour. Calendar+ n’écrit que Début et Fin.' },
+  events: { name: 'Événements', text: 'Agenda à publier, filtres, export LinkedIn', table: 'Events', views: ['mois', 'semaine', 'liste', 'annee'], rows: [['Titre', 'Title', 1], ['Début', 'Start', 1], ['Fin', 'End', 0], ['Lieu', 'Place', 0], ['Organisateur', 'Organizer', 0], ['Catégorie', 'Category', 0], ['Macro-événement', 'Parent_event', 0], ['Visuel', 'Visual', 0], ['Inscription', 'Signup_link', 0], ['Statut', 'Status', 0]], cons: 'Seuls les événements « Publié » sortent dans l’aperçu public. Le macro-événement cadre la vue sur ses dates.' },
+  team: { name: 'Équipe', text: 'Congés, présences, salles et matériel', table: 'Absences', views: ['mois', 'liste', 'equipe'], rows: [['Personne', 'Person', 1], ['Début', 'Start', 1], ['Fin', 'End', 0], ['Type', 'Type', 0], ['Demi-journée', 'Half_day', 0], ['Statut', 'Status', 0], ['Ressource', 'Resource', 0]], cons: 'Sans droit de lecture sur Type, la vue montre « Absent » sans le motif. Valider ou refuser écrit Statut.' },
+  inst: { name: 'Instances', text: 'Comités et séances, vue deux colonnes', table: 'Meetings', views: ['mois', 'liste', 'annee'], rows: [['Titre', 'Title', 1], ['Début', 'Start', 1], ['Instance', 'Body', 1], ['Lieu', 'Room', 0], ['Statut', 'Status', 0]], cons: 'Hypothèse en attente de la vue de référence : chaque séance se range sous son instance.' }
+};
+var VIEWS = [['mois', 'Mois'], ['semaine', 'Semaine'], ['liste', 'Liste'], ['annee', 'Année'], ['equipe', 'Équipe'], ['creneaux', 'Créneaux']];
+var MISSIONS = [['m1', 'Accueil', 'Hall, badges'], ['m2', 'Logistique', 'Salles et matériel'], ['m3', 'Buvette', 'Pause et déjeuner'], ['m4', 'Vestiaire', 'Hall'], ['m5', 'Régie', 'Son, lumière, captation']];
+var SLOT_PLAN = { m1: [[8, 10.5, 3], [10.5, 13, 2], [13.5, 17, 2]], m2: [[8, 12, 2], [14, 18, 2]], m3: [[11.5, 14.5, 4], [16, 17.5, 2]], m4: [[8.5, 12.5, 1], [13.5, 18.5, 1]], m5: [[9, 13, 1], [14, 19, 2]] };
+var VOLS = ['Bénévole A', 'Bénévole B', 'Bénévole C', 'Bénévole D', 'Bénévole E', 'Bénévole F', 'Bénévole G', 'Bénévole H', 'Bénévole I', 'Bénévole J'];
+function hh(x) { var h = Math.floor(x), m = Math.round((x - h) * 60); return h + 'h' + (m ? pad(m) : ''); }
+function initAssign() {
+  var a = {}, k = 0;
+  ['2027-03-15', '2027-03-16', '2027-03-17', '2027-03-18', '2027-03-19'].forEach(function (d, di) {
+    MISSIONS.forEach(function (m, mi) { SLOT_PLAN[m[0]].forEach(function (sl, si) { var n = (di + mi * 2 + si) % (sl[2] + 1); var list = []; for (var i = 0; i < n; i++) list.push(VOLS[(k + i) % VOLS.length]); k += 3; a[d + '|' + m[0] + '|' + si] = list; }); });
+  });
+  return a;
+}
+var EXTS = [['planning', 'Planning+', 'Bénévoles et créneaux : vue Créneaux'], ['pp', 'Publipostage+', 'Image et PDF des exports, en fond']];
+
+class Component extends DCLogic {
+constructor(p) {
+  super(p);
+  this.state = { usage: 'events', view: 'mois', focus: TODAY, cats: [], macro: false, types: [], onlyAsked: false, deux: true, search: '', events: EVENTS.slice(), abs: ABS.slice(), inst: 'i1', modal: '', sel: '', addText: '', addDate: TODAY, uDraft: 'events', pubDraft: false, pub: false, xTab: 'month', toast: '', prev: null, ext: { planning: false, pp: true }, extDraft: { planning: false, pp: true }, slotDay: '2027-03-16', freeOnly: false, assign: initAssign() };
+}
+set(o) { if (o.modal) o.toast = ''; this.setState(o); }
+componentDidUpdate() {
+  var t = this.state.toast; if (t === this._lastToast) return; this._lastToast = t;
+  if (t) {
+    var self = this; clearTimeout(this._t);
+    this._t = setTimeout(function () { self.setState({ toast: '', prev: null }); }, this.state.prev ? 7000 : 4000);
+  }
+}
+componentWillUnmount() { clearTimeout(this._t); }
+stop(e) { if (e && e.stopPropagation) e.stopPropagation(); }
+snapshot() { return { events: this.state.events, abs: this.state.abs, assign: this.state.assign }; }
+filteredEvents() {
+  var S = this.state, q = S.search.toLowerCase();
+  return S.events.filter(function (ev) {
+    if (S.pub && ev.st !== 'Publié') return false;
+    if (S.macro && ev.id !== 'sdi' && ev.parent !== 'sdi') return false;
+    if (S.cats.length && ev.cat !== 'Macro' && S.cats.indexOf(ev.cat) < 0) return false;
+    if (q && ev.t.toLowerCase().indexOf(q) < 0) return false;
+    return true;
+  });
+}
+instEvents() {
+  var out = [];
+  INSTS.forEach(function (i) { i.ses.forEach(function (s, k) { out.push({ id: i.id + '-' + k, t: i.name + ' · ' + s[1], d: s[0], e: s[0], h: s[2].split(' ')[0], cat: 'Réunion', place: s[2], org: '', parts: '', cible: '', parent: '', st: 'Publié' }); }); });
+  return out;
+}
+teamEvents() {
+  var S = this.state;
+  return S.abs.filter(function (a) { return a.ty !== 'Réservation'; }).filter(function (a) { return (!S.types.length || S.types.indexOf(a.ty) >= 0) && (!S.onlyAsked || a.st === 'demandée'); }).map(function (a) { return { id: a.id, t: a.p + ' · ' + a.ty, d: a.d, e: a.e, h: '', cat: a.ty === 'CA' ? 'Atelier' : 'Réunion', st: a.st === 'demandée' ? 'Proposé' : 'Publié', abs: true }; });
+}
+source() { var u = this.state.usage; return u === 'team' ? this.teamEvents() : (u === 'inst' ? this.instEvents() : this.filteredEvents()); }
+open(ev) { var self = this; return function (e) { self.stop(e); self.set({ modal: 'fiche', sel: ev.id }); }; }
+chipFor(ev) { return { t: (ev.h && ev.cat !== 'Macro' ? ev.h + ' ' : '') + ev.t, cls: 'c-' + ev.cat + (ev.st !== 'Publié' ? ' prop' : ''), pick: this.open(ev) }; }
+monthVals(evs) {
+  var self = this, S = this.state, y = +S.focus.slice(0, 4), m = mo(S.focus);
+  var first = iso(y, m, 1), start = monday(first), last = iso(y, m + 1, 0);
+  var nweeks = Math.ceil((ms(last) - ms(start)) / 864e5 / 7 + 1 / 7);
+  var weeks = [];
+  for (var w = 0; w < nweeks; w++) {
+    var ws = add(start, w * 7), days = [];
+    for (var i = 0; i < 7; i++) {
+      (function (s) {
+        var list = evs.filter(function (ev) { return inR(s, ev.d, ev.e); });
+        var cap = list.length > 2 ? 1 : 2;
+        days.push({ num: String(dd(s)), cls: (mo(s) !== m ? 'out ' : '') + (dow(s) > 4 ? 'we ' : '') + (s === TODAY ? 'today' : ''), chips: list.slice(0, cap).map(function (ev) { return self.chipFor(ev); }), hasMore: list.length > cap, more: '+' + (list.length - cap) + ' autres', morePick: function (e) { self.stop(e); self.set({ view: S.usage === 'team' ? 'liste' : 'liste', focus: s }); }, tip: S.pub ? '' : 'Cliquez pour ajouter', pick: function () { if (!S.pub && S.usage !== 'inst') self.set({ modal: 'add', addDate: s, addText: '' }); } });
+      })(add(ws, i));
+    }
+    weeks.push({ n: String(week(ws)), days: days });
+  }
+  return weeks;
+}
+weekVals(evs) {
+  var self = this, S = this.state, ws = monday(S.focus), out = [];
+  for (var i = 0; i < 7; i++) {
+    (function (s) {
+      var list = evs.filter(function (ev) { return inR(s, ev.d, ev.e); }).sort(function (a, b) { return a.h < b.h ? -1 : 1; });
+      out.push({ dow: JOURS[i], num: String(dd(s)), cls: dow(s) > 4 ? 'we' : '', hcls: s === TODAY ? 'today' : '', evs: list.map(function (ev) { return { h: ev.h || 'toute la journée', t: ev.t, cls: 'c-' + ev.cat + (ev.st !== 'Publié' ? ' prop' : ''), pick: self.open(ev) }; }), pick: function () { if (!S.pub && S.usage !== 'inst') self.set({ modal: 'add', addDate: s, addText: '' }); } });
+    })(add(ws, i));
+  }
+  return out;
+}
+listRange() { var S = this.state; if (S.macro && S.usage === 'events') return ['2027-03-15', '2027-03-19']; var y = +S.focus.slice(0, 4), m = mo(S.focus); return [iso(y, m, 1), iso(y, m + 1, 0)]; }
+listVals(evs) {
+  var self = this, r = this.listRange(), by = {};
+  evs.filter(function (ev) { return ev.cat !== 'Macro' && inR(ev.d, r[0], r[1]); }).forEach(function (ev) { (by[ev.d] = by[ev.d] || []).push(ev); });
+  return Object.keys(by).sort().map(function (d) {
+    return { num: String(dd(d)), sub: JOURS[dow(d)] + ' · S' + week(d), items: by[d].map(function (ev) { return { t: ev.t, l1: (ev.h ? ev.h + ' · ' : '') + (ev.place || ''), l2: [ev.org, ev.cible].filter(Boolean).join(' · '), vis: ev.cat === 'Réunion' ? 'Séance' : 'Affiche', cat: ev.cat === 'Réunion' ? 'Séance' : ev.cat, cls: 'c-' + ev.cat, prop: ev.st !== 'Publié', pick: self.open(ev) }; }) };
+  });
+}
+yearVals(evs) {
+  var self = this, S = this.state, y = +S.focus.slice(0, 4);
+  return MOIS.map(function (name, m) {
+    var off = dow(iso(y, m, 1)), len = dd(iso(y, m + 1, 0)), cells = [], n = 0;
+    for (var i = 0; i < off; i++) cells.push({ n: '', cls: '' });
+    for (var d = 1; d <= len; d++) {
+      var s = iso(y, m, d), hit = evs.filter(function (ev) { return inR(s, ev.d, ev.e); });
+      var mac = hit.some(function (ev) { return ev.cat === 'Macro'; });
+      if (hit.length) n += hit.filter(function (ev) { return ev.d === s && ev.cat !== 'Macro'; }).length;
+      cells.push({ n: String(d), cls: mac ? 'mac' : (hit.length ? 'ev' : '') });
+    }
+    return { name: name, cells: cells, count: n === 0 ? 'aucun' : String(n), pick: function () { self.set({ view: 'mois', focus: iso(y, m, 1) }); } };
+  });
+}
+teamVals() {
+  var self = this, S = this.state, ws = monday(S.focus), cols = [{ bg: '' }], days = [], count = [];
+  for (var i = 0; i < 14; i++) { var s = add(ws, i); cols.push({ bg: dow(s) > 4 ? 'we' : '' }); days.push({ dow: JOURS[dow(s)], num: String(dd(s)) }); }
+  var end = add(ws, 13);
+  var vis = S.abs.filter(function (a) { return (a.ty === 'Réservation') || ((!S.types.length || S.types.indexOf(a.ty) >= 0) && (!S.onlyAsked || a.st === 'demandée')); });
+  function blocks(name) {
+    return vis.filter(function (a) { return a.p === name && a.e >= ws && a.d <= end; }).map(function (a) {
+      var a0 = a.d < ws ? ws : a.d, a1 = a.e > end ? end : a.e, c0 = (ms(a0) - ms(ws)) / 864e5 + 2, span = (ms(a1) - ms(a0)) / 864e5 + 1;
+      var lbl = a.label || (S.pub && a.ty !== 'Télétravail' ? 'Absent' : a.ty) + (a.st !== 'validée' && a.st !== 'conflit' ? ' · ' + a.st : '');
+      var st = 'grid-column:' + c0 + ' / span ' + span + (a.half === 'pm' ? ';margin-left:50%' : (a.half === 'am' ? ';margin-right:50%' : ''));
+      return { t: lbl, cls: 't-' + (S.pub && a.ty !== 'Télétravail' && a.ty !== 'Réservation' ? 'Absent' : a.ty) + ' s-' + a.st, style: st, tip: a.half ? (a.half === 'am' ? 'matin' : 'après-midi') : '', pick: function (e) { self.stop(e); self.set({ modal: 'fiche', sel: a.id }); } };
+    });
+  }
+  var rows = [{ isGroup: true, isRow: false, name: 'Personnes', blocks: [] }];
+  PEOPLE.forEach(function (p) { rows.push({ isGroup: false, isRow: true, name: p, blocks: blocks(p) }); });
+  rows.push({ isGroup: true, isRow: false, name: 'Ressources', blocks: [] });
+  rows.push({ isGroup: false, isRow: true, name: 'Salle 204', blocks: blocks('Salle 204') });
+  for (var j = 0; j < 14; j++) {
+    var s2 = add(ws, j), v = 0;
+    if (dow(s2) < 5) S.abs.forEach(function (a) { if (a.ty !== 'Réservation' && a.ty !== 'Télétravail' && a.st === 'validée' && inR(s2, a.d, a.e)) v += a.half ? 0.5 : 1; });
+    count.push({ v: dow(s2) > 4 ? '' : String(v).replace('.5', ' ½').replace(/^0 ½/, '½') });
+  }
+  return { tcols: cols, tdays: days, trows: rows, tcount: count };
+}
+instVals() {
+  var self = this, S = this.state;
+  var list = INSTS.map(function (i) { var nx = i.ses.filter(function (s) { return s[0] >= TODAY; })[0]; return { name: i.name, sub: nx ? 'Prochaine séance : ' + dd(nx[0]) + ' ' + MOIS_C[mo(nx[0])] + ' · ' + i.ses.length + ' par an' : 'Aucune séance à venir', cls: i.id === S.inst ? 'on' : '', pick: function () { self.set({ inst: i.id }); } }; });
+  var cur = INSTS.filter(function (i) { return i.id === S.inst; })[0];
+  var strip = MOIS_C.map(function (l, m) { var s = cur.ses.filter(function (x) { return mo(x[0]) === m; })[0]; return { l: l, d: s ? String(dd(s[0])) : '', cls: s ? 'has' : '' }; });
+  var ses = cur.ses.map(function (s) { return { num: String(dd(s[0])), mon: MOIS_C[mo(s[0])], t: s[1], sub: s[2], st: s[3], scls: s[3] === 'À préparer' ? 'c-Réunion' : 'c-Webinaire' }; });
+  return { insts: list, inst: { name: cur.name, count: cur.ses.length + ' séances en 2027', strip: strip, ses: ses } };
+}
+slotInfo(key) {
+  var p = key.split('|'), m = MISSIONS.filter(function (x) { return x[0] === p[1]; })[0], sl = SLOT_PLAN[p[1]][+p[2]];
+  return { day: p[0], m: m, sl: sl, who: this.state.assign[key] || [] };
+}
+slotVals() {
+  var self = this, S = this.state, cols = [{ bg: '' }], hours = [], free = 0, open = 0;
+  for (var c = 0; c < 22; c++) cols.push({ bg: '' });
+  for (var h = 8; h < 19; h++) hours.push(h + 'h');
+  var rows = MISSIONS.map(function (m) {
+    var need = 0, got = 0;
+    var slots = SLOT_PLAN[m[0]].map(function (sl, si) {
+      var key = S.slotDay + '|' + m[0] + '|' + si, n = (S.assign[key] || []).length, st = n >= sl[2] ? 'full' : (n === 0 ? 'empty' : 'part');
+      need += sl[2]; got += Math.min(n, sl[2]); if (n < sl[2]) { free += sl[2] - n; open++; }
+      return { t: hh(sl[0]) + '–' + hh(sl[1]), n: n + ' / ' + sl[2] + ' bénévoles', cls: 'sl-' + st + (S.freeOnly && st === 'full' ? ' sl-dim' : ''), style: 'grid-column:' + (Math.round((sl[0] - 8) * 2) + 2) + ' / span ' + Math.round((sl[1] - sl[0]) * 2), pick: function (e) { self.stop(e); self.set({ modal: 'fiche', sel: 'slot:' + key }); } };
+    });
+    return { name: m[1], sub: got + ' / ' + need + ' places', slots: slots };
+  });
+  return { scols: cols, shours: hours, srows: rows, sfoot: free ? free + ' places à pourvoir sur ' + open + ' créneaux' : 'Tous les créneaux sont pourvus', roadmap: function () { self.flash(S.ext.pp ? 'Feuille de route du jour : PDF fabriqué par Publipostage+' : 'Feuille de route : activez Publipostage+ dans les Réglages'); } };
+}
+slotFiche(key) {
+  var self = this, S = this.state, i = this.slotInfo(key), left = i.sl[2] - i.who.length, acts = [];
+  var next = VOLS.filter(function (v) { return i.who.indexOf(v) < 0; })[0];
+  if (left > 0) acts.push({ l: 'Affecter ' + next, cls: 'prim', pick: function () { self.assignSlot(key, i.who.concat([next]), next + ' affecté·e'); } });
+  if (i.who.length) acts.push({ l: 'Retirer ' + i.who[i.who.length - 1], cls: 'danger', pick: function () { self.assignSlot(key, i.who.slice(0, -1), 'Affectation retirée'); } });
+  return { banner: 'Créneau · extension Planning+', t: i.m[1] + ' · ' + hh(i.sl[0]) + '–' + hh(i.sl[1]), tags: [{ l: 'Semaine de l’innovation', cls: 'c-Macro' }, { l: left > 0 ? left + ' place' + (left > 1 ? 's' : '') + ' libre' + (left > 1 ? 's' : '') : 'Complet', cls: left > 0 ? 'c-Salon' : 'c-Webinaire' }], rows: [{ k: 'Quand', v: frDate(i.day) }, { k: 'Mission', v: i.m[1] + ' · ' + i.m[2] }, { k: 'Bénévoles', v: i.who.length ? i.who.join(', ') : 'personne pour l’instant' }, { k: 'Besoin', v: i.sl[2] + ' personne' + (i.sl[2] > 1 ? 's' : '') }], desc: 'Les bénévoles viennent de la table des personnes partagée par GFS, sans copie. Affecter ou retirer écrit une ligne d’affectation dans Grist, avec Annuler.', acts: acts };
+}
+assignSlot(key, list, msg) { var snap = this.snapshot(), a = Object.assign({}, this.state.assign); a[key] = list; this.set({ assign: a, modal: '', toast: msg + ' · écrit dans Grist', prev: snap }); }
+reason(v) {
+  var S = this.state;
+  if (v === 'creneaux' && !S.ext.planning) return 'Créneaux vient de l’extension Planning+ : activez-la dans les Réglages (app store de GFS)';
+  if (v === 'creneaux' || v === 'annee') return 'Vue de l’usage Événements : à choisir dans les Réglages';
+  if (v === 'equipe') return 'Vue de l’usage Équipe : à choisir dans les Réglages';
+  return 'Vue non prévue pour cet usage';
+}
+viewsFor(u, ext) { var v = USES[u].views.slice(); if (u === 'events' && ext.planning) v.push('creneaux'); return v; }
+ficheVals() {
+  var self = this, S = this.state, id = S.sel;
+  if (id.indexOf('slot:') === 0) return this.slotFiche(id.slice(5));
+  var a = S.abs.filter(function (x) { return x.id === id; })[0];
+  if (a) {
+    var acts = [];
+    if (!S.pub && a.st === 'demandée') {
+      acts.push({ l: 'Valider', cls: 'prim', pick: function () { self.setStatusAbs(a.id, 'validée', 'Demande validée'); } });
+      acts.push({ l: 'Refuser', cls: 'danger', pick: function () { self.setStatusAbs(a.id, 'refusée', 'Demande refusée'); } });
+    }
+    acts.push({ l: 'Ouvrir la ligne dans Grist', cls: '', pick: function () { self.flash('La ligne s’ouvre dans Grist (fiche de la table)'); } });
+    return { banner: a.ty === 'Réservation' ? 'Réservation' : 'Absence', t: a.p + ' · ' + (S.pub ? 'Absent' : (a.label || a.ty)), tags: [{ l: a.st, cls: a.st === 'validée' ? 'c-Webinaire' : (a.st === 'demandée' ? 'c-Salon' : 'c-Atelier') }], rows: [{ k: 'Du', v: frDate(a.d) + (a.half === 'am' ? ', matin' : (a.half === 'pm' ? ', après-midi' : '')) }, { k: 'Au', v: frDate(a.e) }, { k: 'Type', v: S.pub ? 'motif masqué (droits de lecture)' : a.ty }], desc: a.st === 'conflit' ? 'Deux réservations se chevauchent sur cette salle. Calendar+ le signale ; le refus éventuel est aux règles d’accès de Grist.' : 'Valider ou refuser écrit la colonne Statut, sur votre geste, avec Annuler.', acts: acts };
+  }
+  var all = S.events.concat(this.instEvents()), ev = all.filter(function (x) { return x.id === id; })[0];
+  if (!ev) return { banner: '', t: '', tags: [], rows: [], desc: '', acts: [] };
+  var acts2 = [];
+  if (ev.cat !== 'Réunion') acts2.push({ l: 'S’inscrire', cls: 'prim', pick: function () { self.flash('Le lien d’inscription s’ouvre dans un nouvel onglet'); } });
+  if (!S.pub && ev.cat !== 'Réunion') acts2.push({ l: ev.st === 'Publié' ? 'Repasser en proposé' : 'Publier', cls: '', pick: function () { self.toggleStatus(ev.id); } });
+  if (!S.pub) acts2.push({ l: 'Ouvrir dans Grist', cls: '', pick: function () { self.flash('La ligne s’ouvre dans Grist (fiche de la table)'); } });
+  var par = ev.parent === 'sdi' ? [{ l: 'Semaine de l’innovation', cls: 'c-Macro' }] : [];
+  return { banner: ev.cat === 'Réunion' ? 'Séance d’instance' : 'Bannière de l’événement (colonne Pièces jointes)', t: ev.t, tags: par.concat([{ l: ev.cat === 'Réunion' ? 'Séance' : ev.cat, cls: 'c-' + ev.cat }, { l: ev.st, cls: ev.st === 'Publié' ? 'c-Webinaire' : 'c-Réunion' }]), rows: [{ k: 'Quand', v: frDate(ev.d) + (ev.e !== ev.d ? ' au ' + frDate(ev.e) : '') + (ev.h ? ', ' + ev.h : '') + ' · S' + week(ev.d) }, { k: 'Lieu', v: (ev.place || '') + (ev.place && ev.place !== 'En ligne' ? ' · Ouvrir le plan' : '') }, { k: 'Organisateur', v: [ev.org, ev.parts].filter(Boolean).join(', avec ') || '—' }, { k: 'Public', v: ev.cible || '—' }], desc: ev.cat === 'Réunion' ? 'Séance rangée sous son instance (colonne Référence).' : '[Description saisie par l’organisateur.] Les champs suivent les colonnes reliées dans Table et colonnes.', acts: acts2 };
+}
+flash(t) { this.set({ toast: t, prev: null }); }
+setStatusAbs(id, st, msg) { var snap = this.snapshot(); this.set({ abs: this.state.abs.map(function (a) { return a.id === id ? Object.assign({}, a, { st: st }) : a; }), modal: '', toast: msg + ' · Statut écrit dans Grist', prev: snap }); }
+toggleStatus(id) { var snap = this.snapshot(), lab = ''; var evs = this.state.events.map(function (ev) { if (ev.id !== id) return ev; var st = ev.st === 'Publié' ? 'Proposé' : 'Publié'; lab = st; return Object.assign({}, ev, { st: st }); }); this.set({ events: evs, modal: '', toast: 'Événement « ' + lab + ' » · Statut écrit dans Grist', prev: snap }); }
+usageVals() {
+  var self = this, S = this.state, d = USES[S.uDraft], dv = this.viewsFor(S.uDraft, S.extDraft);
+  var exts = EXTS.map(function (x) { var on = !!S.extDraft[x[0]]; return { name: x[1] + (on ? ' · activée' : ' · non activée'), text: x[2], cls: on ? 'on' : '', pressed: on ? 'true' : 'false', aria: (on ? 'Désactiver ' : 'Activer ') + x[1], pick: function () { var e = Object.assign({}, S.extDraft); e[x[0]] = !on; self.set({ extDraft: e }); } }; });
+  var uses = Object.keys(USES).map(function (k) { var on = k === S.uDraft; return { name: USES[k].name, text: USES[k].text, cls: on ? 'on' : '', pressed: on ? 'true' : 'false', pick: function () { self.set({ uDraft: k }); } }; });
+  var lab = function (k) { return VIEWS.filter(function (v) { return v[0] === k; })[0][1]; };
+  return { table: d.table, uses: uses, exts: exts, views: dv.map(lab).join(', ') + (S.uDraft === 'inst' ? ' (deux colonnes)' : ''), off: VIEWS.filter(function (v) { return dv.indexOf(v[0]) < 0; }).map(function (v) { return v[1]; }).join(', '), rows: d.rows.map(function (r) { var has = r[1] !== ''; return { k: r[0], req: r[2] ? ' *' : '', v: has ? r[1] : '— Choisir une colonne —', vc: has ? '' : 'e', s: has ? 'reconnue' : 'facultative', sc: has ? 'ok' : 'no' }; }), cons: d.cons };
+}
+exportVals(evs) {
+  var self = this, S = this.state, y = +S.focus.slice(0, 4), m = mo(S.focus);
+  var pubEvs = evs.filter(function (ev) { return ev.st === 'Publié'; });
+  var inMonth = pubEvs.filter(function (ev) { return mo(ev.d) === m && +ev.d.slice(0, 4) === y && (ev.cat === 'Macro' || ev.parent !== 'sdi'); });
+  var mrows = inMonth.slice(0, 6).map(function (ev) { return { d: ev.e !== ev.d ? dd(ev.d) + '–' + dd(ev.e) : String(dd(ev.d)), t: ev.t, s: ev.place, c: ev.cat.toUpperCase() }; });
+  var ws = S.macro ? '2027-03-15' : monday(S.focus), rows = [];
+  for (var i = 0; i < 5; i++) { (function (s) { rows.push({ d: JOURS_L[i].toUpperCase() + ' ' + dd(s), evs: pubEvs.filter(function (ev) { return ev.d === s && ev.cat !== 'Macro'; }).slice(0, 3).map(function (ev) { return { c: ev.cat.toUpperCase(), t: ev.t }; }) }); })(add(ws, i)); }
+  var later = pubEvs.filter(function (ev) { return ev.d > add(ws, 6) && ev.cat !== 'Macro'; }).slice(0, 2);
+  rows.push({ d: 'À VENIR', evs: later.map(function (ev) { return { c: dd(ev.d) + ' ' + MOIS_C[mo(ev.d)].toUpperCase(), t: ev.t }; }) });
+  var first = inMonth.filter(function (ev) { return ev.cat !== 'Macro'; })[0];
+  var postM = MOIS[m].charAt(0).toUpperCase() + MOIS[m].slice(1) + ' ' + y + ' : l’agenda innovation et écosystème\n\n' + inMonth.map(function (ev) { return dd(ev.d) + ' ' + MOIS_C[m] + ' · ' + ev.t; }).join('\n') + (first ? '\n\nÀ la une : ' + first.t + '\n' + first.place + (first.h ? ' · ' + first.h : '') + '\nInformations et inscription : [lien]' : '') + '\n\n#Innovation #PUIBordeaux [hashtags du gabarit]';
+  var postW = 'Vos événements de la semaine du ' + dd(ws) + ' ' + MOIS[mo(ws)] + ', avec nos partenaires [organisateurs].\n\n' + rows.slice(0, 5).map(function (r) { return r.evs.map(function (e) { return r.d.split(' ')[1] + ' ' + MOIS_C[mo(ws)] + ' · ' + e.t; }).join('\n'); }).filter(Boolean).join('\n') + '\n\nÀ venir :\n' + later.map(function (ev) { return dd(ev.d) + ' ' + MOIS_C[mo(ev.d)] + ' · ' + ev.t; }).join('\n') + '\n\nL’agenda : [lien de l’agenda public]';
+  var tabs = [['month', 'Mois en liste'], ['week', 'Semaine en grille']].map(function (t) { var on = t[0] === S.xTab; return { l: t[1], cls: on ? 'on' : '', sel: on ? 'true' : 'false', pick: function () { self.set({ xTab: t[0] }); } }; });
+  var pp = S.ext.pp, why = 'Activez Publipostage+ dans les Réglages pour fabriquer l’image et le PDF';
+  var acts = [
+    { l: 'Télécharger l’image', cls: pp ? '' : 'dis', tip: pp ? '' : why, pick: function () { self.flash(pp ? 'Image PNG fabriquée par Publipostage+ en fond, téléchargée' : why); } },
+    { l: 'PDF détaillé', cls: pp ? '' : 'dis', tip: pp ? '' : why, pick: function () { self.flash(pp ? 'PDF détaillé fabriqué par Publipostage+ en fond, téléchargé' : why); } },
+    { l: 'Modifier le modèle', cls: pp ? '' : 'dis', tip: pp ? 'Ouvre Publipostage+ sur ce modèle' : why, pick: function () { self.flash(pp ? 'Publipostage+ s’ouvre sur le modèle « ' + (S.xTab === 'month' ? 'Agenda du mois' : 'Agenda de la semaine') + ' »' : why); } }
+  ];
+  return { acts: acts, note: pp ? 'Modèle par défaut « ' + (S.xTab === 'month' ? 'Agenda du mois' : 'Agenda de la semaine') + ' », installé avec Calendar+. Publipostage+ le fabrique en fond, sans ouvrir son interface.' : 'Sans Publipostage+, l’aperçu et le texte restent disponibles ; l’image et le PDF sont grisés.', sub: '· ' + pubEvs.length + ' événements publiés avec ces filtres', tabs: tabs, isMonth: S.xTab === 'month', isWeek: S.xTab === 'week', monthName: MOIS[m] + ' ' + y, mrows: mrows, weekLabel: 'du ' + dd(ws) + ' au ' + dd(add(ws, 4)) + ' ' + MOIS[mo(add(ws, 4))] + ' ' + y, wrows: rows, post: S.xTab === 'month' ? postM : postW };
+}
+chipsVals() {
+  var self = this, S = this.state, u = S.usage;
+  function tog(list, k) { return list.indexOf(k) >= 0 ? list.filter(function (x) { return x !== k; }) : list.concat([k]); }
+  if (S.view === 'creneaux' && u === 'events' && S.ext.planning) return [{ label: 'Semaine de l’innovation', cls: 'on', pressed: 'true', pick: function () { self.flash('Le macro-événement filtre toutes les vues ; Créneaux reste sur ses dates'); } }, { label: 'Places à pourvoir', cls: S.freeOnly ? 'on' : '', pressed: S.freeOnly ? 'true' : 'false', pick: function () { self.set({ freeOnly: !S.freeOnly }); } }];
+  if (u === 'events') return [{ label: 'Semaine de l’innovation', cls: S.macro ? 'on' : '', pressed: S.macro ? 'true' : 'false', pick: function () { self.set({ macro: !S.macro, focus: !S.macro ? '2027-03-15' : S.focus }); } }].concat(CATS.map(function (c) { var on = S.cats.indexOf(c) >= 0; return { label: c, cls: on ? 'on' : '', pressed: on ? 'true' : 'false', pick: function () { self.set({ cats: tog(S.cats, c) }); } }; }));
+  if (u === 'team') return TYPES.map(function (c) { var on = S.types.indexOf(c) >= 0; return { label: c, cls: on ? 'on' : '', pressed: on ? 'true' : 'false', pick: function () { self.set({ types: tog(S.types, c) }); } }; }).concat([{ label: 'Demandées', cls: S.onlyAsked ? 'on' : '', pressed: S.onlyAsked ? 'true' : 'false', pick: function () { self.set({ onlyAsked: !S.onlyAsked }); } }]);
+  if (u === 'inst') return [{ label: 'Une colonne', cls: S.deux ? '' : 'on', pressed: S.deux ? 'false' : 'true', pick: function () { self.set({ deux: false }); } }, { label: 'Deux colonnes', cls: S.deux ? 'on' : '', pressed: S.deux ? 'true' : 'false', pick: function () { self.set({ deux: true }); } }];
+  return [];
+}
+nav(dir) {
+  var S = this.state, v = S.view, f = S.focus;
+  if (v === 'creneaux') { var d2 = add(S.slotDay, dir); if (d2 < '2027-03-15' || d2 > '2027-03-19') { this.flash('Les créneaux suivent les dates de la Semaine de l’innovation (15 – 19 mars)'); return; } this.set({ slotDay: d2 }); return; }
+  if (v === 'semaine' || v === 'equipe') f = add(f, dir * (v === 'equipe' ? 14 : 7));
+  else if (v === 'annee') f = (+f.slice(0, 4) + dir) + f.slice(4);
+  else { var y = +f.slice(0, 4), m = mo(f) + dir; f = iso(y, m, 1); }
+  this.set({ focus: f, macro: false });
+}
+periodLabel() {
+  var S = this.state, f = S.focus, v = S.view;
+  if (v === 'creneaux') { var l = frDate(S.slotDay).replace(' 2027', ''); return l.charAt(0).toUpperCase() + l.slice(1); }
+  if (S.macro && S.usage === 'events' && v !== 'annee') return '15 – 19 mars 2027';
+  if (v === 'annee' || (v === 'liste' && S.usage === 'inst' && S.deux)) return f.slice(0, 4);
+  if (v === 'semaine') { var w = monday(f); return 'S' + week(w) + ' · ' + dd(w) + ' – ' + dd(add(w, 6)) + ' ' + MOIS_C[mo(add(w, 6))]; }
+  if (v === 'equipe') { var w2 = monday(f); return dd(w2) + ' ' + MOIS_C[mo(w2)] + ' – ' + dd(add(w2, 13)) + ' ' + MOIS_C[mo(add(w2, 13))]; }
+  var m = MOIS[mo(f)]; return m.charAt(0).toUpperCase() + m.slice(1) + ' ' + f.slice(0, 4);
+}
+renderVals() {
+  var self = this, S = this.state, evs = this.source(), avail = this.viewsFor(S.usage, S.ext);
+  var view = avail.indexOf(S.view) >= 0 ? S.view : 'mois';
+  var seg = VIEWS.map(function (v) { var ok = avail.indexOf(v[0]) >= 0, on = v[0] === view; return { label: v[1], cls: on ? 'on' : (ok ? '' : 'off'), pressed: on ? 'true' : 'false', tip: ok ? '' : self.reason(v[0]), pick: function () { if (ok) self.set({ view: v[0] }); else self.flash('« ' + v[1] + ' » est grisée. ' + self.reason(v[0])); } }; });
+  var isDeux = view === 'liste' && S.usage === 'inst' && S.deux;
+  var vals = {
+    period: this.periodLabel(), seg: seg, chips: this.chipsVals(), search: S.search, 
+    count: view === 'creneaux' ? MISSIONS.length + ' missions' : (S.usage === 'team' ? evs.length + ' absences' : (S.usage === 'inst' ? INSTS.length + ' instances' : evs.filter(function (e) { return e.cat !== 'Macro'; }).length + ' événements')),
+    onSearch: function (e) { self.set({ search: e.target.value }); },
+    prev: function () { self.nav(-1); }, next: function () { self.nav(1); },
+    today: function () { self.set({ focus: TODAY, macro: false }); self.flash('Date du jour simulée : 16 mars 2027'); },
+    vMois: view === 'mois', vSemaine: view === 'semaine', vListe: view === 'liste' && !isDeux, vDeux: isDeux, vAnnee: view === 'annee', vEquipe: view === 'equipe', vCreneaux: view === 'creneaux',
+    exportCls: S.usage === 'events' ? '' : 'dis', exportTip: S.usage === 'events' ? 'Exporter pour LinkedIn' : 'Export LinkedIn : usage Événements',
+    openExport: function () { if (S.usage === 'events') self.set({ modal: 'export' }); else self.flash('L’export LinkedIn vient avec l’usage Événements'); },
+    addCls: (S.pub || S.usage === 'inst') ? 'dis' : '', addTip: S.pub ? 'Lecture seule en aperçu public' : (S.usage === 'team' ? 'Demander une absence' : 'Ajouter un événement'),
+    openAdd: function () { if (S.pub) self.flash('Aperçu public : lecture seule'); else if (S.usage === 'inst') self.flash('Les séances s’ajoutent dans Grist (hypothèse)'); else self.set({ modal: 'add', addDate: S.focus, addText: '' }); },
+    openUsage: function () { self.set({ modal: 'usage', uDraft: S.usage, extDraft: Object.assign({}, S.ext) }); },
+    leavePublic: function () { self.set({ pub: false }); },
+    closeModal: function () { self.set({ modal: '' }); },
+    anyModal: S.modal !== '', mFiche: S.modal === 'fiche', mAdd: S.modal === 'add', mUsage: S.modal === 'usage', mExport: S.modal === 'export',
+    addTitle: S.usage === 'team' ? 'Demander une absence' : 'Nouvel événement', addPh: S.usage === 'team' ? 'Personne A · CA' : 'Titre de l’événement', addText: S.addText, addSub: frDate(S.addDate) + (S.usage === 'team' ? ' · statut « demandée »' : ' · statut « Proposé » ; le reste se complète dans la fiche Grist'),
+    onAddText: function (e) { self.set({ addText: e.target.value }); },
+    saveAdd: function () {
+      var t = S.addText.trim(); if (!t) { self.flash('Un titre vide n’envoie rien'); return; }
+      var snap = self.snapshot();
+      if (S.usage === 'team') self.set({ abs: S.abs.concat([{ id: 'n' + Date.now(), p: 'Personne A', d: S.addDate, e: S.addDate, ty: 'CA', st: 'demandée', half: '' }]), modal: '', toast: 'Demande ajoutée dans Grist', prev: snap });
+      else self.set({ events: S.events.concat([{ id: 'n' + Date.now(), t: t, d: S.addDate, e: S.addDate, h: '', cat: 'Conférence', place: 'À préciser', org: '', parts: '', cible: '', parent: '', st: 'Proposé' }]), modal: '', toast: 'Événement ajouté dans Grist (Titre et Début)', prev: snap });
+    },
+    saveUsage: function () { var v = self.viewsFor(S.uDraft, S.extDraft), turnedOn = S.extDraft.planning && !S.ext.planning && S.uDraft === 'events'; self.set({ usage: S.uDraft, ext: Object.assign({}, S.extDraft), modal: '', view: turnedOn ? 'creneaux' : (v.indexOf(S.view) >= 0 ? S.view : (S.uDraft === 'team' ? 'equipe' : 'mois')), focus: S.uDraft === 'team' ? '2027-03-15' : S.focus, macro: false, cats: [], types: [], toast: turnedOn ? 'Planning+ activée : la vue Créneaux est ouverte' : 'Usage « ' + USES[S.uDraft].name + ' » enregistré (réglage cal_ de la vue)', prev: null }); },
+    copyText: function () { self.flash('Texte copié dans le presse-papiers'); },
+    dlImage: function () { self.flash('Image PNG téléchargée'); },
+    dlPdf: function () { self.flash('PDF détaillé : produit par Publipostage+'); },
+    hasToast: S.toast !== '', toastCls: S.modal ? 'inwin' : '', toast: S.toast, canUndo: !!S.prev,
+    undo: function () { var p = S.prev; self.set({ events: p.events, abs: p.abs, assign: p.assign, prev: null, toast: 'Annulé : Grist revient à l’état d’avant' }); },
+    hideToast: function () { self.set({ toast: '', prev: null }); }
+  };
+  if (view === 'mois') vals.weeks = this.monthVals(evs);
+  if (view === 'semaine') vals.wdays = this.weekVals(evs);
+  if (view === 'liste' && !isDeux) { vals.lgroups = this.listVals(evs); vals.listEmpty = vals.lgroups.length === 0; }
+  if (isDeux) Object.assign(vals, this.instVals());
+  if (view === 'annee') vals.months = this.yearVals(evs);
+  if (view === 'equipe') Object.assign(vals, this.teamVals());
+  if (view === 'creneaux') Object.assign(vals, this.slotVals());
+  if (S.modal === 'fiche') vals.f = this.ficheVals();
+  if (S.modal === 'usage') vals.u = this.usageVals();
+  if (S.modal === 'export') vals.x = this.exportVals(this.filteredEvents());
+  return vals;
+}
+}
+</script>
+</body>
+</html>

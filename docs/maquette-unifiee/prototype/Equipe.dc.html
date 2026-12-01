@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Calendar+ · Équipe</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#2f6fed}a:hover{color:#2558c4}
+.root{width:700px;height:400px;background:#f4f6fa;color:#1b2430;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:12px;display:flex;flex-direction:column;overflow:hidden;position:relative;box-sizing:border-box}
+.bar{height:40px;flex:none;display:flex;align-items:center;gap:6px;padding:0 64px 0 8px;background:#fff;border-bottom:1px solid #dde2ea;box-sizing:border-box}
+.ib{width:26px;height:26px;flex:none;border:1px solid #dde2ea;border-radius:7px;background:#fff;display:inline-flex;align-items:center;justify-content:center;color:#5f6b7e;padding:0;box-sizing:border-box}
+.btn{height:26px;padding:0 9px;border:1px solid #dde2ea;border-radius:7px;background:#fff;font:inherit;color:#1b2430}
+.period{font-weight:600;font-size:13px;margin:0 2px;white-space:nowrap}
+.seg{display:flex;border:1px solid #dde2ea;border-radius:7px;overflow:hidden;margin-left:auto;flex:none}
+.seg a{padding:5px 7px;color:#1b2430;text-decoration:none;border-right:1px solid #dde2ea;background:#fff;line-height:14px}
+.seg a:last-child{border-right:0}
+.seg a.on{background:#e8f0fe;color:#2558c4;font-weight:600}
+.add{background:#2f6fed;border-color:#2f6fed;color:#fff}
+.gear{position:absolute;top:7px;right:36px}
+.logo{position:absolute;top:10px;right:10px;width:20px;height:20px;border-radius:50%;background:#1b2430;opacity:.85;color:#fff;font-size:8px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.chips{height:30px;flex:none;display:flex;align-items:center;gap:6px;padding:0 8px;border-bottom:1px solid #dde2ea;background:#fff;box-sizing:border-box}
+.chip{height:22px;padding:0 8px;border:1px solid #dde2ea;border-radius:11px;background:#fff;font:inherit;color:#1b2430;display:inline-flex;align-items:center;gap:4px}
+.chip.on{background:#e8f0fe;border-color:#c7dbfd;color:#2558c4;font-weight:600}
+.board{flex:1;position:relative;background:#fff;display:flex;flex-direction:column}
+.g{display:grid;grid-template-columns:104px repeat(14,minmax(0,1fr));align-items:center}
+.bg{position:absolute;inset:0;pointer-events:none}
+.bg div{border-left:1px solid #eef1f6}
+.bg .we{background:#f4f6fa}
+.bg .fer{background:repeating-linear-gradient(135deg,#eef1f6 0 4px,#f4f6fa 4px 8px)}
+.hd{height:30px;border-bottom:1px solid #dde2ea;font-size:10px;color:#5f6b7e;text-align:center;position:relative;line-height:12px}
+.hd b{display:block;font-size:11.5px;color:#1b2430}
+.hd .today b{color:#2558c4}
+.row{height:27px;border-bottom:1px solid #eef1f6;position:relative}
+.nm{padding-left:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11.5px}
+.grp{height:18px;font-size:10px;font-weight:700;color:#5f6b7e;padding-left:8px;letter-spacing:.04em;text-transform:uppercase;border-bottom:1px solid #eef1f6;display:flex;align-items:center;position:relative}
+.b{height:19px;margin:0 2px;border-radius:4px;font-size:10px;line-height:19px;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-sizing:border-box}
+.ca{background:#dff3e4;color:#1e6b34}
+.rtt{background:#f6ead2;color:#6b4a10}
+.tt{background:#eef1f6;color:#465166;border:1px solid #c3cad6}
+.fo{background:#ece4fb;color:#4b2a86}
+.abs{background:#e3e6ec;color:#465166}
+.dem{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.75) 0 3px,transparent 3px 7px);border:1px dashed #6b8a72}
+.ref{background:#fff;color:#c53030;border:1px dashed #d84343;text-decoration:line-through}
+.conf{background:#fbe9e9;color:#c53030;border:1.5px solid #d84343;font-weight:600}
+.half{margin-left:50%}
+.halfr{margin-right:50%}
+.ft{height:22px;font-size:10.5px;color:#5f6b7e;text-align:center;border-top:1px solid #dde2ea;position:relative;margin-top:auto}
+.ft span:first-child{text-align:left;padding-left:8px}
+</style>
+</helmet>
+<div class="root">
+  <div class="bar">
+    <button class="ib" aria-label="Période précédente"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <button class="ib" aria-label="Période suivante"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
+    <button class="btn">Aujourd'hui</button>
+    <span class="period">15 – 28 mars</span>
+    <nav class="seg" aria-label="Vues">
+      <a href="Main.dc.html">Mois</a>
+      <a href="Main.dc.html">Semaine</a>
+      <a href="Main.dc.html">Jour</a>
+      <a href="Liste.dc.html">Liste</a>
+      <a class="on" href="Equipe.dc.html">Équipe</a>
+    </nav>
+    <button class="ib" aria-label="Rechercher"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
+    <a class="ib add" href="Equipe.dc.html" aria-label="Demander une absence"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a>
+  </div>
+  <a class="ib gear" href="Usage.dc.html" aria-label="Réglages"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></a>
+  <div class="logo" aria-label="Grist Factory">GF</div>
+
+  <div class="chips">
+    <button class="chip on">Équipe : Innovation</button>
+    <button class="chip">Type</button>
+    <button class="chip">Statut</button>
+    <span style="margin-left:auto;display:flex;gap:8px;color:#5f6b7e;font-size:10.5px;align-items:center">
+      <span class="b ca" style="margin:0;height:14px;line-height:14px">validée</span>
+      <span class="b ca dem" style="margin:0;height:14px;line-height:12px">demandée</span>
+      <span class="b ref" style="margin:0;height:14px;line-height:12px">refusée</span>
+    </span>
+  </div>
+
+  <div class="board">
+    <div class="g bg" aria-hidden="true">
+      <div style="border-left:0"></div><div></div><div></div><div></div><div></div><div></div><div class="we"></div><div class="we"></div><div></div><div></div><div></div><div></div><div></div><div class="we"></div><div class="we"></div>
+    </div>
+    <div class="g hd">
+      <span></span>
+      <span>lun.<b>15</b></span><span>mar.<b>16</b></span><span>mer.<b>17</b></span><span>jeu.<b>18</b></span><span>ven.<b>19</b></span><span>sam.<b>20</b></span><span>dim.<b>21</b></span>
+      <span>lun.<b>22</b></span><span>mar.<b>23</b></span><span>mer.<b>24</b></span><span>jeu.<b>25</b></span><span>ven.<b>26</b></span><span>sam.<b>27</b></span><span>dim.<b>28</b></span>
+    </div>
+    <div class="grp">Personnes</div>
+    <div class="g row"><span class="nm">Personne A</span><span class="b ca" style="grid-column:2 / span 5">Congés annuels</span></div>
+    <div class="g row"><span class="nm">Personne B</span><span class="b tt" style="grid-column:3">Télétr.</span><span class="b tt" style="grid-column:5">Télétr.</span><span class="b fo" style="grid-column:10 / span 2">Formation</span></div>
+    <div class="g row"><span class="nm">Personne C</span><span class="b rtt half" style="grid-column:6">RTT</span><span class="b ca dem" style="grid-column:9 / span 4">Congés annuels · demandée</span></div>
+    <div class="g row"><span class="nm">Personne D</span><span class="b abs" style="grid-column:3 / span 2">Absent</span></div>
+    <div class="g row"><span class="nm">Personne E</span><span class="b tt" style="grid-column:2">Télétr.</span><span class="b tt" style="grid-column:9">Télétr.</span><span class="b ca dem" style="grid-column:12">CA</span></div>
+    <div class="g row"><span class="nm">Personne F</span><span class="b fo halfr" style="grid-column:5">Form.</span></div>
+    <div class="g row"><span class="nm">Personne G</span><span class="b ref" style="grid-column:10 / span 3">Congés · refusée</span></div>
+    <div class="grp">Ressources</div>
+    <div class="g row"><span class="nm">Salle 204</span><span class="b tt" style="grid-column:2">Réunion</span><span class="b conf" style="grid-column:4">2 résa.</span><span class="b tt" style="grid-column:9 / span 2">Jury</span></div>
+    <div class="g ft"><span>Absents</span><span>1</span><span>2</span><span>2</span><span>1 ½</span><span>1 ½</span><span></span><span></span><span>0</span><span>1</span><span>1</span><span>0</span><span></span><span></span><span></span></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":700,"height":400}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

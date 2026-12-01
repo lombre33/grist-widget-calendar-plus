@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Calendar+ · Liste</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#2f6fed}a:hover{color:#2558c4}
+.root{width:700px;height:400px;background:#f4f6fa;color:#1b2430;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:12px;display:flex;flex-direction:column;overflow:hidden;position:relative;box-sizing:border-box}
+.bar{height:40px;flex:none;display:flex;align-items:center;gap:6px;padding:0 64px 0 8px;background:#fff;border-bottom:1px solid #dde2ea;box-sizing:border-box}
+.ib{width:26px;height:26px;flex:none;border:1px solid #dde2ea;border-radius:7px;background:#fff;display:inline-flex;align-items:center;justify-content:center;color:#5f6b7e;padding:0;box-sizing:border-box}
+.btn{height:26px;padding:0 9px;border:1px solid #dde2ea;border-radius:7px;background:#fff;font:inherit;color:#1b2430}
+.period{font-weight:600;font-size:13px;margin:0 2px;white-space:nowrap}
+.seg{display:flex;border:1px solid #dde2ea;border-radius:7px;overflow:hidden;margin-left:auto;flex:none}
+.seg a{padding:5px 7px;color:#1b2430;text-decoration:none;border-right:1px solid #dde2ea;background:#fff;line-height:14px}
+.seg a:last-child{border-right:0}
+.seg a.on{background:#e8f0fe;color:#2558c4;font-weight:600}
+.add{background:#2f6fed;border-color:#2f6fed;color:#fff}
+.gear{position:absolute;top:7px;right:36px}
+.logo{position:absolute;top:10px;right:10px;width:20px;height:20px;border-radius:50%;background:#1b2430;opacity:.85;color:#fff;font-size:8px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.chips{height:30px;flex:none;display:flex;align-items:center;gap:6px;padding:0 8px;border-bottom:1px solid #dde2ea;background:#fff;box-sizing:border-box}
+.chip{height:22px;padding:0 8px;border:1px solid #dde2ea;border-radius:11px;background:#fff;font:inherit;color:#1b2430;display:inline-flex;align-items:center;gap:4px}
+.chip.on{background:#e8f0fe;border-color:#c7dbfd;color:#2558c4;font-weight:600}
+.list{flex:1;overflow:hidden;padding:8px 10px;display:flex;flex-direction:column;gap:6px}
+.day{display:flex;gap:10px}
+.date{width:46px;flex:none;text-align:center;padding-top:6px}
+.date b{display:block;font-size:20px;line-height:22px}
+.date span{color:#5f6b7e;font-size:11px}
+.cards{flex:1;display:flex;flex-direction:column;gap:6px;min-width:0}
+.card{display:flex;gap:10px;background:#fff;border:1px solid #dde2ea;border-radius:8px;padding:8px;text-decoration:none;color:#1b2430;align-items:center}
+.vis{width:52px;height:52px;flex:none;border-radius:6px;background:#eef1f6;border:1px solid #dde2ea;display:flex;align-items:center;justify-content:center;color:#5f6b7e;font-size:10px;text-align:center}
+.body{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.t{font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m{color:#5f6b7e;display:flex;gap:10px;align-items:center;white-space:nowrap}
+.org{display:flex;gap:4px;align-items:center}
+.lg{height:16px;padding:0 5px;border-radius:3px;border:1px solid #c3cad6;font-size:9px;font-weight:700;color:#5f6b7e;display:inline-flex;align-items:center}
+.cat{writing-mode:vertical-rl;transform:rotate(180deg);font-size:9.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:6px 3px;border-radius:4px;align-self:stretch;text-align:center}
+.c-web{background:#d7f0ec;color:#0f5a50}
+.c-conf{background:#ece4fb;color:#4b2a86}
+.c-at{background:#fbe1e6;color:#8a2340}
+.reg{height:24px;padding:0 9px;border-radius:7px;border:1px solid #c7dbfd;background:#e8f0fe;color:#2558c4;font-weight:600;display:inline-flex;align-items:center;text-decoration:none;flex:none}
+.macro{font-size:10.5px;color:#1b2430;border:1px solid #465166;border-radius:4px;padding:0 4px}
+</style>
+</helmet>
+<div class="root">
+  <div class="bar">
+    <button class="ib" aria-label="Période précédente"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <button class="ib" aria-label="Période suivante"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
+    <button class="btn">Aujourd'hui</button>
+    <span class="period">15 – 19 mars</span>
+    <nav class="seg" aria-label="Vues">
+      <a href="Main.dc.html">Mois</a>
+      <a href="Main.dc.html">Semaine</a>
+      <a href="Main.dc.html">Jour</a>
+      <a class="on" href="Liste.dc.html">Liste</a>
+      <a href="Annee.dc.html">Année</a>
+    </nav>
+    <a class="ib" href="Export.dc.html" aria-label="Exporter"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 21h14"/></svg></a>
+    <a class="ib add" href="Fiche.dc.html" aria-label="Ajouter un événement"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a>
+  </div>
+  <a class="ib gear" href="Usage.dc.html" aria-label="Réglages"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></a>
+  <div class="logo" aria-label="Grist Factory">GF</div>
+
+  <div class="chips">
+    <button class="chip on">Semaine de l'innovation <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <button class="chip on">Conférence, Atelier</button>
+    <button class="chip">Thématique</button>
+    <button class="chip">Organisateur</button>
+    <button class="chip">Public</button>
+    <span style="margin-left:auto;color:#5f6b7e">5 événements</span>
+  </div>
+
+  <div class="list">
+    <div class="day">
+      <div class="date"><b>16</b><span>mar. · S11</span></div>
+      <div class="cards">
+        <a class="card" href="Fiche.dc.html">
+          <div class="vis">Affiche</div>
+          <div class="body">
+            <div class="t">Hackathon matériaux durables</div>
+            <div class="m"><span>9:00 – 18:00</span><span>Campus, bâtiment B · <u>Plan</u></span><span class="macro">Semaine de l'innovation</span></div>
+            <div class="m"><span class="org"><span class="lg">PART. A</span><span class="lg">PART. B</span></span><span>Doctorants, startups</span></div>
+          </div>
+          <span class="reg">S'inscrire</span>
+          <span class="cat c-at">Atelier</span>
+        </a>
+      </div>
+    </div>
+    <div class="day">
+      <div class="date"><b>17</b><span>mer. · S11</span></div>
+      <div class="cards">
+        <a class="card" href="Fiche.dc.html">
+          <div class="vis">Affiche</div>
+          <div class="body">
+            <div class="t">Pitch startups : innovation et territoire</div>
+            <div class="m"><span>14:00 – 17:00</span><span>Amphithéâtre principal · <u>Plan</u></span><span class="macro">Semaine de l'innovation</span></div>
+            <div class="m"><span class="org"><span class="lg">PART. C</span></span><span>Investisseurs, grand public</span></div>
+          </div>
+          <span class="reg">S'inscrire</span>
+          <span class="cat c-conf">Conférence</span>
+        </a>
+        <a class="card" href="Fiche.dc.html">
+          <div class="vis">Logo</div>
+          <div class="body">
+            <div class="t">Valoriser sa recherche en 5 étapes</div>
+            <div class="m"><span>10:00 – 12:00</span><span>Salle 204 · <u>Plan</u></span><span class="macro">Semaine de l'innovation</span></div>
+            <div class="m"><span class="org"><span class="lg">PART. A</span></span><span>Chercheurs</span></div>
+          </div>
+          <span class="reg">S'inscrire</span>
+          <span class="cat c-at">Atelier</span>
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":700,"height":400}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

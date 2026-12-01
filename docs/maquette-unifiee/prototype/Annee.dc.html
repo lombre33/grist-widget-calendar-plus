@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Calendar+ · Année</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#2f6fed}a:hover{color:#2558c4}
+.root{width:700px;height:400px;background:#f4f6fa;color:#1b2430;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:12px;display:flex;flex-direction:column;overflow:hidden;position:relative;box-sizing:border-box}
+.bar{height:40px;flex:none;display:flex;align-items:center;gap:6px;padding:0 64px 0 8px;background:#fff;border-bottom:1px solid #dde2ea;box-sizing:border-box}
+.ib{width:26px;height:26px;flex:none;border:1px solid #dde2ea;border-radius:7px;background:#fff;display:inline-flex;align-items:center;justify-content:center;color:#5f6b7e;padding:0;box-sizing:border-box}
+.btn{height:26px;padding:0 9px;border:1px solid #dde2ea;border-radius:7px;background:#fff;font:inherit;color:#1b2430}
+.period{font-weight:600;font-size:13px;margin:0 2px;white-space:nowrap}
+.seg{display:flex;border:1px solid #dde2ea;border-radius:7px;overflow:hidden;margin-left:auto;flex:none}
+.seg a{padding:5px 7px;color:#1b2430;text-decoration:none;border-right:1px solid #dde2ea;background:#fff;line-height:14px}
+.seg a:last-child{border-right:0}
+.seg a.on{background:#e8f0fe;color:#2558c4;font-weight:600}
+.add{background:#2f6fed;border-color:#2f6fed;color:#fff}
+.gear{position:absolute;top:7px;right:36px}
+.logo{position:absolute;top:10px;right:10px;width:20px;height:20px;border-radius:50%;background:#1b2430;opacity:.85;color:#fff;font-size:8px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.year{flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:6px;padding:6px 8px 4px}
+.mon{background:#fff;border:1px solid #dde2ea;border-radius:8px;padding:4px 6px;display:flex;flex-direction:column;min-height:0}
+.mh{display:flex;justify-content:space-between;font-weight:600;font-size:11.5px;margin-bottom:2px}
+.mh span{color:#5f6b7e;font-weight:400;font-size:10.5px}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));row-gap:1px;font-size:9.5px;text-align:center;line-height:13px}
+.cell{color:#5f6b7e;border-radius:3px}
+.cell.ev{background:#e8f0fe;color:#2558c4;font-weight:700}
+.cell.mac{outline:1px solid #465166;outline-offset:-1px;color:#1b2430;font-weight:700}
+.cell.we{opacity:.6}
+.leg{height:22px;flex:none;display:flex;gap:14px;align-items:center;padding:0 10px 4px;color:#5f6b7e;font-size:11px}
+.sw{display:inline-block;width:12px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+</style>
+</helmet>
+<div class="root">
+  <div class="bar">
+    <button class="ib" aria-label="Année précédente"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <button class="ib" aria-label="Année suivante"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
+    <button class="btn">Aujourd'hui</button>
+    <span class="period">2027</span>
+    <nav class="seg" aria-label="Vues">
+      <a href="Main.dc.html">Mois</a>
+      <a href="Main.dc.html">Semaine</a>
+      <a href="Main.dc.html">Jour</a>
+      <a href="Liste.dc.html">Liste</a>
+      <a class="on" href="Annee.dc.html">Année</a>
+    </nav>
+    <button class="ib" aria-label="Rechercher"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
+    <a class="ib add" href="Fiche.dc.html" aria-label="Ajouter un événement"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a>
+  </div>
+  <a class="ib gear" href="Usage.dc.html" aria-label="Réglages"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></a>
+  <div class="logo" aria-label="Grist Factory">GF</div>
+
+  <div class="year">
+    <sc-for list="{{months}}" as="m" hint-placeholder-count="12">
+      <a class="mon" href="Main.dc.html" style="text-decoration:none;color:#1b2430">
+        <div class="mh">{{m.name}}<span>{{m.count}}</span></div>
+        <div class="days">
+          <sc-for list="{{m.cells}}" as="c" hint-placeholder-count="35">
+            <span class="cell {{c.cls}}">{{c.n}}</span>
+          </sc-for>
+        </div>
+      </a>
+    </sc-for>
+  </div>
+  <div class="leg"><span><span class="sw" style="background:#e8f0fe;border:1px solid #c7dbfd"></span>jour avec au moins un événement</span><span><span class="sw" style="border:1px solid #465166"></span>macro-événement</span><span style="margin-left:auto">Cliquez sur un mois pour l'ouvrir</span></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":700,"height":400}}'>
+class Component extends DCLogic {
+renderVals() {
+  var names = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+  var evs = {0:[14,21,28],1:[4,11,18,25],2:[2,4,9,11,16,17,18,24,25,30],3:[8,15],4:[12,20],5:[3,10,17,24],6:[1],7:[],8:[16,23,30],9:[7,14,21],10:[4,18],11:[2,9]};
+  var mac = {2:[15,16,17,18,19]};
+  var months = names.map(function (name, m) {
+    var off = (new Date(2027, m, 1).getDay() + 6) % 7;
+    var len = new Date(2027, m + 1, 0).getDate();
+    var cells = [];
+    for (var i = 0; i < off; i++) cells.push({ n: '', cls: '' });
+    for (var d = 1; d <= len; d++) {
+      var wd = (off + d - 1) % 7;
+      var cls = (mac[m] && mac[m].indexOf(d) >= 0) ? 'mac' : ((evs[m].indexOf(d) >= 0) ? 'ev' : (wd > 4 ? 'we' : ''));
+      cells.push({ n: String(d), cls: cls });
+    }
+    var n = evs[m].length;
+    return { name: name, cells: cells, count: n === 0 ? 'aucun' : (n === 1 ? '1 événement' : n + ' événements') };
+  });
+  return { months: months };
+}
+}
+</script>
+</body>
+</html>

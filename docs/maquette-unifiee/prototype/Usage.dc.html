@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Calendar+ · Table et colonnes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#2f6fed}a:hover{color:#2558c4}
+.root{width:700px;height:400px;background:#f4f6fa;color:#1b2430;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:12px;position:relative;overflow:hidden;box-sizing:border-box}
+.scrim{position:absolute;inset:0;background:rgba(15,23,42,.45)}
+.win{position:absolute;left:12px;top:12px;width:676px;height:376px;background:#fff;border-radius:8px;box-shadow:0 12px 32px rgba(15,23,42,.25);display:flex;flex-direction:column;overflow:hidden}
+.wh{height:40px;flex:none;display:flex;align-items:center;padding:0 14px;border-bottom:1px solid #dde2ea;font-weight:600;font-size:13px;gap:8px}
+.wb{flex:1;display:flex;min-height:0}
+.col1{width:300px;flex:none;padding:10px 14px;border-right:1px solid #dde2ea;display:flex;flex-direction:column;gap:8px}
+.col2{flex:1;padding:10px 14px;display:flex;flex-direction:column;gap:6px;min-width:0;overflow:hidden}
+label,.lbl{font-size:11px;color:#5f6b7e;font-weight:600}
+.sel{height:28px;border:1px solid #dde2ea;border-radius:7px;display:flex;align-items:center;padding:0 8px;justify-content:space-between;background:#fff;font:inherit;color:#1b2430;width:100%;box-sizing:border-box}
+.uses{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.use{border:1px solid #dde2ea;border-radius:8px;padding:7px 8px;background:#fff;text-align:left;font:inherit;color:#1b2430;display:flex;flex-direction:column;gap:2px;cursor:pointer}
+.use b{font-size:12px}
+.use span{font-size:10.5px;color:#5f6b7e;line-height:13px}
+.use.on{border-color:#2f6fed;background:#e8f0fe;box-shadow:0 0 0 1px #2f6fed}
+.use.on span{color:#2558c4}
+.views{font-size:11px;color:#5f6b7e;line-height:15px}
+.views b{color:#1b2430}
+.row{display:grid;grid-template-columns:120px minmax(0,1fr) 70px;gap:8px;align-items:center}
+.row .k{font-size:11.5px}
+.req{color:#c53030;margin-left:2px}
+.rs{height:24px;border:1px solid #dde2ea;border-radius:7px;display:flex;align-items:center;padding:0 7px;font-size:11.5px;white-space:nowrap;overflow:hidden}
+.rs.empty{color:#5f6b7e}
+.ok{font-size:10.5px;color:#146c48}
+.no{font-size:10.5px;color:#5f6b7e}
+.cons{font-size:11px;color:#5f6b7e;border-top:1px solid #dde2ea;padding-top:6px;margin-top:auto;line-height:15px}
+.wf{height:46px;flex:none;border-top:1px solid #dde2ea;display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:0 14px}
+.btn{height:28px;padding:0 12px;border:1px solid #dde2ea;border-radius:7px;background:#fff;font:inherit;color:#1b2430;display:inline-flex;align-items:center;text-decoration:none}
+.prim{background:#2f6fed;border-color:#2f6fed;color:#fff;font-weight:600}
+</style>
+</helmet>
+<div class="root">
+  <div class="scrim"></div>
+  <section class="win" role="dialog" aria-label="Table et colonnes">
+    <div class="wh">Table et colonnes</div>
+    <div class="wb">
+      <div class="col1">
+        <label>Table</label>
+        <button class="sel"><span>{{table}}</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+        <span class="lbl">À quoi sert ce calendrier ?</span>
+        <div class="uses">
+          <sc-for list="{{uses}}" as="u" hint-placeholder-count="4">
+            <button class="use {{u.cls}}" onClick="{{u.pick}}" aria-pressed="{{u.pressed}}"><b>{{u.name}}</b><span>{{u.text}}</span></button>
+          </sc-for>
+        </div>
+        <div class="views"><b>Vues :</b> {{views}}<br><b>Grisées :</b> {{off}}</div>
+      </div>
+      <div class="col2">
+        <span class="lbl">Colonnes (reconnues par leur nom, à changer si besoin)</span>
+        <sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+          <div class="row">
+            <span class="k">{{r.k}}<sc-if value="{{r.req}}" hint-placeholder-val="{{false}}"><span class="req" aria-label="obligatoire">*</span></sc-if></span>
+            <span class="rs {{r.cls}}">{{r.v}}</span>
+            <span class="{{r.scls}}">{{r.s}}</span>
+          </div>
+        </sc-for>
+        <div class="cons">{{cons}}</div>
+      </div>
+    </div>
+    <div class="wf"><a class="btn" href="Main.dc.html">Annuler</a><a class="btn prim" href="{{target}}">Enregistrer</a></div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":700,"height":400}}'>
+class Component extends DCLogic {
+constructor(p) { super(p); this.state = { use: 'events' }; }
+renderVals() {
+  var self = this;
+  var E = '— Choisir une colonne —';
+  var defs = {
+    simple: { name: 'Calendrier simple', text: 'Mois, semaine, jour sur n’importe quelle table', table: 'Tasks', views: 'Mois, Semaine, Jour, Liste', off: 'Année, Équipe', target: 'Main.dc.html',
+      rows: [['Titre','Title',1],['Début','Start',1],['Fin','End',0],['Couleur','Category',0],['Personne','',0]],
+      cons: 'Sans Fin, chaque événement dure un jour. Calendar+ n’écrit que Début et Fin, quand vous déplacez un événement.' },
+    events: { name: 'Événements', text: 'Agenda à publier, filtres, export LinkedIn', table: 'Events', views: 'Mois, Semaine, Jour, Liste, Année', off: 'Équipe', target: 'Liste.dc.html',
+      rows: [['Titre','Title',1],['Début','Start',1],['Fin','End',0],['Lieu','Place',0],['Organisateur','Organizer',0],['Catégorie','Category',0],['Macro-événement','Parent_event',0],['Visuel','Visual',0],['Inscription','Signup_link',0],['Statut','Status',0]],
+      cons: 'Seuls les événements au statut « Publié » sortent dans l’agenda public. Le macro-événement cadre la vue sur ses dates.' },
+    team: { name: 'Équipe', text: 'Congés, présences, salles et matériel', table: 'Absences', views: 'Mois, Semaine, Liste, Équipe', off: 'Jour, Année', target: 'Equipe.dc.html',
+      rows: [['Personne','Person',1],['Début','Start',1],['Fin','End',0],['Type','Type',0],['Demi-journée','Half_day',0],['Statut','Status',0],['Ressource','',0]],
+      cons: 'Sans droit de lecture sur Type, la vue montre « Absent » sans le motif. Valider ou refuser écrit la colonne Statut.' },
+    inst: { name: 'Instances', text: 'Comités et séances, vue deux colonnes', table: 'Meetings', views: 'Mois, Liste (deux colonnes), Année', off: 'Équipe', target: 'Instances.dc.html',
+      rows: [['Titre','Title',1],['Début','Start',1],['Instance','Body',1],['Lieu','Room',0],['Statut','Status',0]],
+      cons: 'Hypothèse en attente de la vue de référence. Chaque séance se range sous son instance (colonne Référence).' }
+  };
+  var keys = ['simple','events','team','inst'];
+  var d = defs[this.state.use];
+  return {
+    uses: keys.map(function (k) { var on = k === self.state.use; return { name: defs[k].name, text: defs[k].text, cls: on ? 'on' : '', pressed: on ? 'true' : 'false', pick: function () { self.setState({ use: k }); } }; }),
+    table: d.table, views: d.views, off: d.off, cons: d.cons, target: d.target,
+    rows: d.rows.map(function (r) { var has = r[1] !== ''; return { k: r[0], req: r[2] === 1, v: has ? r[1] : E, cls: has ? '' : 'empty', s: has ? 'reconnue' : 'facultative', scls: has ? 'ok' : 'no' }; })
+  };
+}
+}
+</script>
+</body>
+</html>

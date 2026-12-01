@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Calendar+ · Mois</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#2f6fed}a:hover{color:#2558c4}
+.root{width:700px;height:400px;background:#f4f6fa;color:#1b2430;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:12px;display:flex;flex-direction:column;overflow:hidden;position:relative;box-sizing:border-box}
+.bar{height:40px;flex:none;display:flex;align-items:center;gap:6px;padding:0 64px 0 8px;background:#fff;border-bottom:1px solid #dde2ea;box-sizing:border-box}
+.ib{width:26px;height:26px;flex:none;border:1px solid #dde2ea;border-radius:7px;background:#fff;display:inline-flex;align-items:center;justify-content:center;color:#5f6b7e;padding:0;box-sizing:border-box}
+.btn{height:26px;padding:0 9px;border:1px solid #dde2ea;border-radius:7px;background:#fff;font:inherit;color:#1b2430}
+.period{font-weight:600;font-size:13px;margin:0 2px;white-space:nowrap}
+.seg{display:flex;border:1px solid #dde2ea;border-radius:7px;overflow:hidden;margin-left:auto;flex:none}
+.seg a,.seg span{padding:5px 7px;color:#1b2430;text-decoration:none;border-right:1px solid #dde2ea;background:#fff;line-height:14px}
+.seg :last-child{border-right:0}
+.seg a.on{background:#e8f0fe;color:#2558c4;font-weight:600}
+.seg span.off{color:#5f6b7e;background:#eef1f6}
+.add{background:#2f6fed;border-color:#2f6fed;color:#fff}
+.gear{position:absolute;top:7px;right:36px}
+.logo{position:absolute;top:10px;right:10px;width:20px;height:20px;border-radius:50%;background:#1b2430;opacity:.85;color:#fff;font-size:8px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.chips{height:30px;flex:none;display:flex;align-items:center;gap:6px;padding:0 8px;border-bottom:1px solid #dde2ea;background:#fff;box-sizing:border-box}
+.chip{height:22px;padding:0 8px;border:1px solid #dde2ea;border-radius:11px;background:#fff;font:inherit;color:#1b2430;display:inline-flex;align-items:center;gap:4px}
+.chip.on{background:#e8f0fe;border-color:#c7dbfd;color:#2558c4;font-weight:600}
+.heads{display:grid;grid-template-columns:28px repeat(7,minmax(0,1fr));height:20px;flex:none;color:#5f6b7e;font-size:11px;align-items:center;text-align:center;background:#fff;border-bottom:1px solid #dde2ea}
+.wk{display:grid;grid-template-columns:28px repeat(7,minmax(0,1fr));grid-template-rows:16px 14px 14px 14px;row-gap:2px;flex:1;border-bottom:1px solid #dde2ea;background:#fff;position:relative}
+.wn{grid-column:1;grid-row:1 / span 4;color:#5f6b7e;font-size:10px;text-align:center;padding-top:3px;border-right:1px solid #dde2ea;background:#eef1f6}
+.d{grid-row:1;font-size:11px;padding:2px 5px 0;color:#1b2430;text-align:right}
+.we{background:#f4f6fa}
+.out{color:#5f6b7e;opacity:.6}
+.ev{margin:0 3px;border-radius:4px;padding:0 4px;font-size:10.5px;line-height:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-web{background:#d7f0ec;color:#0f5a50}
+.c-conf{background:#ece4fb;color:#4b2a86}
+.c-sal{background:#fbecd3;color:#7a4b07}
+.c-at{background:#fbe1e6;color:#8a2340}
+.macro{background:#fff;border:1px solid #465166;color:#1b2430;font-weight:600;line-height:12px}
+.more{color:#2558c4;font-weight:600;font-size:10.5px;padding:0 6px}
+</style>
+</helmet>
+<div class="root">
+  <div class="bar">
+    <button class="ib" aria-label="Période précédente"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <button class="ib" aria-label="Période suivante"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
+    <button class="btn">Aujourd'hui</button>
+    <span class="period">Mars 2027</span>
+    <nav class="seg" aria-label="Vues">
+      <a class="on" href="Main.dc.html">Mois</a>
+      <a href="Main.dc.html">Semaine</a>
+      <a href="Main.dc.html">Jour</a>
+      <a href="Liste.dc.html">Liste</a>
+      <a href="Annee.dc.html">Année</a>
+    </nav>
+    <button class="ib" aria-label="Rechercher"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
+    <a class="ib add" href="Fiche.dc.html" aria-label="Ajouter un événement"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a>
+  </div>
+  <a class="ib gear" href="Usage.dc.html" aria-label="Réglages"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></a>
+  <div class="logo" aria-label="Grist Factory">GF</div>
+
+  <div class="chips">
+    <button class="chip on">Semaine de l'innovation <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <button class="chip">Catégorie</button>
+    <button class="chip">Thématique</button>
+    <button class="chip">Organisateur</button>
+    <button class="chip">Public</button>
+    <span style="margin-left:auto;color:#5f6b7e">12 événements</span>
+  </div>
+
+  <div class="heads"><span>S.</span><span>lun.</span><span>mar.</span><span>mer.</span><span>jeu.</span><span>ven.</span><span>sam.</span><span>dim.</span></div>
+
+  <div class="wk">
+    <div class="wn">9</div>
+    <div class="d" style="grid-column:2">1</div><div class="d" style="grid-column:3">2</div><div class="d" style="grid-column:4">3</div><div class="d" style="grid-column:5">4</div><div class="d" style="grid-column:6">5</div><div class="d we" style="grid-column:7">6</div><div class="d we" style="grid-column:8">7</div>
+    <div class="ev c-web" style="grid-column:3;grid-row:2">10:00 Financer : France 2030</div>
+    <div class="ev c-conf" style="grid-column:5;grid-row:2">14:00 IA et recherche</div>
+  </div>
+  <div class="wk">
+    <div class="wn">10</div>
+    <div class="d" style="grid-column:2">8</div><div class="d" style="grid-column:3">9</div><div class="d" style="grid-column:4">10</div><div class="d" style="grid-column:5">11</div><div class="d" style="grid-column:6">12</div><div class="d we" style="grid-column:7">13</div><div class="d we" style="grid-column:8">14</div>
+    <div class="ev c-at" style="grid-column:3;grid-row:2">9:30 Propriété intellectuelle</div>
+    <div class="ev c-web" style="grid-column:5;grid-row:2">11:00 Startup deeptech</div>
+  </div>
+  <div class="wk">
+    <div class="wn">11</div>
+    <div class="d" style="grid-column:2">15</div><div class="d" style="grid-column:3">16</div><div class="d" style="grid-column:4">17</div><div class="d" style="grid-column:5">18</div><div class="d" style="grid-column:6">19</div><div class="d we" style="grid-column:7">20</div><div class="d we" style="grid-column:8">21</div>
+    <div class="ev macro" style="grid-column:2 / span 5;grid-row:2">Semaine de l'innovation</div>
+    <div class="ev c-at" style="grid-column:3;grid-row:3">Hackathon matériaux</div>
+    <div class="ev c-conf" style="grid-column:4;grid-row:3">Pitch startups</div>
+    <div class="more" style="grid-column:4;grid-row:4">+2 autres</div>
+    <div class="ev c-sal" style="grid-column:5;grid-row:3">Forum valorisation</div>
+  </div>
+  <div class="wk">
+    <div class="wn">12</div>
+    <div class="d" style="grid-column:2">22</div><div class="d" style="grid-column:3">23</div><div class="d" style="grid-column:4">24</div><div class="d" style="grid-column:5">25</div><div class="d" style="grid-column:6">26</div><div class="d we" style="grid-column:7">27</div><div class="d we" style="grid-column:8">28</div>
+    <div class="ev c-sal" style="grid-column:4 / span 2;grid-row:2">Salon des technologies santé</div>
+  </div>
+  <div class="wk" style="border-bottom:0">
+    <div class="wn">13</div>
+    <div class="d" style="grid-column:2">29</div><div class="d" style="grid-column:3">30</div><div class="d" style="grid-column:4">31</div><div class="d out" style="grid-column:5">1 avr.</div><div class="d out" style="grid-column:6">2</div><div class="d we out" style="grid-column:7">3</div><div class="d we out" style="grid-column:8">4</div>
+    <div class="ev c-conf" style="grid-column:3;grid-row:2">9:00 Recyclage et matériaux</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":700,"height":400}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

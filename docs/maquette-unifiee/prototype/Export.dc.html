@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Calendar+ · Aperçu d'export LinkedIn</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#2f6fed}a:hover{color:#2558c4}
+.root{width:700px;height:400px;background:#f4f6fa;color:#1b2430;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:12px;position:relative;overflow:hidden;box-sizing:border-box}
+.scrim{position:absolute;inset:0;background:rgba(15,23,42,.45)}
+.win{position:absolute;left:12px;top:12px;width:676px;height:376px;background:#fff;border-radius:8px;box-shadow:0 12px 32px rgba(15,23,42,.25);display:flex;flex-direction:column;overflow:hidden}
+.wh{height:40px;flex:none;display:flex;align-items:center;padding:0 14px;border-bottom:1px solid #dde2ea;gap:10px}
+.wh b{font-size:13px}
+.tabs{display:flex;border:1px solid #dde2ea;border-radius:7px;overflow:hidden;margin-left:auto}
+.tabs button{border:0;border-right:1px solid #dde2ea;background:#fff;font:inherit;padding:4px 10px;color:#1b2430;cursor:pointer}
+.tabs button:last-child{border-right:0}
+.tabs button.on{background:#e8f0fe;color:#2558c4;font-weight:600}
+.wb{flex:1;display:flex;gap:12px;padding:10px 14px;min-height:0}
+.pv{width:282px;height:282px;flex:none;background:#eef1f6;border:1px solid #dde2ea;border-radius:6px;overflow:hidden;position:relative}
+.side{flex:1;display:flex;flex-direction:column;gap:6px;min-width:0}
+.lbl{font-size:11px;color:#5f6b7e;font-weight:600}
+.txt{flex:1;border:1px solid #dde2ea;border-radius:7px;padding:8px;font-size:11.5px;line-height:15px;white-space:pre-line;overflow:hidden;color:#1b2430}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+.btn{height:28px;padding:0 10px;border:1px solid #dde2ea;border-radius:7px;background:#fff;font:inherit;color:#1b2430;display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+.prim{background:#2f6fed;border-color:#2f6fed;color:#fff;font-weight:600}
+.note{font-size:10.5px;color:#5f6b7e}
+.m-band{position:absolute;left:0;top:0;bottom:0;width:40px;background:#1b2430;color:#fff;writing-mode:vertical-rl;transform:rotate(180deg);text-align:center;font-weight:800;font-size:17px;letter-spacing:.04em}
+.m-head{position:absolute;left:48px;right:8px;top:8px;height:24px;background:#fff;border-radius:4px;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center}
+.m-rows{position:absolute;left:48px;right:8px;top:38px;display:flex;flex-direction:column;gap:5px}
+.m-r{height:42px;background:#fff;border-radius:4px;display:flex;align-items:center;overflow:hidden}
+.m-d{width:30px;text-align:center;font-weight:800;font-size:15px;color:#1b2430}
+.m-t{flex:1;min-width:0;padding-right:4px}
+.m-t b{display:block;font-size:9.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m-t span{display:block;font-size:8px;color:#5f6b7e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m-l{width:34px;height:18px;border:1px solid #c3cad6;border-radius:3px;font-size:7px;font-weight:700;color:#5f6b7e;display:flex;align-items:center;justify-content:center;margin-right:4px}
+.m-c{width:13px;align-self:stretch;writing-mode:vertical-rl;transform:rotate(180deg);font-size:6px;font-weight:800;color:#fff;background:#465166;text-align:center;letter-spacing:.05em}
+.w-title{position:absolute;left:8px;right:8px;top:8px;height:28px;text-align:center;font-weight:800;font-size:13px;line-height:14px}
+.w-title span{display:block;font-weight:600;font-size:9px;color:#5f6b7e}
+.w-grid{position:absolute;left:8px;right:8px;top:42px;bottom:8px;display:grid;grid-template-columns:44px repeat(3,minmax(0,1fr));grid-template-rows:repeat(6,minmax(0,1fr));gap:4px}
+.w-day{background:#465166;color:#fff;border-radius:4px;font-size:8px;font-weight:700;display:flex;align-items:center;justify-content:center;text-align:center;line-height:9px}
+.w-ev{background:#fff;border-radius:4px;font-size:7.5px;padding:3px;line-height:9px;overflow:hidden;border:1px solid #c3cad6}
+.w-ev i{display:block;font-style:normal;font-size:6.5px;font-weight:800;color:#2558c4}
+.w-mac{background:#fff;border:1.5px solid #1b2430;border-radius:4px;font-size:8px;font-weight:800;display:flex;align-items:center;justify-content:center;text-align:center;padding:2px}
+</style>
+</helmet>
+<div class="root">
+  <div class="scrim"></div>
+  <section class="win" role="dialog" aria-label="Aperçu de l'export">
+    <div class="wh"><b>Exporter pour LinkedIn</b><span class="note">Semaine de l'innovation · 5 événements publiés</span>
+      <div class="tabs" role="tablist">
+        <sc-for list="{{tabs}}" as="t" hint-placeholder-count="2"><button class="{{t.cls}}" role="tab" aria-selected="{{t.sel}}" onClick="{{t.pick}}">{{t.name}}</button></sc-for>
+      </div>
+    </div>
+    <div class="wb">
+      <div class="pv" aria-label="Aperçu de l'image">
+        <sc-if value="{{isMonth}}" hint-placeholder-val="{{true}}">
+          <div class="m-band">Mars 2027</div>
+          <div class="m-head">AGENDA : innovation et écosystème</div>
+          <div class="m-rows">
+            <div class="m-r"><span class="m-d">2</span><span class="m-t"><b>Financer son projet : France 2030</b><span>Décryptage des appels en cours</span></span><span class="m-l">LOGO</span><span class="m-c">WEBINAIRE</span></div>
+            <div class="m-r"><span class="m-d">9</span><span class="m-t"><b>Propriété intellectuelle</b><span>Protéger avant de publier</span></span><span class="m-l">LOGO</span><span class="m-c">ATELIER</span></div>
+            <div class="m-r"><span class="m-d" style="font-size:11px">15<br>19</span><span class="m-t"><b>Semaine de l'innovation</b><span>Hackathon, pitchs, forum</span></span><span class="m-l">LOGO</span><span class="m-c">MACRO</span></div>
+            <div class="m-r"><span class="m-d">24</span><span class="m-t"><b>Salon des technologies santé</b><span>Deux jours d'exposition</span></span><span class="m-l">LOGO</span><span class="m-c">SALON</span></div>
+            <div class="m-r"><span class="m-d">30</span><span class="m-t"><b>Recyclage et matériaux</b><span>Recherche et entreprises</span></span><span class="m-l">LOGO</span><span class="m-c">CONF.</span></div>
+          </div>
+        </sc-if>
+        <sc-if value="{{isWeek}}" hint-placeholder-val="{{false}}">
+          <div class="w-title">AGENDA<span>du 15 au 19 mars 2027</span></div>
+          <div class="w-grid">
+            <div class="w-day">LUNDI<br>15</div><div class="w-mac" style="grid-column:2 / span 3">Semaine de l'innovation · ouverture</div>
+            <div class="w-day">MARDI<br>16</div><div class="w-ev"><i>ATELIER</i>Hackathon matériaux</div><div></div><div></div>
+            <div class="w-day">MERCREDI<br>17</div><div class="w-ev"><i>CONFÉRENCE</i>Pitch startups</div><div class="w-ev"><i>ATELIER</i>Valoriser sa recherche</div><div></div>
+            <div class="w-day">JEUDI<br>18</div><div class="w-ev"><i>SALON</i>Forum valorisation</div><div></div><div></div>
+            <div class="w-day">VENDREDI<br>19</div><div class="w-ev"><i>CONFÉRENCE</i>Clôture et prix</div><div></div><div></div>
+            <div class="w-day">À VENIR</div><div class="w-ev"><i>24 MARS</i>Salon technologies santé</div><div class="w-ev"><i>30 MARS</i>Recyclage et matériaux</div><div></div>
+          </div>
+        </sc-if>
+      </div>
+      <div class="side">
+        <span class="lbl">Texte du post (gabarit modifiable)</span>
+        <div class="txt">{{post}}</div>
+        <div class="acts">
+          <button class="btn prim">Copier le texte</button>
+          <button class="btn">Télécharger l'image</button>
+          <button class="btn">PDF détaillé</button>
+        </div>
+        <span class="note">Le PDF détaillé est produit par Publipostage+ ; l'image reprend les couleurs du PUI (à fournir).</span>
+      </div>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":700,"height":400}}'>
+class Component extends DCLogic {
+constructor(p) { super(p); this.state = { tab: 'month' }; }
+renderVals() {
+  var self = this;
+  var month = 'Mars 2027 : l’agenda innovation et écosystème\n\n16 mars · Hackathon matériaux durables\nDeux jours pour imaginer des usages aux matériaux issus du recyclage, avec des équipes mixtes recherche et entreprises.\nCampus, bâtiment B · 9:00 – 18:00\nInformations et inscription : [lien]\n\n#Innovation #PUIBordeaux [hashtags du gabarit]';
+  var week = 'Vos événements de la Semaine de l’innovation, avec nos partenaires [organisateurs].\n\n16 mars · Hackathon matériaux durables\n17 mars · Pitch startups\n17 mars · Valoriser sa recherche\n18 mars · Forum valorisation\n\nÀ venir :\n24 mars · Salon des technologies santé\n30 mars · Recyclage et matériaux\n\nL’agenda : [lien de l’agenda public]';
+  var tabs = [['month','Mois en liste'],['week','Semaine en grille']];
+  return {
+    tabs: tabs.map(function (t) { var on = t[0] === self.state.tab; return { name: t[1], cls: on ? 'on' : '', sel: on ? 'true' : 'false', pick: function () { self.setState({ tab: t[0] }); } }; }),
+    isMonth: this.state.tab === 'month', isWeek: this.state.tab === 'week',
+    post: this.state.tab === 'month' ? month : week
+  };
+}
+}
+</script>
+</body>
+</html>
