@@ -1,0 +1,55 @@
+// Les attributs : les colonnes de la table lue qui portent une liste de valeurs (Choix, Choix multiple, Référence, Liste de références, Oui / non). Chacune donne une rubrique de la
+// colonne de gauche, dont les cases sont ses valeurs (maquette v4.1, docs/maquette-unifiee/README.md). Calendrier+ les reconnaît seul ; la liste enregistrée dans les réglages de la vue
+// (`cal_attributes`, au seul geste de la personne) les remplace, dans son ordre. Pur : aucun Grist, aucun DOM.
+import { baseType } from '../grist/dates.js';
+
+export const OPTION_ATTRIBUTES = 'cal_attributes';
+export const BLANK = '';
+const KINDS = ['Choice', 'ChoiceList', 'Ref', 'RefList', 'Bool'];
+// Les rôles que le calendrier affiche déjà autrement : ils ne deviennent jamais une rubrique.
+const CORE = ['title', 'start', 'end'];
+
+export const isAttributeType = column => KINDS.includes(baseType(column?.type));
+const isRef = column => ['Ref', 'RefList'].includes(baseType(column.type));
+const empty = value => value === null || value === undefined || value === '';
+
+// Les colonnes qui font une rubrique. `saved` : la liste enregistrée (identifiants de colonnes), ou rien pour la reconnaissance seule.
+export function attributeColumns(columns, mapping, saved) {
+  const core = new Set(CORE.map(role => mapping?.[role]).filter(Boolean));
+  const usable = (columns ?? []).filter(column => isAttributeType(column) && !core.has(column.id));
+  if (!Array.isArray(saved)) return usable;
+  const seen = new Set();
+  return saved.filter(id => typeof id === 'string' && !seen.has(id) && seen.add(id)).map(id => usable.find(column => column.id === id)).filter(Boolean);
+}
+
+// Garde d'une liste enregistrée ce qui a un sens (une liste de textes), sinon rien : la reconnaissance reprend.
+export const cleanAttributes = raw => (Array.isArray(raw) ? raw.filter(id => typeof id === 'string' && id) : undefined);
+
+// Les clés d'une cellule : une par valeur (Choix multiple et Liste de références en donnent plusieurs), BLANK quand la cellule est vide. Une référence vaut son identifiant de ligne.
+// Grist rend une liste sous la forme ['L', a, b] ; une référence vide vaut 0.
+export function cellKeys(value, column) {
+  if (baseType(column.type) === 'Bool') return [value === true ? 'true' : 'false'];
+  const items = Array.isArray(value) ? (value[0] === 'L' ? value.slice(1) : value) : [value];
+  const keys = items.filter(item => !empty(item) && !(isRef(column) && !(typeof item === 'number' && item > 0))).map(String);
+  return keys.length ? keys : [BLANK];
+}
+
+// Les cases d'une rubrique : [{ key, label, fill, text }]. Choix : tous les choix de la colonne, dans leur ordre, puis les valeurs écrites hors de la liste ; Référence : les lignes
+// citées, par ordre alphabétique de leur texte ; Oui / non : les deux. « Sans valeur » à la fin quand une ligne n'en a pas. `words` : { yes, no, blank } dans la langue de la page.
+export function valuesOf(column, rows, { labels = null, words = {} } = {}) {
+  const base = baseType(column.type);
+  if (base === 'Bool') return [{ key: 'true', label: words.yes ?? 'Oui', fill: null, text: null }, { key: 'false', label: words.no ?? 'Non', fill: null, text: null }];
+  const present = new Set();
+  let blank = false;
+  for (const row of rows ?? []) for (const key of cellKeys(row[column.id], column)) { if (key === BLANK) blank = true; else present.add(key); }
+  let list;
+  if (isRef(column)) {
+    list = [...present].map(key => ({ key, label: labels?.get(Number(key)) ?? `#${key}`, fill: null, text: null })).sort((a, b) => a.label.localeCompare(b.label, 'fr'));
+  } else {
+    const choices = (column.choices ?? []).map(c => ({ key: c.value, label: c.value, fill: c.fill ?? null, text: c.text ?? null }));
+    const known = new Set(choices.map(c => c.key));
+    list = [...choices, ...[...present].filter(key => !known.has(key)).sort((a, b) => a.localeCompare(b, 'fr')).map(key => ({ key, label: key, fill: null, text: null }))];
+  }
+  if (blank) list.push({ key: BLANK, label: words.blank ?? 'Sans valeur', fill: null, text: null });
+  return list;
+}

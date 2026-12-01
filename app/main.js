@@ -23,12 +23,15 @@ Ambiance.start();
 async function start() {
   await GfsLink.ready;
   const root = document.getElementById('app');
+  const main = document.getElementById('main');
   const slot = document.getElementById('calendar');
   const hosted = GfsLink.context() !== null;
   const inGrist = typeof globalThis.grist === 'object' && globalThis.parent !== globalThis;
+  // Les choix d'affichage de la personne (vue, volet de gauche) : chez GFS quand il est là, sinon dans le navigateur (le kit s'en charge).
+  const storage = { get: key => GfsLink.storageGet(key), set: (key, value) => GfsLink.storageSet(key, value) };
   const host = inGrist
-    ? startGrist({ grist: globalThis.grist, root, slot, I18n, GfsLink, creerCalendrier })
-    : startDemo({ root, slot, I18n, creerCalendrier });
+    ? startGrist({ grist: globalThis.grist, root, main, slot, I18n, GfsLink, storage, creerCalendrier })
+    : startDemo({ root, main, slot, I18n, storage, creerCalendrier });
 
   const settings = createSettings({ I18n, Theme, hosted, onLanguage: () => {}, openColumns: host.openColumns });
   const corner = mountCorner(root, { t: I18n.t, openSettings: () => settings.open() });

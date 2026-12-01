@@ -9,6 +9,7 @@ const sortie = process.env.CAL_CAPTURES || path.join(__dirname, 'captures');
 fs.mkdirSync(sortie, { recursive: true });
 const filtre = (process.env.CAL_ESSAIS || '').split(',').map(x => x.trim()).filter(Boolean);
 const resultats = [];
+const innerWidthOf = largeur => (largeur >= 900 ? 'push' : 'over');
 async function essai(nom, fn) {
   if (filtre.length && !filtre.some(m => nom.includes(m))) return;
   try { await fn(); resultats.push(true); process.stdout.write(`ok   ${nom}\n`); } catch (e) { resultats.push(false); process.stdout.write(`FAIL ${nom}\n     ${String(e.message).split('\n').slice(0, 14).join(' | ').slice(0, 1500)}\n`); }
@@ -37,6 +38,26 @@ const evenements = {
   },
 };
 const gens = { id: 'Gens', colonnes: [{ id: 'Nom', type: 'Text' }], lignes: { Nom: ['Ada'] } };
+// Le volet de gauche : une rubrique par colonne à liste de valeurs (Choix, Choix multiple, Référence, Liste de références, Oui / non).
+const equipe = { id: 'Equipe', colonnes: [{ id: 'Nom', type: 'Text' }], lignes: { Nom: ['Lin', 'Ada'] } };
+const agenda = {
+  id: 'Agenda',
+  colonnes: [
+    { id: 'Titre', type: 'Text' }, { id: 'Debut', type: 'Date' },
+    { id: 'Type', type: 'Choice', widgetOptions: { choices: ['Réunion', 'Congé'], choiceOptions: { 'Réunion': { fillColor: '#C8E6C9', textColor: '#1B5E20' } } } },
+    { id: 'Public', type: 'ChoiceList', widgetOptions: { choices: ['Étudiants', 'Recherche'] } },
+    { id: 'Membres', type: 'RefList:Equipe' }, { id: 'Valide', type: 'Bool' }, { id: 'Note', type: 'Text' },
+  ],
+  lignes: {
+    Titre: ['Atelier', 'Congés', 'À placer'],
+    Debut: [lundi + JOUR, lundi + 2 * JOUR, null],
+    Type: ['Réunion', 'Congé', null],
+    Public: [['L', 'Étudiants', 'Recherche'], ['L', 'Recherche'], null],
+    Membres: [['L', 1, 2], ['L', 2], null],
+    Valide: [true, false, false],
+    Note: ['garder', 'garder', 'garder'],
+  },
+};
 
 (async () => {
   const labo = await demarrer({ largeur: 1100, hauteur: 700 });
@@ -146,6 +167,44 @@ const gens = { id: 'Gens', colonnes: [{ id: 'Nom', type: 'Text' }], lignes: { No
     await cadre.waitForSelector('.app-notice:not([hidden])');
     assert.match(await cadre.locator('.app-notice').innerText(), /accès complet/i);
     await shot('acces');
+  });
+
+  await essai('volet : une rubrique par colonne à liste de valeurs, avec les choix de Grist ; cocher filtre le calendrier et n\'écrit rien', async () => {
+    const doc = await creerDocument(labo, { tables: [equipe, agenda], tableWidget: 'Agenda' });
+    const cadre = await ouvrir(labo, doc);
+    await enregistrer(cadre);
+    // Ce que Grist envoie pour ces colonnes (fetchTable de l'API des widgets) : la forme que lit app/side/attributes.js (cellKeys).
+    const brut = await cadre.evaluate(() => grist.docApi.fetchTable('Agenda'));
+    assert.deepEqual(brut.Public, [['L', 'Étudiants', 'Recherche'], ['L', 'Recherche'], null]);
+    assert.deepEqual(brut.Membres, [['L', 1, 2], ['L', 2], null]);
+    assert.deepEqual(brut.Valide, [true, false, false]);
+    assert.deepEqual(brut.Type, ['Réunion', 'Congé', null]);
+    // Le cadre du widget fait moins de 900 px dans la page de Grist : le volet commence fermé, par-dessus le calendrier.
+    assert.equal(await cadre.evaluate(() => document.getElementById('app').dataset.sideMode), innerWidthOf(await cadre.evaluate(() => innerWidth)));
+    if (await cadre.locator('#side').isHidden()) await cadre.click('#app-side-toggle');
+    await cadre.waitForSelector('#side:not([hidden]) .side-section[data-key="attr:Membres"]');
+    const cases = async col => cadre.locator(`.side-section[data-key="attr:${col}"] .side-row .side-label`).allInnerTexts();
+    assert.deepEqual(await cases('Type'), ['Réunion', 'Congé', 'Sans valeur']);
+    assert.deepEqual(await cases('Public'), ['Étudiants', 'Recherche', 'Sans valeur']);
+    assert.deepEqual(await cases('Membres'), ['Ada', 'Lin', 'Sans valeur'], 'le texte des lignes citées, par ordre alphabétique');
+    assert.deepEqual(await cases('Valide'), ['Oui', 'Non']);
+    assert.equal(await cadre.locator('.side-section[data-key="attr:Note"]').count(), 0, 'une colonne de texte ne fait pas de rubrique');
+    const teinte = await cadre.locator('.side-section[data-key="attr:Type"] .side-check').first().evaluate(e => e.style.getPropertyValue('--side-swatch'));
+    assert.equal(teinte.toLowerCase(), '#c8e6c9', 'la couleur du choix dans Grist');
+    assert.match(await cadre.locator('.side-section[data-key="agendas"]').innerText(), /Agenda\s+3 lignes/);
+    const avant = await doc.api.actionsFaites(doc.id);
+    await cadre.locator('.side-section[data-key="attr:Public"] .side-row', { hasText: 'Étudiants' }).click();
+    assert.equal(await cadre.locator('.cal-evt', { hasText: 'Congés' }).count(), 0);
+    assert.ok(await cadre.locator('.cal-evt', { hasText: 'Atelier' }).count() > 0);
+    assert.equal(await cadre.locator('.cal-plateau-bouton .cal-compte').innerText(), '0');
+    await cadre.locator('.side-section[data-key="attr:Membres"] .side-row', { hasText: 'Lin' }).click();
+    assert.ok(await cadre.locator('.cal-evt', { hasText: 'Atelier' }).count() > 0, 'ET entre rubriques : Atelier a Lin et Étudiants');
+    await cadre.locator('.side-section[data-key="attr:Valide"] .side-row', { hasText: 'Non' }).click();
+    assert.equal(await cadre.locator('.cal-evt').count(), 0);
+    await shot('volet');
+    await cadre.locator('.side-clear').click();
+    assert.ok(await cadre.locator('.cal-evt', { hasText: 'Congés' }).count() > 0);
+    assert.deepEqual(await doc.api.actionsFaites(doc.id), avant, 'filtrer n\'écrit rien dans le document');
   });
 
   await essai('aucune violation de la politique de sécurité, aucune erreur de page', async () => {

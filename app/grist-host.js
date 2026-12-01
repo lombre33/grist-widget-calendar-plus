@@ -6,6 +6,7 @@ import { refusalReason } from './grist/entries.js';
 import { answerClose } from './grist/pending.js';
 import { createGristPort } from './grist/port.js';
 import { createSource } from './grist/source.js';
+import { attachSide } from './side/attach.js';
 
 const VIEW_KEY = 'cal_view';
 const FLASH_MS = 6000;
@@ -22,22 +23,43 @@ export function noticeFor(state) {
   return null;
 }
 
+// Ce que le volet de gauche montre de la source : la table lue, ses lignes et ses rubriques quand elle est prête, rien sinon (accès, colonnes à choisir, erreur).
+export function sideDataOf(state, today) {
+  if (state?.status !== 'ready') return { table: null, rowCount: 0, attributes: [], rows: [], labels: new Map(), today };
+  return { table: state.tableId, rowCount: state.rows.length, attributes: state.attributes, rows: state.rows, labels: state.attributeLabels, today };
+}
+
+// L'avis sous le calendrier : un texte, et un bouton quand un geste règle la chose.
+function createNotice(main, t, onAction) {
+  const text = h('span');
+  const button = h('button', { type: 'button', class: 'app-notice-action', on: { click: onAction } });
+  const element = h('div', { class: 'app-notice', role: 'status' }, text, button);
+  element.hidden = true;
+  main.append(element);
+  return {
+    show(shown) {
+      element.hidden = !shown;
+      if (!shown) return;
+      text.textContent = t(shown.key, shown.vars ?? {});
+      button.hidden = !shown.action;
+      if (shown.action) button.textContent = t(shown.action);
+    },
+  };
+}
+
 function readView(GfsLink) {
   try { return GfsLink.storageGet(VIEW_KEY) ?? undefined; } catch (error) { return undefined; }
 }
 
-export function startGrist({ grist, root, slot, I18n, GfsLink, creerCalendrier }) {
+// root : le cadre de la page (#app) ; main : la place du calendrier et des avis (#main) ; slot : celle du module (#calendar).
+export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, creerCalendrier }) {
   const t = (key, vars) => I18n.t(key, vars);
   let state = null;
   let flashKey = null;
   let flashTimer = null;
   let setupShown = false;
   const view = readView(GfsLink);
-  const text = h('span');
-  const button = h('button', { type: 'button', class: 'app-notice-action', on: { click: () => columns.open() } });
-  const notice = h('div', { class: 'app-notice', role: 'status' }, text, button);
-  notice.hidden = true;
-  root.append(notice);
+  const notice = createNotice(main, t, () => columns.open());
 
   const source = createSource(createGristPort(grist), { onChange: next => { state = next; render(); } });
   // Grist garde les réglages posés par le widget en attente, avec son propre bouton « Enregistrer » sur la vue (mesuré dans Grist 1.7.19) : on le dit.
@@ -59,27 +81,29 @@ export function startGrist({ grist, root, slot, I18n, GfsLink, creerCalendrier }
     }
   };
 
+  // Le volet de gauche : ses filtres passent sur les lignes avant le module ; son « … » ouvre la fenêtre des colonnes.
+  const side = attachSide({ app: root, I18n, storage, goTo: day => calendar.aller(day), onFilters: () => drawCalendar(), onOpenColumns: () => columns.open() });
   const calendar = creerCalendrier({
     onOuvrir: id => { try { grist.setCursorPos?.({ rowId: id }); } catch (error) { /* une autre table que celle de la vue : rien à montrer */ } },
     onDeplacer: guarded(({ id, debut, fin }) => source.move(id, { debut, fin })),
     onAjouter: guarded(request => source.add(request)),
-    onEtat: ({ vue }) => { try { GfsLink.storageSet(VIEW_KEY, vue); } catch (error) { /* le navigateur refuse : la vue ne sera pas retenue */ } },
+    onEtat: ({ vue, jourCourant }) => {
+      try { GfsLink.storageSet(VIEW_KEY, vue); } catch (error) { /* le navigateur refuse : la vue ne sera pas retenue */ }
+      side.panel.update({ view: vue, current: jourCourant });
+    },
   });
   slot.append(calendar.element);
 
-  function renderNotice() {
-    const shown = flashKey ? { key: flashKey } : noticeFor(state);
-    notice.hidden = !shown;
-    if (!shown) return;
-    text.textContent = t(shown.key, shown.vars ?? {});
-    button.hidden = !shown.action;
-    if (shown.action) button.textContent = t(shown.action);
+  function drawCalendar() {
+    const ready = state?.status === 'ready';
+    const lines = ready ? side.shown(state.lines, { rows: state.rows, columns: state.attributes }) : [];
+    calendar.definir({ lignes: lines, options: { langue: I18n.language, lectureSeule: !(ready && state.abilities.move), vue: view } });
   }
 
   function render() {
-    const ready = state?.status === 'ready';
-    calendar.definir({ lignes: ready ? state.lines : [], options: { langue: I18n.language, lectureSeule: !(ready && state.abilities.move), vue: view } });
-    renderNotice();
+    drawCalendar();
+    side.panel.update(sideDataOf(state, side.today()));
+    notice.show(flashKey ? { key: flashKey } : noticeFor(state));
     if (state?.status === 'setup' && !setupShown && !columns.isOpen()) { setupShown = true; columns.open(); }
   }
 
@@ -90,6 +114,6 @@ export function startGrist({ grist, root, slot, I18n, GfsLink, creerCalendrier }
 
   return {
     openColumns: () => columns.open(),
-    refresh() { render(); columns.retranslate(); },
+    refresh() { render(); columns.retranslate(); side.retranslate(); },
   };
 }

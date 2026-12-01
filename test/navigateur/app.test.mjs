@@ -156,12 +156,14 @@ test('la barre de GFS : une gouttière du côté qu\'elle recouvre, le logo et l
 test('la démonstration marche : glisser une tâche la déplace, ajouter une tâche l\'ajoute, rien n\'est enregistré', async () => {
   const page = await ouvrir();
   const avant = await page.locator('.cal-evt').count();
-  // Une case libre : les lignes de démonstration suivent la date du jour, une case choisie par son rang tombait sous un événement certains jours.
-  const libre = await page.evaluate(() => [...document.querySelectorAll('.cal-fond')].findIndex(c => {
-    const r = c.getBoundingClientRect();
-    return r.top > 0 && r.bottom < innerHeight && document.elementFromPoint(r.left + r.width / 2, r.bottom - 4) === c;
-  }));
-  assert.ok(libre >= 0, 'aucune case libre visible');
+  // Une case libre, sur une semaine sans aucun événement : les lignes de démonstration suivent la date du jour, et une case choisie par son rang, ou libre mais dans une semaine
+  // déjà pleine, tombait sous un événement ou cachait la nouvelle tâche derrière « +1 » certains jours (le 1er décembre 2026, par exemple).
+  const libre = await page.evaluate(() => {
+    const fonds = [...document.querySelectorAll('.cal-fond')];
+    const ligne = [...document.querySelectorAll('.cal-ligne')].find(l => !l.querySelector('.cal-evt') && l.getBoundingClientRect().bottom < innerHeight);
+    return ligne ? fonds.indexOf(ligne.querySelector('.cal-fond')) : -1;
+  });
+  assert.ok(libre >= 0, 'aucune semaine libre visible');
   await page.locator('.cal-fond').nth(libre).click();
   await page.keyboard.type('Nouvelle tâche');
   await page.keyboard.press('Enter');

@@ -5,6 +5,7 @@ import { abilities, cleanMapping, recognize, verify } from './mapping.js';
 import { addAction, moveAction, toLines } from './entries.js';
 import { baseType } from './dates.js';
 import { createPending } from './pending.js';
+import { OPTION_ATTRIBUTES, attributeColumns, cleanAttributes } from '../side/attributes.js';
 
 export const OPTION_TABLE = 'cal_table';
 export const OPTION_MAPPING = 'cal_mapping';
@@ -40,21 +41,39 @@ function chooseTable(state, options, port) {
   port.watchOtherTable?.(Boolean(state.tableId && state.tableId !== state.sectionTable));
 }
 
-async function readLines(state, port) {
+// Le texte des lignes citées par chaque colonne Référence donnée (Personne, attributs) : une lecture par table visée et par colonne affichée. Une table illisible donne « #id ».
+async function refLabelsFor(state, port, columns) {
+  const byTarget = new Map();
+  const labels = new Map();
+  for (const column of columns) {
+    if (!column?.target) continue;
+    const shown = shownColumn(state.model, column);
+    const key = `${column.target}\u0000${shown}`;
+    if (!byTarget.has(key)) {
+      try { byTarget.set(key, labelsOf(rowsOf(await port.fetchTable(column.target)), shown)); } catch (error) { byTarget.set(key, null); }
+    }
+    labels.set(column.id, byTarget.get(key));
+  }
+  return labels;
+}
+
+async function readLines(state, port, savedAttributes) {
   const columns = columnsOfState(state);
   const rows = rowsOf(await port.fetchTable(state.tableId));
   const person = state.mapping.person ? columnOf(state.model, state.tableId, state.mapping.person) : null;
-  let refLabels = null;
-  if (person?.target) refLabels = labelsOf(rowsOf(await port.fetchTable(person.target)), shownColumn(state.model, person));
-  const result = toLines(rows, { mapping: state.mapping, columns, refLabels, canMove: abilities(state.mapping, columns).move });
+  const attributes = attributeColumns(columns, state.mapping, savedAttributes);
+  const labels = await refLabelsFor(state, port, [person, ...attributes]);
+  const result = toLines(rows, { mapping: state.mapping, columns, refLabels: person ? labels.get(person.id) ?? null : null, canMove: abilities(state.mapping, columns).move });
   state.rows = rows;
   state.lines = result.lines;
   state.unreadable = result.unreadable;
+  state.attributes = attributes;
+  state.attributeLabels = labels;
 }
 
 export function createSource(port, { onChange = () => {}, wait = ms => new Promise(r => setTimeout(r, ms)) } = {}) {
   const pending = createPending();
-  const state = { status: 'loading', model: { tables: {} }, sectionTable: null, tableId: null, mapping: cleanMapping(null), lines: [], unreadable: 0, error: null, saved: false };
+  const state = { status: 'loading', model: { tables: {} }, sectionTable: null, tableId: null, mapping: cleanMapping(null), lines: [], unreadable: 0, error: null, saved: false, rows: [], attributes: [], attributeLabels: new Map() };
   let options = null;
   let gotOptions;
   const optionsReady = new Promise(resolve => { gotOptions = resolve; });
@@ -74,7 +93,7 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
       chooseTable(state, options, port);
       const ok = state.tableId && state.saved && verify(state.mapping, columns()).ok;
       state.status = ok ? 'ready' : 'setup';
-      if (ok) await readLines(state, port);
+      if (ok) await readLines(state, port, cleanAttributes(options?.[OPTION_ATTRIBUTES]));
       state.error = null;
     } catch (error) {
       state.status = isAccessError(error) ? 'access' : 'error';
