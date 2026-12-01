@@ -15,10 +15,11 @@ const COMMANDS = { z: event => ({ kind: event.shiftKey ? 'redo' : 'undo' }), y: 
 // Sans touche de modification : T, ← et →.
 const PLAIN = { t: 'today', arrowleft: 'prev', arrowright: 'next' };
 
-// event : { key, ctrlKey, metaKey, altKey, shiftKey } ; typing : la touche part dans un champ ; blocked : un menu, une bulle ou une fenêtre est ouvert.
+// event : { key, ctrlKey, metaKey, altKey, shiftKey, defaultPrevented } ; typing : la touche part dans un champ ; blocked : un menu, une bulle ou une fenêtre est ouvert.
+// Une touche déjà prise (defaultPrevented : les flèches des onglets des jours du module, Maj + ↓ qui étire un bloc) n'est pas un raccourci.
 // Rend { kind: 'undo' | 'redo' | 'view' | 'today' | 'prev' | 'next', view } ou null.
 export function shortcutOf(event, { language, typing = false, blocked = false } = {}) {
-  if (typing || blocked || !event?.key) return null;
+  if (typing || blocked || !event?.key || event.defaultPrevented) return null;
   const key = event.key.toLowerCase();
   if (event.ctrlKey || event.metaKey) return event.altKey ? null : COMMANDS[key]?.(event) ?? null;
   if (event.altKey || event.shiftKey) return null;

@@ -1,0 +1,267 @@
+From 063abd7bb36de1d1e3f396bb8c5fe3e9f36e9d5d Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 1 Dec 2026 16:25:04 +0000
+Subject: [PATCH] Calendrier : la grille sans faux tableau, les onglets des
+ jours au clavier ; rien ne change dans l'API
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Correctif 0004 de Calendar+ (après le 0003), relevé par l'audit gwaudit (axe-core) :
+- Mois, Semaine et Jour : plus de role="row" ni role="columnheader" hors d'un tableau (aria-required-parent, aria-required-children, aria-allowed-role).
+- Onglets des jours (cadre étroit, mode Événements) : motif des onglets de l'ARIA, tabindex itinérant, ← → Début Fin, le focus suit ; la touche est prise.
+- Noyau : ongletVoisin (noyau/cartes.js).
+- Essais : 1 sous Node, 2 dans Chromium, qui échouent sur le 0003 seul.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01TbSoW1whVp7ERn8ocpGBv6
+---
+ CHANGELOG.md                             | 12 ++++++++++++
+ README.md                                |  1 +
+ js/calendrier/index.js                   |  5 ++++-
+ js/calendrier/noyau/cartes.js            | 13 ++++++++++++
+ js/calendrier/vue/cartes.js              | 16 +++++++++++----
+ js/calendrier/vue/entete.js              |  6 +++---
+ js/calendrier/vue/heures.js              |  2 +-
+ js/calendrier/vue/semaines.js            |  6 ++++--
+ navigateur/scenarios-calendrier-vues.mjs | 25 ++++++++++++++++++++++++
+ test/calendrier-vues.test.mjs            | 15 +++++++++++++-
+ 10 files changed, 89 insertions(+), 12 deletions(-)
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 6162e23..141b994 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -13,6 +13,18 @@ Troisième correctif de Calendar+ pour la maquette v4.1 (`docs/demandes-gfs/0003
+ - **Feuille** : `.cal` devient un conteneur (`container: cal / inline-size`) : les cartes passent en onglets sous 900 px de large. `.cal-tete*`, `.cal-carte*`, `.cal-cartes*`, `.cal-onglet*`, `.cal-an-*`, `.cal-agenda-*`, `.cal-affiche` (et ses six motifs), les pictogrammes du lieu et de « Ajouter » en masques ; des jetons seulement.
+ - **Essais** : sous Node, `test/calendrier-vues.test.mjs` (neuf, 10 essais : cartes, année, liste, sous les trois fuseaux), la navigation et le titre de l'année et de la liste, `categorie` et `lieu` ; dans le navigateur, `navigateur/scenarios-calendrier-vues.mjs` (12 essais : l'en-tête et son coin, les cartes et leur glisser, les onglets du cadre étroit, l'Année et ses dépôts, la Liste groupée et sa suite, la lecture seule), et les contrastes des trois nouvelles vues en clair et en sombre (`scenarios-calendrier-rendu.mjs`). Les essais qui lisaient l'ancien contrat ont changé exprès : `VUES` à cinq, l'objet événement avec `categorie` et `lieu`, la première heure écrite, la bande « Journée », `etat()` avec `vues`.
+ 
++## Prochaine version, suite : la grille du calendrier sans faux tableau, les onglets des jours au clavier (demande de Calendar+, 01/12/2026)
++
++Quatrième correctif de Calendar+ (`docs/demandes-gfs/0004-*.patch` de son dépôt, à appliquer après le 0003). Rien ne change dans l'API ; relevé par l'audit gwaudit de Calendar+ (axe-core).
++
++- **Pour tous les hôtes, Tuesday compris** : le Mois, la Semaine et le Jour ne posent plus `role="row"` ni `role="columnheader"` hors d'un tableau (axe-core : `aria-required-parent`,
++  `aria-required-children`, et `aria-allowed-role` sur les boutons des jours). La grille n'est pas un tableau de cellules (une barre couvre plusieurs jours) ; chaque jour et chaque
++  événement reste un bouton qui dit sa date entière.
++- **Les onglets des jours** (cadre étroit, mode « Événements ») suivent le motif des onglets de l'ARIA : seul l'onglet courant est sur le chemin de Tab ; ←, →, Début et Fin changent
++  de jour, et le focus suit. La touche est prise (`preventDefault`) : un hôte qui écoute les flèches pour changer de période ignore un `keydown` déjà pris (`event.defaultPrevented`).
++- **Noyau** : `ongletVoisin(jours, courant, touche)` (`noyau/cartes.js`).
++- **Essais** : 1 sous Node ; 2 dans Chromium (aucun rôle de tableau hors d'un tableau dans les six vues ; les onglets au clavier). Ils échouent sur le 0003 seul.
++
+ ## 0.34.0 : la grille des heures v4 et les réglages d'affichage du calendrier (demande de Calendar+, 01/12/2026)
+ 
+ Deuxième correctif de Calendar+ pour la maquette v4.1 (`docs/demandes-gfs/0002-*.patch` de son dépôt, à appliquer après le 0001). Les réglages sont des options : sans elles, la grille garde ses 24 heures, ses heures « 09:30 », ses sept jours et ses numéros de semaine.
+diff --git a/README.md b/README.md
+index 8b539c5..18091aa 100644
+--- a/README.md
++++ b/README.md
+@@ -227,6 +227,7 @@ calendrier.definir({ lignes, options });     // à rappeler à chaque changement
+ - **La vue Année** : douze petits mois. L'en-tête d'un mois dit son nombre d'événements et l'ouvre en vue Mois ; un jour est teinté selon le nombre d'événements qu'il porte (trois teintes, la légende les dit), aujourd'hui cerclé, le mois en cours encadré ; un clic sur un jour y crée (saisie rapide ou `onCreer`), ou l'ouvre en vue Jour quand on ne peut pas créer. Une puce du plateau « Sans date » se dépose sur un jour.
+ - **La vue Liste** : tout ce qui n'est pas fini avant le premier jour de la semaine courante, à la suite ; `naviguer` avance d'une semaine et le titre dit « À partir du 23 novembre 2026 ». « Grouper par » : la Date (le jour à gauche, ses cartes à droite, chacune avec une affiche teintée de la couleur de l'événement, l'heure en grand et l'heure de fin ou le dernier jour en petit) ou la Catégorie (une section par catégorie, une ligne par événement, « Sans catégorie » en dernier ; grisé, jamais caché, quand aucune ligne n'a de catégorie). Les 40 premiers seulement : « Afficher la suite » en ajoute 40. Un clic sur un jour y crée.
+ - **Le module ne parle jamais à Grist**, ni à la fenêtre : l'hôte écrit, et garde Annuler / Rétablir. Il ne prend au kit que `h` et `createI18n` (`js/calendrier/lien-kit.js`).
++- **Aucun rôle de tableau** (`row`, `columnheader`) : la grille n'est pas un tableau de cellules ; chaque jour et chaque événement est un bouton qui dit sa date entière. Dans un cadre étroit, les onglets des jours du mode « Événements » suivent le motif des onglets de l'ARIA (←, →, Début, Fin ; la touche est prise, `event.defaultPrevented`).
+ - **Les événements qui glissent sont des `<div role="button" draggable="true">`**, jamais des `<button>` : un `<button draggable>` ne glisse pas sous Firefox avant la 147.
+ - **La feuille** ne porte que des jetons (couleurs, formes avec leur valeur d'origine en repli, `--z-menu`) : l'ambiance de GFS la suit, en clair et en sombre.
+ 
+diff --git a/js/calendrier/index.js b/js/calendrier/index.js
+index c138ef9..0ebc836 100644
+--- a/js/calendrier/index.js
++++ b/js/calendrier/index.js
+@@ -89,7 +89,10 @@ function creerDeplacements({ rappels, glisse, lectureSeule, lire, surcharger, re
+ // Un événement qui a le clavier (une barre, un bloc, une puce) le garde quand le calendrier se redessine : après un geste au clavier (étirer), ou quand l'hôte redonne ses lignes.
+ function selecteurDuFocus(element) {
+   const actif = element.ownerDocument.activeElement;
+-  if (!actif || !element.contains(actif) || !actif.dataset.id || typeof CSS === 'undefined') return null;
++  if (!actif || !element.contains(actif) || typeof CSS === 'undefined') return null;
++  // Un onglet des jours (cadre étroit) : le focus passe à l'onglet du jour que la flèche ou le clic vient de choisir.
++  if (actif.getAttribute('role') === 'tab') return '.cal-onglet[aria-selected="true"]';
++  if (!actif.dataset.id) return null;
+   return `.${actif.classList[0]}[data-id="${CSS.escape(actif.dataset.id)}"]`;
+ }
+ 
+diff --git a/js/calendrier/noyau/cartes.js b/js/calendrier/noyau/cartes.js
+index 9e679cc..a6571aa 100644
+--- a/js/calendrier/noyau/cartes.js
++++ b/js/calendrier/noyau/cartes.js
+@@ -32,3 +32,16 @@ export function colonnesDeCartes(evenements, jours) {
+   const remplie = colonnes.some(colonne => colonne.cartes.length);
+   return colonnes.map(colonne => ({ ...colonne, mince: jours.length > 1 && !colonne.cartes.length && (estWeekEnd(colonne.jour) || remplie) }));
+ }
++
++// Les onglets des jours au clavier (motif des onglets de l'ARIA) : → et ← passent au jour voisin (du dernier au premier et inversement), Début et Fin au premier et au dernier.
++// Rend le jour choisi, ou null pour une autre touche (elle garde son effet ordinaire).
++const PAS_DES_FLECHES = { ArrowRight: 1, ArrowLeft: -1 };
++export function ongletVoisin(jours, courant, touche) {
++  if (!jours.length) return null;
++  if (touche === 'Home') return jours[0];
++  if (touche === 'End') return jours.at(-1);
++  const pas = PAS_DES_FLECHES[touche];
++  if (!pas) return null;
++  const rang = Math.max(0, jours.indexOf(courant));
++  return jours[(rang + pas + jours.length) % jours.length];
++}
+diff --git a/js/calendrier/vue/cartes.js b/js/calendrier/vue/cartes.js
+index 9b3b98f..9b29801 100644
+--- a/js/calendrier/vue/cartes.js
++++ b/js/calendrier/vue/cartes.js
+@@ -2,7 +2,7 @@
+ // (bleu en semaine, gris le week-end, « Aujourd'hui ») et l'ouvre en vue Jour ; chaque carte dit l'heure, la catégorie, le titre et le lieu, s'ouvre au clic et se glisse sur un autre jour ;
+ // « Ajouter » crée ce jour-là. Un jour vide se réduit à une colonne mince. Dans un cadre étroit, la feuille montre les jours en onglets et la seule colonne du jour courant.
+ import { h } from '../lien-kit.js';
+-import { colonnesDeCartes, heureDeLaCarte } from '../noyau/cartes.js';
++import { colonnesDeCartes, heureDeLaCarte, ongletVoisin } from '../noyau/cartes.js';
+ import { estWeekEnd } from '../noyau/dates.js';
+ import { jourMoisCourt, libelleJour, nomCourt, nomLong, numeroDuJour } from '../noyau/format.js';
+ import { accepterLeDepot, rendreGlissable } from './glisser.js';
+@@ -80,10 +80,18 @@ function construireColonne(ctx, { jour, cartes, mince }, { cliquable, courant })
+ }
+ 
+ // Les onglets des jours, pour un cadre étroit (la feuille ne les montre que là) : le jour court, son numéro et le nombre de ses événements ; un clic en fait le jour courant.
++// Au clavier, le motif des onglets de l'ARIA : seul l'onglet courant est sur le chemin de Tab, les flèches, Début et Fin choisissent un autre jour (le focus le suit, index.js).
+ function construireOnglets(ctx, colonnes, courant) {
+-  return h('div', { class: 'cal-cartes-onglets', role: 'tablist' }, colonnes.map(({ jour, cartes }) => h('button', {
+-    type: 'button', class: 'cal-onglet', role: 'tab', dataset: { jour }, 'aria-selected': String(jour === courant), title: libelleJour(jour, ctx.langue),
+-    on: { click: () => ctx.aller(jour) },
++  const jours = colonnes.map(colonne => colonne.jour);
++  const touche = evenement => {
++    const jour = ongletVoisin(jours, courant, evenement.key);
++    if (!jour || evenement.altKey || evenement.ctrlKey || evenement.metaKey || evenement.shiftKey) return;
++    evenement.preventDefault();
++    ctx.aller(jour);
++  };
++  return h('div', { class: 'cal-cartes-onglets', role: 'tablist', on: { keydown: touche } }, colonnes.map(({ jour, cartes }) => h('button', {
++    type: 'button', class: 'cal-onglet', role: 'tab', dataset: { jour }, 'aria-selected': String(jour === courant), tabindex: jour === courant ? '0' : '-1',
++    title: libelleJour(jour, ctx.langue), on: { click: () => ctx.aller(jour) },
+   }, h('span', { class: 'cal-onglet-nom' }, nomCourt(jour, ctx.langue)), h('b', {}, numeroDuJour(jour)), cartes.length ? h('span', { class: 'cal-onglet-compte' }, String(cartes.length)) : null)));
+ }
+ 
+diff --git a/js/calendrier/vue/entete.js b/js/calendrier/vue/entete.js
+index decc5c6..db63fdd 100644
+--- a/js/calendrier/vue/entete.js
++++ b/js/calendrier/vue/entete.js
+@@ -17,16 +17,16 @@ function teteDuJour(ctx, jour, cliquable) {
+   const aujourdhui = jour === ctx.aujourdhui();
+   const classes = ['cal-tete-jour', aujourdhui ? 'cal-tete-aujourdhui' : '', estWeekEnd(jour) ? 'cal-tete-we' : ''].filter(Boolean).join(' ');
+   const contenu = [h('span', { class: 'cal-tete-nom' }, nomCourt(jour, ctx.langue)), h('span', { class: 'cal-tete-num' }, numeroDuJour(jour))];
+-  if (!cliquable) return h('div', { class: classes, role: 'columnheader', 'aria-current': aujourdhui ? 'date' : undefined, dataset: { jour } }, contenu);
++  if (!cliquable) return h('div', { class: classes, 'aria-current': aujourdhui ? 'date' : undefined, dataset: { jour } }, contenu);
+   return h('button', {
+-    type: 'button', class: classes, role: 'columnheader', dataset: { jour }, 'aria-current': aujourdhui ? 'date' : undefined,
++    type: 'button', class: classes, dataset: { jour }, 'aria-current': aujourdhui ? 'date' : undefined,
+     title: ctx.t('cal.ouvrirJour', { jour: libelleJour(jour, ctx.langue) }), on: { click: () => ctx.allerVers('jour', jour) },
+   }, contenu);
+ }
+ 
+ export function construireEntete(ctx, jours) {
+   const cliquable = ctx.etat.vue === 'semaine';
+-  return h('div', { class: 'cal-ligne cal-tete', role: 'row' },
++  return h('div', { class: 'cal-ligne cal-tete' },
+     h('div', { class: 'cal-sem cal-coin' }, texteDuCoin(ctx, jours)),
+     h('div', { class: 'cal-tetes', vars: { '--cal-n': jours.length } }, jours.map(jour => teteDuJour(ctx, jour, cliquable))));
+ }
+diff --git a/js/calendrier/vue/heures.js b/js/calendrier/vue/heures.js
+index 9247857..27f6e28 100644
+--- a/js/calendrier/vue/heures.js
++++ b/js/calendrier/vue/heures.js
+@@ -14,7 +14,7 @@ const etiquetteJournee = ctx => h('div', { class: 'cal-sem cal-journee' }, ctx.t
+ 
+ function bandeSemaine(ctx, ligne) {
+   const joursEntiers = ctx.modele.evenements.filter(evenement => !evenement.avecHeure);
+-  return h('div', { class: 'cal-ligne cal-bande', role: 'row' }, etiquetteJournee(ctx), construireZone(ctx, ligne, joursEntiers, BARRES_DE_LA_BANDE, { numeros: false }));
++  return h('div', { class: 'cal-ligne cal-bande' }, etiquetteJournee(ctx), construireZone(ctx, ligne, joursEntiers, BARRES_DE_LA_BANDE, { numeros: false }));
+ }
+ 
+ function bandeJour(ctx, jour) {
+diff --git a/js/calendrier/vue/semaines.js b/js/calendrier/vue/semaines.js
+index 0b5f9af..1e76ce5 100644
+--- a/js/calendrier/vue/semaines.js
++++ b/js/calendrier/vue/semaines.js
+@@ -78,12 +78,14 @@ export function construireZone(ctx, ligne, evenements, maxPistes, { numeros = tr
+   return zone;
+ }
+ 
++// Aucun rôle de tableau (row, columnheader) : la grille n'est pas un tableau de cellules (une barre couvre plusieurs jours), et des rôles de ligne hors d'un tableau sont une faute
++// que les lecteurs d'écran lisent mal (axe-core, aria-required-parent). Chaque jour et chaque événement est un bouton qui dit sa date entière.
+ export function construireGrille(ctx, lignes) {
+   const maxPistes = ctx.capacite();
+-  const entete = h('div', { class: 'cal-entete', role: 'row' }, h('div', { class: 'cal-sem' }), h('div', { class: 'cal-noms' }, lignes[0].map(({ jour }) => h('div', { class: 'cal-nom', role: 'columnheader' }, nomCourt(jour, ctx.langue)))));
++  const entete = h('div', { class: 'cal-entete' }, h('div', { class: 'cal-sem' }), h('div', { class: 'cal-noms' }, lignes[0].map(({ jour }) => h('div', { class: 'cal-nom' }, nomCourt(jour, ctx.langue)))));
+   const corps = h('div', { class: `cal-corps cal-${ctx.etat.vue}` }, lignes.map(ligne => {
+     const numero = semaineDeLaLigne(ligne.map(cellule => cellule.jour));
+-    return h('div', { class: 'cal-ligne', role: 'row' },
++    return h('div', { class: 'cal-ligne' },
+       h('div', { class: 'cal-sem', 'aria-label': ctx.t('cal.semaineAria', { n: numero }) }, ctx.t('cal.semaineNumero', { n: numero })),
+       construireZone(ctx, ligne, ctx.modele.evenements, maxPistes));
+   }));
+diff --git a/navigateur/scenarios-calendrier-vues.mjs b/navigateur/scenarios-calendrier-vues.mjs
+index aa05a2b..6a73e18 100644
+--- a/navigateur/scenarios-calendrier-vues.mjs
++++ b/navigateur/scenarios-calendrier-vues.mjs
+@@ -121,6 +121,31 @@ const ESSAIS = [
+     assert.deepEqual(await sansWeekEnds.locator('.cal-cartes-col:visible').evaluateAll(es => es.map(e => e.dataset.jour)), ['2026-11-02'], 'un samedi hors de la Semaine sans week-ends : le lundi');
+     assert.deepEqual(page.erreurs, []);
+   }],
++  ['les onglets au clavier (motif ARIA) : seul l\'onglet courant est sur le chemin de Tab ; → ← Début Fin changent de jour et le focus suit ; rien ne part à l\'hôte', async ({ ouvrir }) => {
++    const page = await ouvrir({ lignes: AGENDA, options: { ...CARTES, barre: false } });
++    const chemin = () => page.locator('.cal-onglet').evaluateAll(es => es.filter(e => e.tabIndex === 0).map(e => e.dataset.jour));
++    assert.deepEqual(await chemin(), ['2026-11-03']);
++    await page.locator('.cal-onglet[aria-selected="true"]').focus();
++    await page.evaluate(() => { window.touchesHote = []; document.addEventListener('keydown', e => { if (!e.defaultPrevented) window.touchesHote.push(e.key); }); });
++    const focus = () => page.evaluate(() => document.activeElement?.matches('.cal-onglet[aria-selected="true"]') ? document.activeElement.dataset.jour : null);
++    for (const [touche, jour] of [['ArrowRight', '2026-11-04'], ['ArrowLeft', '2026-11-03'], ['End', '2026-11-08'], ['ArrowRight', '2026-11-02'], ['Home', '2026-11-02']]) {
++      await page.keyboard.press(touche);
++      assert.equal(await focus(), jour, `${touche} : le focus sur l'onglet choisi`);
++      assert.deepEqual(await chemin(), [jour]);
++      assert.deepEqual(await page.locator('.cal-cartes-col:visible').evaluateAll(es => es.map(e => e.dataset.jour)), [jour]);
++    }
++    assert.deepEqual(await page.evaluate(() => window.touchesHote), [], 'les flèches prises par les onglets ne déplacent pas aussi la période de l\'hôte (defaultPrevented)');
++    assert.equal((await porte(page, 'etat')).vue, 'semaine');
++    assert.deepEqual(page.erreurs, []);
++  }],
++  ['aucun rôle de tableau hors d\'un tableau (row, columnheader, rowheader, cell, gridcell) : Mois, Semaine, Jour, cartes, Année, Liste', async ({ ouvrir }) => {
++    const fautes = page => page.evaluate(() => [...document.querySelectorAll('[role="row"],[role="columnheader"],[role="rowheader"],[role="cell"],[role="gridcell"]')]
++      .filter(e => !e.closest('[role="grid"],[role="table"],[role="treegrid"],table')).map(e => `${e.tagName.toLowerCase()}.${e.className} [${e.getAttribute('role')}]`));
++    for (const options of [{ vue: 'mois' }, { vue: 'semaine' }, { vue: 'jour' }, CARTES, { vue: 'annee' }, { vue: 'liste' }]) {
++      const page = await ouvrir({ ...LARGE, lignes: AGENDA, options });
++      assert.deepEqual(await fautes(page), [], JSON.stringify(options));
++    }
++  }],
+   ['l\'Année : douze mois, le nombre de chacun, les jours teintés, aujourd\'hui cerclé, le mois en cours encadré ; l\'en-tête d\'un mois l\'ouvre en vue Mois', async ({ ouvrir }) => {
+     const page = await ouvrir({ ...LARGE, lignes: AGENDA, options: { vue: 'annee', barre: false } });
+     assert.equal((await porte(page, 'etat')).titre, '2026');
+diff --git a/test/calendrier-vues.test.mjs b/test/calendrier-vues.test.mjs
+index 25dd9dc..eb7de86 100644
+--- a/test/calendrier-vues.test.mjs
++++ b/test/calendrier-vues.test.mjs
+@@ -3,7 +3,7 @@
+ import { test } from 'node:test';
+ import assert from 'node:assert/strict';
+ import { normaliser } from '../js/calendrier/noyau/evenements.js';
+-import { cartesDuJour, colonnesDeCartes, heureDeLaCarte } from '../js/calendrier/noyau/cartes.js';
++import { cartesDuJour, colonnesDeCartes, heureDeLaCarte, ongletVoisin } from '../js/calendrier/noyau/cartes.js';
+ import { moisDeLAnnee, niveauDuJour, nombresParJour } from '../js/calendrier/noyau/annee.js';
+ import { listeAPartirDe, motifDe, PAR_PAGE } from '../js/calendrier/noyau/liste.js';
+ import { joursDeSemaine } from '../js/calendrier/noyau/dates.js';
+@@ -47,6 +47,19 @@ test('colonnes minces : un jour vide se réduit quand c\'est un week-end ou qu\'
+   assert.equal(colonnesDeCartes([], ['2026-11-29'])[0].mince, false);
+ });
+ 
++test('onglets des jours au clavier : → et ← au voisin, en boucle ; Début et Fin aux bouts ; une autre touche ne choisit rien', () => {
++  const jours = ['2026-11-02', '2026-11-03', '2026-11-04'];
++  assert.equal(ongletVoisin(jours, '2026-11-03', 'ArrowRight'), '2026-11-04');
++  assert.equal(ongletVoisin(jours, '2026-11-03', 'ArrowLeft'), '2026-11-02');
++  assert.equal(ongletVoisin(jours, '2026-11-04', 'ArrowRight'), '2026-11-02', 'du dernier au premier');
++  assert.equal(ongletVoisin(jours, '2026-11-02', 'ArrowLeft'), '2026-11-04', 'du premier au dernier');
++  assert.equal(ongletVoisin(jours, '2026-11-03', 'Home'), '2026-11-02');
++  assert.equal(ongletVoisin(jours, '2026-11-03', 'End'), '2026-11-04');
++  assert.equal(ongletVoisin(jours, '2026-11-07', 'ArrowRight'), '2026-11-03', 'un jour courant hors des onglets compte comme le premier');
++  for (const touche of ['ArrowDown', 'Enter', ' ', 't']) assert.equal(ongletVoisin(jours, '2026-11-03', touche), null, touche);
++  assert.equal(ongletVoisin([], '2026-11-03', 'ArrowRight'), null);
++});
++
+ test('Année : le niveau de teinte d\'un jour (rien, 1, 2 ou 3, 4 et plus)', () => {
+   assert.deepEqual([0, 1, 2, 3, 4, 9].map(niveauDuJour), [0, 1, 2, 2, 3, 3]);
+ });
+-- 
+2.43.0
+

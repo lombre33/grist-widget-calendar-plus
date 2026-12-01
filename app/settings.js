@@ -7,7 +7,7 @@ import { closeMenu, isMenuOpen, openMenu } from './menu.js';
 
 function credits(t) {
   return h('span', { class: 'app-menu-credits' }, 'Grist Factory · ',
-    h('a', { href: 'https://grist-factory.fr', target: '_blank', rel: 'noopener noreferrer' }, 'grist-factory.fr'), ` · ${t('app.license')} GNU GPL v3.0`);
+    h('a', { href: 'https://grist-factory.fr', target: '_blank', rel: 'noopener noreferrer', role: 'menuitem' }, 'grist-factory.fr'), ` · ${t('app.license')} GNU GPL v3.0`);
 }
 
 export function createSettings({ I18n, Theme, hosted, host = {} }) {

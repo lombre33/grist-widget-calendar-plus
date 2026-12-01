@@ -94,7 +94,9 @@ test('le menu de la roue tient dans 700 × 400, sous la roue, calé à droite ; 
   assert.match(await actif(), /^Ajouter un attribut/, 'une ligne grisée reste atteignable');
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('ArrowUp');
-  assert.equal(await actif(), 'Sombre', 'du haut, on repart du bas');
+  assert.equal(await actif(), 'grist-factory.fr', 'du haut, on repart du bas : le lien des crédits est la dernière ligne');
+  await page.keyboard.press('ArrowUp');
+  assert.equal(await actif(), 'Sombre');
   await page.contexte.close();
 });
 

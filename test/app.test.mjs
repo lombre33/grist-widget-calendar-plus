@@ -22,6 +22,12 @@ test('le module du calendrier est celui du kit : plus de dossier calendrier/ ici
   assert.match(lire('app/main.js'), /kit\/js\/calendrier\/index\.js/);
 });
 
+test('la page a un seul repère principal, <main id="main">, qui porte le calendrier (axe-core : landmark-one-main)', () => {
+  const html = lire('index.html');
+  assert.equal(html.match(/<main\b/g)?.length, 1);
+  assert.match(html, /<main id="main">\s*<div id="calendar"><\/div>\s*<\/main>/);
+});
+
 test('l\'app : pas de console, pas de window.onmessage, pas de HTML par chaîne, pas d\'attribut style, stockage dans un try/catch', () => {
   assert.ok(scripts.length >= 4);
   for (const chemin of scripts) {

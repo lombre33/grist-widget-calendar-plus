@@ -26,7 +26,8 @@ export function createBar({ t, actions }) {
   const start = h('div', { class: 'app-bar-start' });
   const end = h('div', { class: 'app-bar-end' });
   const table = h('span', { class: 'app-bar-table' });
-  const period = h('span', { class: 'app-bar-period', id: 'app-period', 'aria-live': 'polite', 'aria-atomic': 'true' });
+  // La période est le titre de la page (niveau 1) : un lecteur d'écran la trouve par les titres, et l'entend changer (aria-live).
+  const period = h('span', { class: 'app-bar-period', id: 'app-period', role: 'heading', 'aria-level': '1', 'aria-live': 'polite', 'aria-atomic': 'true' });
   const today = barButton({ id: 'app-today', className: 'app-bar-pill', content: '', run: actions.today, explain });
   const prev = barButton({ id: 'app-prev', className: 'app-bar-icon', content: icon('left'), run: actions.prev, explain });
   const next = barButton({ id: 'app-next', className: 'app-bar-icon', content: icon('right'), run: actions.next, explain });

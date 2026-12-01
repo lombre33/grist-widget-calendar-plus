@@ -156,6 +156,8 @@ test('raccourcis : J S M A L en français, D W M Y L en anglais ; T, ← et →'
   assert.deepEqual(shortcutOf(press('t'), { language: 'en' }), { kind: 'today' });
   assert.deepEqual(shortcutOf(press('ArrowLeft'), { language: 'fr' }), { kind: 'prev' });
   assert.deepEqual(shortcutOf(press('ArrowRight'), { language: 'fr' }), { kind: 'next' });
+  assert.equal(shortcutOf(press('ArrowRight', { defaultPrevented: true }), { language: 'fr' }), null, 'une flèche déjà prise par les onglets des jours ne change pas aussi la période');
+  assert.equal(shortcutOf(press('t', { defaultPrevented: true }), { language: 'fr' }), null);
   assert.equal(keyOfView('semaine', 'fr'), 'S');
   assert.equal(keyOfView('annee', 'en'), 'Y');
   assert.equal(keyOfView('inconnue', 'fr'), '');

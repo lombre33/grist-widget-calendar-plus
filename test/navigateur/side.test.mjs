@@ -180,7 +180,7 @@ test('le « … » d\'une rubrique : la masquer (pour soi, gardé à la visite s
   const retirer = page.locator('#side-rubric-menu [data-id="remove"]');
   assert.equal(await retirer.getAttribute('aria-disabled'), 'true');
   await retirer.click({ force: true }); // Playwright ne clique pas d'office un élément aria-disabled ; une personne, si
-  assert.match(await page.locator('#side-rubric-menu .app-menu-reason').innerText(), /Dans Grist seulement/);
+  assert.match(await page.locator('.app-menu:has(#side-rubric-menu) .app-menu-reason').innerText(), /Dans Grist seulement/);
   await page.locator('#side-rubric-menu [data-id="hide"]').click();
   assert.equal(await page.locator('.side-section[data-key="attr:Categorie"]').count(), 0);
   assert.equal(await sansDate(page), '2', 'une rubrique masquée ne filtre plus');
