@@ -63,7 +63,7 @@ GFS ne l'accepte que pour une app inscrite à son catalogue avec `actions.person
 
 ## Dépendances
 
-- **Le kit commun de GFS**, en sous-module dans `kit/` (`lombre33/grist-factory-kit`, commit `f1bdc4f`, v0.37.0). Après un clone : `git submodule update --init`.
+- **Le kit commun de GFS**, en sous-module dans `kit/` (`lombre33/grist-factory-kit`, commit `724d82b`, v0.38.0). Après un clone : `git submodule update --init`.
   Les changements du module du calendrier se demandent à GFS en correctifs (`docs/demandes-gfs/`).
 - **Le script d'API de Grist**, `https://docs.getgrist.com/grist-plugin-api.js` : le seul hôte extérieur que la page charge. Rien ne lui est envoyé
   par Calendrier+ ; il porte les échanges avec le document Grist qui affiche le widget.
