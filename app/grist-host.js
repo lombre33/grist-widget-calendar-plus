@@ -4,6 +4,8 @@
 import { createAttributeHost } from './attribute-host.js';
 import { browserZone } from './bar/zone.js';
 import { createIcsExport } from './export/export-host.js';
+import { overlayChoices } from './grist/overlay.js';
+import { openOverlayMenu } from './overlay-menu.js';
 import { createColumnsWindow } from './columns-window.js';
 import { refusalReason } from './grist/entries.js';
 import { answerClose } from './grist/pending.js';
@@ -23,6 +25,8 @@ export function noticeFor(state) {
   if (state.status === 'setup') return { key: 'status.columns', action: 'col.open' };
   if (state.status === 'error') return { key: 'status.error' };
   if (state.unreadable > 0) return { key: 'status.unreadable', vars: { n: state.unreadable } };
+  const broken = (state.overlays ?? []).find(o => o.problem);
+  if (broken) return { key: 'status.overlay', vars: { table: broken.tableId } };
   if (!state.abilities?.move) return { key: 'status.formula' };
   return null;
 }
@@ -54,6 +58,18 @@ export function directoryOf(GfsLink) {
   return { hosted, choose: titre => GfsLink.choosePerson({ titre }), list, tables: () => tables };
 }
 
+// La couleur des tables superposées : le fond creusé et le texte gris de la charte (jetons du kit), jamais une couleur écrite ici.
+export function overlayTint(element) {
+  try {
+    const css = getComputedStyle(element);
+    const fond = css.getPropertyValue('--surface-sunken').trim();
+    const texte = css.getPropertyValue('--text-muted').trim();
+    return fond || texte ? { fond: fond || null, texte: texte || null } : null;
+  } catch (error) {
+    return null;
+  }
+}
+
 function readView(GfsLink) {
   try { return GfsLink.storageGet(VIEW_KEY) ?? undefined; } catch (error) { return undefined; }
 }
@@ -72,7 +88,8 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   const source = createSource(createGristPort(grist), { onChange: next => { state = next; render(); } });
   // Grist garde les réglages posés par le widget en attente, avec son propre bouton « Enregistrer » sur la vue (mesuré dans Grist 1.7.19) : on le dit.
   const columns = createColumnsWindow({ I18n, source, onSaved: () => flash('col.keep', { long: true }), onError: error => flash(refusalReason(error)) });
-  const select = id => { try { grist.setCursorPos?.({ rowId: id }); } catch (error) { /* une autre table que celle de la vue : rien à montrer */ } };
+  // Seule une ligne de la table lue se sélectionne ; une ligne superposée (« Table:id ») n'est pas dans la vue de Grist.
+  const select = id => { if (typeof id !== 'number') return; try { grist.setCursorPos?.({ rowId: id }); } catch (error) { /* une autre table que celle de la vue : rien à montrer */ } };
   const directory = directoryOf(GfsLink);
   const attributes = createAttributeHost({ I18n, source, getState: () => state, flash, directories: () => directory.list() });
 
@@ -93,7 +110,19 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   // « Exporter en .ics » (roue) : les lignes que montrent les filtres, au fuseau de la colonne Début.
   const exportIcs = createIcsExport({ lines: () => shownLines, zone: () => adapter.timeZone() ?? browserZone(), source: () => state?.tableId ?? '', flash,
     refusal: () => (state?.status === 'ready' ? null : 'create.notReady') });
-  const lineOf = id => state?.lines?.find(line => line.id === id) ?? null;
+  const lineOf = id => adapter.lineOf(id);
+  // « Superposer une table » : cocher une table est un geste de la pile Annuler / Rétablir ; Grist garde le réglage en attente de son « Enregistrer », comme les colonnes.
+  const overlays = {
+    problem: () => (state?.status === 'ready' ? null : 'menu.notReady'),
+    open: anchor => openOverlayMenu({ anchor, t, choices: () => overlayChoices(state.model, state.tableId, source.overlays()), toggle: async (tableId, on) => {
+      try {
+        const steps = await source.setOverlay(tableId, on);
+        if (steps) shell.record({ key: on ? 'done.overlay' : 'done.unoverlay', vars: { table: tableId }, undo: steps.undo, redo: steps.redo });
+      } catch (error) {
+        flash(refusalReason(error));
+      }
+    } }),
+  };
   const calendar = creerCalendrier({
     onOuvrir: (id, details) => { select(id); shell.openEvent(id, details?.ancre); },
     onDeplacer: guarded(async ({ id, debut, fin }) => { const line = lineOf(id); shell.recordMove(line, { debut, fin }, toSteps(await source.move(id, { debut, fin }))); }),
@@ -109,9 +138,15 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   slot.append(calendar.element);
   shell.attach(calendar);
 
+  // Les lignes superposées, passées par la recherche et « À venir » du volet (ses cases portent sur la table lue), d'une seule couleur : celle des jetons du kit, lue au thème du moment.
+  function overlayLines() {
+    const tint = overlayTint(root);
+    return side.shown((state.overlays ?? []).flatMap(o => o.lines), { rows: [], columns: [] }).map(line => (tint ? { ...line, couleur: tint } : line));
+  }
+
   function drawCalendar() {
     const ready = state?.status === 'ready';
-    const lines = ready ? side.shown(state.lines, { rows: state.rows, columns: state.attributes }) : [];
+    const lines = ready ? [...side.shown(state.lines, { rows: state.rows, columns: state.attributes }), ...overlayLines()] : [];
     shownLines = lines;
     calendar.definir({ lignes: lines, options: { ...shell.options(), langue: I18n.language, lectureSeule: !(ready && state.abilities.move), vue: view } });
   }
@@ -130,8 +165,10 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   source.start();
 
   return {
-    menu: { openColumns: () => columns.open(), addAttribute: attributes.addAttribute, exportIcs },
+    menu: { openColumns: () => columns.open(), addAttribute: attributes.addAttribute, overlays, exportIcs },
     barEnd: shell.barEnd,
+    // Le thème a changé : la couleur des tables superposées suit.
+    redraw: () => drawCalendar(),
     refresh() { render(); columns.retranslate(); side.retranslate(); attributes.window.retranslate(); shell.refresh(); },
   };
 }

@@ -4,12 +4,25 @@ import { eventDetails, creationChoices } from '../bubble/details.js';
 import { baseType, timeZoneOf } from './dates.js';
 import { refusalReason } from './entries.js';
 import { personRefusalOf, personRefusalReason } from './people.js';
+import { splitId } from './overlay.js';
 
 const ready = state => state?.status === 'ready';
 const columnFor = (state, role) => {
   const colId = state.mapping?.[role];
   return colId ? (state.model.tables[state.tableId]?.columns ?? []).find(c => c.id === colId) ?? null : null;
 };
+
+// Une ligne d'une table superposée : lue seulement (overlay.js).
+const foreign = line => Boolean(line && splitId(line.id));
+const overlayOf = (state, tableId) => (state.overlays ?? []).find(o => o.tableId === tableId) ?? null;
+
+// La ligne du module, dans la table lue ou dans une table superposée.
+export function lineOf(state, id) {
+  if (!ready(state)) return null;
+  const split = splitId(id);
+  const lines = split ? overlayOf(state, split.tableId)?.lines ?? [] : state.lines;
+  return lines.find(line => line.id === id) ?? null;
+}
 
 // Pourquoi on ne peut pas créer (une clé de texte), ou null.
 export function createRefusal(state) {
@@ -20,9 +33,11 @@ export function createRefusal(state) {
 }
 
 // Pourquoi on ne peut pas ajouter une personne de l'annuaire (une clé de texte), ou null. `hosted` : GFS héberge l'app (l'annuaire est le sien) ; `tables` : les tables des
-// annuaires que GFS a dites (une Référence vers l'une d'elles reçoit la ligne de la personne) ; `roleOnly` : la colonne Personne seule (la bulle de création).
-export function personRefusal(state, hosted, tables = [], { roleOnly = false } = {}) {
+// annuaires que GFS a dites (une Référence vers l'une d'elles reçoit la ligne de la personne) ; `roleOnly` : la colonne Personne seule (la bulle de création) ; `line` : la ligne
+// de la fiche (une ligne superposée est en lecture seule).
+export function personRefusal(state, hosted, tables = [], { roleOnly = false, line = null } = {}) {
   if (!hosted) return 'person.notGfs';
+  if (foreign(line)) return 'overlay.readOnly';
   if (!ready(state)) return 'create.notReady';
   const context = { mapping: state.mapping, columns: state.model.tables[state.tableId]?.columns ?? [], attributes: state.attributes ?? [] };
   return personRefusalOf(context, tables, { roleOnly });
@@ -46,13 +61,21 @@ export function creationInfoOf(state, hosted = false, tables = []) {
 
 export function detailsOf(state, id, words) {
   if (!ready(state)) return { agenda: '', kind: '', rows: [], notes: null };
+  const split = splitId(id);
+  if (split) {
+    const overlay = overlayOf(state, split.tableId);
+    const columns = state.model.tables[split.tableId]?.columns ?? [];
+    const column = role => (overlay?.mapping?.[role] ? columns.find(c => c.id === overlay.mapping[role]) ?? null : null);
+    return eventDetails({ table: split.tableId, row: overlay?.rows.find(r => r.id === split.rowId) ?? null, colorColumn: column('color'), descriptionColumn: column('description'), words });
+  }
   return eventDetails({ table: state.tableId, row: state.rows.find(r => r.id === id) ?? null, attributes: state.attributes, labels: state.attributeLabels, colorColumn: columnFor(state, 'color'),
     descriptionColumn: columnFor(state, 'description'), words });
 }
 
 // Pourquoi on ne peut pas cocher une tâche de la description (une clé de texte), ou null.
-export function taskRefusal(state) {
+export function taskRefusal(state, line = null) {
   if (state?.status === 'access') return 'status.access';
+  if (foreign(line)) return 'overlay.readOnly';
   if (!ready(state)) return 'create.notReady';
   const column = columnFor(state, 'description');
   if (!column) return 'tasks.noColumn';
@@ -63,6 +86,7 @@ export function taskRefusal(state) {
 export function moveRefusal(state, line) {
   if (state?.status === 'access') return 'status.access';
   if (!ready(state)) return 'create.notReady';
+  if (foreign(line)) return 'overlay.readOnly';
   if (!state.abilities?.move || line?.modifiable === false) return 'postpone.readOnly';
   return null;
 }
@@ -80,14 +104,16 @@ export function gristShellAdapter({ getState, source, side, select, t, today, di
     tableName: () => (ready(getState()) ? getState().tableId : null),
     // Le fuseau de la colonne Début quand elle a des heures ; une colonne Date n'en a pas : celui du navigateur.
     timeZone: () => (ready(getState()) ? timeZoneOf(columnFor(getState(), 'start')?.type) : null),
-    lineOf: id => (ready(getState()) ? getState().lines.find(line => line.id === id) ?? null : null),
+    lineOf: id => lineOf(getState(), id),
     detailsOf: id => detailsOf(getState(), id, words()),
     showInGrist: id => select(id),
+    // Grist ne place le curseur que dans la table de la vue : une ligne superposée ne s'y montre pas.
+    showRefusal: line => (foreign(line) ? 'overlay.noShow' : null),
     creationInfo: () => creationInfoOf(getState(), directory.hosted(), directoryTables()),
-    personRefusal: () => personRefusal(getState(), directory.hosted(), directoryTables()),
+    personRefusal: line => personRefusal(getState(), directory.hosted(), directoryTables(), { line }),
     choosePerson: titre => directory.choose(titre),
     personReason: personRefusalReason,
-    taskRefusal: () => taskRefusal(getState()),
+    taskRefusal: line => taskRefusal(getState(), line),
     async toggleTask(id, task) { return stepsOf(await source.toggleTask(id, task)); },
     moveRefusal: line => moveRefusal(getState(), line),
     async move(id, dates) { return stepsOf(await source.move(id, dates)); },

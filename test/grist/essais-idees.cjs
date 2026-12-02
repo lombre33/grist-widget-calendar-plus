@@ -10,7 +10,7 @@ const filtre = (process.env.CAL_ESSAIS || '').split(',').map(x => x.trim()).filt
 const resultats = [];
 async function essai(nom, fn) {
   if (filtre.length && !filtre.some(m => nom.includes(m))) return;
-  try { await fn(); resultats.push(true); process.stdout.write(`ok   ${nom}\n`); } catch (e) { resultats.push(false); process.stdout.write(`FAIL ${nom}\n     ${String(e.message).split('\n').slice(0, 14).join(' | ').slice(0, 1500)}\n`); }
+  try { await fn(); resultats.push(true); process.stdout.write(`ok   ${nom}\n`); } catch (e) { resultats.push(false); process.stdout.write(`     violations : ${JSON.stringify(globalThis.__labo?.violations ?? []).slice(0, 800)}\n`); process.stdout.write(`FAIL ${nom}\n     ${String(e.message).split('\n').slice(0, 14).join(' | ').slice(0, 1500)}\n`); }
 }
 
 const JOUR = 86400;
@@ -30,8 +30,17 @@ const rdv = {
   lignes: { Titre: ['Point', 'Bilan'], Debut: [paris(lundi + JOUR, 10), paris(lundi + 2 * JOUR, 15)], Fin: [paris(lundi + JOUR, 11), paris(lundi + 2 * JOUR, 16)], Description: [TEXTE, ''], Garde: ['garder', 'garder'] },
 };
 
+// Une table de tâches à la Tuesday : une seule Échéance, une Référence vers les personnes, des notes.
+const gens = { id: 'Gens', colonnes: [{ id: 'Nom', type: 'Text' }], lignes: { Nom: ['Ada'] } };
+const taches = {
+  id: 'Taches',
+  colonnes: [{ id: 'Tache', type: 'Text' }, { id: 'Echeance', type: 'Date' }, { id: 'Responsable', type: 'Ref:Gens' }, { id: 'Notes', type: 'Text' }],
+  lignes: { Tache: ['Relire le plan'], Echeance: [lundi + 3 * JOUR], Responsable: [1], Notes: ['- [ ] Page 2'] },
+};
+
 (async () => {
   const labo = await demarrer({ largeur: 1100, hauteur: 700 });
+  globalThis.__labo = labo;
   const { page } = labo;
   const shot = nom => page.screenshot({ path: path.join(sortie, `grist-${nom}.png`) });
   const attendreLigne = async (doc, trouver, forme) => {
@@ -145,6 +154,44 @@ const rdv = {
     assert.deepEqual([ligneGrist.fields.Debut, ligneGrist.fields.Fin], [paris(lundi + 2 * JOUR, 10), paris(lundi + 2 * JOUR, 11)]);
     await cadre.click('#app-undo');
     await attendreLigne(doc, r => r.id === 1, r => r.fields.Debut === paris(lundi + JOUR, 10));
+  });
+
+  await essai('« Superposer une table » : les tâches (Échéance seule) s\'ajoutent par-dessus, grises et en lecture seule ; rien ne s\'écrit dans les tables ; Annuler les retire', async () => {
+    const doc = await creerDocument(labo, { tables: [rdv, gens, taches], tableWidget: 'Rdv' });
+    const cadre = await ouvrir(labo, doc);
+    await cadre.waitForSelector('#app-columns-window .pp-modal-box', { state: 'visible' });
+    await cadre.click('#app-columns-window .pp-modal-primary');
+    await cadre.waitForSelector('#app-columns-window .pp-modal-box', { state: 'hidden' });
+    await cadre.click('#app-views');
+    await cadre.locator('#app-views-menu [role="menuitem"]', { hasText: 'Semaine' }).click();
+    await cadre.locator('.cal-bloc', { hasText: 'Point' }).waitFor();
+    await cadre.click('#app-settings');
+    await cadre.locator('#app-settings-menu [data-id="overlay"]').click();
+    const menu = cadre.locator('#app-overlay-menu');
+    assert.equal(await menu.locator('[data-id="overlay-Rdv"]').getAttribute('aria-disabled'), 'true', 'la table lue est grisée');
+    assert.equal(await menu.locator('[data-id="overlay-Gens"]').getAttribute('aria-disabled'), 'true', 'sans Titre ni Début : grisée');
+    await menu.locator('[data-id="overlay-Taches"]').click();
+    const tache = cadre.locator('.cal-evt, .cal-bloc', { hasText: 'Relire le plan' }).first();
+    await tache.waitFor();
+    await page.keyboard.press('Escape');
+    const fond = await tache.evaluate(el => getComputedStyle(el).backgroundColor);
+    const point = await cadre.locator('.cal-bloc', { hasText: 'Point' }).evaluate(el => getComputedStyle(el).backgroundColor);
+    assert.notEqual(fond, point, 'une couleur pour la table superposée');
+    await shot('superposition');
+    await tache.click();
+    const fiche = cadre.locator('.app-bubble[role="dialog"]');
+    await fiche.waitFor();
+    assert.match(await fiche.innerText(), /Taches/);
+    assert.equal(await fiche.locator('.app-bubble-notes input').getAttribute('aria-disabled'), 'true', 'ses tâches ne se cochent pas ici');
+    await page.keyboard.press('Escape');
+    assert.deepEqual((await doc.api.table(doc.id, 'Taches')).map(r => r.fields.Notes), ['- [ ] Page 2'], 'rien n\'est écrit dans la table superposée');
+    await cadre.click('#app-undo');
+    await tache.waitFor({ state: 'detached' });
+    await cadre.click('#app-redo');
+    await cadre.locator('.cal-evt, .cal-bloc', { hasText: 'Relire le plan' }).first().waitFor();
+    // Une tâche changée dans Grist se relit (la relecture à intervalle prend le relais pour une autre table que celle de la vue).
+    await doc.api.actions(doc.id, [['UpdateRecord', 'Taches', 1, { Tache: 'Relire le plan v2' }]]);
+    await cadre.locator('.cal-evt, .cal-bloc', { hasText: 'Relire le plan v2' }).first().waitFor({ timeout: 30000 });
   });
 
   await essai('aucune violation de la politique de sécurité, aucune erreur de page', async () => {

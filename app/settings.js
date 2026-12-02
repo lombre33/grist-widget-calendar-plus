@@ -1,7 +1,8 @@
 // La roue des Réglages : un petit menu (lot A2, maquette v4.1), plus de fenêtre. Ce que lit le calendrier (Table et colonnes), « Ajouter un attribut », la langue, le thème et les
 // crédits. Dans GFS, la langue se choisit chez GFS : le choix est grisé avec sa raison, jamais masqué (guide des apps, 1.2 point 8 ; consigne 019). Hors de Grist (démonstration),
-// les deux premières lignes sont grisées avec la leur.
-// host : { openColumns(), addAttribute: { open(), problem() -> clé de texte | null }, exportIcs: { run(), problem() } } dans Grist ; { exportIcs } dans la démonstration.
+// les trois premières lignes sont grisées avec la leur.
+// host : { openColumns(), addAttribute: { open(), problem() -> clé de texte | null }, overlays: { open(ancre), problem() }, exportIcs: { run(), problem() } } dans Grist ;
+// { exportIcs } dans la démonstration.
 import { h } from '../kit/js/dom.js';
 import { closeMenu, isMenuOpen, openMenu } from './menu.js';
 
@@ -16,6 +17,12 @@ function exportItem(host, t) {
   return { id: 'export', label: t('menu.export'), sub: t('menu.exportSub'), disabled: Boolean(problem), reason: problem ? t(problem) : '', onPick: () => host.exportIcs.run() };
 }
 
+// « Superposer une table… » : grisé hors de Grist et tant que la table lue n'est pas prête ; le second menu s'ouvre au même endroit.
+function overlayItem(host, t, anchor) {
+  const problem = host.overlays ? host.overlays.problem() : 'menu.gristOnly';
+  return { id: 'overlay', label: t('menu.overlay'), sub: t('menu.overlaySub'), disabled: Boolean(problem), reason: problem ? t(problem) : '', onPick: () => host.overlays.open(anchor()) };
+}
+
 export function createSettings({ I18n, Theme, hosted, host = {} }) {
   const t = (key, vars) => I18n.t(key, vars);
 
@@ -25,6 +32,7 @@ export function createSettings({ I18n, Theme, hosted, host = {} }) {
     return [
       { id: 'columns', label: t('menu.columns'), sub: t('menu.columnsSub'), disabled: !host.openColumns, reason: gristOnly, onPick: () => host.openColumns() },
       { id: 'attribute', label: t('menu.addAttribute'), sub: t('menu.addAttributeSub'), disabled: Boolean(attributeProblem), reason: attributeProblem ? t(attributeProblem) : '', onPick: () => host.addAttribute.open() },
+      overlayItem(host, t, () => anchor),
       exportItem(host, t),
       { separator: true },
       { radios: { label: t('app.language'), value: I18n.language, disabled: hosted, reason: t('app.languageGfs'),

@@ -9,6 +9,7 @@ import { OPTION_ATTRIBUTES, attributeColumns, cleanAttributes } from '../side/at
 import { addAttributeAction, displayAction, isColumnEmpty, withAttribute, withoutAttribute } from './attribute-actions.js';
 import { personAction } from './people.js';
 import { newTableAction } from './new-table.js';
+import { OPTION_OVERLAYS, cleanOverlays, overlayMapping, overlayProblem, readOverlay, withOverlay } from './overlay.js';
 
 export const OPTION_TABLE = 'cal_table';
 export const OPTION_MAPPING = 'cal_mapping';
@@ -73,6 +74,28 @@ async function readLines(state, port, savedAttributes) {
   state.unreadable = result.unreadable;
   state.attributes = attributes;
   state.attributeLabels = labels;
+}
+
+// Les tables superposées (overlay.js) : chacune lue à part ; une table disparue, sans Titre ou Début reconnus, ou illisible donne une liste vide et sa raison, jamais une erreur
+// de toute la source.
+async function readOverlays(state, port, chosen) {
+  const overlays = [];
+  for (const tableId of chosen) {
+    const problem = tableId === state.tableId ? 'overlay.main' : overlayProblem(state.model, state.tableId, tableId);
+    if (problem) { overlays.push({ tableId, mapping: null, rows: [], lines: [], unreadable: 0, problem }); continue; }
+    const columns = state.model.tables[tableId].columns;
+    try {
+      const rows = rowsOf(await port.fetchTable(tableId));
+      const mapping = overlayMapping(columns);
+      const [person, place] = ['person', 'place'].map(role => (mapping[role] ? columnOf(state.model, tableId, mapping[role]) : null));
+      const labels = await refLabelsFor(state, port, [person, place]);
+      overlays.push(readOverlay(rows, { tableId, columns, refLabels: person ? labels.get(person.id) : null, placeLabels: place ? labels.get(place.id) : null }));
+    } catch (error) {
+      overlays.push({ tableId, mapping: null, rows: [], lines: [], unreadable: 0, problem: 'overlay.unreadable' });
+    }
+  }
+  state.overlays = overlays;
+  if (chosen.length) port.watchOtherTable?.(true);
 }
 
 // Les gestes sur les attributs (lot A2) : créer la colonne, défaire cette création, retirer une rubrique. `ctx` : ce que la source leur prête (état, port, relecture, réglages).
@@ -192,7 +215,8 @@ function calendarGestures({ state, port, columns, write }) {
 
 export function createSource(port, { onChange = () => {}, wait = ms => new Promise(r => setTimeout(r, ms)) } = {}) {
   const pending = createPending();
-  const state = { status: 'loading', model: { tables: {} }, sectionTable: null, tableId: null, mapping: cleanMapping(null), lines: [], unreadable: 0, error: null, saved: false, rows: [], attributes: [], attributeLabels: new Map() };
+  const state = { status: 'loading', model: { tables: {} }, sectionTable: null, tableId: null, mapping: cleanMapping(null), lines: [], unreadable: 0, error: null, saved: false, rows: [], attributes: [], attributeLabels: new Map(),
+    overlays: [] };
   let options = null;
   let gotOptions;
   const optionsReady = new Promise(resolve => { gotOptions = resolve; });
@@ -213,6 +237,7 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
       const ok = state.tableId && state.saved && verify(state.mapping, columns()).ok;
       state.status = ok ? 'ready' : 'setup';
       if (ok) await readLines(state, port, cleanAttributes(options?.[OPTION_ATTRIBUTES]));
+      if (ok) await readOverlays(state, port, savedOverlays()); else state.overlays = [];
       state.error = null;
     } catch (error) {
       state.status = isAccessError(error) ? 'access' : 'error';
@@ -234,6 +259,7 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
   }
 
   const savedAttributes = () => cleanAttributes(options?.[OPTION_ATTRIBUTES]);
+  const savedOverlays = () => cleanOverlays(options?.[OPTION_OVERLAYS]);
 
   return {
     state,
@@ -258,6 +284,18 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
       await saveOption({ [OPTION_TABLE]: tableId, [OPTION_MAPPING]: cleanMapping(mapping) });
       await reload();
       return check;
+    },
+    overlays: savedOverlays,
+    // « Superposer une table » : cocher ou décocher une table ; rend { undo, redo } (la liste d'avant, celle d'après), ou null quand rien ne change. Rien ne s'écrit dans les tables.
+    async setOverlay(tableId, on) {
+      if (state.status !== 'ready') throw new Error('écriture refusée : source pas prête');
+      const before = savedOverlays();
+      if (on && overlayProblem(state.model, state.tableId, tableId, before)) throw new Error('écriture refusée : table impossible à superposer');
+      const after = withOverlay(before, tableId, on);
+      if (!after) return null;
+      const put = list => async () => { await saveOption({ [OPTION_OVERLAYS]: list }); await reload(); };
+      await put(after)();
+      return { undo: put(before), redo: put(after) };
     },
     ...attributeGestures({ state, port, pending, columns, reload, saveOption, savedAttributes }),
     ...tableGestures({ state, port, pending, reload }),

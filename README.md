@@ -17,6 +17,7 @@ that are written back to your own columns. The interface speaks French and Engli
   « Nouvel attribut › Personne ») reçoit sa ligne, sinon son nom s'écrit dans la colonne Personne.
 - Cocher dans la fiche les tâches écrites dans la description (« - [ ] Réserver la salle ») ; Calendrier+ réécrit la seule marque de la tâche.
 - Reporter un événement depuis sa fiche : demain, lundi prochain, une semaine plus tard ou un jour choisi (heure et durée gardées).
+- Superposer jusqu'à trois autres tables du document (les tâches de Tuesday, par exemple) : leurs lignes s'affichent par-dessus, en gris et en lecture seule.
 - Exporter les événements filtrés en fichier `.ics`, pour Google Agenda, Outlook ou un autre agenda (un instantané, pas un abonnement).
 - Filtrer par agenda et par attribut dans le volet de gauche ; Annuler et Rétablir tout ce que Calendrier+ a écrit.
 
@@ -41,7 +42,7 @@ il travaille **avec** les colonnes du document, jamais à leur place.
 | Personne | Texte, Choix, Choix multiple, Référence, Liste de références | non | dans GFS : le nom choisi dans l'annuaire (Texte, Choix, Choix multiple), ou sa ligne (Référence vers l'annuaire) |
 | Description | Texte | non | quand une tâche (« - [ ] … ») se coche ou se décoche dans la fiche : seule sa marque change |
 
-Les réglages de la vue (`cal_table`, `cal_mapping`, `cal_attributes`) s'enregistrent dans les options du widget de Grist, et seulement sur un geste de votre part.
+Les réglages de la vue (`cal_table`, `cal_mapping`, `cal_attributes`, `cal_overlays`) s'enregistrent dans les options du widget de Grist, et seulement sur un geste de votre part.
 
 ### Accès au document : `full` (accès complet)
 

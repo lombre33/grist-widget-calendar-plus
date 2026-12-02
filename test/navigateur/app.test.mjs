@@ -84,7 +84,7 @@ test('le menu de la roue tient dans 700 × 400, sous la roue, calé à droite ; 
   const cadre = await page.locator('#app-settings-menu').boundingBox();
   const roue = await page.locator('#app-settings').boundingBox();
   assert.ok(cadre.y >= roue.y + roue.height && cadre.y + cadre.height <= 400 && cadre.x >= 0 && cadre.x + cadre.width <= 700, JSON.stringify(cadre));
-  // Hors de Grist, les deux premières lignes sont grisées : le clavier arrive sur la première utilisable (« Exporter en .ics », qui marche sur la démonstration), et les flèches
+  // Hors de Grist, les trois premières lignes sont grisées : le clavier arrive sur la première utilisable (« Exporter en .ics », qui marche sur la démonstration), et les flèches
   // passent aussi par les grisées.
   const actif = () => page.evaluate(() => document.activeElement.textContent);
   assert.match(await actif(), /^Exporter en \.ics/);
@@ -95,7 +95,9 @@ test('le menu de la roue tient dans 700 × 400, sous la roue, calé à droite ; 
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('ArrowUp');
-  assert.match(await actif(), /^Ajouter un attribut/, 'une ligne grisée reste atteignable');
+  assert.match(await actif(), /^Superposer une table/, 'une ligne grisée reste atteignable');
+  await page.keyboard.press('ArrowUp');
+  assert.match(await actif(), /^Ajouter un attribut/);
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('ArrowUp');
   assert.equal(await actif(), 'grist-factory.fr', 'du haut, on repart du bas : le lien des crédits est la dernière ligne');

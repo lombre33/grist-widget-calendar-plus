@@ -14,12 +14,12 @@ Trié le 02/12 à la demande d'Antoine (« lancer les idées en attente »). Sa 
 | 02/12-3 Rappels | **Calendar+ seul** pour le geste, **Automation+** pour l'automatique | Dans la fiche, « Reporter » : demain, lundi prochain, +1 semaine ou un jour choisi (écrit Début et Fin, heure et durée gardées). Le report automatique à une date demande un moteur qui tourne page fermée : Automation+. | **Geste fait** (0.10.0) ; l'automatique va avec Automation+ |
 | 02/12-6 Export (ponctuel) | **Calendar+ seul** (V2 du plan) | Exporter la vue filtrée en fichier `.ics`, chargé au premier usage. | **Fait** (0.10.0, roue « Exporter en .ics ») |
 | 02/12-5 Vue Gantt | **Demande à GFS** (module du kit) | Codée sur une copie de travail du kit et remise en correctif (voie du 01/12). | **Correctif 0006 prêt** (`docs/demandes-gfs/0006-*.patch`) ; dans Calendrier+ (0.11.0), « Gantt » est dans le menu des vues (touche G), grisé avec sa raison jusqu'au kit publié |
-| 02/12-1 Lien avec Tuesday | **Par la donnée**, accord avec Tuesday et GFS | Calendar+ se pose déjà sur n'importe quelle table, donc sur celle des tâches de Tuesday. Voir l'agenda et les tâches ensemble = « plusieurs sources superposées » (V2 du plan). | À suivre |
-| 02/12-2 Lien avec Automation+ | **Automation+** (via GFS) | Les règles (« déplacer tel élément quand… ») vivent dans Automation+ ; Calendar+ montre le résultat. Une demande à écrire, rien à coder ici. | À suivre |
-| 02/12-6 Import et export en direct | **Service externe** | Un lien d'abonnement servi en continu ne peut pas venir de GitHub Pages ni du widget ; l'import d'un `.ics` distant se heurte au CORS (à mesurer dans le labo). | Étude |
-| 16/11-1 Réservation type Cal.com | **Service externe** + Form+ | Page publique hors Grist ; le formulaire relève de Form+. | Étude |
-| 16/11-2 Agendas Google et Outlook | **Service externe** | Même voie que l'import et l'export en direct. | Étude |
-| 16/11-3 SSO | **Service externe** | Le widget hérite déjà de la session Grist ; un SSO Google propre au widget (pour lire un agenda Google, par exemple) est à mesurer dans le labo (CORS, iframe). | Étude |
+| 02/12-1 Lien avec Tuesday | **Par la donnée**, accord avec Tuesday et GFS | Calendar+ se pose déjà sur n'importe quelle table, donc sur celle des tâches de Tuesday. Voir l'agenda et les tâches ensemble = « plusieurs sources superposées » (V2 du plan). | **Fait** (0.13.0) : roue « Superposer une table », jusqu'à trois tables, en gris et en lecture seule ; une table de tâches avec une seule Échéance se pose sur ce jour. Rien à changer chez Tuesday |
+| 02/12-2 Lien avec Automation+ | **Automation+** (via GFS) | Les règles (« déplacer tel élément quand… ») vivent dans Automation+ ; Calendar+ montre le résultat. Une demande à écrire, rien à coder ici. | **Demande écrite** (« Demandes à GFS » de `GFS-ETAT.md`) |
+| 02/12-6 Import et export en direct | **Service externe** | Un lien d'abonnement servi en continu ne peut pas venir de GitHub Pages ni du widget ; l'import d'un `.ics` distant se heurte au CORS (à mesurer dans le labo). | **Étude faite** (`docs/etudes-idees.md`) |
+| 16/11-1 Réservation type Cal.com | **Service externe** + Form+ | Page publique hors Grist ; le formulaire relève de Form+. | **Étude faite** (`docs/etudes-idees.md`) |
+| 16/11-2 Agendas Google et Outlook | **Service externe** | Même voie que l'import et l'export en direct. | **Étude faite** (`docs/etudes-idees.md`) |
+| 16/11-3 SSO | **Service externe** | Le widget hérite déjà de la session Grist ; un SSO Google propre au widget (pour lire un agenda Google, par exemple) est à mesurer dans le labo (CORS, iframe). | **Étude faite** (`docs/etudes-idees.md`) |
 
 ## 02/12/2026
 

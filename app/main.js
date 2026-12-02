@@ -37,6 +37,7 @@ async function start() {
   // La roue et le logo : au bout de la barre de l'hôte quand elle est là (lot C), sinon dans le coin du cadre.
   const corner = mountCorner(host.barEnd ?? root, { t: I18n.t, openSettings: gear => settings.open(gear) });
   I18n.onChange(() => { host.refresh(); corner.retranslate(); settings.retranslate(); });
+  Theme.onChange(() => host.redraw?.());
   keepClear(root, GfsLink.bar());
   GfsLink.onBar(bar => keepClear(root, bar));
 }

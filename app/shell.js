@@ -241,7 +241,7 @@ export async function postponeTo(ctx, line, day) {
 // Ce que la fiche prête aux tâches et à « Reporter » : grisés avec leur raison quand l'hôte ne peut pas les écrire.
 export function cardGestures(ctx, line, details) {
   const { adapter, t } = ctx;
-  const taskRefused = details.notes?.total ? (adapter.taskRefusal ? adapter.taskRefusal() : 'card.demoGrist') : null;
+  const taskRefused = details.notes?.total ? (adapter.taskRefusal ? adapter.taskRefusal(line) : 'card.demoGrist') : null;
   const moveRefused = adapter.moveRefusal?.(line) ?? null;
   return {
     tasks: { disabled: Boolean(taskRefused), reason: taskRefused ? t(taskRefused) : '', toggle: task => toggleTask(ctx, line, task) },
@@ -250,11 +250,12 @@ export function cardGestures(ctx, line, details) {
 }
 
 // Les outils de la fiche qui dépendent de l'hôte : « Afficher dans Grist », grisé hors de Grist, et « Ajouter une personne de l'annuaire », grisé avec la raison que rend
-// `personRefusal()`. Une raison `null` veut dire « actif » (consigne 003 de GFS) ; un adaptateur sans `personRefusal` est hors de GFS.
+// `personRefusal(ligne)`. Une raison `null` veut dire « actif » (consigne 003 de GFS) ; un adaptateur sans `personRefusal` est hors de GFS.
 export function cardTools(ctx, line) {
   const { adapter, t } = ctx;
-  const showInGrist = adapter.showInGrist ? { run: () => adapter.showInGrist(line.id) } : { disabled: true, reason: t('card.demoGrist') };
-  const refused = typeof adapter.personRefusal === 'function' ? adapter.personRefusal() : 'person.notGfs';
+  const shown = adapter.showInGrist ? adapter.showRefusal?.(line) ?? null : 'card.demoGrist';
+  const showInGrist = shown ? { disabled: true, reason: t(shown) } : { run: () => adapter.showInGrist(line.id) };
+  const refused = typeof adapter.personRefusal === 'function' ? adapter.personRefusal(line) : 'person.notGfs';
   const person = refused ? { disabled: true, reason: t(refused) } : { run: () => addPerson(ctx, line) };
   return { showInGrist, person };
 }
@@ -276,10 +277,10 @@ function recordMove(ctx, line, { debut, fin }, steps) {
 }
 
 // adapter : readOnly() → clé de la raison, ou null ; tableName() ; timeZone() → le fuseau des heures, ou null (celui du navigateur) ; demo ; lineOf(id) ; detailsOf(id) ;
-//   showInGrist(id) ou null hors de Grist ; creationInfo() ; personRefusal() → la raison de griser l'annuaire de GFS, ou null ; choosePerson(titre) → la personne ou null ;
+//   showInGrist(id) ou null hors de Grist ; creationInfo() ; personRefusal(ligne) → la raison de griser l'annuaire de GFS, ou null ; choosePerson(titre) → la personne ou null ;
 //   personReason(erreur) → clé de texte ; addPerson(id, nom) → promesse de { undo, redo }, ou null quand la personne y était déjà ;
 //   create(demande, { select }) → promesse de { undo, redo } ; refusal(erreur) → clé de texte ; query() et setQuery(texte) : la recherche du volet ; today() ;
-//   taskRefusal() → la raison de griser les tâches, ou null ; toggleTask(id, { line, done }) → promesse de { undo, redo } ou null ; moveRefusal(ligne) → la raison de griser
+//   showRefusal(ligne) → la raison de griser « Afficher dans Grist », ou null ; taskRefusal(ligne) → la raison de griser les tâches, ou null ; toggleTask(id, { line, done }) → promesse de { undo, redo } ou null ; moveRefusal(ligne) → la raison de griser
 //   « Reporter », ou null ; move(id, { debut, fin }) → promesse de { undo, redo }.
 // flash(clé, { vars, action, text }) : l'avis passager de l'hôte ; redraw() : redessiner le module avec les options neuves.
 export function createShell({ root, I18n, storage, side, flash, adapter, redraw }) {

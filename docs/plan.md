@@ -89,7 +89,7 @@ Deux ajouts à proposer au fil Tuesday par rapport à leur brouillon : `avecHeur
 
 **V2** : plusieurs sources superposées (deux tables, une couleur chacune : le « calendrier d'équipe » de Monday) ; export `.ics` (extension GFS, donc chargée au premier usage) ; récurrence en lecture seule (l'écriture reste à Grist).
 
-**Hors périmètre** : créer des tables, formulaires, automatisations, rappels automatiques (Form+, Automation+). Le 02/12/2026, Antoine a demandé toutes les idées de `docs/idees.md` : les tâches de la description, « Reporter » (le geste, pas le rappel automatique) et l'export `.ics` sont faits dans l'app (0.10.0) ; le reste suit `docs/idees.md`.
+**Hors périmètre** : créer des tables, formulaires, automatisations, rappels automatiques (Form+, Automation+). Le 02/12/2026, Antoine a demandé toutes les idées de `docs/idees.md` : les tâches de la description, « Reporter » (le geste, pas le rappel automatique) et l'export `.ics` sont faits dans l'app (0.10.0) ; la superposition d'autres tables (V2) est faite en lecture seule (0.13.0) ; les études des idées qui demandent un service hors du widget sont dans `docs/etudes-idees.md` ; le reste suit `docs/idees.md`.
 
 ## 5. Tests (dès la première ligne de code)
 
