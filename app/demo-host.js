@@ -2,8 +2,11 @@
 // Le volet de gauche y marche comme dans Grist, sur une colonne « Catégorie » de démonstration ; la coquille du lot C aussi (barre, bulles, Annuler / Rétablir), en mémoire.
 import { h } from '../kit/js/dom.js';
 import { creationChoices, eventDetails } from './bubble/details.js';
-import { DEMO_ATTRIBUTES, demoColor, demoLine, demoRows } from './demo-rows.js';
+import { withTask } from './grist/checklist.js';
+import { DEMO_ATTRIBUTES, DEMO_DESCRIPTION, demoColor, demoLine, demoRows } from './demo-rows.js';
 import { createFlash, createNotice } from './notice.js';
+import { browserZone } from './bar/zone.js';
+import { createIcsExport } from './export/export-host.js';
 import { createShell } from './shell.js';
 import { attachSide } from './side/attach.js';
 
@@ -20,6 +23,16 @@ export function createDemoRows(initial = demoRows()) {
       const before = rows.find(row => row.id === id);
       if (!before) throw new Error('ligne introuvable');
       const after = { ...before, debut, fin };
+      put(after);
+      return { undo: async () => put(before), redo: async () => put(after) };
+    },
+    // Une tâche de la description cochée : rien quand elle est déjà dans cet état.
+    toggleTask(id, { line, done }) {
+      const before = rows.find(row => row.id === id);
+      if (!before) throw new Error('ligne introuvable');
+      const text = withTask(before.description ?? '', line, done);
+      if (text === undefined) return null;
+      const after = { ...before, description: text };
       put(after);
       return { undo: async () => put(before), redo: async () => put(after) };
     },
@@ -42,7 +55,10 @@ export function startDemo({ root, main, slot, I18n, storage, creerCalendrier }) 
   const flasher = createFlash(() => showNotice());
   const banner = h('div', { class: 'demo-banner', role: 'status' }, t('app.demo'));
   const side = attachSide({ app: root, I18n, storage, goTo: day => shell.onState(calendar.aller(day)), onFilters: () => { draw(); shell.onState(); } });
-  const draw = () => calendar.definir({ lignes: side.shown(demo.rows, { columns: DEMO_ATTRIBUTES }).map(demoLine), options: { ...shell.options(), langue: I18n.language } });
+  const shownLines = () => side.shown(demo.rows, { columns: DEMO_ATTRIBUTES }).map(demoLine);
+  const draw = () => calendar.definir({ lignes: shownLines(), options: { ...shell.options(), langue: I18n.language } });
+  // « Exporter en .ics » marche aussi sur la démonstration : un vrai fichier, de ses lignes en mémoire.
+  const exportIcs = createIcsExport({ lines: shownLines, zone: browserZone, source: () => t('app.demoTable'), flash: flasher.flash });
   const refresh = () => {
     draw();
     side.panel.update({ table: t('app.demoTable'), rowCount: demo.rows.length, attributes: DEMO_ATTRIBUTES, rows: demo.rows, today: side.today() });
@@ -57,7 +73,13 @@ export function startDemo({ root, main, slot, I18n, storage, creerCalendrier }) 
       readOnly: () => null,
       tableName: () => t('app.demoTable'),
       lineOf: id => demo.find(id),
-      detailsOf: id => eventDetails({ table: t('app.demoTable'), row: demo.find(id), attributes: DEMO_ATTRIBUTES, colorColumn: DEMO_ATTRIBUTES[0], words: { yes: t('side.yes'), no: t('side.no') } }),
+      detailsOf: id => eventDetails({ table: t('app.demoTable'), row: demo.find(id), attributes: DEMO_ATTRIBUTES, colorColumn: DEMO_ATTRIBUTES[0], descriptionColumn: DEMO_DESCRIPTION,
+        words: { yes: t('side.yes'), no: t('side.no') } }),
+      // Les tâches et « Reporter » marchent en mémoire, comme les autres gestes de la démonstration.
+      taskRefusal: () => null,
+      toggleTask: async (id, task) => { const made = demo.toggleTask(id, task); refresh(); return made ? steps(made) : null; },
+      moveRefusal: () => null,
+      move: async (id, dates) => { const made = demo.move(id, dates); refresh(); return steps(made); },
       showInGrist: null,
       creationInfo: () => ({ table: t('app.demoTable'), timed: true, withEnd: true, choices: creationChoices({ colorColumn: DEMO_ATTRIBUTES[0] }), person: 'person.notGfs', demo: true }),
       // L'annuaire est celui de Grist Factory Suite : la démonstration (jamais hébergée par GFS) le montre grisé, avec sa raison.
@@ -86,7 +108,7 @@ export function startDemo({ root, main, slot, I18n, storage, creerCalendrier }) 
     banner.hidden = Boolean(flasher.current);
   }
   return {
-    menu: {},
+    menu: { exportIcs },
     barEnd: shell.barEnd,
     refresh() { refresh(); side.retranslate(); banner.textContent = t('app.demo'); showNotice(); shell.refresh(); },
   };

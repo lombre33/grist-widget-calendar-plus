@@ -25,9 +25,9 @@ test('accepts : chaque rôle ne lit que ses types', () => {
 
 test('recognize : par le nom, en français et en anglais', () => {
   const fr = recognize([col('Titre', 'Text'), col('Debut', 'Date'), col('Fin', 'Date'), col('Statut', 'Choice'), col('Responsable', 'Ref:Gens')]);
-  assert.deepEqual(fr.mapping, { title: 'Titre', start: 'Debut', end: 'Fin', color: 'Statut', place: null, person: 'Responsable' });
+  assert.deepEqual(fr.mapping, { title: 'Titre', start: 'Debut', end: 'Fin', color: 'Statut', place: null, person: 'Responsable', description: null });
   const en = recognize([col('Name', 'Text'), col('Start_Date', 'DateTime:UTC', { label: 'Start date' }), col('End', 'DateTime:UTC'), col('Owner', 'Text')]);
-  assert.deepEqual(en.mapping, { title: 'Name', start: 'Start_Date', end: 'End', color: null, place: null, person: 'Owner' });
+  assert.deepEqual(en.mapping, { title: 'Name', start: 'Start_Date', end: 'End', color: null, place: null, person: 'Owner', description: null });
   const lieu = recognize([col('Titre', 'Text'), col('Debut', 'Date'), col('Lieu', 'Text'), col('Location', 'Choice', { label: 'Où' })]);
   assert.equal(lieu.mapping.place, null, 'deux lieux reconnus par leur nom : un choix à faire');
   assert.deepEqual(lieu.ambiguous.place, ['Lieu', 'Location']);
@@ -82,8 +82,8 @@ test('abilities : une formule sur Début ou Fin interdit le glisser, sur Titre l
 });
 
 test('cleanMapping : seuls les rôles connus, en textes', () => {
-  assert.deepEqual(cleanMapping({ title: 'T', start: 3, bidon: 'X', place: 'L' }), { title: 'T', start: null, end: null, color: null, place: 'L', person: null });
-  assert.deepEqual(cleanMapping('pas un objet'), { title: null, start: null, end: null, color: null, place: null, person: null });
+  assert.deepEqual(cleanMapping({ title: 'T', start: 3, bidon: 'X', place: 'L' }), { title: 'T', start: null, end: null, color: null, place: 'L', person: null, description: null });
+  assert.deepEqual(cleanMapping('pas un objet'), { title: null, start: null, end: null, color: null, place: null, person: null, description: null });
 });
 
 test('choicesFor : toutes les colonnes, grisées avec leur raison, jamais retirées', () => {

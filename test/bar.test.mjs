@@ -72,14 +72,16 @@ test('display : Heures | Événements et « Grille des heures » sont un seul ch
 test('menu des vues : un module qui dit ses vues (correctif 0003) les ouvre toutes ; un module d\'avant grise Année, Liste et les cartes', () => {
   const t = key => key;
   const items = (state, display = DEFAULT_DISPLAY, onDisplay = () => {}) => viewMenuItems({ t, language: 'fr', view: state?.vue, display, ready: readyViews(state), cards: cardsReady(state), onView: () => {}, onDisplay });
-  const neuf = { vue: 'semaine', vues: ['mois', 'semaine', 'jour', 'annee', 'liste'] };
+  const neuf = { vue: 'semaine', vues: ['mois', 'semaine', 'jour', 'annee', 'liste', 'gantt'] };
   assert.deepEqual(readyViews(neuf), VIEWS);
   assert.deepEqual(readyViews({ vue: 'mois' }), [...LEGACY_VIEWS]);
   assert.deepEqual(readyViews(null), [...LEGACY_VIEWS]);
   assert.deepEqual(readyViews({ vues: ['mois', 'inconnue', 'liste'] }), ['mois', 'liste'], 'dans l\'ordre du menu, rien d\'inconnu');
   assert.deepEqual(items(neuf).filter(i => i.id?.startsWith('view-')).map(i => [i.id, i.disabled]), VIEWS.map(v => [`view-${v}`, false]));
   const vieux = items({ vue: 'semaine' });
-  assert.deepEqual(vieux.filter(i => i.disabled).map(i => [i.id, i.reason]), [['view-annee', 'bar.soon'], ['view-liste', 'bar.soon']]);
+  assert.deepEqual(vieux.filter(i => i.disabled).map(i => [i.id, i.reason]), [['view-annee', 'bar.soon'], ['view-liste', 'bar.soon'], ['view-gantt', 'views.ganttSoon']]);
+  const sansGantt = items({ vue: 'mois', vues: ['mois', 'semaine', 'jour', 'annee', 'liste'] });
+  assert.deepEqual(sansGantt.filter(i => i.disabled).map(i => [i.id, i.reason]), [['view-gantt', 'views.ganttSoon']], 'le kit 0.37.0 (avant le correctif 0006) : le Gantt grisé, jamais masqué');
   assert.deepEqual([vieux.find(i => i.check?.id === 'hours').check.disabled, vieux.find(i => i.check?.id === 'hours').check.reason], [true, 'bar.soon']);
   let choisi = null;
   const grille = items(neuf, DEFAULT_DISPLAY, next => { choisi = next; }).find(i => i.check?.id === 'hours').check;
@@ -160,6 +162,8 @@ test('raccourcis : J S M A L en français, D W M Y L en anglais ; T, ← et →'
   assert.equal(shortcutOf(press('t', { defaultPrevented: true }), { language: 'fr' }), null);
   assert.equal(keyOfView('semaine', 'fr'), 'S');
   assert.equal(keyOfView('annee', 'en'), 'Y');
+  assert.equal(keyOfView('gantt', 'fr'), 'G');
+  assert.deepEqual(shortcutOf({ key: 'g' }, { language: 'en' }), { kind: 'view', view: 'gantt' });
   assert.equal(keyOfView('inconnue', 'fr'), '');
 });
 

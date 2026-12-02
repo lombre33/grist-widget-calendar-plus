@@ -131,6 +131,19 @@
 .app-bubble-row > .app-icon { margin-top: 1px; color: var(--text-muted); }
 .app-bubble-row-text { min-width: 0; overflow-wrap: anywhere; }
 .app-bubble-row-text small { color: var(--text-muted); font-size: 12px; }
+/* La description et ses tâches, puis « Reporter » (idées d'Antoine du 02/12/2026). */
+.app-bubble-notes { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: var(--radius-sm, 7px); background: var(--surface-sunken); font-size: 13px; line-height: 18px; }
+.app-bubble-note { margin: 0; overflow-wrap: anywhere; }
+.app-bubble-tasks-count { margin: 0; color: var(--text-muted); font-size: 12px; }
+.app-bubble-task { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; overflow-wrap: anywhere; }
+.app-bubble-task input { flex: 0 0 auto; margin: 2px 0 0; accent-color: var(--accent); }
+.app-bubble-task input[aria-disabled="true"] { opacity: .45; cursor: default; }
+.app-bubble-task input:checked + span { color: var(--text-muted); text-decoration: line-through; }
+.app-bubble-postpone { flex-wrap: wrap; }
+.app-bubble-postpone-label { color: var(--text-muted); }
+.app-bubble-date { height: 26px; box-sizing: border-box; padding: 0 6px; border: 1px solid var(--border-strong); border-radius: 13px; background: var(--surface); color: var(--text); font: inherit; font-size: 12px; }
+.app-bubble-date[aria-disabled="true"] { opacity: .45; }
+.app-bubble-date:focus-visible, .app-bubble-task input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .app-bubble-reason { margin: 0; padding: 6px 8px; border-radius: var(--radius-sm, 7px); background: var(--surface-sunken); color: var(--text-muted); font-size: 12px; }
 .app-bubble-reason[hidden] { display: none; }
 .app-create { width: 372px; gap: 10px; padding: 8px 16px 14px; }

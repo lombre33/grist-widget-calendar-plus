@@ -79,6 +79,8 @@ test('la carte d\'importation suit les import depuis app/main.js : toute l\'app,
   assert.ok(!fichiers.some(f => f.startsWith('kit/js/synchro/')), 'le moteur de synchronisation du kit n\'est pas chargé');
   const faux = { 'a/main.js': "import { x } from './b.js';\nimport './c.js';\nexport { y } from '../d/e.js';", 'a/b.js': "import {\n  z,\n} from './c.js';", 'a/c.js': '', 'd/e.js': "import 'https://ailleurs.example/f.js';" };
   assert.deepEqual(atteints('a/main.js', chemin => faux[chemin] ?? null), ['a/b.js', 'a/c.js', 'a/main.js', 'd/e.js'], 'imports sur plusieurs lignes, sans nom, réexports ; jamais une adresse externe');
+  const auPremierUsage = { 'a/main.js': "const m = await import('./g.js');\nimport('https://ailleurs.example/h.js');", 'a/g.js': '' };
+  assert.deepEqual(atteints('a/main.js', chemin => auPremierUsage[chemin] ?? null), ['a/g.js', 'a/main.js'], 'un import au premier usage est servi et versionné ; jamais une adresse externe');
 });
 
 test('index.html : la carte d\'importation, l\'empreinte et les ?v= sont à jour (node outils/versionner.mjs)', () => {

@@ -10,6 +10,9 @@ const CHOICES = {
   Décision: { fill: '#fde3e3', text: '#c53030' },
 };
 
+// La colonne de la description, avec ses tâches à cocher (checklist.js).
+export const DEMO_DESCRIPTION = { id: 'description', label: 'Description', type: 'Text' };
+
 export const DEMO_ATTRIBUTES = [{ id: 'Categorie', label: 'Catégorie', type: 'Choice', choices: Object.entries(CHOICES).map(([value, style]) => ({ value, ...style })) }];
 
 export const demoColor = choice => (CHOICES[choice] ? { fond: CHOICES[choice].fill, texte: CHOICES[choice].text } : undefined);
@@ -18,7 +21,7 @@ export function demoRows(now) {
   const monday = debutDeSemaine(aujourdhui(now));
   const day = n => ajouterJours(monday, n);
   const rows = [
-    { id: 1, titre: 'Rédiger le cahier des charges', debut: day(-2), fin: day(2), Categorie: 'Projet' },
+    { id: 1, titre: 'Rédiger le cahier des charges', debut: day(-2), fin: day(2), Categorie: 'Projet', description: 'Étapes :\n- [x] Recueillir les besoins\n- [ ] Rédiger la première version\n- [ ] Faire relire' },
     { id: 2, titre: 'Arbitrage budget', debut: day(1), Categorie: 'Jalon', lieu: 'Salle du conseil' },
     { id: 3, titre: 'Point d\'équipe', debut: `${day(1)}T09:30`, fin: `${day(1)}T10:30`, Categorie: 'Réunion', lieu: 'Salle 2' },
     { id: 4, titre: 'Atelier maquettes', debut: `${day(1)}T10:00`, fin: `${day(1)}T12:00`, Categorie: 'Réunion', lieu: 'Visio' },

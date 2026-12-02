@@ -4,7 +4,7 @@ Calendrier+, le 1er décembre 2026. Une demande d'avenant au contrat (contrats d
 
 **Réponse de GFS, le 2 décembre 2026 (consigne 004) : accordé**, sous la forme « formule limitée » (voie C.1). A : un appel, `GfsLink.directories()`, et non un champ du contexte (les sous-annuaires
 n'y figurent jamais) ; B : `choosePerson()` rend `table` et `ligne`, ou `null` et `null` ; C : `SetDisplayFormula` de la seule forme `$colonne.colonne`, dans un second lot qui nomme la colonne par
-son numéro. Kit 0.38.0 (`724d82b`). Fait dans Calendrier+ 0.10.0 : « Nouvel attribut › Personne », la fiche et la bulle de création (`README.md`, section de l'annuaire).
+son numéro. Kit 0.38.0 (`724d82b`). Fait dans Calendrier+ 0.12.0 : « Nouvel attribut › Personne », la fiche et la bulle de création (`README.md`, section de l'annuaire).
 
 ## Ce que le porteur a décidé
 

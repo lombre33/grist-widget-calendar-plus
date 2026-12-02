@@ -8,18 +8,18 @@ import { recognize } from '../app/grist/mapping.js';
 
 const col = (id, type, label = id) => ({ id, label, type, isFormula: false, choices: [] });
 
-test('l\'action : AddTable, six colonnes de données sans formule ; Début et Fin gardent l\'heure dans le fuseau donné', () => {
+test('l\'action : AddTable, sept colonnes de données sans formule ; Début et Fin gardent l\'heure dans le fuseau donné', () => {
   const [verb, table, columns] = newTableAction('fr', 'Europe/Paris');
   assert.equal(verb, 'AddTable');
   assert.equal(table, 'Evenements');
   assert.deepEqual(columns.map(c => [c.id, c.label, c.type]), [['Titre', 'Titre', 'Text'], ['Debut', 'Début', 'DateTime:Europe/Paris'], ['Fin', 'Fin', 'DateTime:Europe/Paris'],
-    ['Categorie', 'Catégorie', 'Choice'], ['Lieu', 'Lieu', 'Text'], ['Personne', 'Personne', 'Text']]);
+    ['Categorie', 'Catégorie', 'Choice'], ['Lieu', 'Lieu', 'Text'], ['Personne', 'Personne', 'Text'], ['Description', 'Description', 'Text']]);
   assert.ok(columns.every(c => c.isFormula === false && !('formula' in c) && !('widgetOptions' in c)), 'aucune formule, aucun choix inventé');
   assert.equal(newTableAction('en-GB', 'UTC')[1], 'Events', 'en anglais, les noms anglais');
   assert.equal(newTableAction(undefined)[2][1].type, 'DateTime:UTC');
 });
 
-test('la reconnaissance relie seule les six rôles de la table créée, en français comme en anglais', () => {
+test('la reconnaissance relie seule les sept rôles de la table créée, en français comme en anglais', () => {
   for (const language of ['fr', 'en']) {
     const columns = newTableAction(language, 'UTC')[2].map(c => col(c.id, c.type, c.label));
     const { mapping } = recognize(columns);

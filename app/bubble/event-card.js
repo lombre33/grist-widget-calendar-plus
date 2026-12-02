@@ -3,6 +3,7 @@
 import { h } from '../../kit/js/dom.js';
 import { icon } from '../bar/bar.js';
 import { reasonLine } from '../reason.js';
+import { notesBlock, postponeRow } from './card-parts.js';
 import { openBubble } from './popover.js';
 import { eventWhen } from './when.js';
 
@@ -18,9 +19,9 @@ function tool({ name, label, disabled, reason, run, showReason }) {
   }, icon(name));
 }
 
-// line : la ligne du module ; details : { agenda, kind, rows } (details.js) ; showInGrist et person (« Ajouter une personne de l'annuaire », dans GFS) : { disabled, reason, run } ;
-// close : fermer la bulle. La fiche se ferme avant la fenêtre de l'annuaire : l'avis sous le calendrier dit ensuite ce qui est écrit, avec « Annuler ».
-export function eventCardContent({ t, language, line, details, showInGrist, person = null, close }) {
+// line : la ligne du module ; details : { agenda, kind, rows, notes } (details.js) ; showInGrist et person (« Ajouter une personne de l'annuaire », dans GFS) : { disabled, reason, run } ;
+// tasks (cocher une tâche de la description) : { disabled, reason, toggle({ line, done }) } ; postpone (« Reporter ») : { disabled, reason, today, format, run(jour) } ; close : fermer la bulle. La fiche se ferme avant la fenêtre de l'annuaire : l'avis sous le calendrier dit ensuite ce qui est écrit, avec « Annuler ».
+export function eventCardContent({ t, language, line, details, showInGrist, person = null, tasks = null, postpone = null, close }) {
   const { element: reason, show: showReason } = reasonLine('app-bubble-reason');
   const square = h('span', { class: 'app-bubble-square', 'aria-hidden': 'true' });
   if (line.couleur?.texte || line.couleur?.fond) square.style.setProperty('--event-ink', line.couleur.texte || line.couleur.fond);
@@ -35,12 +36,15 @@ export function eventCardContent({ t, language, line, details, showInGrist, pers
     h('h2', { class: 'app-bubble-title' }, line.titre || t('card.untitled')),
     h('p', { class: 'app-bubble-when' }, eventWhen(line, language, { allDay: t('card.allDay'), noDate: t('card.noDate') }))));
   const rows = h('div', { class: 'app-bubble-rows' }, place, people, agenda, ...details.rows.map(r => row('tag', r.value, r.label)));
-  return [tools, head, rows, reason];
+  const notes = tasks ? notesBlock(details.notes, { t, tasks, showReason }) : null;
+  const later = postpone ? postponeRow(line, { t, postpone, showReason }) : null;
+  return [tools, head, rows, notes, later, reason].filter(Boolean);
 }
 
-export function openEventCard({ host, anchor, minTop, t, language, line, details, showInGrist, person = null }) {
+export function openEventCard({ host, anchor, minTop, t, language, line, details, showInGrist, person = null, tasks = null, postpone = null }) {
   let bubble = null;
   const close = options => bubble?.close(options);
-  bubble = openBubble({ host, anchor, minTop, label: line.titre || t('card.untitled'), className: 'app-event-card', content: eventCardContent({ t, language, line, details, showInGrist, person, close }) });
+  const content = eventCardContent({ t, language, line, details, showInGrist, person, tasks, postpone, close });
+  bubble = openBubble({ host, anchor, minTop, label: line.titre || t('card.untitled'), className: 'app-event-card', content });
   return bubble;
 }

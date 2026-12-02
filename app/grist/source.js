@@ -2,7 +2,7 @@
 // États : 'loading' (premier chargement), 'access' (l'accès complet n'est pas donné), 'setup' (aucune correspondance valable enregistrée), 'ready', 'error'.
 import { columnOf, docModel, rowsOf } from './model.js';
 import { abilities, cleanMapping, recognize, verify } from './mapping.js';
-import { addAction, createAction, creationSteps, moveAction, replayConflict, toLines, undoOfUpdate } from './entries.js';
+import { addAction, createAction, creationSteps, moveAction, replayConflict, taskAction, toLines, undoOfUpdate } from './entries.js';
 import { baseType } from './dates.js';
 import { createPending } from './pending.js';
 import { OPTION_ATTRIBUTES, attributeColumns, cleanAttributes } from '../side/attributes.js';
@@ -163,6 +163,17 @@ function calendarGestures({ state, port, columns, write }) {
       const previous = rowsOf(await port.fetchTable(tableId)).find(r => r.id === id);
       if (!previous) throw new Error('ligne introuvable');
       const action = personAction(tableId, previous, person, context());
+      if (!action) return null;
+      await write(action);
+      return { undo: undoOfUpdate(previous, action), redo: action };
+    },
+    // Une tâche de la description cochée dans la fiche : la ligne est relue juste avant (la description a pu changer dans Grist), et seule la marque de cette tâche change.
+    // Rend null quand la tâche est déjà dans cet état.
+    async toggleTask(id, task) {
+      const tableId = state.tableId;
+      const previous = rowsOf(await port.fetchTable(tableId)).find(r => r.id === id);
+      if (!previous) throw new Error('ligne introuvable');
+      const action = taskAction(tableId, previous, task, context());
       if (!action) return null;
       await write(action);
       return { undo: undoOfUpdate(previous, action), redo: action };

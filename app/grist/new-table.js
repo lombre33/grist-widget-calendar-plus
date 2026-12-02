@@ -1,13 +1,13 @@
-// « Créer la table Événements » (choix du porteur du 01/12 : sans table qui convienne, la fenêtre Table et colonnes la propose, au seul clic, avec Annuler) : la table, ses six
-// colonnes de données (Titre, Début, Fin, Catégorie, Lieu, Personne), nommées dans la langue de l'interface pour que la reconnaissance les relie seule. Aucune formule, aucune ligne,
+// « Créer la table Événements » (choix du porteur du 01/12 : sans table qui convienne, la fenêtre Table et colonnes la propose, au seul clic, avec Annuler) : la table, ses sept
+// colonnes de données (Titre, Début, Fin, Catégorie, Lieu, Personne, Description : celle-ci depuis le 02/12, pour les tâches à cocher), nommées dans la langue de l'interface pour que la reconnaissance les relie seule. Aucune formule, aucune ligne,
 // aucune valeur inventée (la Catégorie n'a pas de choix : la personne les pose dans Grist). Pur : aucun Grist, aucun DOM.
 import { accepts } from './mapping.js';
 
 export const NEW_TABLE = Object.freeze({
   fr: { table: 'Evenements', columns: [['Titre', 'Titre', 'Text'], ['Debut', 'Début', 'DateTime'], ['Fin', 'Fin', 'DateTime'], ['Categorie', 'Catégorie', 'Choice'], ['Lieu', 'Lieu', 'Text'],
-    ['Personne', 'Personne', 'Text']] },
+    ['Personne', 'Personne', 'Text'], ['Description', 'Description', 'Text']] },
   en: { table: 'Events', columns: [['Title', 'Title', 'Text'], ['Start', 'Start', 'DateTime'], ['End', 'End', 'DateTime'], ['Category', 'Category', 'Choice'], ['Place', 'Place', 'Text'],
-    ['Person', 'Person', 'Text']] },
+    ['Person', 'Person', 'Text'], ['Description', 'Description', 'Text']] },
 });
 
 const plan = language => NEW_TABLE[String(language ?? '').slice(0, 2)] ?? NEW_TABLE.fr;

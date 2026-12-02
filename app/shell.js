@@ -9,6 +9,7 @@ import { shortcutOf } from './bar/shortcuts.js';
 import { cardsReady, isTimeView, readyViews, viewMenuItems } from './bar/view-menu.js';
 import { openCreateBubble } from './bubble/create-bubble.js';
 import { openEventCard } from './bubble/event-card.js';
+import { postponed } from './bubble/postpone.js';
 import { chosenPerson, pickTitle } from './grist/people.js';
 import { shortWhen } from './bubble/when.js';
 import { closeBubble, isBubbleOpen } from './bubble/popover.js';
@@ -213,6 +214,41 @@ function attach(ctx, created) {
   show(ctx, created.etat());
 }
 
+// Une tâche de la description cochée ou décochée dans la fiche : le geste entre dans la pile ; un refus de Grist le dit et la case revient (l'erreur remonte à la fiche).
+export async function toggleTask(ctx, line, task) {
+  const title = line.titre || ctx.t('card.untitled');
+  try {
+    const steps = await ctx.adapter.toggleTask(line.id, task);
+    if (steps?.undo) record(ctx, { key: task.done ? 'done.task' : 'done.untask', vars: { title }, undo: steps.undo, redo: steps.redo });
+  } catch (error) {
+    ctx.flash(ctx.adapter.refusal(error));
+    throw error;
+  }
+}
+
+// « Reporter » : l'événement part au jour choisi, son heure et sa durée gardées ; la fiche se ferme et l'avis dit où il est allé, avec « Annuler ».
+export async function postponeTo(ctx, line, day) {
+  const dates = postponed(line, day);
+  if (!dates) { ctx.flash('postpone.same'); return; }
+  closeBubble();
+  try {
+    recordMove(ctx, line, dates, await ctx.adapter.move(line.id, dates));
+  } catch (error) {
+    ctx.flash(ctx.adapter.refusal(error));
+  }
+}
+
+// Ce que la fiche prête aux tâches et à « Reporter » : grisés avec leur raison quand l'hôte ne peut pas les écrire.
+export function cardGestures(ctx, line, details) {
+  const { adapter, t } = ctx;
+  const taskRefused = details.notes?.total ? (adapter.taskRefusal ? adapter.taskRefusal() : 'card.demoGrist') : null;
+  const moveRefused = adapter.moveRefusal?.(line) ?? null;
+  return {
+    tasks: { disabled: Boolean(taskRefused), reason: taskRefused ? t(taskRefused) : '', toggle: task => toggleTask(ctx, line, task) },
+    postpone: { disabled: Boolean(moveRefused), reason: moveRefused ? t(moveRefused) : '', today: adapter.today(), format: day => shortWhen(day, ctx.I18n.language), run: day => postponeTo(ctx, line, day) },
+  };
+}
+
 // Les outils de la fiche qui dépendent de l'hôte : « Afficher dans Grist », grisé hors de Grist, et « Ajouter une personne de l'annuaire », grisé avec la raison que rend
 // `personRefusal()`. Une raison `null` veut dire « actif » (consigne 003 de GFS) ; un adaptateur sans `personRefusal` est hors de GFS.
 export function cardTools(ctx, line) {
@@ -228,7 +264,8 @@ function openEvent(ctx, id, anchor) {
   const { adapter, t } = ctx;
   const line = anchor ? adapter.lineOf(id) : null;
   if (!line) return;
-  openEventCard({ host: ctx.root, anchor, minTop: minTop(ctx), t, language: ctx.I18n.language, line, details: adapter.detailsOf(id), ...cardTools(ctx, line) });
+  const details = adapter.detailsOf(id);
+  openEventCard({ host: ctx.root, anchor, minTop: minTop(ctx), t, language: ctx.I18n.language, line, details, ...cardTools(ctx, line), ...cardGestures(ctx, line, details) });
 }
 
 // Un déplacement ou un étirement écrit : « « Point équipe » déplacé au mer. 25 nov., 10 h », ou « … finit à … » quand seul le bas du bloc a bougé.
@@ -241,7 +278,9 @@ function recordMove(ctx, line, { debut, fin }, steps) {
 // adapter : readOnly() → clé de la raison, ou null ; tableName() ; timeZone() → le fuseau des heures, ou null (celui du navigateur) ; demo ; lineOf(id) ; detailsOf(id) ;
 //   showInGrist(id) ou null hors de Grist ; creationInfo() ; personRefusal() → la raison de griser l'annuaire de GFS, ou null ; choosePerson(titre) → la personne ou null ;
 //   personReason(erreur) → clé de texte ; addPerson(id, nom) → promesse de { undo, redo }, ou null quand la personne y était déjà ;
-//   create(demande, { select }) → promesse de { undo, redo } ; refusal(erreur) → clé de texte ; query() et setQuery(texte) : la recherche du volet ; today().
+//   create(demande, { select }) → promesse de { undo, redo } ; refusal(erreur) → clé de texte ; query() et setQuery(texte) : la recherche du volet ; today() ;
+//   taskRefusal() → la raison de griser les tâches, ou null ; toggleTask(id, { line, done }) → promesse de { undo, redo } ou null ; moveRefusal(ligne) → la raison de griser
+//   « Reporter », ou null ; move(id, { debut, fin }) → promesse de { undo, redo }.
 // flash(clé, { vars, action, text }) : l'avis passager de l'hôte ; redraw() : redessiner le module avec les options neuves.
 export function createShell({ root, I18n, storage, side, flash, adapter, redraw }) {
   const ctx = { root, I18n, storage, side, flash, adapter, redraw, t: (key, vars) => I18n.t(key, vars), calendar: null, bar: null, state: null, display: readDisplay(storage), sideCreate: '' };

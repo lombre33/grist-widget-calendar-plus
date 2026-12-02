@@ -2,6 +2,8 @@
 // lignes écartées, refus d'écriture, attribut créé), la fenêtre des colonnes, le volet de gauche, les gestes sur les attributs, la coquille du lot C (barre, bulles, Annuler /
 // Rétablir) et la réponse à « fermer » de GFS (consignes 013 et 014 : rien ne part avant la fin des écritures en cours).
 import { createAttributeHost } from './attribute-host.js';
+import { browserZone } from './bar/zone.js';
+import { createIcsExport } from './export/export-host.js';
 import { createColumnsWindow } from './columns-window.js';
 import { refusalReason } from './grist/entries.js';
 import { answerClose } from './grist/pending.js';
@@ -61,6 +63,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   const t = (key, vars) => I18n.t(key, vars);
   let state = null;
   let setupShown = false;
+  let shownLines = [];
   const view = readView(GfsLink);
   const notice = createNotice(main, t, () => columns.open());
   const flasher = createFlash(() => render());
@@ -85,8 +88,11 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   // Le volet de gauche : ses filtres passent sur les lignes avant le module ; son « … » ouvre la fenêtre des colonnes.
   const side = attachSide({ app: root, I18n, storage, goTo: day => shell.onState(calendar.aller(day)), onFilters: () => { drawCalendar(); shell.onState(); }, onOpenColumns: () => columns.open(),
     actions: { addAttribute: attributes.addAttribute, removeAttribute: column => attributes.removeAttribute(column) } });
-  const shell = createShell({ root, I18n, storage, side, flash, redraw: () => drawCalendar(),
-    adapter: gristShellAdapter({ getState: () => state, source, side, select, t, today: () => side.today(), directory }) });
+  const adapter = gristShellAdapter({ getState: () => state, source, side, select, t, today: () => side.today(), directory });
+  const shell = createShell({ root, I18n, storage, side, flash, redraw: () => drawCalendar(), adapter });
+  // « Exporter en .ics » (roue) : les lignes que montrent les filtres, au fuseau de la colonne Début.
+  const exportIcs = createIcsExport({ lines: () => shownLines, zone: () => adapter.timeZone() ?? browserZone(), source: () => state?.tableId ?? '', flash,
+    refusal: () => (state?.status === 'ready' ? null : 'create.notReady') });
   const lineOf = id => state?.lines?.find(line => line.id === id) ?? null;
   const calendar = creerCalendrier({
     onOuvrir: (id, details) => { select(id); shell.openEvent(id, details?.ancre); },
@@ -106,6 +112,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   function drawCalendar() {
     const ready = state?.status === 'ready';
     const lines = ready ? side.shown(state.lines, { rows: state.rows, columns: state.attributes }) : [];
+    shownLines = lines;
     calendar.definir({ lignes: lines, options: { ...shell.options(), langue: I18n.language, lectureSeule: !(ready && state.abilities.move), vue: view } });
   }
 
@@ -123,7 +130,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   source.start();
 
   return {
-    menu: { openColumns: () => columns.open(), addAttribute: attributes.addAttribute },
+    menu: { openColumns: () => columns.open(), addAttribute: attributes.addAttribute, exportIcs },
     barEnd: shell.barEnd,
     refresh() { render(); columns.retranslate(); side.retranslate(); attributes.window.retranslate(); shell.refresh(); },
   };

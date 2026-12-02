@@ -136,10 +136,10 @@ test('le menu des vues : la vue courante en tête du clavier, les cinq vues ouve
     assert.equal(await page.locator('#app-views').getAttribute('aria-expanded'), 'true');
     assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-current')), 'true');
     assert.match(await page.evaluate(() => document.activeElement.textContent), /Semaine/);
-    assert.deepEqual(await menu.locator('.app-menu-key').allInnerTexts(), ['J', 'S', 'M', 'A', 'L']);
+    assert.deepEqual(await menu.locator('.app-menu-key').allInnerTexts(), ['J', 'S', 'M', 'A', 'L', 'G']);
     const annee = menu.locator('[role="menuitem"]', { hasText: 'Année' });
     assert.notEqual(await annee.getAttribute('aria-disabled'), 'true');
-    assert.equal(await menu.locator('[role="menuitem"][aria-disabled="true"]').count(), 0, 'aucune vue grisée avec le correctif 0003');
+    assert.deepEqual(await menu.locator('[role="menuitem"][aria-disabled="true"]').allInnerTexts(), ['Gantt\nG'], 'avec le kit 0.37.0, seul le Gantt (correctif 0006) est grisé, jamais masqué');
     assert.match(await menu.innerText(), /Ces choix d'affichage restent dans votre navigateur/);
     await menu.locator('[role="menuitemcheckbox"]', { hasText: 'Week-ends' }).click();
     assert.equal(await page.locator('.cal-colonne').count(), 5);
@@ -311,7 +311,7 @@ test('en anglais : la barre, le menu des vues et la bulle de création parlent a
     assert.match(await periode(page), / · W\d+$/);
     assert.equal(await page.locator('#app-undo').getAttribute('aria-label'), 'Undo');
     await page.locator('#app-views').click();
-    assert.deepEqual(await page.locator('#app-views-menu .app-menu-key').allInnerTexts(), ['D', 'W', 'M', 'Y', 'L']);
+    assert.deepEqual(await page.locator('#app-views-menu .app-menu-key').allInnerTexts(), ['D', 'W', 'M', 'Y', 'L', 'G']);
     assert.match(await page.locator('#app-views-menu').innerText(), /Weekends/);
     await page.keyboard.press('Escape');
     await page.locator('#app-create').click();
