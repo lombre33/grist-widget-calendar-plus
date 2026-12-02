@@ -20,30 +20,31 @@ function chip({ label, on, disabled, reason, dot, onPick, explain }) {
 
 // La ligne « Personne » : le nom choisi (avec de quoi le retirer) et « Choisir dans l'annuaire… », grisé avec sa raison (`refused`, déjà traduite) hors de GFS ou sans colonne.
 function personRow({ t, refused, explain, pickPerson }) {
-  let name = '';
+  let chosen = null;
   const slot = h('span', { class: 'app-bubble-row-text app-create-person' });
   async function choose() {
     try {
       const picked = await pickPerson();
-      if (picked) { name = picked; explain(''); render(); }
+      if (picked?.name) { chosen = picked; explain(''); render(); }
     } catch (error) {
       explain(error?.reasonText ?? t('person.failed'));
     }
   }
   function render() {
+    const name = chosen?.name ?? '';
     const pick = h('button', { type: 'button', class: 'app-link-button', 'aria-disabled': refused ? 'true' : 'false', title: refused ?? t('person.pickTip'),
       on: { click: () => (refused ? explain(refused) : choose()) } }, name ? t('person.change') : t('person.pick'));
     const clear = name ? h('button', { type: 'button', class: 'app-bubble-tool app-create-person-clear', 'aria-label': t('person.clear', { name }), title: t('person.clear', { name }),
-      on: { click: () => { name = ''; render(); slot.querySelector('.app-link-button')?.focus(); } } }, icon('x')) : null;
+      on: { click: () => { chosen = null; render(); slot.querySelector('.app-link-button')?.focus(); } } }, icon('x')) : null;
     slot.replaceChildren(...[name ? h('span', { class: 'app-create-person-name' }, name) : null, clear, pick].filter(Boolean));
   }
   render();
-  return { element: h('div', { class: 'app-bubble-row' }, icon('person'), slot), name: () => name };
+  return { element: h('div', { class: 'app-bubble-row' }, icon('person'), slot), chosen: () => chosen };
 }
 
 // info : { table, timed, withEnd, choices, person, demo } (`person` : la clé de la raison de griser l'annuaire, ou null) ; save(demande) et more(demande) : des promesses (refusées :
-// la bulle reste ouverte, avec la raison) ; pickPerson() : la fenêtre de l'annuaire de GFS, qui rend un nom ou ''.
-export function createBubbleContent({ t, language, request, info, save, more, close, pickPerson = async () => '' }) {
+// la bulle reste ouverte, avec la raison) ; pickPerson() : la fenêtre de l'annuaire de GFS, qui rend la personne choisie ({ name, table, ligne }) ou null.
+export function createBubbleContent({ t, language, request, info, save, more, close, pickPerson = async () => null }) {
   let draft = draftFrom(request, { timed: info.timed });
   let choice = null;
   const title = h('input', { type: 'text', class: 'app-create-title', 'aria-label': t('create.titleLabel'), placeholder: t('create.title'), autocomplete: 'off' });
@@ -68,7 +69,7 @@ export function createBubbleContent({ t, language, request, info, save, more, cl
     if (!title.value.trim()) { explain(t('create.needTitle')); title.focus(); return; }
     explain('');
     try {
-      await run({ titre: title.value, ...requestOf(draft), choice: choice && info.choices ? { colId: info.choices.colId, value: choice } : null, person: person.name() || null });
+      await run({ titre: title.value, ...requestOf(draft), choice: choice && info.choices ? { colId: info.choices.colId, value: choice } : null, person: person.chosen() });
       close();
     } catch (error) {
       explain(error?.reasonText ?? t('refusal.other'));

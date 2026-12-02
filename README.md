@@ -13,7 +13,8 @@ that are written back to your own columns. The interface speaks French and Engli
 - Déplacer ou étirer un événement à la souris ou au clavier : Calendrier+ écrit le nouveau Début et la nouvelle Fin dans la ligne.
 - Créer un événement d'un clic dans la grille : une ligne s'ajoute à la table, avec son titre et ses dates.
 - Lire la fiche d'un événement en bulle (lieu, personnes, attributs remplis) et l'afficher dans Grist pour la modifier.
-- Dans Grist Factory Suite : choisir la personne d'un événement dans l'annuaire de GFS, à la création ou depuis la fiche ; son nom s'écrit dans la colonne Personne.
+- Dans Grist Factory Suite : choisir les personnes d'un événement dans l'annuaire de GFS, à la création ou depuis la fiche ; une colonne qui vise l'annuaire (créée par
+  « Nouvel attribut › Personne ») reçoit sa ligne, sinon son nom s'écrit dans la colonne Personne.
 - Filtrer par agenda et par attribut dans le volet de gauche ; Annuler et Rétablir tout ce que Calendrier+ a écrit.
 
 Calendrier+ ne calcule rien et ne crée une table que si vous le lui demandez (« Créer la table Événements », quand le document n'en a aucune qui convienne) :
@@ -34,7 +35,7 @@ il travaille **avec** les colonnes du document, jamais à leur place.
 | Fin | Date, Date et heure | non | à l'étirement, au déplacement |
 | Catégorie (la couleur) | Choix | non | jamais |
 | Lieu | Texte, Choix, Référence | non | jamais |
-| Personne | Texte, Choix, Choix multiple, Référence, Liste de références | non | dans GFS, le nom choisi dans l'annuaire (Texte, Choix, Choix multiple) |
+| Personne | Texte, Choix, Choix multiple, Référence, Liste de références | non | dans GFS : le nom choisi dans l'annuaire (Texte, Choix, Choix multiple), ou sa ligne (Référence vers l'annuaire) |
 
 Les réglages de la vue (`cal_table`, `cal_mapping`, `cal_attributes`) s'enregistrent dans les options du widget de Grist, et seulement sur un geste de votre part.
 
@@ -44,10 +45,11 @@ Calendrier+ demande `requiredAccess: 'full'` (`app/grist-host.js`). Ce qu'il en 
 
 - **Lecture** : les tables et colonnes du document (`_grist_Tables`, `_grist_Tables_column` : types, choix et leurs couleurs, colonne affichée d'une Référence),
   puis les lignes de la table choisie et des tables qu'elle référence (pour le libellé d'un Lieu ou d'une Personne).
-- **Écriture**, toujours sur un geste de la personne : `UpdateRecord` sur Début et Fin, et sur Personne quand on y ajoute quelqu'un de l'annuaire de GFS ;
+- **Écriture**, toujours sur un geste de la personne : `UpdateRecord` sur Début et Fin, et sur Personne (ou une Référence vers l'annuaire) quand on y ajoute quelqu'un de l'annuaire de GFS ;
   `AddRecord` pour un nouvel événement (Titre, Début, Fin, la valeur choisie d'une colonne Choix, la personne choisie dans l'annuaire) ; `RemoveRecord`
   seulement pour annuler une création. Jamais une colonne absente, jamais une formule.
-- **Structure** : `AddColumn` seulement au geste « Nouvel attribut » (et `RemoveColumn` seulement pour l'annuler) ; `AddTable` seulement au geste « Créer la table
+- **Structure** : `AddColumn` seulement au geste « Nouvel attribut » (et `RemoveColumn` seulement pour l'annuler) ; pour une Personne, dans un second lot, `SetDisplayFormula`
+  de la seule forme `$colonne.nom` (la colonne d'aide qui fait montrer le nom à Grist) ; `AddTable` seulement au geste « Créer la table
   Événements » (et `RemoveTable` seulement pour l'annuler, tant que la table est vide). Aucune autre table n'est créée ni supprimée.
 
 Pourquoi un accès inférieur ne suffit pas : « lire la table sélectionnée » ne donne ni les métadonnées (types, choix, couleurs) ni les tables référencées,
@@ -55,11 +57,17 @@ et ne permet aucune écriture. Calendrier+ choisit sa table lui-même, sans dép
 
 ### L'annuaire de Grist Factory Suite
 
-Hébergé par GFS, Calendrier+ demande la fenêtre « Choisir une personne dans l'annuaire » de GFS (`GfsLink.choosePerson`, contrats de GFS 5.4 point 16).
-Il ne reçoit jamais l'annuaire, seulement la personne choisie, et n'en écrit que le nom, dans la colonne Personne (Texte : après une virgule ; Choix multiple :
-un nom de plus ; Choix : à la place). Une colonne Personne en Référence se remplit dans Grist. Hors de GFS, les deux boutons restent grisés avec leur raison.
-GFS ne l'accepte que pour une app inscrite à son catalogue avec `actions.personnes.choisir` : le manifeste proposé est
-[`docs/demandes-gfs/manifeste-calendrier.json`](docs/demandes-gfs/manifeste-calendrier.json).
+Hébergé par GFS, Calendrier+ demande la fenêtre « Choisir une personne dans l'annuaire » de GFS (`GfsLink.choosePerson`, contrats de GFS 5.4 points 16 et 17).
+Il ne reçoit jamais l'annuaire, seulement la personne choisie : son nom, et, pour un annuaire principal qu'il lit, la table et le numéro de sa ligne.
+
+- **« Nouvel attribut › Personne »** (consigne 004 de GFS) : à chaque ouverture, Calendrier+ demande à GFS les annuaires du document (`GfsLink.directories()`) ; un seul est
+  pris, plusieurs se choisissent dans une liste. Il crée une **Liste de références** vers la table de l'annuaire, qui montre la colonne du nom (`visibleCol`), puis, dans un second
+  lot, sa colonne d'aide `$colonne.nom`, sans quoi Grist montrerait des numéros. Refusée, la colonne neuve repart. « Annuler » la retire tant qu'elle est vide, avec sa colonne d'aide.
+- **La fiche** (« Ajouter une personne de l'annuaire ») : la ligne de la personne entre dans la première Référence qui vise son annuaire (la colonne Personne d'abord, puis les
+  rubriques) ; sinon son nom s'écrit dans la colonne Personne (Texte : après une virgule ; Choix multiple : un nom de plus ; Choix : à la place). Une personne sans ligne (la copie
+  d'un sous-annuaire) n'entre jamais dans une Référence : Calendrier+ ne devine pas une ligne, il le dit. **La bulle de création** fait de même pour la seule colonne Personne.
+- Hors de GFS, ou chez un GFS qui ne dit pas ses annuaires, ces gestes restent grisés avec leur raison. Le manifeste au catalogue de GFS déclare
+  `actions.personnes: { choisir, reference }` ([`docs/demandes-gfs/manifeste-calendrier.json`](docs/demandes-gfs/manifeste-calendrier.json)).
 
 ## Dépendances
 

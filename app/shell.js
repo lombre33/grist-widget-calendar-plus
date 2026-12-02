@@ -9,7 +9,7 @@ import { shortcutOf } from './bar/shortcuts.js';
 import { cardsReady, isTimeView, readyViews, viewMenuItems } from './bar/view-menu.js';
 import { openCreateBubble } from './bubble/create-bubble.js';
 import { openEventCard } from './bubble/event-card.js';
-import { personName, pickTitle } from './grist/people.js';
+import { chosenPerson, pickTitle } from './grist/people.js';
 import { shortWhen } from './bubble/when.js';
 import { closeBubble, isBubbleOpen } from './bubble/popover.js';
 import { createHistory } from './history.js';
@@ -131,32 +131,35 @@ async function create(ctx, request, anchor, point = null) {
     pickPerson: () => choosePerson(ctx, t('person.pickTitleNew')) });
 }
 
-// La fenêtre de l'annuaire de GFS : le nom de la personne choisie, ou '' quand la personne annule. Un refus de GFS part avec sa raison (`reasonText`).
+// La fenêtre de l'annuaire de GFS : la personne choisie ({ name, table, ligne, annuaire }, people.js), ou null quand la personne annule. Un refus de GFS part avec sa raison
+// (`reasonText`).
 export async function choosePerson(ctx, title) {
   try {
-    return personName(await ctx.adapter.choosePerson(pickTitle(title)));
+    return chosenPerson(await ctx.adapter.choosePerson(pickTitle(title)));
   } catch (error) {
     throw Object.assign(new Error('refusé'), { reasonText: ctx.t(ctx.adapter.personReason(error)) });
   }
 }
 
-// « Ajouter une personne de l'annuaire » dans la fiche : la fenêtre de GFS, puis le nom ajouté à la colonne Personne de la ligne ; le geste entre dans la pile.
+// « Ajouter une personne de l'annuaire » dans la fiche : la fenêtre de GFS, puis la personne ajoutée à la ligne (sa ligne de l'annuaire dans une Référence vers lui, sinon son nom
+// dans la colonne Personne) ; le geste entre dans la pile.
 export async function addPerson(ctx, line) {
   const title = line.titre || ctx.t('card.untitled');
-  let name;
+  let person;
   try {
-    name = await choosePerson(ctx, ctx.t('person.pickTitle', { title }));
+    person = await choosePerson(ctx, ctx.t('person.pickTitle', { title }));
   } catch (error) {
     ctx.flash(null, { text: error.reasonText });
     return;
   }
-  if (!name) return;
+  if (!person) return;
+  const vars = { name: person.name, title, directory: person.annuaire || '' };
   try {
-    const steps = await ctx.adapter.addPerson(line.id, name);
-    if (steps?.undo) record(ctx, { key: 'done.person', vars: { name, title }, undo: steps.undo, redo: steps.redo });
-    else ctx.flash('person.already', { vars: { name, title } });
+    const steps = await ctx.adapter.addPerson(line.id, person);
+    if (steps?.undo) record(ctx, { key: 'done.person', vars: { name: person.name, title }, undo: steps.undo, redo: steps.redo });
+    else ctx.flash('person.already', { vars });
   } catch (error) {
-    ctx.flash(ctx.adapter.refusal(error));
+    ctx.flash(ctx.adapter.refusal(error), { vars });
   }
 }
 

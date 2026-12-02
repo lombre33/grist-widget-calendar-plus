@@ -120,3 +120,19 @@ test('l\'annuaire par l\'hôte : la fenêtre de GFS reçoit le titre ; la person
   const alone = gristShellAdapter({ getState: () => withPerson({ title: 'Titre', start: 'Debut', person: 'Qui' }), source, side: {}, select: () => {}, t: k => k, today: () => '' });
   assert.equal(alone.personRefusal(), 'person.notGfs', 'sans annuaire donné par l\'hôte : grisé');
 });
+
+// Consigne 004 de GFS : une Référence vers un annuaire que GFS a dit dégrise l'outil de la fiche ; la bulle de création ne regarde que la colonne Personne.
+test('l\'annuaire en Référence : une rubrique qui vise un annuaire dit par GFS dégrise la fiche ; la bulle attend une colonne Personne qui le vise', () => {
+  const people = { id: 'Intervenants', label: 'Intervenants', type: 'RefList:Directory_People', target: 'Directory_People', isFormula: false, choices: [] };
+  const referent = { id: 'Referent', label: 'Référent', type: 'Ref:Directory_People', target: 'Directory_People', isFormula: false, choices: [] };
+  const columns = [...COLUMNS, people, referent];
+  const withRefs = mapping => ({ ...state({ mapping }), model: { tables: { Evenements: { columns } } }, attributes: [people] });
+  const plain = { title: 'Titre', start: 'Debut' };
+  assert.equal(personRefusal(withRefs(plain), true, ['Directory_People']), null);
+  assert.equal(personRefusal(withRefs(plain), true, []), 'person.noColumn', 'GFS n\'a dit aucun annuaire (GFS d\'avant, ou pas encore répondu)');
+  assert.equal(creationInfoOf(withRefs(plain), true, ['Directory_People']).person, 'person.noColumn', 'la bulle n\'écrit que la colonne Personne');
+  assert.equal(creationInfoOf(withRefs({ ...plain, person: 'Referent' }), true, ['Directory_People']).person, null);
+  const adapter = gristShellAdapter({ getState: () => withRefs(plain), source: {}, side: {}, select: () => {}, t: k => k, today: () => '',
+    directory: { hosted: () => true, choose: async () => null, tables: () => ['Directory_People'] } });
+  assert.equal(adapter.personRefusal(), null);
+});

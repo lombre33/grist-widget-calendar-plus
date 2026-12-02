@@ -2,6 +2,7 @@
 // Un attribut est une vraie colonne de la table lue ; celles à liste de valeurs deviennent une rubrique du volet de gauche. Pur : aucun Grist, aucun DOM.
 
 // Les sortes d'attributs de la maquette v4.1, dans son ordre. `ready` : créable aujourd'hui ; sinon `reason` dit pourquoi (clé de texte), et la carte reste visible, grisée.
+// `directory` : une Liste de références vers un annuaire de GFS (consigne 004 de GFS), prête seulement quand GFS a dit au moins un annuaire (la fenêtre le demande à l'ouverture).
 export const TEMPLATES = [
   { id: 'tag', type: 'ChoiceList', ready: true, withValues: true },
   { id: 'act', ready: false, reason: 'attr.reason.responses' },
@@ -10,7 +11,7 @@ export const TEMPLATES = [
   { id: 'date', ready: false, reason: 'attr.reason.card' },
   { id: 'bool', type: 'Bool', ready: true, withValues: false },
   { id: 'text', ready: false, reason: 'attr.reason.card' },
-  { id: 'person', ready: false, reason: 'attr.reason.directory' },
+  { id: 'person', type: 'RefList', ready: true, withValues: false, directory: true },
 ];
 
 export const templateOf = id => TEMPLATES.find(template => template.id === id) ?? null;
@@ -31,22 +32,52 @@ export function parseValues(text) {
 const sameName = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
 
 // Ce qui empêche de créer : une clé de texte, ou null. columns : celles de la table (pour ne pas créer « Niveau2 » en silence).
-export function attributeProblem(template, { name, values }, columns = []) {
+export function attributeProblem(template, draft, columns = []) {
+  const { name, values } = draft ?? {};
   if (!template?.ready) return 'attr.error.kind';
   const colId = columnIdFor(name);
   if (!String(name ?? '').trim() || !colId) return 'attr.error.name';
   if (columns.some(column => sameName(column.id, colId) || sameName(column.label ?? '', String(name).trim()))) return 'attr.error.exists';
   if (template.withValues && !parseValues(values).length) return 'attr.error.values';
+  const directory = draft?.directory;
+  if (template.directory && !(directory?.table && directory?.column && Number.isInteger(directory?.ref))) return 'attr.error.directory';
   return null;
 }
 
-// L'action de Grist : une colonne de données (jamais une formule), son nom à la personne, ses choix pour un Choix multiple.
+// L'action de Grist : une colonne de données (jamais une formule), son nom à la personne, ses choix pour un Choix multiple. Pour une Personne : une Liste de références vers la
+// table de l'annuaire (`draft.directory` : { table, column, ref }, la colonne du nom et son numéro), qui montre le nom (`visibleCol`).
 export function addAttributeAction(tableId, template, draft, columns = []) {
   const problem = attributeProblem(template, draft, columns);
   if (problem) throw new Error(`écriture refusée : ${problem}`);
-  const info = { type: template.type, label: String(draft.name).trim(), isFormula: false };
+  const info = { type: template.directory ? `RefList:${draft.directory.table}` : template.type, label: String(draft.name).trim(), isFormula: false };
   if (template.withValues) info.widgetOptions = JSON.stringify({ choices: parseValues(draft.values) });
+  if (template.directory) info.visibleCol = draft.directory.ref;
   return ['AddColumn', tableId, columnIdFor(draft.name), info];
+}
+
+// Le second lot d'une Personne (consigne 004 de GFS, point 4) : la colonne d'aide `$colonne.nom`, sans quoi Grist montre des numéros. `colRef` : le numéro que Grist a rendu pour
+// la colonne créée au premier lot (GFS ne vérifie qu'un numéro qui existe déjà).
+export const displayAction = (tableId, colRef, colId, nameColumn) => ['SetDisplayFormula', tableId, null, colRef, `$${colId}.${nameColumn}`];
+
+// Pourquoi « Personne » reste grisée quand `GfsLink.directories()` rejette (une clé de texte) : l'app seule, un GFS d'avant le kit 0.38.0, la déclaration qui manque, l'accès.
+export function directoryRefusal(error) {
+  const code = typeof error?.code === 'string' ? error.code : '';
+  if (code === 'GFS_INCONNU') return 'attr.reason.directoryOld';
+  if (code === 'GFS_REFUSE') return 'attr.reason.directoryRefused';
+  if (code === 'GFS_ACCES') return 'status.access';
+  if (/GFS absent/.test(String(error?.message ?? ''))) return 'person.notGfs';
+  return 'attr.reason.directoryFailed';
+}
+
+// Les annuaires que GFS a dits (`GfsLink.directories()` : [{ nom, table, colonneNom }]), tels que la fenêtre les propose : { name, table, column, ref }. La colonne du nom est
+// `colonneNom`, ou, quand GFS n'en dit pas (un prénom à part), la première colonne Texte de la table ; un annuaire dont la table ou la colonne manque au document lu n'est pas gardé.
+// `tables` : le modèle du document (model.js).
+export function directoryChoices(list, tables = {}) {
+  return (Array.isArray(list) ? list : []).map(entry => {
+    const columns = tables[entry?.table]?.columns ?? [];
+    const named = entry?.colonneNom ? columns.find(c => c.id === entry.colonneNom) : columns.find(c => c.type === 'Text');
+    return named && Number.isInteger(named.ref) ? { name: entry.nom || entry.table, table: entry.table, column: named.id, ref: named.ref } : null;
+  }).filter(Boolean);
 }
 
 // Défaire une création : seulement tant que la colonne est vide (une valeur écrite depuis, dans Grist ou ailleurs, ne se perd jamais par Calendrier+).

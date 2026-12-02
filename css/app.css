@@ -129,6 +129,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .attr-input:focus { border-color: var(--accent); outline: 0; }
 .attr-error { margin: 6px 0 0; color: var(--danger-ink); font-size: 12px; }
 .attr-error[hidden] { display: none; }
+.attr-directory-name { min-width: 0; font-weight: 400; overflow-wrap: anywhere; }
 #app-attribute-window .pp-modal-primary[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
 /* Le volet : le « … » d'une rubrique, les rubriques masquées, « Ajouter un attribut ». */
 .side-head-row { display: flex; align-items: center; gap: 2px; }

@@ -146,11 +146,31 @@ test('createAction : la personne choisie dans l\'annuaire de GFS s\'écrit dans 
   assert.deepEqual(values(' Camille Martin '), { Titre: 'Congé', Debut: utc(2026, 11, 25), Noms: ['L', 'Camille Martin'] });
   assert.deepEqual(values(null), { Titre: 'Congé', Debut: utc(2026, 11, 25) }, 'sans personne choisie, la colonne Personne n\'est pas écrite');
   assert.deepEqual(values('  '), { Titre: 'Congé', Debut: utc(2026, 11, 25) });
-  assert.throws(() => createAction('E', { titre: 'A', debut: '2026-11-25', person: 'Ada' }, { mapping, columns }), /personne \(person\.ref\)/, 'la colonne Personne « Qui » est une liste de références');
+  assert.throws(() => createAction('E', { titre: 'A', debut: '2026-11-25', person: 'Ada' }, { mapping, columns }), /personne \(person\.noLine\)/,
+    'la colonne Personne « Qui » est une liste de références : un nom sans ligne n\'y entre pas');
   assert.throws(() => createAction('E', { titre: 'A', debut: '2026-11-25', person: 'Ada' }, { mapping: { ...mapping, person: null }, columns }), /person\.noColumn/);
   assert.throws(() => createAction('E', { titre: 'A', debut: '2026-11-25', person: 'Ada' }, { mapping: { ...mapping, person: 'Formule' }, columns: [...columns, col('Formule', 'Text', { isFormula: true })] }), /person\.formula/);
   assert.throws(() => createAction('E', { titre: 'A', debut: '2026-11-25', person: 'Ada', choice: { colId: 'Type', value: 'Réunion' } }, { mapping: { ...mapping, color: null, person: 'Type' }, columns }), /déjà écrite/,
     'la même colonne ne reçoit pas une pastille et une personne');
+});
+
+// Consigne 004 de GFS : une colonne Personne en Référence vers l'annuaire reçoit la ligne de la personne choisie (`table` et `ligne` du kit 0.38.0), jamais un nom ni une ligne devinée.
+test('createAction : une colonne Personne en Liste de références vers l\'annuaire reçoit la ligne choisie ; d\'un autre annuaire ou sans ligne, rien ne s\'écrit', async () => {
+  const { createAction } = await import('../app/grist/entries.js');
+  const create = person => createAction('E', { titre: 'Atelier', debut: '2026-11-25', fin: '2026-11-25', person }, { mapping, columns });
+  assert.deepEqual(create({ name: 'Ada', table: 'Gens', ligne: 7 })[3], { Titre: 'Atelier', Debut: utc(2026, 11, 25), Qui: ['L', 7] });
+  assert.throws(() => create({ name: 'Ada', table: 'Annuaire_2', ligne: 7 }), /personne \(person\.otherDirectory\)/);
+  assert.throws(() => create({ name: 'Ada', table: null, ligne: null }), /personne \(person\.noLine\)/, 'la copie d\'un sous-annuaire : GFS ne dit pas de ligne');
+  const single = createAction('E', { titre: 'A', debut: '2026-11-25', person: { name: 'Ada', table: 'Gens', ligne: 3 } }, { mapping, columns: columns.map(c => (c.id === 'Qui' ? { ...c, type: 'Ref:Gens' } : c)) });
+  assert.equal(single[3].Qui, 3, 'une Référence simple reçoit le numéro');
+  assert.deepEqual(createAction('E', { titre: 'A', debut: '2026-11-25', person: { name: 'Ada', table: 'Gens', ligne: 3 } }, { mapping: { ...mapping, person: 'Noms' }, columns })[3].Noms, ['L', 'Ada'],
+    'une colonne Personne en Choix multiple garde le nom');
+});
+
+test('refusalReason : la raison d\'une personne refusée passe telle quelle', async () => {
+  const { refusalReason } = await import('../app/grist/entries.js');
+  assert.equal(refusalReason(new Error('écriture refusée : personne (person.noLine)')), 'person.noLine');
+  assert.equal(refusalReason(new Error('écriture refusée : personne (person.otherDirectory)')), 'person.otherDirectory');
 });
 
 test('undoOfUpdate : les mêmes colonnes, avec les valeurs d\'avant (vide quand il n\'y en avait pas)', async () => {

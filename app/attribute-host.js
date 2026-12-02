@@ -1,13 +1,15 @@
 // Les gestes sur les attributs dans Grist (lot A2) : la fenêtre « Nouvel attribut », « Annuler » juste après la création, « Retirer l'attribut ». La source écrit ; ici, on dit à la
 // personne ce qui s'est passé, par l'avis sous le calendrier (`flash`).
 import { createAttributeWindow } from './attribute-window.js';
+import { directoryChoices } from './grist/attribute-actions.js';
 import { refusalReason } from './grist/entries.js';
 
 // La raison d'un « Annuler » refusé : la colonne a reçu des valeurs depuis (Calendrier+ ne les efface jamais), ou Grist refuse.
 export const undoRefusal = error => (/attribut rempli/.test(String(error?.message ?? '')) ? 'attr.filled' : refusalReason(error));
 
-// getState() : l'état de la source ; flash(key, { vars, action, long }) : l'avis, avec un bouton (`action` : { key, run }) et une durée longue pour ce qui se garde.
-export function createAttributeHost({ I18n, source, getState, flash }) {
+// getState() : l'état de la source ; flash(key, { vars, action, long }) : l'avis, avec un bouton (`action` : { key, run }) et une durée longue pour ce qui se garde ;
+// directories() : les annuaires que GFS dit (`GfsLink.directories()`), refusée hors de GFS.
+export function createAttributeHost({ I18n, source, getState, flash, directories = async () => { throw new Error('GFS absent'); } }) {
   const context = () => ({ table: getState()?.tableId ?? '', columns: source.columnsOf(getState()?.tableId) });
 
   async function undo(made) {
@@ -22,6 +24,7 @@ export function createAttributeHost({ I18n, source, getState, flash }) {
 
   const win = createAttributeWindow({
     I18n, context,
+    directories: async () => directoryChoices(await directories(), source.docTables?.() ?? {}),
     onCreate: async (template, draft) => {
       const made = await source.addAttribute(template, draft);
       flash('attr.created', { vars: { name: made.label, table: made.tableId }, action: { key: 'app.cancel', run: () => undo(made) }, long: true });

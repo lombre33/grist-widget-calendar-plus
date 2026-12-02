@@ -120,6 +120,14 @@ test('les textes : chaque clé citée par app/ existe en français et en anglais
     if (t.type) citees.add(`attr.type.${t.type}`);
     if (t.reason) citees.add(t.reason);
   }
+  // « Personne » (consigne 004 de GFS) : les raisons de la griser, selon la réponse de GFS à `directories()`, et celles d'une personne qui n'entre pas dans une Référence.
+  const { directoryRefusal } = await import('../app/grist/attribute-actions.js');
+  const { personRefusalReason } = await import('../app/grist/people.js');
+  for (const erreur of [{ code: 'GFS_INCONNU' }, { code: 'GFS_REFUSE' }, { code: 'GFS_ACCES' }, { message: 'GFS absent' }, {}]) {
+    citees.add(directoryRefusal(erreur));
+    citees.add(personRefusalReason(erreur));
+  }
+  for (const cle of ['attr.reason.directoryWait', 'attr.reason.directoryNone', 'attr.error.directory', 'person.noLine', 'person.otherDirectory', 'person.ref', 'person.formula', 'person.noColumn']) citees.add(cle);
   assert.ok(citees.size > 60, String(citees.size));
   for (const cle of citees) {
     if (TEXTS[cle]) { assert.ok(TEXTS[cle].fr && TEXTS[cle].en, cle); continue; }

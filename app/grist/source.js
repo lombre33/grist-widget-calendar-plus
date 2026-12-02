@@ -6,7 +6,7 @@ import { addAction, createAction, creationSteps, moveAction, replayConflict, toL
 import { baseType } from './dates.js';
 import { createPending } from './pending.js';
 import { OPTION_ATTRIBUTES, attributeColumns, cleanAttributes } from '../side/attributes.js';
-import { addAttributeAction, isColumnEmpty, withAttribute, withoutAttribute } from './attribute-actions.js';
+import { addAttributeAction, displayAction, isColumnEmpty, withAttribute, withoutAttribute } from './attribute-actions.js';
 import { personAction } from './people.js';
 import { newTableAction } from './new-table.js';
 
@@ -77,6 +77,17 @@ async function readLines(state, port, savedAttributes) {
 
 // Les gestes sur les attributs (lot A2) : créer la colonne, défaire cette création, retirer une rubrique. `ctx` : ce que la source leur prête (état, port, relecture, réglages).
 function attributeGestures({ state, port, pending, columns, reload, saveOption, savedAttributes }) {
+  // Le second lot d'une Personne : la colonne d'aide, par le numéro que Grist a rendu. Refusée, la colonne neuve (encore vide) repart : jamais une colonne qui montre des numéros.
+  async function showNames(tableId, colRef, colId, nameColumn) {
+    try {
+      if (!Number.isInteger(colRef)) throw new Error('écriture refusée : numéro de colonne absent');
+      await pending.track(port.apply([displayAction(tableId, colRef, colId, nameColumn)]));
+    } catch (error) {
+      await pending.track(port.apply([['RemoveColumn', tableId, colId]])).catch(() => {});
+      await reload();
+      throw error;
+    }
+  }
   return {
     // « Créer la colonne » (lot A2) : la colonne de données dans la table lue ; la liste des rubriques, si elle est enregistrée, la reçoit aussi.
     async addAttribute(template, draft) {
@@ -85,6 +96,7 @@ function attributeGestures({ state, port, pending, columns, reload, saveOption, 
       const action = addAttributeAction(tableId, template, draft, columns());
       const [answer] = await pending.track(port.apply([action]));
       const colId = typeof answer?.colId === 'string' ? answer.colId : action[2];
+      if (template.directory) await showNames(tableId, answer?.colRef, colId, draft.directory.column);
       const list = withAttribute(savedAttributes(), colId);
       if (list) await saveOption({ [OPTION_ATTRIBUTES]: list });
       await reload();
@@ -128,7 +140,7 @@ function tableGestures({ state, port, pending, reload }) {
 // Les gestes du calendrier (lots 7 et C) : ils rendent de quoi se défaire et se refaire ({ undo, redo } : des actions de Grist), que l'hôte garde pour Annuler / Rétablir.
 // write(action) : écrire par le port, puis relire.
 function calendarGestures({ state, port, columns, write }) {
-  const context = () => ({ mapping: state.mapping, columns: columns() });
+  const context = () => ({ mapping: state.mapping, columns: columns(), attributes: state.attributes ?? [] });
   // Une ligne neuve : Grist rend son identifiant, qui sert à la retirer (Annuler) puis à la rajouter telle quelle (Rétablir).
   async function created(action) {
     const [rowId] = await write(action);
@@ -143,13 +155,14 @@ function calendarGestures({ state, port, columns, write }) {
       await write(action);
       return { undo: undoOfUpdate(previous, action), redo: action };
     },
-    // Une personne de l'annuaire de GFS ajoutée à la colonne Personne : la ligne est relue juste avant (la fenêtre de GFS a pu rester ouverte longtemps), pour ajouter le nom
-    // à ce que la cellule a maintenant. Rend null quand la personne y est déjà (rien n'est écrit).
-    async addPerson(id, name) {
+    // Une personne de l'annuaire de GFS ajoutée à la ligne (`person` : { name, table, ligne }, people.js) : sa ligne dans une Référence vers son annuaire, sinon son nom dans la
+    // colonne Personne. La ligne est relue juste avant (la fenêtre de GFS a pu rester ouverte longtemps), pour ajouter à ce que la cellule a maintenant. Rend null quand la
+    // personne y est déjà (rien n'est écrit).
+    async addPerson(id, person) {
       const tableId = state.tableId;
       const previous = rowsOf(await port.fetchTable(tableId)).find(r => r.id === id);
       if (!previous) throw new Error('ligne introuvable');
-      const action = personAction(tableId, previous, name, context());
+      const action = personAction(tableId, previous, person, context());
       if (!action) return null;
       await write(action);
       return { undo: undoOfUpdate(previous, action), redo: action };
@@ -224,6 +237,8 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
     reload,
     columnsOf: tableId => state.model.tables[tableId]?.columns ?? [],
     tables: () => Object.keys(state.model.tables),
+    // Le modèle des tables du document (model.js) : les annuaires de GFS s'y retrouvent par leur table (« Nouvel attribut › Personne »).
+    docTables: () => state.model.tables,
     propose: tableId => (tableId === state.tableId && state.saved ? { mapping: { ...state.mapping }, ambiguous: {} } : recognize(state.model.tables[tableId]?.columns ?? [])),
     // Le geste « Enregistrer » de la fenêtre des colonnes : le seul endroit qui écrit les réglages de la vue.
     async save(tableId, mapping) {

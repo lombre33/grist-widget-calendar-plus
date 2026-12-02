@@ -66,3 +66,57 @@ test('le titre de la fenêtre de GFS tient en 120 signes', () => {
   assert.equal(long.length, 120);
   assert.ok(long.endsWith('…'));
 });
+
+// Consigne 004 de GFS : une Référence vers un annuaire reçoit la ligne de la personne choisie (kit 0.38.0 : `table` et `ligne`, ensemble ou pas du tout).
+const ref = (id, type, target, extra = {}) => ({ id, label: id, type, isFormula: false, choices: [], target, ...extra });
+const PEOPLE = ref('Intervenants', 'RefList:Directory_People', 'Directory_People');
+const ROOM = ref('Salle', 'Ref:Salles', 'Salles');
+const REFS = [col('Titre', 'Text'), col('Debut', 'Date'), col('Qui', 'Text'), ref('Referent', 'Ref:Directory_People', 'Directory_People'), PEOPLE, ROOM,
+  ref('Calculee', 'RefList:Directory_People', 'Directory_People', { isFormula: true })];
+const withRefs = (person, attributes = [PEOPLE, ROOM]) => ({ mapping: mapping(person), columns: REFS, attributes });
+
+test('la personne gardée : le nom, et la table et la ligne seulement ensemble (une ligne entière, positive)', async () => {
+  const { chosenPerson } = await import('../app/grist/people.js');
+  assert.deepEqual(chosenPerson({ nom: ' Camille ', table: 'Directory_People', ligne: 12, annuaire: 'Équipe' }), { name: 'Camille', table: 'Directory_People', ligne: 12, annuaire: 'Équipe' });
+  assert.deepEqual(chosenPerson({ nom: 'Camille', table: 'Directory_People', ligne: null }), { name: 'Camille', table: null, ligne: null, annuaire: '' });
+  assert.deepEqual(chosenPerson({ nom: 'Camille', table: '', ligne: 3 }), { name: 'Camille', table: null, ligne: null, annuaire: '' });
+  assert.deepEqual(chosenPerson({ nom: 'Camille', table: 'T', ligne: 2.5 }).ligne, null);
+  assert.equal(chosenPerson(null), null);
+  assert.equal(chosenPerson({ nom: '', email: '' }), null);
+});
+
+test('les Références vers un annuaire : la colonne Personne d\'abord, puis les rubriques ; jamais une formule, ni une table que GFS ne dit pas être un annuaire', async () => {
+  const { directoryColumns } = await import('../app/grist/people.js');
+  const ids = (context, tables) => directoryColumns(context, tables).map(c => c.id);
+  assert.deepEqual(ids(withRefs('Referent'), ['Directory_People']), ['Referent', 'Intervenants']);
+  assert.deepEqual(ids(withRefs('Qui'), ['Directory_People']), ['Intervenants']);
+  assert.deepEqual(ids(withRefs('Referent', [PEOPLE, PEOPLE]), ['Directory_People']), ['Referent', 'Intervenants'], 'sans doublon');
+  assert.deepEqual(ids(withRefs('Calculee', []), ['Directory_People']), [], 'une colonne à formule ne reçoit rien');
+  assert.deepEqual(ids(withRefs('Qui'), []), [], 'aucun annuaire dit');
+  assert.deepEqual(ids(withRefs('Qui'), ['Salles']), ['Salle'], 'la table que GFS dit, quelle qu\'elle soit');
+});
+
+test('griser « Ajouter une personne de l\'annuaire » : une Référence vers un annuaire suffit ; sinon la colonne Personne en texte ; la bulle de création ne regarde que la colonne Personne', async () => {
+  const { personRefusalOf } = await import('../app/grist/people.js');
+  assert.equal(personRefusalOf(withRefs(null), ['Directory_People']), null, 'la rubrique Intervenants vise l\'annuaire');
+  assert.equal(personRefusalOf(withRefs(null), ['Directory_People'], { roleOnly: true }), 'person.noColumn');
+  assert.equal(personRefusalOf(withRefs('Referent', []), ['Directory_People'], { roleOnly: true }), null);
+  assert.equal(personRefusalOf(withRefs('Referent', []), []), 'person.ref', 'GFS n\'a dit aucun annuaire');
+  assert.equal(personRefusalOf(withRefs('Qui', []), []), null, 'le nom en texte, comme en 0.8.0');
+});
+
+test('ce qui s\'écrit : la ligne dans la première Référence qui vise la table de la personne ; sinon le nom en texte ; sinon la raison', async () => {
+  const { personCell, personAction, withLine } = await import('../app/grist/people.js');
+  const camille = { name: 'Camille', table: 'Directory_People', ligne: 12 };
+  assert.deepEqual(personCell({ id: 4, Referent: 0 }, camille, withRefs('Referent')), { colId: 'Referent', value: 12 });
+  assert.deepEqual(personCell({ id: 4, Intervenants: ['L', 3] }, camille, withRefs('Qui')), { colId: 'Intervenants', value: ['L', 3, 12] }, 'avant le nom en texte');
+  assert.equal(personCell({ id: 4, Intervenants: ['L', 12] }, camille, withRefs('Qui')), null, 'déjà là');
+  assert.deepEqual(personCell({ id: 4, Qui: 'Ada' }, { ...camille, table: 'Autre' }, withRefs('Qui')), { colId: 'Qui', value: 'Ada, Camille' }, 'un autre annuaire : le nom');
+  assert.deepEqual(personCell({ id: 4, Qui: '' }, { name: 'Camille', table: null, ligne: null }, withRefs('Qui')), { colId: 'Qui', value: 'Camille' }, 'un sous-annuaire : le nom');
+  assert.throws(() => personCell({ id: 4 }, { name: 'Camille', table: null, ligne: null }, withRefs(null)), /personne \(person\.noLine\)/);
+  assert.throws(() => personCell({ id: 4 }, { ...camille, table: 'Autre' }, withRefs(null)), /personne \(person\.otherDirectory\)/);
+  assert.throws(() => personCell({ id: 4 }, camille, withRefs(null, [])), /personne \(person\.noColumn\)/);
+  assert.throws(() => personCell({ id: 4 }, camille, withRefs(null), { roleOnly: true }), /personne \(person\.noColumn\)/, 'la création n\'écrit que la colonne Personne');
+  assert.deepEqual(personAction('Evenements', { id: 4, Referent: 0 }, camille, withRefs('Referent')), ['UpdateRecord', 'Evenements', 4, { Referent: 12 }]);
+  assert.deepEqual([withLine(null, 5, 'refs'), withLine(['L'], 5, 'refs'), withLine(7, 5, 'ref'), withLine(5, 5, 'ref')], [['L', 5], ['L', 5], 5, undefined]);
+});

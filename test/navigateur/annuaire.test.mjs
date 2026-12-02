@@ -53,7 +53,7 @@ test('700 × 400 en anglais : la ligne de l\'annuaire tient dans la bulle de cr�
   });
 });
 
-// La bulle de création comme dans GFS : un hôte d'essai rend « Camille Martin », puis rien (la personne annule), puis un refus.
+// La bulle de création comme dans GFS : un hôte d'essai rend « Camille Martin » (avec sa table et sa ligne, kit 0.38.0), puis rien (la personne annule), puis un refus.
 async function bulleHebergee(page) {
   await page.evaluate(async () => {
     const { createBubbleContent } = await import('/app/bubble/create-bubble.js');
@@ -65,7 +65,7 @@ async function bulleHebergee(page) {
     const pickPerson = async () => {
       appels += 1;
       if (appels === 3) throw Object.assign(new Error('refusé'), { reasonText: 'GFS ne laisse pas encore Calendrier+ choisir dans l\'annuaire.' });
-      return appels === 2 ? '' : 'Camille Martin';
+      return appels === 2 ? null : { name: 'Camille Martin', table: 'Directory_People', ligne: 12, annuaire: 'Équipe' };
     };
     const { content } = createBubbleContent({ t: (cle, vars) => I18n.t(cle, vars), language: 'fr', request: { debut: '2026-12-02', fin: '2026-12-02' },
       info: { table: 'Evenements', timed: true, withEnd: true, choices: null, person: null, demo: false },
@@ -81,7 +81,7 @@ test('dans GFS : « Choisir dans l\'annuaire… » pose le nom, « Changer… »
     const bulle = await bulleHebergee(page);
     const choisir = bulle.locator('.app-create-person .app-link-button');
     assert.equal(await choisir.getAttribute('aria-disabled'), 'false');
-    assert.match(await choisir.getAttribute('title'), /seul le nom de la personne choisie s'écrit/);
+    assert.match(await choisir.getAttribute('title'), /seule la personne choisie s'écrit/);
     await choisir.click();
     assert.equal(await bulle.locator('.app-create-person-name').innerText(), 'Camille Martin');
     assert.equal(await choisir.innerText(), 'Changer…');
@@ -91,7 +91,8 @@ test('dans GFS : « Choisir dans l\'annuaire… » pose le nom, « Changer… »
     assert.equal(await bulle.locator('.app-bubble-reason').innerText(), 'GFS ne laisse pas encore Calendrier+ choisir dans l\'annuaire.');
     await bulle.locator('.app-create-title').fill('Revue');
     await bulle.locator('.app-primary').click();
-    assert.equal(await page.evaluate(() => globalThis.demandes[0].person), 'Camille Martin');
+    assert.deepEqual(await page.evaluate(() => globalThis.demandes[0].person), { name: 'Camille Martin', table: 'Directory_People', ligne: 12, annuaire: 'Équipe' },
+      'la table et la ligne de GFS partent avec le nom : une colonne Personne en Référence vers l\'annuaire reçoit la ligne');
     const retirer = bulle.locator('.app-create-person-clear');
     assert.equal(await retirer.getAttribute('aria-label'), 'Retirer Camille Martin');
     await retirer.click();
@@ -139,5 +140,88 @@ test('dans GFS : la fiche ouverte avec un adaptateur qui rend null a son outil �
       return [outil.getAttribute('aria-disabled'), boite.querySelector('.app-bubble-reason')?.textContent ?? ''];
     });
     assert.deepEqual(etat, ['false', '']);
+  });
+});
+
+// Consigne 004 de GFS : « Nouvel attribut › Personne », la fenêtre telle que GFS la verra. `directories` est la réponse de GFS, déjà lue par l'hôte ({ name, table, column, ref }) ;
+// 'refus' : GFS rejette (la déclaration manque) ; 'attente' : GFS n'a pas encore répondu (globalThis.repondre la donne).
+async function fenetreAttribut(page, reponse) {
+  await page.evaluate(async reponse => {
+    const { createAttributeWindow } = await import('/app/attribute-window.js');
+    const { I18n } = await import('/kit/js/i18n.js');
+    globalThis.cree = null;
+    let repondre;
+    const attente = new Promise(resolu => { repondre = resolu; });
+    globalThis.repondre = repondre;
+    const directories = async () => {
+      if (reponse === 'refus') throw Object.assign(new Error('x'), { code: 'GFS_REFUSE' });
+      return reponse === 'attente' ? attente : reponse;
+    };
+    const fenetre = createAttributeWindow({ I18n, context: () => ({ table: 'Evenements', columns: [{ id: 'Titre', label: 'Titre' }] }), directories,
+      onCreate: async (template, draft) => { globalThis.cree = { kind: template.id, name: draft.name, directory: draft.directory }; } });
+    globalThis.fenetreAttribut = fenetre;
+    fenetre.open();
+  }, reponse);
+  return page.locator('#app-attribute-window');
+}
+
+const EQUIPE = { name: 'Équipe', table: 'Directory_People', column: 'Nom', ref: 41 };
+const BENEVOLES = { name: 'Bénévoles', table: 'Benevoles', column: 'Appel', ref: 51 };
+
+test('Personne, deux annuaires : grisée le temps que GFS réponde, puis le nom, la liste des annuaires et la phrase ; « Créer la colonne » envoie l\'annuaire choisi ; 700 × 400', async () => {
+  await avecLaPage({}, async page => {
+    const fenetre = await fenetreAttribut(page, 'attente');
+    const carte = fenetre.locator('.attr-card[data-kind="person"]');
+    assert.equal(await carte.getAttribute('aria-disabled'), 'true');
+    assert.equal(await carte.getAttribute('title'), 'Calendrier+ demande à GFS les annuaires du document…');
+    await page.evaluate(liste => globalThis.repondre(liste), [EQUIPE, BENEVOLES]);
+    await page.waitForFunction(() => document.querySelector('#app-attribute-window .attr-card[data-kind="person"]').getAttribute('aria-disabled') === null);
+    await carte.click();
+    assert.equal(await fenetre.locator('#attr-name').inputValue(), 'Personnes');
+    const liste = fenetre.locator('#attr-directory');
+    assert.deepEqual(await liste.locator('option').allInnerTexts(), ['Équipe', 'Bénévoles']);
+    assert.match(await fenetre.locator('.attr-summary').innerText(), /colonne Personnes \(Liste de références vers Directory_People, qui montre Nom\) dans la table Evenements/);
+    await liste.selectOption({ label: 'Bénévoles' });
+    assert.match(await fenetre.locator('.attr-summary').innerText(), /vers Benevoles, qui montre Appel/);
+    const boite = await fenetre.locator('.pp-modal-box').boundingBox();
+    assert.ok(boite.x >= 0 && boite.y >= 0 && boite.x + boite.width <= 700 && boite.y + boite.height <= 400, JSON.stringify(boite));
+    await fenetre.locator('#attr-name').fill('Intervenants');
+    await fenetre.locator('.pp-modal-primary').click();
+    assert.deepEqual(await page.evaluate(() => globalThis.cree), { kind: 'person', name: 'Intervenants', directory: BENEVOLES });
+  });
+});
+
+test('Personne, un annuaire : dit, sans liste ; aucun annuaire ou un refus de GFS : grisée, la raison dite au clic', async () => {
+  await avecLaPage({}, async page => {
+    let fenetre = await fenetreAttribut(page, [EQUIPE]);
+    await page.waitForFunction(() => document.querySelector('#app-attribute-window .attr-card[data-kind="person"]')?.getAttribute('aria-disabled') === null);
+    await fenetre.locator('.attr-card[data-kind="person"]').click();
+    assert.equal(await fenetre.locator('#attr-directory').count(), 0);
+    assert.equal(await fenetre.locator('.attr-directory-name').innerText(), 'Équipe');
+    await page.keyboard.press('Escape');
+    for (const [reponse, raison] of [[[], /aucun annuaire de GFS que vous lisez/], ['refus', /ne laisse pas encore Calendrier\+ viser l'annuaire par une Référence/]]) {
+      await page.evaluate(() => document.querySelector('#app-attribute-window')?.remove());
+      fenetre = await fenetreAttribut(page, reponse);
+      const carte = fenetre.locator('.attr-card[data-kind="person"]');
+      await page.waitForFunction(() => !/demande à GFS/.test(document.querySelector('#app-attribute-window .attr-card[data-kind="person"]').title));
+      assert.equal(await carte.getAttribute('aria-disabled'), 'true');
+      await carte.click({ force: true });
+      assert.match(await fenetre.locator('.attr-reason').innerText(), raison);
+      assert.equal(await fenetre.locator('#attr-name').count(), 0, 'grisée : aucun champ');
+    }
+  });
+});
+
+test('700 × 400 en anglais : la Personne et ses deux annuaires tiennent dans la fenêtre', async () => {
+  await avecLaPage({ langue: 'en-GB' }, async page => {
+    const fenetre = await fenetreAttribut(page, [EQUIPE, BENEVOLES]);
+    await page.waitForFunction(() => document.querySelector('#app-attribute-window .attr-card[data-kind="person"]')?.getAttribute('aria-disabled') === null);
+    await fenetre.locator('.attr-card[data-kind="person"]').click();
+    assert.equal(await fenetre.locator('#attr-name').inputValue(), 'People');
+    assert.match(await fenetre.locator('.attr-summary').innerText(), /Reference list to Directory_People, showing Nom/);
+    const boite = await fenetre.locator('.pp-modal-box').boundingBox();
+    assert.ok(boite.y >= 0 && boite.y + boite.height <= 400 && boite.x + boite.width <= 700, JSON.stringify(boite));
+    const corps = fenetre.locator('.pp-modal-body');
+    assert.ok(await corps.evaluate(el => el.scrollHeight <= el.clientHeight + 1), 'sans défiler');
   });
 });

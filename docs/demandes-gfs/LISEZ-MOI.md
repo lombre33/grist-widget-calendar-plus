@@ -30,5 +30,5 @@ Le numéro de version, `KIT_VERSION` et l'étiquette restent à GFS : l'entrée 
 
 Deux demandes qui ne touchent pas le kit, mais GFS lui-même (son catalogue, son contrat) :
 
-- `manifeste-calendrier.json` : le manifeste proposé pour inscrire Calendrier+ au catalogue de GFS (id `calendrier`), avec `actions.personnes.choisir` pour « Choisir dans l'annuaire » (0.8.0). Valide pour `js/apps/manifest.js` de GFS au 01/12.
-- `annuaire-reference.md` : l'avenant demandé pour que « Nouvel attribut › Personne » soit une Référence vers la table des personnes d'un annuaire (décision du porteur du 01/12, à négocier avec GFS).
+- `manifeste-calendrier.json` : le manifeste de Calendrier+ au catalogue de GFS (id `calendrier`, inscrit le 02/12, consigne 003), avec `actions.personnes` : `choisir` pour « Choisir dans l'annuaire » (0.8.0) et `reference` pour « Nouvel attribut › Personne » (0.10.0, consigne 004). Il redit celui de GFS.
+- `annuaire-reference.md` : l'avenant pour que « Nouvel attribut › Personne » soit une Référence vers la table des personnes d'un annuaire (décision du porteur du 01/12) : **accordé** le 02/12 sous la forme « formule limitée » (consigne 004 de GFS, kit 0.38.0), fait en 0.10.0.

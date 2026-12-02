@@ -202,21 +202,31 @@ test('« Ajouter une personne de l\'annuaire » : le titre de la fenêtre nomme 
   const t = (key, vars = {}) => (texts[key] ?? key).replace(/\{(\w+)\}/g, (_, name) => vars[name]);
   const flashes = [];
   const asked = [];
-  let answer = { nom: 'Camille Martin' };
+  const added = [];
+  let answer = { nom: 'Camille Martin', table: 'Directory_People', ligne: 12, annuaire: 'Équipe' };
   const adapter = {
     choosePerson: async titre => { asked.push(titre); if (answer instanceof Error) throw answer; return answer; },
     personReason: () => 'person.refused',
-    addPerson: async (id, name) => (name === 'Ada' ? null : { undo: async () => {}, redo: async () => {} }),
-    refusal: () => 'refusal.other',
+    addPerson: async (id, person) => {
+      added.push(person);
+      if (person.name === 'Sous') throw new Error('écriture refusée : personne (person.noLine)');
+      return person.name === 'Ada' ? null : { undo: async () => {}, redo: async () => {} };
+    },
+    refusal: error => (/person\.noLine/.test(error.message) ? 'person.noLine' : 'refusal.other'),
   };
   const ctx = { t, adapter, history: createHistory(), flash: (key, options = {}) => flashes.push([key, options.vars ?? options.text ?? null]) };
   await addPerson(ctx, { id: 4, titre: 'Atelier' });
   assert.deepEqual(asked, ['Personne de « Atelier »']);
   assert.deepEqual(flashes.at(-1), ['done.person', { name: 'Camille Martin', title: 'Atelier' }]);
+  assert.deepEqual(added[0], { name: 'Camille Martin', table: 'Directory_People', ligne: 12, annuaire: 'Équipe' }, 'la table et la ligne de GFS vont à l\'adaptateur');
   assert.equal(ctx.history.canUndo, true);
   answer = { nom: 'Ada' };
   await addPerson(ctx, { id: 4, titre: '' });
-  assert.deepEqual(flashes.at(-1), ['person.already', { name: 'Ada', title: 'Sans titre' }]);
+  assert.deepEqual(flashes.at(-1), ['person.already', { name: 'Ada', title: 'Sans titre', directory: '' }]);
+  assert.deepEqual(added.at(-1), { name: 'Ada', table: null, ligne: null, annuaire: '' }, 'GFS d\'avant : ni table ni ligne');
+  answer = { nom: 'Sous', annuaire: 'Copie' };
+  await addPerson(ctx, { id: 4, titre: 'Atelier' });
+  assert.deepEqual(flashes.at(-1), ['person.noLine', { name: 'Sous', title: 'Atelier', directory: 'Copie' }], 'sans ligne : la raison, avec le nom');
   answer = null;
   const count = flashes.length;
   await addPerson(ctx, { id: 4, titre: 'Atelier' });

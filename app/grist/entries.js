@@ -2,7 +2,7 @@
 // de Grist. On n'écrit que Début et Fin à un déplacement, Titre et Début à une saisie rapide ; jamais une colonne absente, à formule, ou non reliée. Pur : aucun Grist, aucun DOM.
 import { baseType, fromGrist, toGrist } from './dates.js';
 import { verify } from './mapping.js';
-import { personTarget, withPerson } from './people.js';
+import { personCell } from './people.js';
 
 const EMPTY = value => value === null || value === undefined || value === '';
 const isList = value => Array.isArray(value) && value[0] === 'L';
@@ -106,7 +106,8 @@ export function addAction(tableId, { debut, titre }, { mapping, columns }) {
 }
 
 // La bulle de création (lot C) : une ligne neuve avec son titre, son début, sa fin quand Fin est reliée et que le geste donne une durée, la valeur choisie d'une colonne Choix
-// (`choice` : { colId, value }, une des valeurs de la colonne) et le nom d'une personne choisie dans l'annuaire de GFS (`person`, dans la colonne Personne). Rien d'autre n'est
+// (`choice` : { colId, value }, une des valeurs de la colonne) et la personne choisie dans l'annuaire de GFS (`person` : son nom, ou { name, table, ligne } ; dans la colonne
+// Personne, sa ligne quand c'est une Référence vers son annuaire). Rien d'autre n'est
 // écrit ; le reste de la fiche se remplit dans Grist (« Plus d'options »).
 export function createAction(tableId, { titre, debut, fin, choice = null, person = null }, { mapping, columns }) {
   assertUsable(mapping, columns);
@@ -125,11 +126,11 @@ export function createAction(tableId, { titre, debut, fin, choice = null, person
     if (!column.choices.some(c => c.value === choice.value)) throw new Error(`écriture refusée : ${choice.colId} (valeur hors de la liste)`);
     values[column.id] = choice.value;
   }
-  if (typeof person === 'string' && person.trim()) {
-    const target = personTarget(mapping, columns);
-    if (target.reason) throw new Error(`écriture refusée : personne (${target.reason})`);
-    if (target.column.id in values) throw new Error('écriture refusée : personne (colonne déjà écrite)');
-    values[target.column.id] = withPerson(null, person.trim(), target.kind);
+  const named = typeof person === 'string' ? person.trim() : person?.name;
+  if (named) {
+    const cell = personCell({}, person, { mapping, columns }, { roleOnly: true });
+    if (cell && cell.colId in values) throw new Error('écriture refusée : personne (colonne déjà écrite)');
+    if (cell) values[cell.colId] = cell.value;
   }
   return ['AddRecord', tableId, null, values];
 }
@@ -163,6 +164,8 @@ export function replayConflict(action, opposite, rows, columns = []) {
 // Un refus de Grist en clé de message : la personne lit pourquoi, jamais le texte brut de l'erreur.
 export function refusalReason(error) {
   const text = String(error?.message ?? error ?? '');
+  const person = /personne \((person\.\w+)\)/.exec(text);
+  if (person) return person[1];
   if (/ligne changée/i.test(text)) return 'refusal.changed';
   if (/formula|formule/i.test(text)) return 'refusal.formula';
   if (/access|permission|denied|read-only|readonly|blocked by access rules/i.test(text)) return 'refusal.rights';

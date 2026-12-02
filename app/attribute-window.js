@@ -1,25 +1,91 @@
 // La fenêtre « Nouvel attribut » (lot A2, maquette v4.1) : une sorte d'attribut (les huit de la maquette ; celles qui ne servent pas encore restent visibles, grisées, avec leur
-// raison), son nom, ses valeurs pour un Tag, et la phrase qui dit exactement ce qui sera créé. Rien n'est écrit avant « Créer la colonne » : c'est l'hôte qui crée (onCreate).
+// raison), son nom, ses valeurs pour un Tag, l'annuaire pour une Personne, et la phrase qui dit exactement ce qui sera créé. Rien n'est écrit avant « Créer la colonne » : c'est
+// l'hôte qui crée (onCreate). « Personne » (consigne 004 de GFS) demande à GFS ses annuaires à chaque ouverture : la liste peut changer d'une ouverture à l'autre.
 import { h } from '../kit/js/dom.js';
 import { ModalBase } from '../kit/js/modal-base.js';
-import { TEMPLATES, attributeProblem, columnIdFor } from './grist/attribute-actions.js';
+import { TEMPLATES, attributeProblem, columnIdFor, directoryRefusal } from './grist/attribute-actions.js';
 import { refusalReason } from './grist/entries.js';
 
-const emptyDraft = () => ({ template: null, name: '', values: '' });
+const emptyDraft = () => ({ template: null, name: '', values: '', directory: null });
 
-// Une carte de sorte : choisie (aria-pressed), ou grisée avec sa raison en infobulle (et dite sous la grille au clic).
-function card(template, chosen, t, onPick) {
+// Une carte de sorte : choisie (aria-pressed), ou grisée avec sa raison en infobulle (et dite sous la grille au clic). `reason` : la clé de la raison, ou null (prête).
+function card(template, chosen, t, reason, onPick) {
   return h('button', {
-    type: 'button', class: `attr-card attr-icon-${template.id}`, 'aria-pressed': String(chosen), 'aria-disabled': template.ready ? undefined : 'true',
-    title: template.ready ? t(`attr.tpl.${template.id}.desc`) : t(template.reason), dataset: { kind: template.id }, on: { click: () => onPick(template) },
+    type: 'button', class: `attr-card attr-icon-${template.id}`, 'aria-pressed': String(chosen), 'aria-disabled': reason ? 'true' : undefined,
+    title: reason ? t(reason) : t(`attr.tpl.${template.id}.desc`), dataset: { kind: template.id }, on: { click: () => onPick(template) },
   }, h('span', { class: 'attr-card-icon', 'aria-hidden': 'true' }), t(`attr.tpl.${template.id}`));
 }
 
 // La clé du refus à dire : celle de la vérification (attr.error.*) ou celle d'un refus de Grist.
 const failureKey = failure => /attr\.error\.\w+/.exec(String(failure?.message ?? ''))?.[0] ?? refusalReason(failure);
 
-// context() : { table, columns } de la table lue ; onCreate(template, draft) -> promesse (refusée : la fenêtre dit pourquoi et reste ouverte).
-export function createAttributeWindow({ I18n, context, onCreate }) {
+// Pourquoi une sorte est grisée (une clé de texte), ou null. Personne attend la réponse de GFS à `directories()` (`dirs`).
+function reasonOf(template, dirs) {
+  if (!template.directory) return template.ready ? null : template.reason;
+  return dirs.status === 'ready' ? null : dirs.reason ?? 'attr.reason.directoryWait';
+}
+
+// La phrase qui dit exactement ce qui sera créé.
+function summaryOf(t, { template, name: typed, directory }, table) {
+  if (!template) return '';
+  const name = columnIdFor(typed) || '…';
+  if (template.directory) return t('attr.summaryPerson', { name, table, target: directory?.table ?? '…', shown: directory?.column ?? '…' });
+  return t('attr.summary', { name, type: t(`attr.type.${template.type}`), table });
+}
+
+// L'annuaire d'une Personne : dit quand il n'y en a qu'un, choisi dans la liste quand GFS en dit plusieurs (onPick(annuaire)).
+function directoryRow(t, list, chosen, onPick) {
+  if (list.length < 2) return h('p', { class: 'attr-row attr-directory' }, h('span', null, t('attr.directory')), h('span', { class: 'attr-directory-name' }, chosen?.name ?? ''));
+  const select = h('select', { id: 'attr-directory', class: 'attr-input', on: { change: () => onPick(list[Number(select.value)] ?? null) } },
+    list.map((entry, index) => h('option', { value: String(index) }, entry.name)));
+  select.value = String(Math.max(0, list.indexOf(chosen)));
+  return h('label', { class: 'attr-row', for: 'attr-directory' }, h('span', null, t('attr.directory')), select);
+}
+
+// Les champs d'une sorte choisie, construits une fois : redessiner pendant la saisie ferait perdre le clavier. onEdit(clé, valeur) à la frappe, onEnter() à Entrée.
+function createFields({ onEdit, onEnter }) {
+  const enter = event => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); onEnter(); } };
+  const field = (id, key) => {
+    const input = h('input', { type: 'text', id, class: 'attr-input', on: { keydown: enter } });
+    input.addEventListener('input', () => onEdit(key, input.value));
+    return input;
+  };
+  return { name: field('attr-name', 'name'), values: field('attr-values', 'values'), summary: h('p', { class: 'attr-note attr-summary' }) };
+}
+
+// Ce qui suit la grille. Avant le choix, ce qu'est un attribut ; après, la phrase de ce qui sera créé le redit. La grille reste en haut, à sa place (maquette v4.1) : elle ne
+// bouge pas sous la souris. Après le choix : la description, le nom, les valeurs d'un Tag, l'annuaire d'une Personne, la phrase.
+function formRows({ t, draft, fields, list, summary, onDirectory }) {
+  const template = draft.template;
+  if (!template) return [h('p', { class: 'attr-intro' }, t('attr.intro')), h('p', { class: 'attr-note' }, t('attr.pick'))];
+  fields.name.value = draft.name;
+  fields.values.value = draft.values;
+  fields.values.placeholder = t('attr.valuesHint');
+  fields.summary.textContent = summary;
+  return [
+    h('p', { class: 'attr-desc' }, t(`attr.tpl.${template.id}.desc`)),
+    h('label', { class: 'attr-row', for: 'attr-name' }, h('span', null, t('attr.name')), fields.name),
+    template.withValues ? h('label', { class: 'attr-row', for: 'attr-values' }, h('span', null, t('attr.values')), fields.values) : null,
+    template.directory ? directoryRow(t, list, draft.directory, onDirectory) : null,
+    fields.summary,
+  ];
+}
+
+// Les annuaires de GFS, d'une ouverture : { status: 'wait' | 'ready' | 'off', list, reason }.
+async function readDirectories(directories) {
+  try {
+    const list = await directories();
+    return list.length ? { status: 'ready', list } : { status: 'off', list: [], reason: 'attr.reason.directoryNone' };
+  } catch (error) {
+    return { status: 'off', list: [], reason: directoryRefusal(error) };
+  }
+}
+
+const WAITING = Object.freeze({ status: 'wait', list: [] });
+
+// context() : { table, columns } de la table lue ; onCreate(template, draft) -> promesse (refusée : la fenêtre dit pourquoi et reste ouverte) ; directories() -> promesse des
+// annuaires que la fenêtre propose ([{ name, table, column, ref }], attribute-actions.js), refusée avec l'erreur de GFS.
+export function createAttributeWindow({ I18n, context, onCreate, directories = async () => { throw new Error('GFS absent'); } }) {
   const t = (key, vars) => I18n.t(key, vars);
   const win = ModalBase.create({ id: 'app-attribute-window', titleId: 'app-attribute-title', size: 'sm' });
   const { cancel, ok } = win.addButtons();
@@ -27,49 +93,39 @@ export function createAttributeWindow({ I18n, context, onCreate }) {
   let draft = emptyDraft();
   let reason = null;
   let busy = false;
+  let dirs = WAITING;
+  let opening = 0;
 
-  // Ce qui change à la frappe est construit une fois : redessiner pendant la saisie ferait perdre le clavier.
-  const summary = h('p', { class: 'attr-note attr-summary' });
   const errorLine = h('p', { class: 'attr-error', role: 'alert' });
   const say = key => { errorLine.textContent = key ? t(key) : ''; errorLine.hidden = !key; };
-  const summaryText = () => (draft.template ? t('attr.summary', { name: columnIdFor(draft.name) || '…', type: t(`attr.type.${draft.template.type}`), table: context().table }) : '');
-  const typed = (key, field) => () => { draft[key] = field.value; say(null); summary.textContent = summaryText(); };
-  const onEnter = event => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); create(); } };
-  const nameField = h('input', { type: 'text', id: 'attr-name', class: 'attr-input', on: { keydown: onEnter } });
-  const valuesField = h('input', { type: 'text', id: 'attr-values', class: 'attr-input', on: { keydown: onEnter } });
-  nameField.addEventListener('input', typed('name', nameField));
-  valuesField.addEventListener('input', typed('values', valuesField));
+  const summary = () => summaryOf(t, draft, context().table);
+  const edited = () => { say(null); fields.summary.textContent = summary(); };
+  const fields = createFields({ onEdit: (key, value) => { draft[key] = value; edited(); }, onEnter: () => create() });
 
   function pick(template) {
-    reason = template.ready ? null : t(template.reason);
-    if (template.ready) draft = { template, name: t(`attr.tpl.${template.id}.name`), values: template.withValues ? t(`attr.tpl.${template.id}.values`) : '' };
+    const refused = reasonOf(template, dirs);
+    reason = refused ? t(refused) : null;
+    if (!refused) {
+      draft = { template, name: t(`attr.tpl.${template.id}.name`), values: template.withValues ? t(`attr.tpl.${template.id}.values`) : '', directory: template.directory ? dirs.list[0] : null };
+    }
     fill();
-    if (template.ready) { nameField.focus(); nameField.select(); } else win.body.querySelector(`[data-kind="${template.id}"]`)?.focus();
-  }
-
-  function form() {
-    const template = draft.template;
-    if (!template) return [h('p', { class: 'attr-note' }, t('attr.pick'))];
-    nameField.value = draft.name;
-    valuesField.value = draft.values;
-    valuesField.placeholder = t('attr.valuesHint');
-    summary.textContent = summaryText();
-    return [
-      h('p', { class: 'attr-desc' }, t(`attr.tpl.${template.id}.desc`)),
-      h('label', { class: 'attr-row', for: 'attr-name' }, h('span', null, t('attr.name')), nameField),
-      template.withValues ? h('label', { class: 'attr-row', for: 'attr-values' }, h('span', null, t('attr.values')), valuesField) : null,
-      summary,
-    ];
+    if (!refused) { fields.name.focus(); fields.name.select(); } else win.body.querySelector(`[data-kind="${template.id}"]`)?.focus();
   }
 
   function fill() {
+    const active = win.body.contains(document.activeElement) ? document.activeElement : null;
     win.title.textContent = t('attr.title');
     cancel.textContent = t('app.cancel');
     ok.textContent = t('attr.create');
     ok.setAttribute('aria-disabled', String(!draft.template || busy));
     ok.title = draft.template ? '' : t('attr.pick');
-    const grid = h('div', { class: 'attr-grid', role: 'group', 'aria-label': t('attr.kinds') }, TEMPLATES.map(template => card(template, draft.template?.id === template.id, t, pick)));
-    win.body.replaceChildren(...[h('p', { class: 'attr-intro' }, t('attr.intro')), grid, reason ? h('p', { class: 'attr-reason', role: 'status' }, reason) : null, ...form(), errorLine].filter(Boolean));
+    const grid = h('div', { class: 'attr-grid', role: 'group', 'aria-label': t('attr.kinds') },
+      TEMPLATES.map(template => card(template, draft.template?.id === template.id, t, reasonOf(template, dirs), pick)));
+    const rows = formRows({ t, draft, fields, list: dirs.list, summary: summary(), onDirectory: chosen => { draft.directory = chosen; edited(); } });
+    win.body.replaceChildren(...[grid, reason ? h('p', { class: 'attr-reason', role: 'status' }, reason) : null, ...rows, errorLine].filter(Boolean));
+    // Redessiner (les annuaires arrivent, la langue change) garde le clavier où il était.
+    const kind = active?.dataset?.kind;
+    if (active?.isConnected) active.focus(); else if (kind) win.body.querySelector(`[data-kind="${kind}"]`)?.focus();
   }
 
   async function create() {
@@ -79,7 +135,7 @@ export function createAttributeWindow({ I18n, context, onCreate }) {
     busy = true;
     ok.setAttribute('aria-disabled', 'true');
     try {
-      await onCreate(draft.template, { name: draft.name, values: draft.values });
+      await onCreate(draft.template, { name: draft.name, values: draft.values, directory: draft.directory });
       win.hide();
     } catch (failure) {
       say(failureKey(failure));
@@ -90,8 +146,17 @@ export function createAttributeWindow({ I18n, context, onCreate }) {
   }
   ok.addEventListener('click', create);
 
+  // Les annuaires, demandés à chaque ouverture : la réponse d'une ouverture passée ne compte plus.
+  async function askDirectories() {
+    const mine = ++opening;
+    const next = await readDirectories(directories);
+    if (mine !== opening) return;
+    dirs = next;
+    if (win.isOpen()) fill();
+  }
+
   return {
-    open() { draft = emptyDraft(); reason = null; say(null); fill(); win.show(); },
+    open() { draft = emptyDraft(); reason = null; say(null); dirs = WAITING; fill(); win.show(); return askDirectories(); },
     isOpen: () => win.isOpen(),
     retranslate() { if (win.isOpen()) { fill(); say(null); } },
   };

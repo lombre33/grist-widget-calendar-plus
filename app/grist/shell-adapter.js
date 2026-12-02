@@ -3,7 +3,7 @@
 import { eventDetails, creationChoices } from '../bubble/details.js';
 import { baseType, timeZoneOf } from './dates.js';
 import { refusalReason } from './entries.js';
-import { personRefusalReason, personTarget } from './people.js';
+import { personRefusalOf, personRefusalReason } from './people.js';
 
 const ready = state => state?.status === 'ready';
 const columnFor = (state, role) => {
@@ -19,16 +19,18 @@ export function createRefusal(state) {
   return null;
 }
 
-// Pourquoi on ne peut pas choisir une personne dans l'annuaire (une clé de texte), ou null. `hosted` : GFS héberge l'app (l'annuaire est le sien).
-export function personRefusal(state, hosted) {
+// Pourquoi on ne peut pas ajouter une personne de l'annuaire (une clé de texte), ou null. `hosted` : GFS héberge l'app (l'annuaire est le sien) ; `tables` : les tables des
+// annuaires que GFS a dites (une Référence vers l'une d'elles reçoit la ligne de la personne) ; `roleOnly` : la colonne Personne seule (la bulle de création).
+export function personRefusal(state, hosted, tables = [], { roleOnly = false } = {}) {
   if (!hosted) return 'person.notGfs';
   if (!ready(state)) return 'create.notReady';
-  return personTarget(state.mapping, state.model.tables[state.tableId]?.columns ?? []).reason ?? null;
+  const context = { mapping: state.mapping, columns: state.model.tables[state.tableId]?.columns ?? [], attributes: state.attributes ?? [] };
+  return personRefusalOf(context, tables, { roleOnly });
 }
 
 // La bulle de création : { table, timed, withEnd, choices, person, demo: false }. `person` : la raison de griser « Choisir dans l'annuaire », ou null. La colonne Personne
 // n'a pas de pastilles : elle se remplit par l'annuaire.
-export function creationInfoOf(state, hosted = false) {
+export function creationInfoOf(state, hosted = false, tables = []) {
   const start = columnFor(state, 'start');
   const end = columnFor(state, 'end');
   const attributes = (state.attributes ?? []).filter(column => column.id !== state.mapping?.person);
@@ -37,7 +39,7 @@ export function creationInfoOf(state, hosted = false) {
     timed: baseType(start?.type) === 'DateTime',
     withEnd: Boolean(end && !end.isFormula),
     choices: creationChoices({ colorColumn: columnFor(state, 'color'), attributes }),
-    person: personRefusal(state, hosted),
+    person: personRefusal(state, hosted, tables, { roleOnly: true }),
     demo: false,
   };
 }
@@ -48,8 +50,9 @@ export function detailsOf(state, id, words) {
 }
 
 // getState() : l'état de la source ; side : le volet (sa recherche) ; select(id) : sélectionner une ligne dans Grist ; directory : { hosted() : GFS héberge l'app,
-// choose(titre) : la fenêtre de l'annuaire de GFS, qui rend la personne ou null }.
-export function gristShellAdapter({ getState, source, side, select, t, today, directory = { hosted: () => false, choose: null } }) {
+// choose(titre) : la fenêtre de l'annuaire de GFS, qui rend la personne ou null ; tables() : les tables des annuaires que GFS a dites, [] tant qu'il n'a rien dit }.
+export function gristShellAdapter({ getState, source, side, select, t, today, directory = { hosted: () => false, choose: null, tables: () => [] } }) {
+  const directoryTables = () => directory.tables?.() ?? [];
   const words = () => ({ yes: t('side.yes'), no: t('side.no') });
   return {
     demo: false,
@@ -60,12 +63,12 @@ export function gristShellAdapter({ getState, source, side, select, t, today, di
     lineOf: id => (ready(getState()) ? getState().lines.find(line => line.id === id) ?? null : null),
     detailsOf: id => detailsOf(getState(), id, words()),
     showInGrist: id => select(id),
-    creationInfo: () => creationInfoOf(getState(), directory.hosted()),
-    personRefusal: () => personRefusal(getState(), directory.hosted()),
+    creationInfo: () => creationInfoOf(getState(), directory.hosted(), directoryTables()),
+    personRefusal: () => personRefusal(getState(), directory.hosted(), directoryTables()),
     choosePerson: titre => directory.choose(titre),
     personReason: personRefusalReason,
-    async addPerson(id, name) {
-      const made = await source.addPerson(id, name);
+    async addPerson(id, person) {
+      const made = await source.addPerson(id, person);
       return made ? { undo: () => source.replay(made.undo, made.redo), redo: () => source.replay(made.redo, made.undo) } : null;
     },
     // « Plus d'options » (`select`) : la ligne est créée puis sélectionnée dans Grist, où le reste de la fiche se remplit.

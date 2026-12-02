@@ -422,6 +422,9 @@ const agenda = {
     await cadre.click('#app-views');
     await cadre.locator('#app-views-menu [role="menuitemcheckbox"]', { hasText: 'Grille des heures' }).click();
     await page.keyboard.press('Escape');
+    // Le cadre est étroit : les cartes montrent un jour à la fois, avec ses onglets ; « Point » est le mardi (l'essai ne passait que ce jour-là, vu le mercredi 02/12).
+    const mardi = cadre.locator(`.cal-onglet[data-jour="${iso(lundi + JOUR)}"]`);
+    if (await mardi.count()) await mardi.click();
     const point = cadre.locator('.cal-carte', { hasText: 'Point' });
     await point.waitFor();
     assert.equal(await point.locator('.cal-carte-type').textContent(), 'Réunion');
@@ -494,6 +497,65 @@ const agenda = {
     assert.equal(await cadre.locator('#col-table').inputValue(), 'Notes');
     assert.equal(await cadre.locator('#col-new').getAttribute('aria-disabled'), 'false', 'on peut la recréer');
     assert.equal(await mappingEcrit(doc), false);
+  });
+
+  // Consigne 004 de GFS : « Nouvel attribut › Personne » et la fiche, dans GFS. Le labo n'a pas GFS (il la mesure chez lui, avec cette app) : ici, le code de Calendrier+ qui fabrique
+  // les lots (attribute-actions.js, people.js, model.js) tourne dans le cadre du widget et les envoie par l'API des widgets de ce Grist, comme le courtier de GFS les relaie.
+  const annuaire = { id: 'Directory_People', colonnes: [{ id: 'Prenom', type: 'Text' }, { id: 'Nom', type: 'Text' }, { id: 'Email', type: 'Text' }],
+    lignes: { Prenom: ['Ada', 'Camille'], Nom: ['Lovelace', 'Martin'], Email: ['ada@exemple.test', 'camille@exemple.test'] } };
+  await essai('annuaire en Référence : la Liste de références et sa colonne d\'aide en deux lots montrent le nom ; la fiche ajoute la ligne ; vidée, la colonne repart avec son aide', async () => {
+    const doc = await creerDocument(labo, { tables: [annuaire, equipe, agenda], tableWidget: 'Agenda' });
+    const cadre = await ouvrir(labo, doc);
+    // « Enregistrer » sans attendre une vue en particulier : celle que les essais d'avant ont laissée (l'Année) n'a ni pastille ni bloc.
+    await cadre.waitForSelector('#app-columns-window .pp-modal-box', { state: 'visible' });
+    await cadre.click('#app-columns-window .pp-modal-primary');
+    await cadre.waitForSelector('#app-columns-window .pp-modal-box', { state: 'hidden' });
+    await garderDansGrist();
+    const lots = await cadre.evaluate(async () => {
+      const { templateOf, addAttributeAction, displayAction, directoryChoices } = await import('/app/grist/attribute-actions.js');
+      const { docModel } = await import('/app/grist/model.js');
+      const { personAction } = await import('/app/grist/people.js');
+      const meta = async () => docModel(await grist.docApi.fetchTable('_grist_Tables'), await grist.docApi.fetchTable('_grist_Tables_column'));
+      const [directory] = directoryChoices([{ nom: 'Équipe', table: 'Directory_People', colonneNom: 'Nom' }], (await meta()).tables);
+      const premier = addAttributeAction('Agenda', templateOf('person'), { name: 'Intervenants', directory }, (await meta()).tables.Agenda.columns);
+      const [made] = (await grist.docApi.applyUserActions([premier])).retValues;
+      const second = displayAction('Agenda', made.colRef, made.colId, directory.column);
+      await grist.docApi.applyUserActions([second]);
+      const model = await meta();
+      const rows = await grist.docApi.fetchTable('Agenda');
+      const row = { id: rows.id[0], Intervenants: rows.Intervenants[0] };
+      const context = { mapping: { title: 'Titre', start: 'Debut' }, columns: model.tables.Agenda.columns, attributes: model.tables.Agenda.columns.filter(c => c.id === 'Intervenants') };
+      const fiche = personAction('Agenda', row, { name: 'Camille Martin', table: 'Directory_People', ligne: 2 }, context);
+      await grist.docApi.applyUserActions([fiche]);
+      return { directory, premier, second, fiche, made };
+    });
+    assert.equal(lots.directory.column, 'Nom');
+    assert.deepEqual(lots.premier, ['AddColumn', 'Agenda', 'Intervenants', { type: 'RefList:Directory_People', label: 'Intervenants', isFormula: false, visibleCol: lots.directory.ref }]);
+    assert.deepEqual(lots.second, ['SetDisplayFormula', 'Agenda', null, lots.made.colRef, '$Intervenants.Nom']);
+    const colonnes = await doc.api.colonnes(doc.id, 'Agenda');
+    const colonne = colonnes.find(c => c.id === 'Intervenants');
+    const nom = (await doc.api.colonnes(doc.id, 'Directory_People')).find(c => c.id === 'Nom');
+    assert.equal(colonne.fields.type, 'RefList:Directory_People');
+    assert.equal(colonne.fields.visibleCol, nom.fields.colRef, 'visibleCol : le numéro de la colonne Nom, lu par model.js');
+    assert.equal(colonne.fields.isFormula, false);
+    assert.ok(colonne.fields.displayCol > 0, 'la colonne d\'aide est posée : Grist montre le nom, pas le numéro');
+    const sql = async q => (await doc.api.appeler(`/docs/${doc.id}/sql?q=${encodeURIComponent(q)}`)).corps.records.map(r => r.fields);
+    const aide = await sql(`select colId, formula from _grist_Tables_column where id = ${colonne.fields.displayCol}`);
+    assert.deepEqual(aide, [{ colId: 'gristHelper_Display', formula: '$Intervenants.Nom' }]);
+    assert.deepEqual(lots.fiche, ['UpdateRecord', 'Agenda', 1, { Intervenants: ['L', 2] }]);
+    const ligne = await attendreLigne(doc, 'Agenda', l => l.id === 1, l => Array.isArray(l?.fields.Intervenants) && l.fields.Intervenants.length === 2);
+    assert.deepEqual(ligne.fields.Intervenants, ['L', 2], 'la ligne 2 de l\'annuaire, jamais un nom');
+    const cachees = (await doc.api.appeler(`/docs/${doc.id}/tables/Agenda/records?hidden=true`)).corps.records.find(r => r.id === 1).fields;
+    assert.deepEqual(cachees.gristHelper_Display, ['L', 'Martin'], 'Grist montre « Martin » dans la cellule');
+    if (await cadre.locator('#side').isHidden()) await cadre.click('#app-side-toggle');
+    const rubrique = cadre.locator('.side-section[data-key="attr:Intervenants"]');
+    await rubrique.waitFor();
+    assert.ok((await rubrique.locator('.side-row .side-label').allInnerTexts()).includes('Martin'), 'la rubrique nomme la personne par la colonne du nom');
+    await shot('annuaire-reference');
+    await doc.api.actions(doc.id, [['UpdateRecord', 'Agenda', 1, { Intervenants: null }]]);
+    await cadre.evaluate(() => grist.docApi.applyUserActions([['RemoveColumn', 'Agenda', 'Intervenants']]));
+    const restantes = await sql("select colId from _grist_Tables_column where colId = 'Intervenants' or colId like 'gristHelper_Display%'");
+    assert.deepEqual(restantes, [], 'la colonne d\'aide part avec la colonne (Annuler)');
   });
 
   await essai('aucune violation de la politique de sécurité, aucune erreur de page', async () => {

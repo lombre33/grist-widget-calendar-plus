@@ -223,6 +223,32 @@ test('« Créer la colonne » : une AddColumn dans la table lue, l\'identifiant 
   assert.equal(listed.saved[0][OPTION_TABLE], 'Evenements', 'les autres réglages restent');
 });
 
+// Consigne 004 de GFS : « Nouvel attribut › Personne » en deux lots ; le second nomme la colonne par le numéro que Grist a rendu au premier (GFS ne vérifie qu'un numéro qui existe).
+test('« Créer la colonne » d\'une Personne : AddColumn RefList avec visibleCol, puis, dans un second lot, SetDisplayFormula par le numéro rendu ; refusée, la colonne repart', async () => {
+  const { templateOf } = await import('../app/grist/attribute-actions.js');
+  const directory = { name: 'Gens', table: 'Gens', column: 'Nom', ref: 20 };
+  const port = fakePort({ options: READY });
+  const lots = [];
+  port.apply = async actions => { lots.push(actions); port.applied.push(...actions); return actions[0][0] === 'AddColumn' ? [{ colRef: 31, colId: 'Intervenants' }] : [null]; };
+  const source = await start(port);
+  const made = await source.addAttribute(templateOf('person'), { name: 'Intervenants', directory });
+  assert.deepEqual(made, { tableId: 'Evenements', colId: 'Intervenants', label: 'Intervenants' });
+  assert.deepEqual(lots, [
+    [['AddColumn', 'Evenements', 'Intervenants', { type: 'RefList:Gens', label: 'Intervenants', isFormula: false, visibleCol: 20 }]],
+    [['SetDisplayFormula', 'Evenements', null, 31, '$Intervenants.Nom']],
+  ], 'deux lots, jamais un');
+  const refused = fakePort({ options: READY });
+  refused.apply = async actions => {
+    refused.applied.push(...actions);
+    if (actions[0][0] === 'SetDisplayFormula') throw new Error('Une formule demande la capacité « formules ».');
+    return [{ colRef: 31, colId: 'Intervenants' }];
+  };
+  const other = await start(refused);
+  await assert.rejects(other.addAttribute(templateOf('person'), { name: 'Intervenants', directory }), /formules/);
+  assert.deepEqual(refused.applied.map(a => a[0]), ['AddColumn', 'SetDisplayFormula', 'RemoveColumn'], 'jamais une colonne qui montre des numéros');
+  assert.deepEqual(refused.applied.at(-1), ['RemoveColumn', 'Evenements', 'Intervenants']);
+});
+
 test('« Créer la colonne » refusée avant Grist : une colonne du même nom, ou une source pas prête ; rien n\'est écrit', async () => {
   const { templateOf } = await import('../app/grist/attribute-actions.js');
   const port = fakePort({ options: READY });
@@ -281,11 +307,23 @@ test('addPerson : la ligne est relue juste avant, le nom s\'ajoute à ce qu\'ell
   assert.deepEqual(port.saved, [], 'aucun réglage de la vue n\'est écrit');
 });
 
-test('addPerson : une colonne Personne en Référence refuse avant Grist, sans rien écrire', async () => {
+test('addPerson : une colonne Personne en Référence ne reçoit jamais un nom sans ligne, ni la ligne d\'un autre annuaire ; rien n\'est écrit', async () => {
   const port = fakePort({ options: { cal_table: 'Evenements', cal_mapping: { title: 'Titre', start: 'Debut', person: 'Qui' } } });
   const source = await start(port);
-  await assert.rejects(source.addPerson(1, 'Camille'), /person\.ref/);
+  await assert.rejects(source.addPerson(1, 'Camille'), /person\.noLine/);
+  await assert.rejects(source.addPerson(1, { name: 'Camille', table: 'Annuaire', ligne: 4 }), /person\.otherDirectory/);
   assert.deepEqual(port.applied, []);
+});
+
+// Consigne 004 de GFS : la personne choisie entre par sa ligne dans la Référence vers son annuaire (ici « Qui », Ref:Gens), relue juste avant ; Annuler rend la valeur d'avant.
+test('addPerson : la ligne de l\'annuaire dans la Référence qui vise sa table ; déjà là, rien ; Annuler rend l\'ancienne', async () => {
+  const port = fakePort({ options: { cal_table: 'Evenements', cal_mapping: { title: 'Titre', start: 'Debut', person: 'Qui' } } });
+  const source = await start(port);
+  const made = await source.addPerson(2, { name: 'Ada', table: 'Gens', ligne: 1 });
+  assert.deepEqual(port.applied, [['UpdateRecord', 'Evenements', 2, { Qui: 1 }]]);
+  assert.deepEqual(made.undo, ['UpdateRecord', 'Evenements', 2, { Qui: 0 }]);
+  assert.equal(await source.addPerson(1, { name: 'Ada', table: 'Gens', ligne: 1 }), null, 'la ligne 1 cite déjà Ada');
+  assert.equal(port.applied.length, 1);
 });
 
 test('« Créer la table Événements » : une AddTable, le nom que Grist rend, aucune écriture des réglages ; « Annuler » la retire tant qu\'elle est vide', async () => {
@@ -312,4 +350,25 @@ test('« Créer la table Événements » refusée avant Grist tant que la source
   assert.equal(source.state.status, 'access');
   await assert.rejects(source.createTable('fr', 'UTC'), /pas prête/);
   assert.deepEqual(port.applied, []);
+});
+
+// Consigne 004 de GFS : l'hôte demande les annuaires au démarrage (dans GFS seulement) et retient leurs tables ; un refus les oublie ; seule, l'app ne demande rien.
+test('les annuaires de GFS par l\'hôte : demandés au démarrage dans GFS, leurs tables retenues ; un refus les oublie ; seule, « GFS absent » sans appel', async () => {
+  const { directoryOf } = await import('../app/grist-host.js');
+  let answer = [{ nom: 'Équipe', table: 'Directory_People', colonneNom: 'Nom' }];
+  let calls = 0;
+  const GfsLink = { context: () => ({ document: 'x' }), choosePerson: async request => request, directories: async () => { calls += 1; if (answer instanceof Error) throw answer; return answer; } };
+  const directory = directoryOf(GfsLink);
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(calls, 1, 'une demande au démarrage');
+  assert.deepEqual(directory.tables(), ['Directory_People']);
+  assert.deepEqual(await directory.choose('Personne de « Atelier »'), { titre: 'Personne de « Atelier »' });
+  answer = Object.assign(new Error('x'), { code: 'GFS_INCONNU' });
+  await assert.rejects(directory.list(), /x/);
+  assert.deepEqual(directory.tables(), [], 'un GFS d\'avant : le nom en texte seulement');
+  const alone = directoryOf({ context: () => null, directories: async () => { calls += 1; return []; } });
+  await assert.rejects(alone.list(), /GFS absent/);
+  assert.equal(calls, 2, 'seule, l\'app ne demande rien à GFS');
+  assert.equal(alone.hosted(), false);
 });

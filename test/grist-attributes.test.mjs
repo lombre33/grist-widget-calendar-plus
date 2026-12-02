@@ -5,9 +5,10 @@ import { TEMPLATES, addAttributeAction, attributeProblem, columnIdFor, isColumnE
 
 const COLUMNS = [{ id: 'Titre', label: 'Titre' }, { id: 'Debut', label: 'Début' }, { id: 'Niveau_requis', label: 'Niveau requis' }];
 
-test('les sortes d\'attributs : celles de la maquette, dans son ordre ; Tag et Oui / non se créent, les autres restent visibles avec leur raison', () => {
+test('les sortes d\'attributs : celles de la maquette, dans son ordre ; Tag, Oui / non et Personne (dans GFS) se créent, les autres restent visibles avec leur raison', () => {
   assert.deepEqual(TEMPLATES.map(t => t.id), ['tag', 'act', 'ind', 'link', 'date', 'bool', 'text', 'person']);
-  assert.deepEqual(TEMPLATES.filter(t => t.ready).map(t => [t.id, t.type]), [['tag', 'ChoiceList'], ['bool', 'Bool']]);
+  assert.deepEqual(TEMPLATES.filter(t => t.ready).map(t => [t.id, t.type]), [['tag', 'ChoiceList'], ['bool', 'Bool'], ['person', 'RefList']]);
+  assert.deepEqual(TEMPLATES.filter(t => t.directory).map(t => t.id), ['person'], 'seule Personne attend les annuaires de GFS');
   for (const t of TEMPLATES.filter(x => !x.ready)) assert.match(t.reason, /^attr\.reason\./, t.id);
   assert.equal(templateOf('bool').type, 'Bool');
   assert.equal(templateOf('inconnu'), null);
@@ -69,4 +70,38 @@ test('la liste enregistrée des rubriques : complétée après un ajout si elle 
   assert.deepEqual(withoutAttribute(['Type', 'Public'], ['Type', 'Public', 'Qui'], 'Public'), ['Type']);
   assert.deepEqual(withoutAttribute(undefined, ['Type', 'Public', 'Qui'], 'Public'), ['Type', 'Qui']);
   assert.deepEqual(withoutAttribute(undefined, undefined, 'Public'), []);
+});
+
+// Consigne 004 de GFS : « Nouvel attribut › Personne », une Liste de références vers un annuaire que GFS dit, en deux lots (la colonne, puis la colonne d'aide par son numéro).
+test('Personne : l\'annuaire proposé (sa table, la colonne du nom et son numéro) ; sans colonneNom, la première colonne Texte ; une table absente n\'est pas proposée', async () => {
+  const { directoryChoices } = await import('../app/grist/attribute-actions.js');
+  const tables = {
+    Directory_People: { columns: [{ id: 'Prenom', ref: 40, type: 'Text' }, { id: 'Nom', ref: 41, type: 'Text' }, { id: 'Email', ref: 42, type: 'Text' }] },
+    Benevoles: { columns: [{ id: 'Age', ref: 50, type: 'Numeric' }, { id: 'Appel', ref: 51, type: 'Text' }] },
+    Vide: { columns: [{ id: 'Age', ref: 60, type: 'Numeric' }] },
+  };
+  const list = [{ nom: 'Équipe', table: 'Directory_People', colonneNom: 'Nom' }, { nom: 'Bénévoles', table: 'Benevoles', colonneNom: null }, { nom: 'Ailleurs', table: 'Absente', colonneNom: 'Nom' },
+    { nom: 'Sans texte', table: 'Vide', colonneNom: null }, { nom: '', table: 'Directory_People', colonneNom: 'Inconnue' }];
+  assert.deepEqual(directoryChoices(list, tables), [{ name: 'Équipe', table: 'Directory_People', column: 'Nom', ref: 41 }, { name: 'Bénévoles', table: 'Benevoles', column: 'Appel', ref: 51 }]);
+  assert.deepEqual(directoryChoices(null, tables), []);
+});
+
+test('Personne : le premier lot est une AddColumn RefList avec visibleCol, sans formule ; le second, la colonne d\'aide $colonne.nom par le numéro rendu ; sans annuaire, refusé', async () => {
+  const { addAttributeAction, displayAction, attributeProblem } = await import('../app/grist/attribute-actions.js');
+  const person = templateOf('person');
+  const directory = { name: 'Équipe', table: 'Directory_People', column: 'Nom', ref: 41 };
+  assert.deepEqual(addAttributeAction('Evenements', person, { name: 'Intervenants', directory }, []),
+    ['AddColumn', 'Evenements', 'Intervenants', { type: 'RefList:Directory_People', label: 'Intervenants', isFormula: false, visibleCol: 41 }]);
+  assert.deepEqual(displayAction('Evenements', 77, 'Intervenants', 'Nom'), ['SetDisplayFormula', 'Evenements', null, 77, '$Intervenants.Nom']);
+  assert.equal(attributeProblem(person, { name: 'Intervenants', directory: null }, []), 'attr.error.directory');
+  assert.equal(attributeProblem(person, { name: 'Intervenants', directory: { ...directory, ref: undefined } }, []), 'attr.error.directory');
+  assert.equal(attributeProblem(person, { name: 'Titre', directory }, [{ id: 'Titre', label: 'Titre' }]), 'attr.error.exists');
+  assert.throws(() => addAttributeAction('Evenements', person, { name: 'X', directory: null }, []), /attr\.error\.directory/);
+});
+
+test('Personne grisée : les refus de GFS à directories() en mots (GFS d\'avant, déclaration absente, accès, seule, le reste)', async () => {
+  const { directoryRefusal } = await import('../app/grist/attribute-actions.js');
+  const err = (code, message = 'x') => Object.assign(new Error(message), { code });
+  assert.deepEqual([err('GFS_INCONNU'), err('GFS_REFUSE'), err('GFS_ACCES'), new Error('GFS absent'), err('GFS_AUTRE'), undefined].map(directoryRefusal),
+    ['attr.reason.directoryOld', 'attr.reason.directoryRefused', 'status.access', 'person.notGfs', 'attr.reason.directoryFailed', 'attr.reason.directoryFailed']);
 });

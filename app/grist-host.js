@@ -31,6 +31,27 @@ export function sideDataOf(state, today) {
   return { table: state.tableId, rowCount: state.rows.length, attributes: state.attributes, rows: state.rows, labels: state.attributeLabels, today };
 }
 
+// L'annuaire de GFS (contrats de GFS 5.4, points 16 et 17) : seulement quand GFS héberge l'app et a répondu ; la fenêtre est la sienne, l'app ne reçoit que la personne choisie.
+// `list()` demande les annuaires du document (`GfsLink.directories()`) et retient leurs tables : une Référence vers l'une d'elles reçoit la ligne de la personne choisie (la fiche
+// en dégrise son outil). Demandés au démarrage, puis à chaque ouverture de « Nouvel attribut » ; un refus (GFS d'avant, déclaration absente) ne laisse que le nom en texte.
+export function directoryOf(GfsLink) {
+  let tables = [];
+  const hosted = () => GfsLink.context?.() != null;
+  async function list() {
+    if (!hosted() || typeof GfsLink.directories !== 'function') throw new Error('GFS absent');
+    try {
+      const found = await GfsLink.directories();
+      tables = found.map(entry => entry.table);
+      return found;
+    } catch (error) {
+      tables = [];
+      throw error;
+    }
+  }
+  if (hosted()) list().catch(() => {});
+  return { hosted, choose: titre => GfsLink.choosePerson({ titre }), list, tables: () => tables };
+}
+
 function readView(GfsLink) {
   try { return GfsLink.storageGet(VIEW_KEY) ?? undefined; } catch (error) { return undefined; }
 }
@@ -48,10 +69,9 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   const source = createSource(createGristPort(grist), { onChange: next => { state = next; render(); } });
   // Grist garde les réglages posés par le widget en attente, avec son propre bouton « Enregistrer » sur la vue (mesuré dans Grist 1.7.19) : on le dit.
   const columns = createColumnsWindow({ I18n, source, onSaved: () => flash('col.keep', { long: true }), onError: error => flash(refusalReason(error)) });
-  const attributes = createAttributeHost({ I18n, source, getState: () => state, flash });
   const select = id => { try { grist.setCursorPos?.({ rowId: id }); } catch (error) { /* une autre table que celle de la vue : rien à montrer */ } };
-  // L'annuaire de GFS (contrats de GFS 5.4, point 16) : seulement quand GFS héberge l'app et a répondu ; la fenêtre est la sienne, l'app ne reçoit que la personne choisie.
-  const directory = { hosted: () => GfsLink.context?.() != null, choose: titre => GfsLink.choosePerson({ titre }) };
+  const directory = directoryOf(GfsLink);
+  const attributes = createAttributeHost({ I18n, source, getState: () => state, flash, directories: () => directory.list() });
 
   const guarded = action => async request => {
     try {

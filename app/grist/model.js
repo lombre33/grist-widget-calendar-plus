@@ -35,7 +35,8 @@ function columnFrom(meta, byId) {
   const visible = meta.visibleCol ? byId.get(meta.visibleCol) : null;
   return {
     // trigger : une colonne de données à formule déclenchée (remplie par Grist à la création ou à un changement).
-    id: meta.colId, label: meta.label || meta.colId, type: meta.type || 'Any', isFormula: Boolean(meta.isFormula) && Boolean(meta.formula), trigger: !meta.isFormula && Boolean(meta.formula),
+    // ref : le numéro de la colonne dans `_grist_Tables_column` (`visibleCol` d'une Référence vers elle).
+    id: meta.colId, ref: meta.id, label: meta.label || meta.colId, type: meta.type || 'Any', isFormula: Boolean(meta.isFormula) && Boolean(meta.formula), trigger: !meta.isFormula && Boolean(meta.formula),
     choices: ['Choice', 'ChoiceList'].includes(baseType(meta.type)) ? choicesOf(parseOptions(meta.widgetOptions)) : [],
     target: targetTable(meta.type), visible: visible ? visible.colId : null, position: meta.parentPos ?? 0,
   };
@@ -43,7 +44,7 @@ function columnFrom(meta, byId) {
 
 const isShownTable = table => Boolean(table.tableId) && !table.summarySourceTable && !/^GristHidden_/.test(table.tableId);
 
-// { tables: { [tableId]: { id, ref, columns: [{ id, label, type, isFormula, choices, target, visible }] } } }. Les tables de synthèse et les colonnes cachées sont écartées.
+// { tables: { [tableId]: { id, ref, columns: [{ id, ref, label, type, isFormula, choices, target, visible }] } } }. Les tables de synthèse et les colonnes cachées sont écartées.
 export function docModel(tablesMeta, columnsMeta) {
   const columnRows = rowsOf(columnsMeta);
   const byRef = new Map();
