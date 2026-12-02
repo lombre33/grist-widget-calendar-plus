@@ -1,11 +1,12 @@
-// La correspondance des colonnes : quel rôle du calendrier (Titre, Début, Fin, Catégorie, Lieu, Personne) lit quelle colonne de la table. Reconnaissance par le nom, puis par le type quand une
+// La correspondance des colonnes : quel rôle du calendrier (Titre, Début, Fin, Catégorie, Lieu, Personne, Description) lit quelle colonne de la table. Reconnaissance par le nom, puis par le type quand une
 // seule colonne convient ; toujours proposée, jamais enregistrée sans un geste. Vérification avant d'afficher ou d'écrire. Pur : aucun Grist, aucun DOM.
 import { baseType } from './dates.js';
 
-export const ROLES = ['title', 'start', 'end', 'color', 'place', 'person'];
+export const ROLES = ['title', 'start', 'end', 'color', 'place', 'person', 'description'];
 export const REQUIRED = ['title', 'start'];
-// Les rôles que l'app écrit : Début et Fin à chaque déplacement, Titre et Début à la saisie rapide. Une colonne à formule y reste lisible, mais l'écriture est refusée et dite.
-export const WRITTEN = ['title', 'start', 'end'];
+// Les rôles que l'app écrit : Début et Fin à chaque déplacement, Titre et Début à la saisie rapide, Description quand une tâche se coche dans la fiche. Une colonne à formule y
+// reste lisible, mais l'écriture est refusée et dite.
+export const WRITTEN = ['title', 'start', 'end', 'description'];
 
 const TYPES = {
   title: ['Text'],
@@ -14,6 +15,7 @@ const TYPES = {
   color: ['Choice'],
   place: ['Text', 'Choice', 'Ref'],
   person: ['Text', 'Choice', 'ChoiceList', 'Ref', 'RefList'],
+  description: ['Text'],
 };
 
 const NAMES = {
@@ -23,6 +25,7 @@ const NAMES = {
   color: ['couleur', 'color', 'colour', 'categorie', 'category', 'type', 'statut', 'status', 'etat'],
   place: ['lieu', 'place', 'location', 'localisation', 'salle', 'room', 'adresse', 'address', 'ou', 'where', 'venue', 'site'],
   person: ['personne', 'person', 'responsable', 'owner', 'assignee', 'assigne', 'qui', 'who', 'participant', 'participants', 'equipe', 'team'],
+  description: ['description', 'descriptif', 'notes', 'note', 'details', 'detail', 'commentaire', 'commentaires', 'comment', 'comments', 'contenu', 'content', 'checklist', 'a faire', 'todo', 'to do'],
 };
 
 // Comparaison sans accents, casse ni ponctuation (« Date_de_début » = « date de debut »).

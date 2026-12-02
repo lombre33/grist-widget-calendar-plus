@@ -9,8 +9,10 @@ import { dirname, join, normalize, relative } from 'node:path';
 
 const root = new URL('../', import.meta.url).pathname;
 export const ENTREE = 'app/main.js';
-// `import … from '…'`, `export … from '…'` et `import '…'` : les chemins relatifs seulement (le module n'a pas d'autre forme d'import, ni d'import calculé).
+// `import … from '…'`, `export … from '…'` et `import '…'` : les chemins relatifs seulement (aucun import calculé).
 const IMPORTS = /(?:^|[\s;])(?:import|export)\s+(?:[^'"]*?\sfrom\s*)?['"](\.{1,2}\/[^'"]+)['"]/g;
+// `import('…')` : un module chargé au premier usage (l'export .ics) est servi et versionné comme les autres.
+const DYNAMIC = /\bimport\(\s*['"](\.{1,2}\/[^'"]+)['"]\s*\)/g;
 
 // Les modules atteints depuis `entree` (chemins relatifs au dépôt, triés). `lire(chemin)` rend le texte d'un fichier, ou null s'il n'existe pas.
 export function atteints(entree = ENTREE, lire = chemin => (existsSync(join(root, chemin)) ? readFileSync(join(root, chemin), 'utf8') : null)) {
@@ -22,7 +24,7 @@ export function atteints(entree = ENTREE, lire = chemin => (existsSync(join(root
     const texte = lire(fichier);
     if (texte === null) continue;
     vus.add(fichier);
-    for (const [, chemin] of texte.matchAll(IMPORTS)) aVoir.push(normalize(join(dirname(fichier), chemin)));
+    for (const [, chemin] of [...texte.matchAll(IMPORTS), ...texte.matchAll(DYNAMIC)]) aVoir.push(normalize(join(dirname(fichier), chemin)));
   }
   return [...vus].map(f => relative('.', f)).sort();
 }

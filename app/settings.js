@@ -1,13 +1,19 @@
 // La roue des Réglages : un petit menu (lot A2, maquette v4.1), plus de fenêtre. Ce que lit le calendrier (Table et colonnes), « Ajouter un attribut », la langue, le thème et les
 // crédits. Dans GFS, la langue se choisit chez GFS : le choix est grisé avec sa raison, jamais masqué (guide des apps, 1.2 point 8 ; consigne 019). Hors de Grist (démonstration),
 // les deux premières lignes sont grisées avec la leur.
-// host : { openColumns(), addAttribute: { open(), problem() -> clé de texte | null } } dans Grist ; rien dans la démonstration.
+// host : { openColumns(), addAttribute: { open(), problem() -> clé de texte | null }, exportIcs: { run(), problem() } } dans Grist ; { exportIcs } dans la démonstration.
 import { h } from '../kit/js/dom.js';
 import { closeMenu, isMenuOpen, openMenu } from './menu.js';
 
 function credits(t) {
   return h('span', { class: 'app-menu-credits' }, 'Grist Factory · ',
     h('a', { href: 'https://grist-factory.fr', target: '_blank', rel: 'noopener noreferrer', role: 'menuitem' }, 'grist-factory.fr'), ` · ${t('app.license')} GNU GPL v3.0`);
+}
+
+// « Exporter en .ics » : grisé avec sa raison quand il n'y a rien à exporter.
+function exportItem(host, t) {
+  const problem = host.exportIcs ? host.exportIcs.problem() : 'menu.gristOnly';
+  return { id: 'export', label: t('menu.export'), sub: t('menu.exportSub'), disabled: Boolean(problem), reason: problem ? t(problem) : '', onPick: () => host.exportIcs.run() };
 }
 
 export function createSettings({ I18n, Theme, hosted, host = {} }) {
@@ -19,6 +25,7 @@ export function createSettings({ I18n, Theme, hosted, host = {} }) {
     return [
       { id: 'columns', label: t('menu.columns'), sub: t('menu.columnsSub'), disabled: !host.openColumns, reason: gristOnly, onPick: () => host.openColumns() },
       { id: 'attribute', label: t('menu.addAttribute'), sub: t('menu.addAttributeSub'), disabled: Boolean(attributeProblem), reason: attributeProblem ? t(attributeProblem) : '', onPick: () => host.addAttribute.open() },
+      exportItem(host, t),
       { separator: true },
       { radios: { label: t('app.language'), value: I18n.language, disabled: hosted, reason: t('app.languageGfs'),
         options: [{ value: 'fr', label: 'Français' }, { value: 'en', label: 'English' }],

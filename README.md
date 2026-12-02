@@ -14,6 +14,9 @@ that are written back to your own columns. The interface speaks French and Engli
 - Créer un événement d'un clic dans la grille : une ligne s'ajoute à la table, avec son titre et ses dates.
 - Lire la fiche d'un événement en bulle (lieu, personnes, attributs remplis) et l'afficher dans Grist pour la modifier.
 - Dans Grist Factory Suite : choisir la personne d'un événement dans l'annuaire de GFS, à la création ou depuis la fiche ; son nom s'écrit dans la colonne Personne.
+- Cocher dans la fiche les tâches écrites dans la description (« - [ ] Réserver la salle ») ; Calendrier+ réécrit la seule marque de la tâche.
+- Reporter un événement depuis sa fiche : demain, lundi prochain, une semaine plus tard ou un jour choisi (heure et durée gardées).
+- Exporter les événements filtrés en fichier `.ics`, pour Google Agenda, Outlook ou un autre agenda (un instantané, pas un abonnement).
 - Filtrer par agenda et par attribut dans le volet de gauche ; Annuler et Rétablir tout ce que Calendrier+ a écrit.
 
 Calendrier+ ne calcule rien et ne crée une table que si vous le lui demandez (« Créer la table Événements », quand le document n'en a aucune qui convienne) :
@@ -25,7 +28,7 @@ il travaille **avec** les colonnes du document, jamais à leur place.
 2. Accorder l'accès complet au document (voir plus bas pourquoi).
 3. Choisir la table et ses colonnes dans la fenêtre « Table et colonnes » (le bouton ⚙ de Grist, ou le volet de gauche). Calendrier+ propose de lui-même
    les colonnes dont le nom et le type conviennent ; rien n'est enregistré avant que vous ne confirmiez. Si aucune table n'a un titre et une date, la fenêtre
-   propose « Créer la table Événements » (Titre, Début, Fin, Catégorie, Lieu, Personne), avec sa page et sans ligne ; « Annuler la création » la retire tant qu'elle est vide.
+   propose « Créer la table Événements » (Titre, Début, Fin, Catégorie, Lieu, Personne, Description), avec sa page et sans ligne ; « Annuler la création » la retire tant qu'elle est vide.
 
 | Rôle | Types de colonne acceptés | Obligatoire | Écrit par Calendrier+ |
 |---|---|---|---|
@@ -35,6 +38,7 @@ il travaille **avec** les colonnes du document, jamais à leur place.
 | Catégorie (la couleur) | Choix | non | jamais |
 | Lieu | Texte, Choix, Référence | non | jamais |
 | Personne | Texte, Choix, Choix multiple, Référence, Liste de références | non | dans GFS, le nom choisi dans l'annuaire (Texte, Choix, Choix multiple) |
+| Description | Texte | non | quand une tâche (« - [ ] … ») se coche ou se décoche dans la fiche : seule sa marque change |
 
 Les réglages de la vue (`cal_table`, `cal_mapping`, `cal_attributes`) s'enregistrent dans les options du widget de Grist, et seulement sur un geste de votre part.
 
@@ -44,7 +48,7 @@ Calendrier+ demande `requiredAccess: 'full'` (`app/grist-host.js`). Ce qu'il en 
 
 - **Lecture** : les tables et colonnes du document (`_grist_Tables`, `_grist_Tables_column` : types, choix et leurs couleurs, colonne affichée d'une Référence),
   puis les lignes de la table choisie et des tables qu'elle référence (pour le libellé d'un Lieu ou d'une Personne).
-- **Écriture**, toujours sur un geste de la personne : `UpdateRecord` sur Début et Fin, et sur Personne quand on y ajoute quelqu'un de l'annuaire de GFS ;
+- **Écriture**, toujours sur un geste de la personne : `UpdateRecord` sur Début et Fin (glisser, étirer, « Reporter »), sur Personne quand on y ajoute quelqu'un de l'annuaire de GFS, et sur Description quand on coche une tâche ;
   `AddRecord` pour un nouvel événement (Titre, Début, Fin, la valeur choisie d'une colonne Choix, la personne choisie dans l'annuaire) ; `RemoveRecord`
   seulement pour annuler une création. Jamais une colonne absente, jamais une formule.
 - **Structure** : `AddColumn` seulement au geste « Nouvel attribut » (et `RemoveColumn` seulement pour l'annuler) ; `AddTable` seulement au geste « Créer la table

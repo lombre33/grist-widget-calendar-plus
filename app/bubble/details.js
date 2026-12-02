@@ -1,6 +1,7 @@
 // Ce que les bulles montrent d'une ligne de Grist (maquette v4.1) : dans la fiche, l'agenda (la table lue) et la valeur de la colonne des couleurs, puis une ligne par attribut
 // rempli ; dans la bulle de création, les pastilles d'une colonne Choix (la colonne des couleurs, sinon le premier attribut Choix). Pur : aucun DOM, aucun Grist.
 import { baseType } from '../grist/dates.js';
+import { readChecklist } from '../grist/checklist.js';
 import { BLANK, cellKeys } from '../side/attributes.js';
 
 const MAX_CHIPS = 7;
@@ -12,12 +13,16 @@ export function cellText(value, column, { labels = null, words = {} } = {}) {
   return cellKeys(value, column).filter(key => key !== BLANK).map(key => (isRef(column) ? labels?.get(Number(key)) ?? `#${key}` : key)).join(', ');
 }
 
-// table : la table lue ; row : la ligne de Grist ; attributes : les colonnes des rubriques ; labels : Map(colId → Map(id → texte)) des références ; colorColumn : la colonne des couleurs.
-export function eventDetails({ table, row, attributes = [], labels = new Map(), colorColumn = null, words = {} }) {
+// table : la table lue ; row : la ligne de Grist ; attributes : les colonnes des rubriques ; labels : Map(colId → Map(id → texte)) des références ; colorColumn : la colonne des couleurs ;
+// descriptionColumn : la colonne du rôle Description, dont le texte et les tâches (`notes`, checklist.js) se lisent dans la fiche ; null quand elle est vide ou pas reliée.
+export function eventDetails({ table, row, attributes = [], labels = new Map(), colorColumn = null, descriptionColumn = null, words = {} }) {
   const text = column => cellText(row?.[column.id], column, { labels: labels.get(column.id) ?? null, words });
   const kind = colorColumn && row ? text(colorColumn) : '';
-  const rows = row ? attributes.filter(column => column.id !== colorColumn?.id).map(column => ({ id: column.id, label: column.label, value: text(column) })).filter(r => r.value) : [];
-  return { agenda: table ?? '', kind, rows };
+  const shown = column => column.id !== colorColumn?.id && column.id !== descriptionColumn?.id;
+  const rows = row ? attributes.filter(shown).map(column => ({ id: column.id, label: column.label, value: text(column) })).filter(r => r.value) : [];
+  const raw = descriptionColumn && row ? row[descriptionColumn.id] : null;
+  const notes = typeof raw === 'string' && raw.trim() ? readChecklist(raw) : null;
+  return { agenda: table ?? '', kind, rows, notes };
 }
 
 const choiceColumn = column => Boolean(column) && baseType(column.type) === 'Choice' && !column.isFormula && (column.choices ?? []).length > 0;

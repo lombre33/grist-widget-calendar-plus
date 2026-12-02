@@ -1,7 +1,8 @@
-// Des lignes de Grist aux lignes du module ({ id, titre, debut, fin, avecHeure, couleur, responsables, modifiable, categorie, lieu }, docs/plan.md section 3), et des gestes du module aux actions
+// Des lignes de Grist aux lignes du module ({ id, titre, debut, fin, avecHeure, couleur, responsables, modifiable, categorie, lieu, description }, docs/plan.md section 3), et des gestes du module aux actions
 // de Grist. On n'écrit que Début et Fin à un déplacement, Titre et Début à une saisie rapide ; jamais une colonne absente, à formule, ou non reliée. Pur : aucun Grist, aucun DOM.
 import { baseType, fromGrist, toGrist } from './dates.js';
 import { verify } from './mapping.js';
+import { withTask } from './checklist.js';
 import { personTarget, withPerson } from './people.js';
 
 const EMPTY = value => value === null || value === undefined || value === '';
@@ -41,14 +42,14 @@ function peopleOf(value, column, labels) {
 }
 
 // Une ligne de Grist en ligne du module, ou null quand une de ses dates est illisible. cols : la colonne de chaque rôle, ou null (ce rôle n'est pas relié).
-function lineFrom(row, { title, start, end, color, person, place }, { refLabels, placeLabels, canMove }) {
+function lineFrom(row, { title, start, end, color, person, place, description }, { refLabels, placeLabels, canMove }) {
   const cell = column => (column ? row[column.id] : null);
   if (unreadableDate(cell(start)) || unreadableDate(cell(end))) return null;
   const [debut, fin] = [dateIn(row, start), dateIn(row, end)];
   return {
     id: row.id, titre: textOf(cell(title)), debut, fin, avecHeure: [debut, fin].some(day => Boolean(day?.includes('T'))),
     couleur: colorOf(cell(color), color), responsables: peopleOf(cell(person), person, refLabels), modifiable: canMove,
-    categorie: color ? textOf(cell(color)) : '', lieu: placeOf(cell(place), place, placeLabels),
+    categorie: color ? textOf(cell(color)) : '', lieu: placeOf(cell(place), place, placeLabels), description: description ? textOf(cell(description)) : '',
   };
 }
 
@@ -56,7 +57,7 @@ function lineFrom(row, { title, start, end, color, person, place }, { refLabels,
 // Références. La catégorie est le texte de la colonne des couleurs. Rend { lines, unreadable } : `unreadable` compte les lignes écartées pour une date illisible (l'hôte le dit).
 export function toLines(rows, { mapping, columns, refLabels = null, placeLabels = null, canMove = true }) {
   const col = role => (mapping[role] ? columns.find(c => c.id === mapping[role]) ?? null : null);
-  const cols = Object.fromEntries(['title', 'start', 'end', 'color', 'person', 'place'].map(role => [role, col(role)]));
+  const cols = Object.fromEntries(['title', 'start', 'end', 'color', 'person', 'place', 'description'].map(role => [role, col(role)]));
   const lines = [];
   let unreadable = 0;
   for (const row of rows) {
@@ -93,6 +94,15 @@ export function moveAction(tableId, previous, { debut, fin }, { mapping, columns
     }
   }
   return ['UpdateRecord', tableId, previous.id, values];
+}
+
+// Une tâche de la description cochée ou décochée dans la fiche : la cellule Description réécrite, seule la marque de cette ligne change (checklist.js). `row` : la ligne relue
+// juste avant dans Grist. Rend null quand la tâche est déjà dans cet état (rien à écrire).
+export function taskAction(tableId, row, { line, done }, { mapping, columns }) {
+  assertUsable(mapping, columns);
+  const column = writableColumn(mapping, columns, 'description');
+  const next = withTask(textOf(row?.[column.id]), line, done);
+  return next === undefined ? null : ['UpdateRecord', tableId, row.id, { [column.id]: next }];
 }
 
 // Une saisie rapide : une ligne neuve avec son titre et son début ; rien d'autre n'est écrit (la fiche complète reste à Grist).

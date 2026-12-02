@@ -449,7 +449,7 @@ const agenda = {
   };
   const mappingEcrit = async doc => (await doc.api.table(doc.id, '_grist_Views_section')).some(v => String(v.fields.options || '').includes('cal_mapping'));
 
-  await essai('table manquante : « Créer la table Événements » crée la table, ses six colonnes et sa page, les relie seule ; rien d\'autre avant « Enregistrer » ; un événement créé y va', async () => {
+  await essai('table manquante : « Créer la table Événements » crée la table, ses sept colonnes et sa page, les relie seule ; rien d\'autre avant « Enregistrer » ; un événement créé y va', async () => {
     const { doc, cadre } = await ouvrirSansTable();
     assert.match(await cadre.locator('.columns-new').innerText(), /Aucune table de ce document n'a un titre et une date/);
     await shot('table-proposee');
@@ -457,12 +457,13 @@ const agenda = {
     await cadre.waitForSelector('#col-new-undo');
     assert.match(await cadre.locator('.columns-new').innerText(), /Table Evenements créée, avec sa page/);
     const choisi = async role => cadre.locator(`#col-${role}`).inputValue();
-    assert.deepEqual([await choisi('table'), await choisi('title'), await choisi('start'), await choisi('end'), await choisi('color'), await choisi('place'), await choisi('person')],
-      ['Evenements', 'Titre', 'Debut', 'Fin', 'Categorie', 'Lieu', 'Personne']);
+    assert.deepEqual([await choisi('table'), await choisi('title'), await choisi('start'), await choisi('end'), await choisi('color'), await choisi('place'), await choisi('person'), await choisi('description')],
+      ['Evenements', 'Titre', 'Debut', 'Fin', 'Categorie', 'Lieu', 'Personne', 'Description']);
     assert.deepEqual(await doc.api.tables(doc.id), ['Table1', 'Notes', 'Evenements'], 'Table1 : celle de tout document neuf');
     const colonnes = await doc.api.colonnes(doc.id, 'Evenements');
     assert.deepEqual(colonnes.map(c => [c.id, c.fields.label, c.fields.type.split(':')[0], c.fields.isFormula]), [['Titre', 'Titre', 'Text', false], ['Debut', 'Début', 'DateTime', false],
-      ['Fin', 'Fin', 'DateTime', false], ['Categorie', 'Catégorie', 'Choice', false], ['Lieu', 'Lieu', 'Text', false], ['Personne', 'Personne', 'Text', false]]);
+      ['Fin', 'Fin', 'DateTime', false], ['Categorie', 'Catégorie', 'Choice', false], ['Lieu', 'Lieu', 'Text', false], ['Personne', 'Personne', 'Text', false],
+      ['Description', 'Description', 'Text', false]]);
     const pages = async () => (await doc.api.table(doc.id, '_grist_Views')).map(v => v.fields.name);
     assert.equal((await pages()).filter(n => n === 'Evenements').length, 1, 'sa page, comme « Ajouter une table » de Grist');
     assert.deepEqual(await doc.api.table(doc.id, 'Evenements'), [], 'aucune ligne');

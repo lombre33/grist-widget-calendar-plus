@@ -43,14 +43,34 @@ export function creationInfoOf(state, hosted = false) {
 }
 
 export function detailsOf(state, id, words) {
-  if (!ready(state)) return { agenda: '', kind: '', rows: [] };
-  return eventDetails({ table: state.tableId, row: state.rows.find(r => r.id === id) ?? null, attributes: state.attributes, labels: state.attributeLabels, colorColumn: columnFor(state, 'color'), words });
+  if (!ready(state)) return { agenda: '', kind: '', rows: [], notes: null };
+  return eventDetails({ table: state.tableId, row: state.rows.find(r => r.id === id) ?? null, attributes: state.attributes, labels: state.attributeLabels, colorColumn: columnFor(state, 'color'),
+    descriptionColumn: columnFor(state, 'description'), words });
+}
+
+// Pourquoi on ne peut pas cocher une tâche de la description (une clé de texte), ou null.
+export function taskRefusal(state) {
+  if (state?.status === 'access') return 'status.access';
+  if (!ready(state)) return 'create.notReady';
+  const column = columnFor(state, 'description');
+  if (!column) return 'tasks.noColumn';
+  return column.isFormula ? 'tasks.formula' : null;
+}
+
+// Pourquoi on ne peut pas reporter un événement (une clé de texte), ou null : Début ou Fin à formule, ou la ligne que le module dit non modifiable.
+export function moveRefusal(state, line) {
+  if (state?.status === 'access') return 'status.access';
+  if (!ready(state)) return 'create.notReady';
+  if (!state.abilities?.move || line?.modifiable === false) return 'postpone.readOnly';
+  return null;
 }
 
 // getState() : l'état de la source ; side : le volet (sa recherche) ; select(id) : sélectionner une ligne dans Grist ; directory : { hosted() : GFS héberge l'app,
 // choose(titre) : la fenêtre de l'annuaire de GFS, qui rend la personne ou null }.
 export function gristShellAdapter({ getState, source, side, select, t, today, directory = { hosted: () => false, choose: null } }) {
   const words = () => ({ yes: t('side.yes'), no: t('side.no') });
+  // Un geste écrit par la source ({ undo, redo } : des actions de Grist) en de quoi Annuler et Rétablir ; null quand rien n'a été écrit.
+  const stepsOf = made => (made ? { undo: () => source.replay(made.undo, made.redo), redo: () => source.replay(made.redo, made.undo) } : null);
   return {
     demo: false,
     readOnly: () => createRefusal(getState()),
@@ -64,10 +84,11 @@ export function gristShellAdapter({ getState, source, side, select, t, today, di
     personRefusal: () => personRefusal(getState(), directory.hosted()),
     choosePerson: titre => directory.choose(titre),
     personReason: personRefusalReason,
-    async addPerson(id, name) {
-      const made = await source.addPerson(id, name);
-      return made ? { undo: () => source.replay(made.undo, made.redo), redo: () => source.replay(made.redo, made.undo) } : null;
-    },
+    taskRefusal: () => taskRefusal(getState()),
+    async toggleTask(id, task) { return stepsOf(await source.toggleTask(id, task)); },
+    moveRefusal: line => moveRefusal(getState(), line),
+    async move(id, dates) { return stepsOf(await source.move(id, dates)); },
+    async addPerson(id, name) { return stepsOf(await source.addPerson(id, name)); },
     // « Plus d'options » (`select`) : la ligne est créée puis sélectionnée dans Grist, où le reste de la fiche se remplit.
     async create(demand, { select: andSelect = false } = {}) {
       const made = await source.create(demand);

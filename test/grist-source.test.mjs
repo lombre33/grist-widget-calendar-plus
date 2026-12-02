@@ -44,7 +44,7 @@ test('sans réglage enregistré : « setup », la correspondance reconnue est pr
   const source = await start(port);
   assert.equal(source.state.status, 'setup');
   assert.equal(source.state.tableId, 'Evenements');
-  assert.deepEqual(source.propose('Evenements').mapping, { title: 'Titre', start: 'Debut', end: 'Fin', color: null, place: null, person: 'Qui' });
+  assert.deepEqual(source.propose('Evenements').mapping, { title: 'Titre', start: 'Debut', end: 'Fin', color: null, place: null, person: 'Qui', description: null });
   assert.deepEqual(port.saved, []);
   assert.deepEqual(port.applied, []);
 });
@@ -55,7 +55,7 @@ test('« Enregistrer » écrit cal_table et cal_mapping, puis le calendrier lit 
   const source = await start(port, s => states.push(s));
   const check = await source.save('Evenements', source.propose('Evenements').mapping);
   assert.equal(check.ok, true);
-  assert.deepEqual(port.saved, [{ [OPTION_TABLE]: 'Evenements', [OPTION_MAPPING]: { title: 'Titre', start: 'Debut', end: 'Fin', color: null, place: null, person: 'Qui' } }]);
+  assert.deepEqual(port.saved, [{ [OPTION_TABLE]: 'Evenements', [OPTION_MAPPING]: { title: 'Titre', start: 'Debut', end: 'Fin', color: null, place: null, person: 'Qui', description: null } }]);
   assert.equal(source.state.status, 'ready');
   assert.deepEqual(source.state.lines.map(l => [l.id, l.debut, l.fin, l.responsables]), [[1, '2026-11-03', '2026-11-04', ['Ada']], [2, null, null, []]]);
   assert.equal(states.at(-1).abilities.move, true);

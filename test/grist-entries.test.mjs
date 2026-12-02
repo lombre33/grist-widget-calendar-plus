@@ -17,7 +17,7 @@ test('toLines : jours, fin incluse, couleur du choix, personnes nommées par la 
   const rows = [{ id: 1, Titre: 'Atelier', Debut: utc(2026, 11, 3), Fin: utc(2026, 11, 5), Type: 'Réunion', Qui: ['L', 1, 2, 9] }];
   const { lines, unreadable } = toLines(rows, { mapping, columns, refLabels: new Map([[1, 'Ada'], [2, 'Linus']]) });
   assert.equal(unreadable, 0);
-  assert.deepEqual(lines, [{ id: 1, titre: 'Atelier', debut: '2026-11-03', fin: '2026-11-05', avecHeure: false, couleur: { fond: '#dff5e8', texte: '#146c48' }, responsables: ['Ada', 'Linus', '#9'], modifiable: true, categorie: 'Réunion', lieu: '' }]);
+  assert.deepEqual(lines, [{ id: 1, titre: 'Atelier', debut: '2026-11-03', fin: '2026-11-05', avecHeure: false, couleur: { fond: '#dff5e8', texte: '#146c48' }, responsables: ['Ada', 'Linus', '#9'], modifiable: true, categorie: 'Réunion', lieu: '', description: '' }]);
 });
 
 test('toLines : la catégorie est le texte de la colonne des couleurs, le lieu celui de la colonne Lieu (texte, choix ou référence)', () => {
