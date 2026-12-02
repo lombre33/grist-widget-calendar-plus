@@ -120,3 +120,24 @@ test('dans GFS : l\'outil de la fiche ferme la fiche puis ouvre l\'annuaire (l\'
     assert.deepEqual(ordre, ['false', 'Ajouter une personne de l\'annuaire', 'fermée', 'annuaire']);
   });
 });
+
+// Consigne 003 de GFS : la fiche ouverte avec un adaptateur dont `personRefusal()` rend null (dans GFS, la colonne Personne prête) a son outil actif.
+test('dans GFS : la fiche ouverte avec un adaptateur qui rend null a son outil « Ajouter une personne de l\'annuaire » actif (aria-disabled="false")', async () => {
+  await avecLaPage({ largeur: 1440, hauteur: 850 }, async page => {
+    const etat = await page.evaluate(async () => {
+      const { eventCardContent } = await import('/app/bubble/event-card.js');
+      const { cardTools } = await import('/app/shell.js');
+      const { I18n } = await import('/kit/js/i18n.js');
+      const t = (cle, vars) => I18n.t(cle, vars);
+      const line = { id: 4, titre: 'Atelier', debut: '2026-12-02', fin: '2026-12-02', responsables: [] };
+      const outils = cardTools({ t, adapter: { personRefusal: () => null, showInGrist: () => {} } }, line);
+      const contenu = eventCardContent({ t, language: 'fr', line, details: { agenda: 'Evenements', kind: '', rows: [] }, ...outils, close: () => {} });
+      const boite = Object.assign(document.createElement('div'), { id: 'essai' });
+      boite.append(...contenu);
+      document.body.append(boite);
+      const outil = boite.querySelector('[data-tool="person-plus"]');
+      return [outil.getAttribute('aria-disabled'), boite.querySelector('.app-bubble-reason')?.textContent ?? ''];
+    });
+    assert.deepEqual(etat, ['false', '']);
+  });
+});

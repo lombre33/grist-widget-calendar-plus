@@ -226,3 +226,18 @@ test('« Ajouter une personne de l\'annuaire » : le titre de la fenêtre nomme 
   assert.deepEqual(flashes.at(-1), [null, 'refusé par GFS']);
   assert.equal(ctx.history.nextUndo().label.key, 'done.person', 'une seule entrée dans la pile');
 });
+
+// Consigne 003 de GFS : `personRefusal()` qui rend null veut dire « actif » ; l'ancien `personRefusal?.() ?? 'person.notGfs'` changeait ce null en refus et laissait l'outil grisé dans GFS.
+test('la fiche : un adaptateur dont personRefusal() rend null laisse « Ajouter une personne de l\'annuaire » actif ; une raison le grise ; sans personRefusal, hors de GFS', async () => {
+  const { cardTools } = await import('../app/shell.js');
+  const t = key => `«${key}»`;
+  const line = { id: 4, titre: 'Atelier' };
+  const enabled = cardTools({ t, adapter: { personRefusal: () => null, showInGrist: () => {} } }, line);
+  assert.equal(enabled.person.disabled, undefined);
+  assert.equal(typeof enabled.person.run, 'function');
+  assert.equal(typeof enabled.showInGrist.run, 'function');
+  assert.deepEqual(cardTools({ t, adapter: { personRefusal: () => 'person.noColumn' } }, line).person, { disabled: true, reason: '«person.noColumn»' });
+  const demo = cardTools({ t, adapter: {} }, line);
+  assert.deepEqual(demo.person, { disabled: true, reason: '«person.notGfs»' });
+  assert.deepEqual(demo.showInGrist, { disabled: true, reason: '«card.demoGrist»' });
+});
