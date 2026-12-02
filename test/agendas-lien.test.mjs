@@ -185,3 +185,37 @@ test('l\'adaptateur : une ligne d\'agenda se trouve par l\'agenda, sa fiche est 
   assert.equal(moveRefusal(state, { id: 'Taches:1' }), 'overlay.readOnly');
   assert.equal(adapter.showRefusal({ id: 'ics:1:1' }), 'overlay.noShow');
 });
+
+import { importAction, importSteps, MAX_IMPORT } from '../app/feeds/import-action.js';
+import { replayConflict } from '../app/grist/entries.js';
+
+const COLS = [
+  { id: 'Titre', type: 'Text', isFormula: false }, { id: 'Debut', type: 'DateTime:Europe/Paris', isFormula: false }, { id: 'Fin', type: 'DateTime:Europe/Paris', isFormula: false },
+  { id: 'Lieu', type: 'Ref:Salles', isFormula: false }, { id: 'Notes', type: 'Text', isFormula: true },
+];
+const MAP = { title: 'Titre', start: 'Debut', end: 'Fin', place: 'Lieu', description: 'Notes' };
+
+test('importAction : une seule BulkAddRecord, Titre, Début, Fin ; jamais un Lieu en Référence ni une colonne à formule ; les doublons (même titre, même début) laissés', () => {
+  const read = [{ titre: 'Point', debut: '2026-12-02T09:30', fin: '2026-12-02T10:30', lieu: 'Salle 2', description: 'x' }, { titre: 'Déjà', debut: '2026-12-03T09:00', fin: null }, { titre: '', debut: '2026-12-04', fin: null }];
+  const made = importAction('Ev', read, { mapping: MAP, columns: COLS, existing: [{ titre: 'Déjà', debut: '2026-12-03T09:00' }] });
+  assert.equal(made.count, 2);
+  assert.equal(made.duplicates, 1);
+  assert.deepEqual(made.action, ['BulkAddRecord', 'Ev', [null, null], { Titre: ['Point', '—'], Debut: [Date.UTC(2026, 11, 2, 8, 30) / 1000, Date.UTC(2026, 11, 4, 8, 0) / 1000], Fin: [Date.UTC(2026, 11, 2, 9, 30) / 1000, null] }]);
+  assert.deepEqual(importAction('Ev', [{ titre: 'Déjà', debut: '2026-12-03T09:00' }], { mapping: MAP, columns: COLS, existing: [{ titre: 'Déjà', debut: '2026-12-03T09:00' }] }), { action: null, count: 0, duplicates: 1, cut: false });
+  const text = importAction('Ev', read.slice(0, 1), { mapping: { ...MAP, place: 'Salle', description: 'Desc' }, columns: [...COLS, { id: 'Salle', type: 'Text', isFormula: false }, { id: 'Desc', type: 'Text', isFormula: false }] });
+  assert.deepEqual([text.action[3].Salle, text.action[3].Desc], [['Salle 2'], ['x']]);
+  assert.throws(() => importAction('Ev', read, { mapping: { title: 'Titre' }, columns: COLS }), /correspondance incomplète/);
+  const many = Array.from({ length: MAX_IMPORT + 5 }, (_, i) => ({ titre: `E${i}`, debut: '2026-12-02', fin: null }));
+  assert.deepEqual([importAction('Ev', many, { mapping: MAP, columns: COLS }).count, importAction('Ev', many, { mapping: MAP, columns: COLS }).cut], [MAX_IMPORT, true]);
+});
+
+test('importSteps et replayConflict : Annuler retire les lignes importées tant qu\'aucune n\'a changé ; une ligne touchée depuis bloque tout', () => {
+  const action = ['BulkAddRecord', 'Ev', [null, null], { Titre: ['A', 'B'], Debut: [10, 20] }];
+  const steps = importSteps(action, [7, 8]);
+  assert.deepEqual(steps, { undo: ['BulkRemoveRecord', 'Ev', [7, 8]], redo: ['BulkAddRecord', 'Ev', [7, 8], { Titre: ['A', 'B'], Debut: [10, 20] }] });
+  const rows = [{ id: 7, Titre: 'A', Debut: 10, Notes: '' }, { id: 8, Titre: 'B', Debut: 20, Notes: '' }];
+  const cols = [{ id: 'Titre' }, { id: 'Debut' }, { id: 'Notes' }];
+  assert.equal(replayConflict(steps.undo, steps.redo, rows, cols), null);
+  assert.equal(replayConflict(steps.undo, steps.redo, [rows[0], { ...rows[1], Notes: 'écrit depuis' }], cols), 'changed');
+  assert.equal(replayConflict(steps.undo, steps.redo, [rows[0]], cols), 'changed', 'une ligne disparue');
+});

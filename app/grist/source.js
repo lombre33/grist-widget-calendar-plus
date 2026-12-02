@@ -9,6 +9,7 @@ import { OPTION_ATTRIBUTES, attributeColumns, cleanAttributes } from '../side/at
 import { addAttributeAction, displayAction, isColumnEmpty, withAttribute, withoutAttribute } from './attribute-actions.js';
 import { personAction } from './people.js';
 import { newTableAction } from './new-table.js';
+import { importAction, importSteps } from '../feeds/import-action.js';
 import { OPTION_FEEDS, cleanFeeds, withFeed, withoutFeed } from '../feeds/feeds.js';
 import { OPTION_OVERLAYS, cleanOverlays, overlayMapping, overlayProblem, readOverlay, withOverlay } from './overlay.js';
 
@@ -201,6 +202,13 @@ function calendarGestures({ state, port, columns, write }) {
       if (!action) return null;
       await write(action);
       return { undo: undoOfUpdate(previous, action), redo: action };
+    },
+    // « Importer un fichier .ics » : les lignes lues ajoutées d'un coup ; rend { count, duplicates, cut, undo, redo } (undo et redo : null quand rien n'est ajouté).
+    async importLines(lines) {
+      const made = importAction(state.tableId, lines, { ...context(), existing: state.lines });
+      if (!made.action) return { ...made, undo: null, redo: null };
+      const [ids] = await write(made.action);
+      return { ...made, ...(Array.isArray(ids) ? importSteps(made.action, ids) : { undo: null, redo: null }) };
     },
     add: request => created(addAction(state.tableId, request, context())),
     create: request => created(createAction(state.tableId, request, context())),

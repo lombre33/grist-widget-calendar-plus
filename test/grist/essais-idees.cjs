@@ -217,7 +217,7 @@ const taches = {
     await cadre.click('#app-feeds-window .pp-modal-primary');
     await fenetre.locator('.feeds-status', { hasText: '2 événements lus' }).nth(1).waitFor();
     await shot('agendas-fenetre');
-    await cadre.click('#app-feeds-window .pp-modal-box button:not(.pp-modal-primary):not(.feeds-remove)');
+    await cadre.click('#app-feeds-window .pp-modal-box button:not(.pp-modal-primary):not(.feeds-remove):not(.feeds-import)');
     const rdv = cadre.locator('.cal-bloc', { hasText: 'Dentiste' });
     await rdv.first().waitFor();
     assert.equal(await rdv.count(), 4, 'deux liens, la répétition dépliée dans chacun');
@@ -238,6 +238,33 @@ const taches = {
     assert.ok(lectures > avant, 'relu à l\'ouverture');
     await page.context().unroute('https://calendar.google.com/**');
     await page.context().unroute('https://outlook.office365.com/**');
+  });
+
+  await essai('« Importer un fichier .ics » : une seule action ajoute les lignes (Titre, Début, Fin, Description), les doublons laissés ; Annuler les retire, Rétablir les remet', async () => {
+    const { doc, cadre } = await ouvrirRdv();
+    const jour = new Date((lundi + 4 * JOUR) * 1000).toISOString().slice(0, 10).replace(/-/g, '');
+    const deja = new Date(paris(lundi + JOUR, 10) * 1000).toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'UID:i1', `DTSTART:${jour}T130000Z`, `DTEND:${jour}T140000Z`, 'SUMMARY:Importé', 'DESCRIPTION:- [ ] À voir', 'END:VEVENT',
+      'BEGIN:VEVENT', 'UID:i2', `DTSTART:${deja}`, 'SUMMARY:Point', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    await cadre.click('#app-settings');
+    await cadre.locator('#app-settings-menu [data-id="overlay"]').click();
+    await cadre.locator('#app-overlay-menu [data-id="feeds"]').click();
+    await cadre.locator('#feeds-file').setInputFiles({ name: 'agenda.ics', mimeType: 'text/calendar', buffer: Buffer.from(ics) });
+    await cadre.locator('.feeds-import-result', { hasText: '1 événement importé ; 1 déjà dans la table' }).waitFor();
+    let lignes = await doc.api.table(doc.id, 'Rdv');
+    assert.equal(lignes.length, 3);
+    const neuve = lignes.find(r => r.fields.Titre === 'Importé');
+    assert.equal(neuve.fields.Description, '- [ ] À voir');
+    assert.equal(new Date(neuve.fields.Debut * 1000).toISOString().slice(11, 16), '13:00');
+    await cadre.click('#app-feeds-window .pp-modal-box button:not(.pp-modal-primary):not(.feeds-remove):not(.feeds-import)');
+    await cadre.locator('.cal-bloc', { hasText: 'Importé' }).waitFor();
+    await cadre.click('#app-undo');
+    await cadre.locator('.cal-bloc', { hasText: 'Importé' }).waitFor({ state: 'detached' });
+    assert.equal((await doc.api.table(doc.id, 'Rdv')).length, 2);
+    await cadre.click('#app-redo');
+    await cadre.locator('.cal-bloc', { hasText: 'Importé' }).waitFor();
+    lignes = await doc.api.table(doc.id, 'Rdv');
+    assert.equal(lignes.find(r => r.fields.Titre === 'Importé').id, neuve.id, 'remise sous le même identifiant');
   });
 
   await essai('aucune violation de la politique de sécurité, aucune erreur de page', async () => {

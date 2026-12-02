@@ -13,7 +13,8 @@ export function feedStatus(result, t) {
 }
 
 // list() : [{ url, name }] enregistrés ; results() : ce que chacun a donné (feed-host.js) ; onAdd({ url, name }) et onRemove(url) : promesses, refusées avec une clé de texte.
-export function createFeedsWindow({ I18n, list, results, onAdd, onRemove }) {
+// onImport(file) : importer un fichier .ics dans la table, promesse de { count, duplicates } ; importRefusal() : la clé qui grise ce bouton, ou null.
+export function createFeedsWindow({ I18n, list, results, onAdd, onRemove, onImport = null, importRefusal = () => null }) {
   const t = (key, vars) => I18n.t(key, vars);
   const win = ModalBase.create({ id: 'app-feeds-window', titleId: 'app-feeds-title', size: 'md' });
   const { cancel, ok } = win.addButtons();
@@ -21,6 +22,20 @@ export function createFeedsWindow({ I18n, list, results, onAdd, onRemove }) {
   const url = h('input', { type: 'url', id: 'feeds-url', class: 'attr-input', inputmode: 'url', autocomplete: 'off', spellcheck: 'false' });
   const name = h('input', { type: 'text', id: 'feeds-name', class: 'attr-input', autocomplete: 'off' });
   const errorLine = h('p', { class: 'attr-error', role: 'alert', hidden: true });
+  const importLine = h('p', { class: 'attr-note feeds-import-result', role: 'status' });
+  const file = h('input', { type: 'file', accept: '.ics,text/calendar', id: 'feeds-file', hidden: true });
+  file.addEventListener('change', async () => {
+    const chosen = file.files?.[0];
+    file.value = '';
+    if (!chosen || !onImport) return;
+    importLine.textContent = t('feeds.importing');
+    try {
+      const made = await onImport(chosen);
+      importLine.textContent = t(made.count ? (made.duplicates ? 'feeds.importedDuplicates' : 'feeds.imported') : 'feeds.importNothing', { n: made.count, duplicates: made.duplicates });
+    } catch (error) {
+      importLine.textContent = t(/agenda illisible/.test(String(error?.message)) ? 'feeds.notIcs' : 'feeds.importFailed');
+    }
+  });
   const say = key => { errorLine.textContent = key ? t(key) : ''; errorLine.hidden = !key; };
   let busy = false;
   const enter = event => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); add(); } };
@@ -49,6 +64,14 @@ export function createFeedsWindow({ I18n, list, results, onAdd, onRemove }) {
       h('button', { type: 'button', class: 'app-chip feeds-remove', on: { click: () => run(() => onRemove(feed.url)) } }, t('feeds.remove')));
   }
 
+  // « Importer un fichier .ics… » : le repli quand un agenda ne laisse pas lire son lien ; grisé avec sa raison quand la table ne s'écrit pas.
+  function importRow() {
+    const refused = onImport ? importRefusal() : 'menu.gristOnly';
+    const button = h('button', { type: 'button', class: 'app-chip feeds-import', id: 'feeds-import', 'aria-disabled': refused ? 'true' : undefined, title: refused ? t(refused) : t('feeds.importSub'),
+      on: { click: () => { if (refused) { importLine.textContent = t(refused); return; } file.click(); } } }, t('feeds.import'));
+    return h('div', { class: 'feeds-import-row' }, button, file, importLine);
+  }
+
   function fill() {
     const active = win.body.contains(document.activeElement) ? document.activeElement.id : null;
     win.title.textContent = t('feeds.title');
@@ -63,6 +86,7 @@ export function createFeedsWindow({ I18n, list, results, onAdd, onRemove }) {
       h('label', { class: 'attr-row', for: 'feeds-name' }, h('span', null, t('feeds.name')), name),
       errorLine,
       h('p', { class: 'attr-note' }, t('feeds.secret')),
+      importRow(),
       h('details', { class: 'feeds-help' }, h('summary', null, t('feeds.where')),
         h('ul', null, PROVIDERS.map(p => h('li', null, h('strong', null, t(`feeds.where.${p}.name`)), ' : ', t(`feeds.where.${p}`))))),
     );

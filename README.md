@@ -19,6 +19,7 @@ that are written back to your own columns. The interface speaks French and Engli
 - Reporter un événement depuis sa fiche : demain, lundi prochain, une semaine plus tard ou un jour choisi (heure et durée gardées).
 - Superposer jusqu'à trois autres tables du document (les tâches de Tuesday, par exemple) : leurs lignes s'affichent par-dessus, en gris et en lecture seule.
 - Afficher par-dessus jusqu'à cinq agendas en lien (lien .ics de Google Agenda, Outlook, iCloud, Proton), relus à chaque ouverture, en lecture seule.
+- Importer un fichier `.ics` dans la table (une fois, sans doubler ce qui y est déjà, avec Annuler).
 - Exporter les événements filtrés en fichier `.ics`, pour Google Agenda, Outlook ou un autre agenda (un instantané, pas un abonnement).
 - Filtrer par agenda et par attribut dans le volet de gauche ; Annuler et Rétablir tout ce que Calendrier+ a écrit.
 

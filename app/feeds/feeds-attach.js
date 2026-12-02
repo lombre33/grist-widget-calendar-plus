@@ -2,7 +2,8 @@
 // gestes Ajouter / Retirer dans la pile Annuler / Rétablir. La liste vient des réglages de la vue (source.feeds()), écrits par la source au seul geste.
 import { createFeeds, fetchFeed } from './feed-host.js';
 import { createFeedsWindow } from './feeds-window.js';
-import { feedName, feedUrl } from './feeds.js';
+import { feedName, feedUrl, feedWindow } from './feeds.js';
+import { createRefusal } from '../grist/shell-adapter.js';
 
 // L'avis sous le calendrier quand un agenda en lien ne se lit pas : { key, vars } ou null.
 export function feedNotice(results) {
@@ -17,7 +18,17 @@ export function attachFeeds({ I18n, source, getState, record, zone, today, onCha
     const steps = await source.setFeeds(change);
     record({ key, vars: { name }, undo: steps.undo, redo: steps.redo });
   };
+  // Un fichier .ics choisi sur l'ordinateur, ajouté à la table lue d'un coup ; « Annuler » retire ses lignes tant qu'elles n'ont pas changé.
+  async function importFile(file) {
+    const [{ parseIcs }, { feedLines }] = await Promise.all([import('./ics-read.js'), import('./feed-lines.js')]);
+    const parsed = parseIcs(await file.text());
+    const { from, to } = feedWindow(today());
+    const made = await source.importLines(feedLines(parsed, { feedId: 'import', zone: zone(), from, to }).lines);
+    if (made.undo) record({ key: 'done.import', vars: { n: made.count, table: getState()?.tableId ?? '' }, undo: () => source.replay(made.undo, made.redo), redo: () => source.replay(made.redo, made.undo) });
+    return made;
+  }
   const win = createFeedsWindow({
+    onImport: importFile, importRefusal: () => createRefusal(getState()),
     I18n, list: () => source.feeds(), results: () => feeds.results(),
     onAdd: feed => gesture({ add: feed }, 'done.feedAdd', feedName(feed.name, feedUrl(feed.url))),
     onRemove: url => gesture({ remove: url }, 'done.feedRemove', source.feeds().find(f => f.url === url)?.name ?? url),

@@ -16,10 +16,10 @@ Trié le 02/12 à la demande d'Antoine (« lancer les idées en attente »). Sa 
 | 02/12-5 Vue Gantt | **Demande à GFS** (module du kit) | Codée sur une copie de travail du kit et remise en correctif (voie du 01/12). | **Correctif 0006 prêt** (`docs/demandes-gfs/0006-*.patch`) ; dans Calendrier+ (0.11.0), « Gantt » est dans le menu des vues (touche G), grisé avec sa raison jusqu'au kit publié |
 | 02/12-1 Lien avec Tuesday | **Par la donnée**, accord avec Tuesday et GFS | Calendar+ se pose déjà sur n'importe quelle table, donc sur celle des tâches de Tuesday. Voir l'agenda et les tâches ensemble = « plusieurs sources superposées » (V2 du plan). | **Fait** (0.13.0) : roue « Superposer une table », jusqu'à trois tables, en gris et en lecture seule ; une table de tâches avec une seule Échéance se pose sur ce jour. Rien à changer chez Tuesday |
 | 02/12-2 Lien avec Automation+ | **Automation+** (via GFS) | Les règles (« déplacer tel élément quand… ») vivent dans Automation+ ; Calendar+ montre le résultat. Une demande à écrire, rien à coder ici. | **Demande écrite** (« Demandes à GFS » de `GFS-ETAT.md`) |
-| 02/12-6 Import et export en direct | **Service externe** | Un lien d'abonnement servi en continu ne peut pas venir de GitHub Pages ni du widget ; l'import d'un `.ics` distant se heurte au CORS (à mesurer dans le labo). | **Étude faite** (`docs/etudes-idees.md`) |
-| 16/11-1 Réservation type Cal.com | **Service externe** + Form+ | Page publique hors Grist ; le formulaire relève de Form+. | **Étude faite** (`docs/etudes-idees.md`) |
-| 16/11-2 Agendas Google et Outlook | **Service externe** | Même voie que l'import et l'export en direct. | **Étude faite** (`docs/etudes-idees.md`) |
-| 16/11-3 SSO | **Service externe** | Le widget hérite déjà de la session Grist ; un SSO Google propre au widget (pour lire un agenda Google, par exemple) est à mesurer dans le labo (CORS, iframe). | **Étude faite** (`docs/etudes-idees.md`) |
+| 02/12-6 Import et export en direct | **Calendar+ seul**, liens directs (choix d'Antoine du 02/12 : pas de relais) | Lire les liens .ics à l'ouverture du widget ; l'export en direct demanderait un récepteur (un webhook de Grist ne parle à aucun agenda). | **Import fait** (0.14.0 « Agendas en lien », 0.15.0 « Importer un fichier .ics ») ; reste à essayer un vrai lien (CORS) ; export en direct impossible sans service (`docs/etudes-idees.md`) |
+| 16/11-1 Réservation type Cal.com | **Form+** (via GFS) | Page publique hors Grist ; un champ « créneau » dans Form+. | **Demande écrite** (« Demandes à GFS ») |
+| 16/11-2 Agendas Google et Outlook | **Calendar+ seul** | Même voie : leur lien .ics dans « Agendas en lien ». | **Fait** (0.14.0), sous réserve du CORS de chaque agenda |
+| 16/11-3 SSO | Rien à construire | Le widget hérite déjà de la session Grist ; les liens .ics se lisent sans connexion. | **Clos** (`docs/etudes-idees.md`) |
 
 ## 02/12/2026
 

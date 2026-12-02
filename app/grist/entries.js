@@ -161,6 +161,13 @@ export function creationSteps([, tableId, , values], rowId) {
 const untouched = value => value === null || value === undefined || value === '' || value === false || value === 0 || (Array.isArray(value) && (value.length === 0 || (value[0] === 'L' && value.length === 1)));
 const same = (a, b) => a === b || (untouched(a) && untouched(b));
 export function replayConflict(action, opposite, rows, columns = []) {
+  // Un import retiré d'un coup : chaque ligne passe la même garde qu'une création, avec ses propres valeurs.
+  if (action[0] === 'BulkRemoveRecord') {
+    const [, tableId, ids] = action;
+    const values = opposite?.[3] ?? {};
+    const at = i => Object.fromEntries(Object.entries(values).map(([colId, list]) => [colId, list[i]]));
+    return ids.some((id, i) => replayConflict(['RemoveRecord', tableId, id], ['AddRecord', tableId, id, at(i)], rows, columns)) ? 'changed' : null;
+  }
   const [kind, , rowId] = action;
   if (kind !== 'UpdateRecord' && kind !== 'RemoveRecord') return null;
   const row = (rows ?? []).find(r => r.id === rowId);
