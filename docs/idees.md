@@ -4,6 +4,23 @@ Le point unique où l'on note les idées d'Antoine pour Calendrier+, au fil de l
 
 Pour ajouter une idée : une ligne datée dans la section du jour (la plus récente en haut), formulée comme Antoine l'a dite, puis une note « À voir » si elle touche le plan, le kit ou une autre app.
 
+## Tri du 02/12/2026 : où se fait chaque idée
+
+Trié le 02/12 à la demande d'Antoine (« lancer les idées en attente »). Rien n'est codé avant la carte de décision sur l'ordre et le périmètre.
+
+| Idée | Où elle se fait | Ce qui est possible | État |
+|---|---|---|---|
+| 02/12-4 Tâches dans la description | **Calendar+ seul** (l'hôte) | Un rôle « Description » (colonne texte existante, jamais créée) ; les lignes `- [ ]` et `- [x]` deviennent des cases à cocher dans la fiche ; cocher réécrit la cellule, avec Annuler / Rétablir. | En attente de la carte |
+| 02/12-3 Rappels | **Calendar+ seul** pour le geste, **Automation+** pour l'automatique | Dans la fiche, « Reporter » : demain, lundi prochain ou une date choisie (écrit Début et Fin, durée gardée). Le report automatique à une date demande un moteur qui tourne page fermée : Automation+. | En attente de la carte |
+| 02/12-6 Export (ponctuel) | **Calendar+ seul** (V2 du plan) | Exporter la vue filtrée en fichier `.ics`, chargé au premier usage. | En attente de la carte |
+| 02/12-5 Vue Gantt | **Demande à GFS** (module du kit) | Codée sur une copie de travail du kit et remise en correctif (voie du 01/12, prochain numéro 0006). | En attente de la carte |
+| 02/12-1 Lien avec Tuesday | **Par la donnée**, accord avec Tuesday et GFS | Calendar+ se pose déjà sur n'importe quelle table, donc sur celle des tâches de Tuesday. Voir l'agenda et les tâches ensemble = « plusieurs sources superposées » (V2 du plan). | En attente de la carte |
+| 02/12-2 Lien avec Automation+ | **Automation+** (via GFS) | Les règles (« déplacer tel élément quand… ») vivent dans Automation+ ; Calendar+ montre le résultat. Une demande à écrire, rien à coder ici. | En attente de la carte |
+| 02/12-6 Import et export en direct | **Service externe** | Un lien d'abonnement servi en continu ne peut pas venir de GitHub Pages ni du widget ; l'import d'un `.ics` distant se heurte au CORS (à mesurer dans le labo). | Étude |
+| 16/11-1 Réservation type Cal.com | **Service externe** + Form+ | Page publique hors Grist ; le formulaire relève de Form+. | Étude |
+| 16/11-2 Agendas Google et Outlook | **Service externe** | Même voie que l'import et l'export en direct. | Étude |
+| 16/11-3 SSO | **Service externe** | Le widget hérite déjà de la session Grist ; un SSO Google propre au widget (pour lire un agenda Google, par exemple) est à mesurer dans le labo (CORS, iframe). | Étude |
+
 ## 02/12/2026
 
 1. **Lien avec Tuesday pour caler des tâches sur l'agenda.** Un moyen de faire le lien avec Tuesday pour placer des tâches dans le calendrier.
