@@ -246,16 +246,23 @@ export function cardGestures(ctx, line, details) {
   };
 }
 
-// La fiche d'un événement en bulle, près de l'élément cliqué ; « Afficher dans Grist » grisé hors de Grist.
+// Les outils de la fiche qui dépendent de l'hôte : « Afficher dans Grist », grisé hors de Grist, et « Ajouter une personne de l'annuaire », grisé avec la raison que rend
+// `personRefusal()`. Une raison `null` veut dire « actif » (consigne 003 de GFS) ; un adaptateur sans `personRefusal` est hors de GFS.
+export function cardTools(ctx, line) {
+  const { adapter, t } = ctx;
+  const showInGrist = adapter.showInGrist ? { run: () => adapter.showInGrist(line.id) } : { disabled: true, reason: t('card.demoGrist') };
+  const refused = typeof adapter.personRefusal === 'function' ? adapter.personRefusal() : 'person.notGfs';
+  const person = refused ? { disabled: true, reason: t(refused) } : { run: () => addPerson(ctx, line) };
+  return { showInGrist, person };
+}
+
+// La fiche d'un événement en bulle, près de l'élément cliqué.
 function openEvent(ctx, id, anchor) {
   const { adapter, t } = ctx;
   const line = anchor ? adapter.lineOf(id) : null;
   if (!line) return;
-  const showInGrist = adapter.showInGrist ? { run: () => adapter.showInGrist(id) } : { disabled: true, reason: t('card.demoGrist') };
-  const refused = adapter.personRefusal?.() ?? 'person.notGfs';
-  const person = refused ? { disabled: true, reason: t(refused) } : { run: () => addPerson(ctx, line) };
   const details = adapter.detailsOf(id);
-  openEventCard({ host: ctx.root, anchor, minTop: minTop(ctx), t, language: ctx.I18n.language, line, details, showInGrist, person, ...cardGestures(ctx, line, details) });
+  openEventCard({ host: ctx.root, anchor, minTop: minTop(ctx), t, language: ctx.I18n.language, line, details, ...cardTools(ctx, line), ...cardGestures(ctx, line, details) });
 }
 
 // Un déplacement ou un étirement écrit : « « Point équipe » déplacé au mer. 25 nov., 10 h », ou « … finit à … » quand seul le bas du bloc a bougé.
