@@ -126,6 +126,27 @@ const rdv = {
     assert.equal((await doc.api.table(doc.id, 'Rdv')).length, 2, 'rien n\'est écrit dans Grist');
   });
 
+  // Le Gantt est dans le module du kit (correctif 0006) : grisé avec sa raison tant que le kit monté ne le dessine pas ; avec lui, il s'ouvre et Alt + → écrit Début et Fin.
+  await essai('Gantt : grisé, jamais masqué, sans le correctif 0006 ; avec lui, la vue s\'ouvre sur le mois et Alt + → décale l\'événement d\'un jour dans Grist', async () => {
+    const { doc, cadre } = await ouvrirRdv();
+    await cadre.click('#app-views');
+    const ligne = cadre.locator('#app-views-menu [data-id="view-gantt"], #app-views-menu [role="menuitem"]', { hasText: 'Gantt' }).first();
+    if (await ligne.getAttribute('aria-disabled') === 'true') {
+      await ligne.click({ force: true });
+      await cadre.locator('.app-menu-reason', { hasText: 'le Gantt arrive avec la prochaine version du kit' }).waitFor();
+      return;
+    }
+    await ligne.click();
+    await cadre.locator('.cal-gantt-barre', { hasText: 'Point' }).waitFor();
+    await shot('gantt');
+    await cadre.locator('.cal-gantt-barre', { hasText: 'Point' }).focus();
+    await cadre.locator('.cal-gantt-barre', { hasText: 'Point' }).press('Alt+ArrowRight');
+    const ligneGrist = await attendreLigne(doc, r => r.id === 1, r => r.fields.Debut !== paris(lundi + JOUR, 10));
+    assert.deepEqual([ligneGrist.fields.Debut, ligneGrist.fields.Fin], [paris(lundi + 2 * JOUR, 10), paris(lundi + 2 * JOUR, 11)]);
+    await cadre.click('#app-undo');
+    await attendreLigne(doc, r => r.id === 1, r => r.fields.Debut === paris(lundi + JOUR, 10));
+  });
+
   await essai('aucune violation de la politique de sécurité, aucune erreur de page', async () => {
     assert.deepEqual(labo.violations, []);
   });

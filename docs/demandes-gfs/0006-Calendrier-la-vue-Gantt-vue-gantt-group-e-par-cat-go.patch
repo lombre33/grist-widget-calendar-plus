@@ -1,0 +1,548 @@
+From 11b6d38fc4872a06adaaf5b7528ddad1667987fe Mon Sep 17 00:00:00 2001
+From: Calendar+ <noreply@anthropic.com>
+Date: Wed, 2 Dec 2026 09:51:03 +0000
+Subject: [PATCH] =?UTF-8?q?Calendrier=20:=20la=20vue=20Gantt=20(vue:=20'ga?=
+ =?UTF-8?q?ntt'),=20group=C3=A9e=20par=20cat=C3=A9gorie,=20glisser=20et=20?=
+ =?UTF-8?q?Alt=20+=20fl=C3=A8ches=20;=20additif?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Idée du porteur de Calendar+ du 02/12/2026. Les jours du mois en colonnes, une barre par événement ; etat().vues porte 'gantt'.
+Essais : 839 sous Node, 108 du calendrier sous trois fuseaux, 142 vérifications du calendrier dans Chromium dont 6 nouvelles.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ CHANGELOG.md                               |  11 ++
+ README.md                                  |   4 +-
+ css/calendrier.css                         |  31 ++++++
+ js/calendrier/index.js                     |   6 +-
+ js/calendrier/noyau/gantt.js               |  37 +++++++
+ js/calendrier/noyau/navigation.js          |   4 +-
+ js/calendrier/textes.js                    |   5 +
+ js/calendrier/vue/gantt.js                 |  74 +++++++++++++
+ navigateur/essais.mjs                      |   2 +
+ navigateur/scenarios-calendrier-gantt.mjs  | 121 +++++++++++++++++++++
+ navigateur/scenarios-calendrier-gestes.mjs |   2 +-
+ test/calendrier-gantt.test.mjs             |  56 ++++++++++
+ test/calendrier-navigation.test.mjs        |   4 +-
+ 13 files changed, 348 insertions(+), 9 deletions(-)
+ create mode 100644 js/calendrier/noyau/gantt.js
+ create mode 100644 js/calendrier/vue/gantt.js
+ create mode 100644 navigateur/scenarios-calendrier-gantt.mjs
+ create mode 100644 test/calendrier-gantt.test.mjs
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index cc10908..5024af9 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -2,6 +2,17 @@
+ 
+ Une version = une étiquette Git (`v0.1.0`). Une app avance sa référence au kit quand elle le décide ; chaque ligne ci-dessous dit ce qui change pour elle.
+ 
++## Prochaine version : la vue Gantt du calendrier (demande de Calendar+, 02/12/2026)
++
++Sixième correctif de Calendar+ (`docs/demandes-gfs/0006-*.patch` de son dépôt, à appliquer sur la 0.37.0), d'après une idée de son porteur du 02/12. Tout est additif : un hôte qui ne demande pas `vue: 'gantt'` ne voit rien changer ; le numéro de version est à choisir par GFS.
++
++- **Options** : `vue: 'gantt'`. Les jours du mois en colonnes, une ligne par événement qui touche le mois (sa barre du début à la fin, coupée aux bords du mois), groupées par catégorie (« Sans catégorie » à la fin). Même période, même titre et même pas que le Mois. **`etat().vues`** porte `gantt` : un hôte qui lit `vues` le propose. La barre du module garde ses trois vues.
++- **Gestes** : une barre s'ouvre au clic ou à Entrée (`onOuvrir` avec son ancre), se glisse sur un autre jour (écart et durée gardés, par `onDeplacer` ; refusée, elle revient), se décale d'un jour avec Alt + ← / → (le même chemin) ; en lecture seule, ni glisser ni flèches. Le clavier reste sur la barre après un redessin.
++- **Accessibilité** : aucun rôle de tableau ; chaque barre est un bouton qui dit son titre et ses dates entières ; l'en-tête des jours est caché des lecteurs d'écran (les barres disent tout).
++- **Noyau** : `joursDuGantt`, `lignesDuGantt` (`noyau/gantt.js`, neuf) ; `VUES` à six (`noyau/navigation.js`). Vue : `vue/gantt.js` (neuve).
++- **Feuille** : `.cal-gantt*` ; les titres collés à gauche et l'en-tête collé en haut sans aucun z-index (l'en-tête vient après le corps dans la page) ; des jetons seulement ; 22 px par jour au moins, la vue défile dans les deux sens dans le panneau de 700 × 400.
++- **Essais** : sous Node, `test/calendrier-gantt.test.mjs` (neuf, 5 essais, sous les trois fuseaux) ; dans le navigateur, `navigateur/scenarios-calendrier-gantt.mjs` (6 essais : dessin et groupes, ouvrir, glisser, Alt + flèches, refus, lecture seule, 700 × 400, anglais). Les essais qui lisaient `VUES` à cinq ont changé exprès.
++
+ ## 0.35.0 : les vues Année et Liste, le mode « Événements » et l'en-tête des jours v4 du calendrier (demande de Calendar+, 01/12/2026)
+ 
+ Troisième correctif de Calendar+ pour la maquette v4.1 (`docs/demandes-gfs/0003-*.patch` de son dépôt, à appliquer sur la 0.34.0). Tout est additif pour l'API : un hôte qui ne demande ni `annee`, ni `liste`, ni `modeSemaine` garde ses trois vues ; le numéro de version est à choisir par GFS.
+diff --git a/README.md b/README.md
+index 18091aa..e24673f 100644
+--- a/README.md
++++ b/README.md
+@@ -1,6 +1,6 @@
+ # Grist Factory Kit
+ 
+-Le kit commun des apps Grist Factory (Publipostage+, Form+, Automation+, Grist-BI…) : les jetons de la charte, le thème, la traduction français / anglais, les fenêtres, les saisies et confirmations, l'empilement des couches, le sélecteur de couleur, le lien avec GFS, le widget qui héberge les apps (les liens entre apps, les fichiers qu'il leur passe, les exports qu'il range), l'ambiance qu'il leur donne, et le calendrier (mois, semaine, jour, année, liste) qu'une app monte dans sa page. Des modules ES pour le navigateur et quatre feuilles de style, **aucune bibliothèque tierce**, aucune adresse externe.
++Le kit commun des apps Grist Factory (Publipostage+, Form+, Automation+, Grist-BI…) : les jetons de la charte, le thème, la traduction français / anglais, les fenêtres, les saisies et confirmations, l'empilement des couches, le sélecteur de couleur, le lien avec GFS, le widget qui héberge les apps (les liens entre apps, les fichiers qu'il leur passe, les exports qu'il range), l'ambiance qu'il leur donne, et le calendrier (mois, semaine, jour, année, liste, Gantt) qu'une app monte dans sa page. Des modules ES pour le navigateur et quatre feuilles de style, **aucune bibliothèque tierce**, aucune adresse externe.
+ 
+ Une app ne copie pas le kit : elle le **référence**, en sous-module Git (`kit/`), à une étiquette. Un changement du kit est une nouvelle étiquette ; l'app avance sa référence quand elle le décide (Dependabot le propose). Version actuelle : **0.27.0** ([CHANGELOG](CHANGELOG.md)).
+ 
+@@ -199,7 +199,7 @@ const correcteurs = createCorrecteurs({ link: monLien }).start();
+ 
+ ## Le calendrier
+ 
+-Un calendrier que Tuesday et Calendar+ montent chacun chez eux : un mois, une semaine, un jour, une année ou une liste, des événements qui s'étendent sur plusieurs jours ou ont une heure, le glisser-déposer pour changer le jour ou l'heure, un plateau « Sans date », une saisie rapide du titre. Écrit dans le dépôt de Calendar+ (`grist-widget-calendar-plus`), rangé ici par GFS : une app qui n'en veut pas ne le charge pas, et rien d'autre dans `js/` ne l'importe.
++Un calendrier que Tuesday et Calendar+ montent chacun chez eux : un mois, une semaine, un jour, une année, une liste ou un Gantt, des événements qui s'étendent sur plusieurs jours ou ont une heure, le glisser-déposer pour changer le jour ou l'heure, un plateau « Sans date », une saisie rapide du titre. Écrit dans le dépôt de Calendar+ (`grist-widget-calendar-plus`), rangé ici par GFS : une app qui n'en veut pas ne le charge pas, et rien d'autre dans `js/` ne l'importe.
+ 
+ ```html
+ <link rel="stylesheet" href="kit/css/tokens.css">
+diff --git a/css/calendrier.css b/css/calendrier.css
+index a62a990..1494c96 100644
+--- a/css/calendrier.css
++++ b/css/calendrier.css
+@@ -280,3 +280,34 @@ button.cal-agenda-date:hover { background: var(--surface); }
+   .cal-affiche { width: 96px; }
+   .cal-affiche-heure { font-size: 16px; line-height: 18px; }
+ }
++
++/* La vue Gantt (idée du porteur de Calendrier+ du 02/12/2026) : le titre de chaque événement à gauche (collé au bord en défilant), les jours du mois en colonnes, une barre par
++   événement ; les week-ends en gris, aujourd'hui en bleu clair ; groupés par catégorie. Elle défile dans les deux sens sous 22 px par jour. Aucun z-index : l'en-tête vient après le
++   corps dans la page (il se dessine par-dessus en défilant), les titres collés sont les seuls éléments placés d'une ligne. */
++.cal-gantt { --cal-gantt-nom: 180px; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; flex: 1 1 auto; min-height: 0; overflow: auto; font-size: 12px; }
++.cal-gantt-entete { grid-row: 1; position: sticky; top: 0; background: var(--surface); border-bottom: 1px solid var(--border); }
++.cal-gantt-corps { grid-row: 2; }
++.cal-gantt-vide { grid-row: 3; margin: 24px 16px; color: var(--text-muted); text-align: center; }
++.cal-gantt-entete, .cal-gantt-ligne { display: grid; grid-template-columns: var(--cal-gantt-nom) minmax(calc(var(--cal-n) * 22px), 1fr); }
++.cal-gantt-coin, .cal-gantt-nom { position: sticky; left: 0; box-sizing: border-box; padding: 0 10px; background: var(--surface); border-right: 1px solid var(--border); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
++.cal-gantt-coin { display: flex; align-items: flex-end; padding-bottom: 4px; color: var(--text-muted); font-weight: 600; }
++.cal-gantt-jours { display: grid; grid-template-columns: repeat(var(--cal-n), minmax(0, 1fr)); }
++.cal-gantt-jour { display: flex; flex-direction: column; align-items: center; padding: 3px 0; line-height: 14px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
++.cal-gantt-initiale { font-size: 10px; }
++.cal-gantt-numero { font-weight: 600; color: var(--text); }
++.cal-gantt-we { background: var(--surface-sunken); }
++.cal-gantt-aujourdhui { background: var(--accent-soft); }
++.cal-gantt-jour.cal-gantt-aujourdhui .cal-gantt-numero { color: var(--accent-ink); }
++.cal-gantt-groupe { position: sticky; left: 0; display: flex; gap: 8px; align-items: baseline; width: max-content; padding: 8px 10px 4px; font-weight: 700; color: var(--text); }
++.cal-gantt-compte { font-weight: 500; color: var(--text-muted); }
++.cal-gantt-ligne { min-height: 26px; border-bottom: 1px solid var(--border); }
++.cal-gantt-nom { display: flex; align-items: center; color: var(--text); }
++.cal-gantt-piste { display: grid; grid-template-columns: repeat(var(--cal-n), minmax(0, 1fr)); }
++.cal-gantt-case { grid-row: 1; grid-column: var(--cal-col); }
++.cal-gantt-case + .cal-gantt-case { border-left: 1px solid var(--border); }
++.cal-gantt-barre { grid-row: 1; grid-column: var(--cal-col) / span var(--cal-span); align-self: center; margin: 3px 2px; padding: 1px 6px; min-width: 0; min-height: 18px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
++  font-weight: 600; background: var(--cal-fond, var(--accent-soft)); color: var(--cal-texte, var(--accent-ink)); border-left: 3px solid var(--cal-texte, var(--accent)); border-radius: var(--radius-xs, 4px); cursor: grab; }
++.cal-gantt-barre:hover { filter: brightness(.96); }
++.cal-gantt-barre:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
++.cal-gantt-barre.cal-grise { cursor: default; }
++@container cal (max-width: 560px) { .cal-gantt { --cal-gantt-nom: 120px; } }
+diff --git a/js/calendrier/index.js b/js/calendrier/index.js
+index 0ebc836..dcf1ef2 100644
+--- a/js/calendrier/index.js
++++ b/js/calendrier/index.js
+@@ -7,7 +7,7 @@
+ // section 3). `categorie` et `lieu` (des textes, facultatifs) s'écrivent sur les cartes et dans la Liste.
+ //   onOuvrir(id, { ancre }) · onDeplacer({ id, debut, fin }) -> promesse (refusée ou `false` : l'événement revient) · onAjouter({ debut, titre }) -> promesse
+ //   onCreer({ debut, fin, ancre }) -> promesse (options.saisie : 'hote') · onEtat({ vue, jourCourant, titre, debut, fin, sansDate, plateau, vues })
+-// options : debutSemaine (1 = lundi), vue ('mois' | 'semaine' | 'jour' | 'annee' | 'liste'), jourCourant, langue ('fr' | 'en'), maintenant (horloge injectée), lectureSeule, maxPistes,
++// options : debutSemaine (1 = lundi), vue ('mois' | 'semaine' | 'jour' | 'annee' | 'liste' | 'gantt'), jourCourant, langue ('fr' | 'en'), maintenant (horloge injectée), lectureSeule, maxPistes,
+ //   barre (false : l'hôte dessine la barre), saisie ('hote' : l'hôte ouvre sa propre bulle de création, par onCreer), plageHoraire ({ debut: 8, fin: 20 }), weekEnds (false : la
+ //   Semaine du lundi au vendredi), formatHeure ('lisible' : « 9 h 30 »), numerosSemaine (false), heureDansLeMois (false), modeSemaine ('evenements' : les vues Semaine et Jour en
+ //   cartes, une colonne par jour), fuseau (un texte court, « UTC+1 », dans le coin de l'en-tête des jours). `etat().vues` dit les vues que ce module dessine.
+@@ -23,6 +23,7 @@ import { PAR_PAGE } from './noyau/liste.js';
+ import { construireAnnee } from './vue/annee.js';
+ import { construireBarre } from './vue/barre.js';
+ import { construireCartes } from './vue/cartes.js';
++import { construireGantt } from './vue/gantt.js';
+ import { construireListe } from './vue/liste.js';
+ import { HEURE_AU_DEFILEMENT, placerMaintenant } from './vue/horaire.js';
+ import { construirePlateau } from './vue/plateau.js';
+@@ -101,6 +102,7 @@ function construirePrincipal(ctx) {
+   const { vue, jour } = ctx.etat;
+   if (vue === 'annee') return construireAnnee(ctx);
+   if (vue === 'liste') return construireListe(ctx);
++  if (vue === 'gantt') return construireGantt(ctx);
+   const lignes = lignesDeLaVue(vue, jour, ctx.premierJour(), AVEC_LES_WEEK_ENDS(ctx.options));
+   if (vue === 'mois') return construireGrille(ctx, lignes);
+   if (ctx.options.modeSemaine === 'evenements') return construireCartes(ctx, lignes[0].map(cellule => cellule.jour));
+@@ -108,7 +110,7 @@ function construirePrincipal(ctx) {
+ }
+ 
+ // Ce qui défile dans les cartes, l'Année et la Liste garde sa place quand le calendrier se redessine sur la même vue, au même jour (l'hôte redonne ses lignes, « Afficher la suite »).
+-const DEFILANTS = '.cal-cartes, .cal-annee, .cal-agenda-corps';
++const DEFILANTS = '.cal-cartes, .cal-annee, .cal-agenda-corps, .cal-gantt';
+ function retenirDefilement(element, memeVue) {
+   const defilant = memeVue ? element.querySelector(DEFILANTS) : null;
+   const place = defilant ? { haut: defilant.scrollTop, gauche: defilant.scrollLeft } : null;
+diff --git a/js/calendrier/noyau/gantt.js b/js/calendrier/noyau/gantt.js
+new file mode 100644
+index 0000000..86d80b2
+--- /dev/null
++++ b/js/calendrier/noyau/gantt.js
+@@ -0,0 +1,37 @@
++// La vue Gantt (idée du porteur de Calendrier+ du 02/12/2026) : les jours du mois en colonnes, une ligne par événement qui touche le mois, sa barre du début à la fin, les
++// événements groupés par catégorie (dans l'ordre où elles viennent, « sans catégorie » à la fin), triés par début dans chaque groupe. Pur : aucun DOM.
++import { ajouterJours, dernierDuMois, ecartEnJours, premierDuMois } from './dates.js';
++
++const comparerTexte = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
++const comparer = (a, b) => comparerTexte(a.debut, b.debut) || comparerTexte(a.heureDebut || '', b.heureDebut || '') || comparerTexte(a.fin, b.fin) || comparerTexte(a.titre, b.titre)
++  || comparerTexte(String(a.id), String(b.id));
++
++// jours : les jours montrés, dans l'ordre (AAAA-MM-JJ). Rend { groupes: [{ cle, lignes: [{ evenement, colDebut, colFin, avant, apres }] }], total } : colDebut et colFin sont les
++// colonnes (depuis 0) que la barre couvre, coupées aux bords ; `avant` et `apres` disent qu'elle continue hors des jours montrés.
++export function lignesDuGantt(evenements, jours) {
++  if (!jours.length) return { groupes: [], total: 0 };
++  const [premier, dernier] = [jours[0], jours[jours.length - 1]];
++  const visibles = evenements.filter(e => !e.sansDate && e.fin >= premier && e.debut <= dernier).sort(comparer);
++  const groupes = new Map();
++  for (const evenement of visibles) {
++    const cle = evenement.categorie || '';
++    if (!groupes.has(cle)) groupes.set(cle, []);
++    groupes.get(cle).push({
++      evenement,
++      colDebut: Math.max(0, ecartEnJours(premier, evenement.debut)),
++      colFin: Math.min(jours.length - 1, ecartEnJours(premier, evenement.fin)),
++      avant: evenement.debut < premier,
++      apres: evenement.fin > dernier,
++    });
++  }
++  const ranges = [...groupes].map(([cle, lignes]) => ({ cle, lignes }));
++  ranges.sort((a, b) => Number(a.cle === '') - Number(b.cle === ''));
++  return { groupes: ranges, total: visibles.length };
++}
++
++// Les jours du mois du jour donné, du premier au dernier.
++export function joursDuGantt(jour) {
++  const jours = [];
++  for (let j = premierDuMois(jour), fin = dernierDuMois(jour); j <= fin; j = ajouterJours(j, 1)) jours.push(j);
++  return jours;
++}
+diff --git a/js/calendrier/noyau/navigation.js b/js/calendrier/noyau/navigation.js
+index 2fcadd0..458b169 100644
+--- a/js/calendrier/noyau/navigation.js
++++ b/js/calendrier/noyau/navigation.js
+@@ -1,8 +1,8 @@
+ // Où est le calendrier : s'ouvrir sur aujourd'hui (et non sur la date du premier enregistrement, le défaut du calendrier officiel), avancer et reculer d'un mois, d'une semaine, d'un jour
+-// ou d'une année. La Liste part du premier jour de la semaine du jour courant et avance d'une semaine.
++// ou d'une année. La Liste part du premier jour de la semaine du jour courant et avance d'une semaine. Le Gantt montre le mois, comme le Mois.
+ import { ajouterJours, ajouterMois, aujourdhui, debutDeSemaine, dernierDuMois, estJour, grilleDuMois, joursDeSemaine, premierDuMois } from './dates.js';
+ 
+-export const VUES = Object.freeze(['mois', 'semaine', 'jour', 'annee', 'liste']);
++export const VUES = Object.freeze(['mois', 'semaine', 'jour', 'annee', 'liste', 'gantt']);
+ 
+ export const vueValide = vue => (VUES.includes(vue) ? vue : 'mois');
+ 
+diff --git a/js/calendrier/textes.js b/js/calendrier/textes.js
+index b1ff0e4..e161904 100644
+--- a/js/calendrier/textes.js
++++ b/js/calendrier/textes.js
+@@ -53,6 +53,11 @@ export const TEXTES = {
+   'cal.listeSuite': { fr: 'Afficher la suite ({n})', en: 'Show more ({n})' },
+   'cal.listeVide': { fr: 'Rien à afficher', en: 'Nothing to show' },
+   'cal.listeVideAide': { fr: 'Rien à partir de cette date.', en: 'Nothing from this date on.' },
++  // La vue Gantt (idée du porteur de Calendrier+ du 02/12/2026).
++  'cal.gantt': { fr: 'Gantt', en: 'Gantt' },
++  'cal.ganttEvenement': { fr: 'Événement', en: 'Event' },
++  'cal.ganttVide': { fr: 'Rien ce mois-ci.', en: 'Nothing this month.' },
++  'cal.ganttDecaler': { fr: 'glissez la barre, ou Alt + ← / → pour la décaler d\'un jour', en: 'drag the bar, or Alt + ← / → to shift it by a day' },
+   'cal.ecartees': { fr: '{n|Une tâche écartée : date illisible ou fin avant le début|{n} tâches écartées : date illisible ou fin avant le début}', en: '{n|One task left out: unreadable date or end before start|{n} tasks left out: unreadable date or end before start}' },
+ };
+ 
+diff --git a/js/calendrier/vue/gantt.js b/js/calendrier/vue/gantt.js
+new file mode 100644
+index 0000000..7777fc9
+--- /dev/null
++++ b/js/calendrier/vue/gantt.js
+@@ -0,0 +1,74 @@
++// La vue Gantt (idée du porteur de Calendrier+ du 02/12/2026) : à gauche le titre de chaque événement, à droite les jours du mois en colonnes et sa barre du début à la fin ; les
++// événements groupés par catégorie. Une barre s'ouvre au clic ou à Entrée, se glisse sur un autre jour de sa ligne, ou se décale d'un jour au clavier (Alt + ← / →) ; le calcul est
++// celui du noyau (deplacement.js), refusé par l'hôte elle revient. Aucun rôle de tableau : chaque ligne est un groupe, chaque barre un bouton qui dit ses dates.
++import { h } from '../lien-kit.js';
++import { ajouterJours, estWeekEnd } from '../noyau/dates.js';
++import { libelleJour, nomCourt, numeroDuJour } from '../noyau/format.js';
++import { joursDuGantt, lignesDuGantt } from '../noyau/gantt.js';
++import { accepterDepots, rendreGlissable } from './glisser.js';
++
++const classesDuJour = (ctx, jour) => [estWeekEnd(jour) ? 'cal-gantt-we' : '', jour === ctx.aujourdhui() ? 'cal-gantt-aujourdhui' : ''].filter(Boolean).join(' ');
++
++function entete(ctx, jours) {
++  const cases = jours.map(jour => h('div', { class: `cal-gantt-jour ${classesDuJour(ctx, jour)}`.trim(), title: libelleJour(jour, ctx.langue), dataset: { jour } },
++    h('span', { class: 'cal-gantt-initiale' }, nomCourt(jour, ctx.langue).slice(0, 1)), h('span', { class: 'cal-gantt-numero' }, numeroDuJour(jour))));
++  // Caché des lecteurs d'écran : chaque barre dit ses dates entières. Placé après le corps dans la page pour se dessiner par-dessus en défilant (aucun z-index en dur).
++  return h('div', { class: 'cal-gantt-entete', 'aria-hidden': 'true' }, h('div', { class: 'cal-gantt-coin' }, ctx.t('cal.ganttEvenement')), h('div', { class: 'cal-gantt-jours' }, cases));
++}
++
++// Alt + ← / → : un jour plus tôt ou plus tard, par le même chemin qu'un glisser (le jour saisi est le début, le dépôt le jour d'à côté).
++function decalerAuClavier(ctx, evenement, touche) {
++  if (!touche.altKey || (touche.key !== 'ArrowLeft' && touche.key !== 'ArrowRight')) return;
++  touche.preventDefault();
++  ctx.glisse.courant = { id: evenement.id, jourSaisi: evenement.debut };
++  ctx.deposer(ajouterJours(evenement.debut, touche.key === 'ArrowLeft' ? -1 : 1));
++  ctx.glisse.courant = null;
++}
++
++function barre(ctx, ligne, jours, piste) {
++  const { evenement } = ligne;
++  const modifiable = !ctx.lectureSeule && evenement.modifiable;
++  const dates = evenement.debut === evenement.fin ? libelleJour(evenement.debut, ctx.langue) : `${libelleJour(evenement.debut, ctx.langue)} → ${libelleJour(evenement.fin, ctx.langue)}`;
++  const classes = ['cal-gantt-barre', ligne.avant ? 'cal-evt-avant' : '', ligne.apres ? 'cal-evt-apres' : '', modifiable ? '' : 'cal-grise'].filter(Boolean).join(' ');
++  const element = h('div', {
++    class: classes, role: 'button', tabindex: '0', dataset: { id: String(evenement.id) },
++    'aria-label': `${evenement.titre || ctx.t('cal.sansTitre')} · ${dates}`,
++    title: modifiable ? `${evenement.titre} · ${ctx.t('cal.ganttDecaler')}` : `${evenement.titre} · ${ctx.t(ctx.lectureSeule ? 'cal.lectureSeule' : 'cal.nonModifiable')}`,
++    vars: { '--cal-col': ligne.colDebut + 1, '--cal-span': ligne.colFin - ligne.colDebut + 1 },
++    on: {
++      click: () => ctx.ouvrir(evenement.id, element),
++      keydown: touche => {
++        if (touche.key === 'Enter' || touche.key === ' ') { touche.preventDefault(); ctx.ouvrir(evenement.id, element); return; }
++        if (modifiable) decalerAuClavier(ctx, evenement, touche);
++      },
++    },
++  }, evenement.titre || ctx.t('cal.sansTitre'));
++  if (modifiable) rendreGlissable(element, { id: evenement.id, jours, zone: piste, glisse: ctx.glisse });
++  ctx.appliquerCouleur(element, evenement);
++  return element;
++}
++
++function ligneDuGantt(ctx, ligne, jours) {
++  const { evenement } = ligne;
++  const cases = jours.map((jour, i) => h('div', { class: `cal-gantt-case ${classesDuJour(ctx, jour)}`.trim(), 'aria-hidden': 'true', dataset: { jour }, vars: { '--cal-col': i + 1 } }));
++  const piste = h('div', { class: 'cal-gantt-piste' }, cases);
++  piste.append(barre(ctx, ligne, jours, piste));
++  accepterDepots(piste, jours, ctx.glisse, {
++    survol: jour => cases.forEach(c => c.classList.toggle('cal-survol', c.dataset.jour === jour)),
++    depose: jour => ctx.deposer(jour),
++  });
++  const nom = h('div', { class: 'cal-gantt-nom', title: evenement.titre }, evenement.titre || ctx.t('cal.sansTitre'));
++  return h('div', { class: 'cal-gantt-ligne', role: 'group', 'aria-label': evenement.titre || ctx.t('cal.sansTitre'), dataset: { id: String(evenement.id) } }, nom, piste);
++}
++
++export function construireGantt(ctx) {
++  const jours = joursDuGantt(ctx.etat.jour);
++  const { groupes, total } = lignesDuGantt(ctx.modele.evenements, jours);
++  const avecGroupes = groupes.some(g => g.cle !== '');
++  const corps = groupes.flatMap(groupe => [
++    avecGroupes ? h('div', { class: 'cal-gantt-groupe' }, h('span', null, groupe.cle || ctx.t('cal.sansCategorie')), h('span', { class: 'cal-gantt-compte' }, String(groupe.lignes.length))) : null,
++    ...groupe.lignes.map(ligne => ligneDuGantt(ctx, ligne, jours)),
++  ]).filter(Boolean);
++  const vide = total ? null : h('p', { class: 'cal-gantt-vide' }, ctx.t('cal.ganttVide'));
++  return h('div', { class: 'cal-gantt', vars: { '--cal-n': jours.length } }, h('div', { class: 'cal-gantt-corps' }, corps), vide, entete(ctx, jours));
++}
+diff --git a/navigateur/essais.mjs b/navigateur/essais.mjs
+index 91a7c3e..696a61c 100644
+--- a/navigateur/essais.mjs
++++ b/navigateur/essais.mjs
+@@ -13,6 +13,7 @@ import { rendu } from './scenarios-calendrier-rendu.mjs';
+ import { hote } from './scenarios-calendrier-hote.mjs';
+ import { grille } from './scenarios-calendrier-grille.mjs';
+ import { vues } from './scenarios-calendrier-vues.mjs';
++import { gantt } from './scenarios-calendrier-gantt.mjs';
+ import { namesUpdate } from './scenarios-noms.mjs';
+ 
+ const shots = process.env.KIT_CAPTURES || join(ROOT, 'navigateur', 'captures');
+@@ -41,6 +42,7 @@ await run('calendrier : gestes', () => gestes(env));
+ await run('calendrier : ce que l\'hôte prend en main', () => hote(env));
+ await run('calendrier : la grille des heures v4', () => grille(env));
+ await run('calendrier : en-tête des jours, cartes, Année et Liste (correctif 0003)', () => vues(env));
++await run('calendrier : la vue Gantt (correctif 0006)', () => gantt(env));
+ for (const system of ['light', 'dark']) {
+   for (const locale of ['fr-FR', 'en-US']) {
+     await run(`saisies et confirmations (${system}, ${locale})`, () => dialogs(env, system, locale));
+diff --git a/navigateur/scenarios-calendrier-gantt.mjs b/navigateur/scenarios-calendrier-gantt.mjs
+new file mode 100644
+index 0000000..33ebd5e
+--- /dev/null
++++ b/navigateur/scenarios-calendrier-gantt.mjs
+@@ -0,0 +1,121 @@
++// La vue Gantt (correctif 0006, idée du porteur de Calendrier+ du 02/12/2026), dans un vrai navigateur (Chromium, Playwright) : les jours du mois en colonnes, une barre par événement
++// à sa place, les groupes par catégorie, aujourd'hui et les week-ends, ouvrir (clic, Entrée), glisser sur un autre jour, Alt + ← / → au clavier, refus de l'hôte, lecture seule,
++// le panneau de 700 × 400 qui défile, l'anglais. Demande de Calendar+.
++import assert from 'node:assert/strict';
++import { check } from './aide.mjs';
++import { ouvrirCalendrier } from './scenarios-calendrier-gestes.mjs';
++
++const appels = (page, nom) => page.evaluate(n => kit.appels.filter(a => a.nom === n).map(a => a.valeur), nom);
++const porte = (page, nom, ...args) => page.evaluate(([n, a]) => kit.calendrier[n](...a), [nom, args]);
++const LARGE = { largeur: 1200, hauteur: 640 };
++
++// Novembre 2026 (aujourd'hui : mardi 3).
++export const PROJET = [
++  { id: 1, titre: 'Cadrage', debut: '2026-11-02', fin: '2026-11-06', categorie: 'Projet', couleur: { fond: '#dff5e8', texte: '#146c48' } },
++  { id: 2, titre: 'Rédaction', debut: '2026-11-09', fin: '2026-11-20', categorie: 'Projet' },
++  { id: 3, titre: 'Comité', debut: '2026-11-12T14:00', fin: '2026-11-12T16:00', categorie: 'Réunion' },
++  { id: 4, titre: 'Long chantier', debut: '2026-10-20', fin: '2026-12-10' },
++  { id: 5, titre: 'Décembre', debut: '2026-12-02' },
++  { id: 6, titre: 'À planifier', categorie: 'Projet' },
++];
++const GANTT = { vue: 'gantt', barre: false };
++
++const ESSAIS = [
++  ['le Gantt : trente colonnes pour novembre, une ligne par événement du mois, groupées par catégorie, chaque barre sous ses jours', async ({ ouvrir }) => {
++    const page = await ouvrir({ ...LARGE, lignes: PROJET, options: GANTT });
++    assert.ok((await porte(page, 'etat')).vues.includes('gantt'));
++    assert.equal((await porte(page, 'etat')).titre, 'Novembre 2026');
++    assert.equal(await page.locator('.cal-gantt-jour').count(), 30);
++    assert.equal(await page.locator('.cal-gantt-entete').getAttribute('aria-hidden'), 'true', 'les barres disent leurs dates : l\'en-tête est caché des lecteurs d\'écran');
++    assert.deepEqual(await page.locator('.cal-gantt-groupe').allInnerTexts(), ['Projet\n2', 'Réunion\n1', 'Sans catégorie\n1']);
++    assert.deepEqual(await page.locator('.cal-gantt-nom').allInnerTexts(), ['Cadrage', 'Rédaction', 'Comité', 'Long chantier']);
++    const barre = await page.locator('.cal-gantt-barre[data-id="2"]').boundingBox();
++    const [du, au] = [await page.locator('.cal-gantt-jour[data-jour="2026-11-09"]').boundingBox(), await page.locator('.cal-gantt-jour[data-jour="2026-11-20"]').boundingBox()];
++    assert.ok(Math.abs(barre.x - du.x) < 4 && Math.abs(barre.x + barre.width - (au.x + au.width)) < 4, JSON.stringify({ barre, du, au }));
++    const long = page.locator('.cal-gantt-barre[data-id="4"]');
++    assert.match(await long.getAttribute('class'), /cal-evt-avant/);
++    assert.match(await long.getAttribute('class'), /cal-evt-apres/);
++    assert.equal(await page.locator('.cal-gantt-barre[data-id="2"]').getAttribute('aria-label'), 'Rédaction · lundi 9 novembre 2026 → vendredi 20 novembre 2026');
++    assert.equal(await page.locator('.cal-gantt-jour.cal-gantt-aujourdhui').getAttribute('data-jour'), '2026-11-03');
++    assert.equal(await page.locator('.cal-gantt-jour.cal-gantt-we').count(), 9, 'neuf jours de week-end en novembre 2026');
++    const fond = await page.locator('.cal-gantt-barre[data-id="1"]').evaluate(e => getComputedStyle(e).backgroundColor);
++    assert.equal(fond, 'rgb(223, 245, 232)', 'la couleur de l\'hôte');
++    assert.deepEqual(page.erreurs, []);
++  }],
++  ['ouvrir une barre au clic ou à Entrée donne son ancre ; naviguer change de mois', async ({ ouvrir }) => {
++    const page = await ouvrir({ ...LARGE, lignes: PROJET, options: GANTT });
++    await page.locator('.cal-gantt-barre[data-id="3"]').click();
++    await page.locator('.cal-gantt-barre[data-id="1"]').focus();
++    await page.keyboard.press('Enter');
++    assert.deepEqual(await appels(page, 'ouvrir'), [3, 1]);
++    assert.equal(await page.evaluate(() => kit.ancres.at(-1).matches('.cal-gantt-barre[data-id="1"]')), true);
++    await porte(page, 'naviguer', 1);
++    assert.equal(await page.locator('.cal-gantt-jour').count(), 31);
++    assert.deepEqual(await page.locator('.cal-gantt-nom').allInnerTexts(), ['Long chantier', 'Décembre']);
++  }],
++  ['glisser une barre la déplace d\'autant de jours, durée gardée ; Alt + → et Alt + ← la décalent d\'un jour, le clavier reste sur elle', async ({ ouvrir }) => {
++    const page = await ouvrir({ ...LARGE, lignes: PROJET, options: GANTT });
++    const barre = page.locator('.cal-gantt-barre[data-id="1"]');
++    const boite = await barre.boundingBox();
++    const cible = await page.locator('.cal-gantt-ligne[data-id="1"] .cal-gantt-case[data-jour="2026-11-11"]').boundingBox();
++    await page.dragAndDrop('.cal-gantt-barre[data-id="1"]', '.cal-gantt-ligne[data-id="1"] .cal-gantt-piste', {
++      sourcePosition: { x: 6, y: boite.height / 2 }, targetPosition: { x: cible.x - (await page.locator('.cal-gantt-ligne[data-id="1"] .cal-gantt-piste').boundingBox()).x + cible.width / 2, y: 10 },
++    });
++    assert.deepEqual(await appels(page, 'deplacer'), [{ id: 1, debut: '2026-11-11', fin: '2026-11-15' }]);
++    const autre = await ouvrir({ ...LARGE, lignes: PROJET, options: GANTT });
++    await autre.locator('.cal-gantt-barre[data-id="3"]').focus();
++    await autre.keyboard.press('Alt+ArrowRight');
++    await autre.keyboard.press('Alt+ArrowLeft');
++    assert.deepEqual(await appels(autre, 'deplacer'), [{ id: 3, debut: '2026-11-13T14:00', fin: '2026-11-13T16:00' }, { id: 3, debut: '2026-11-12T14:00', fin: '2026-11-12T16:00' }]);
++    assert.equal(await autre.evaluate(() => document.activeElement.dataset.id), '3', 'le clavier reste sur la barre');
++  }],
++  ['un déplacement refusé par l\'hôte ramène la barre ; en lecture seule, ni glisser ni Alt + flèche', async ({ ouvrir }) => {
++    const page = await ouvrir({ ...LARGE, lignes: PROJET, options: GANTT });
++    await page.evaluate(() => { kit.reponse = 'refus'; });
++    await page.locator('.cal-gantt-barre[data-id="2"]').focus();
++    await page.keyboard.press('Alt+ArrowRight');
++    await page.waitForFunction(() => kit.appels.some(a => a.nom === 'deplacer'));
++    await page.waitForFunction(() => getComputedStyle(document.querySelector('.cal-gantt-barre[data-id="2"]')).getPropertyValue('--cal-col').trim() === '9');
++    const lecture = await ouvrir({ ...LARGE, lignes: PROJET, options: { ...GANTT, lectureSeule: true } });
++    const barre = lecture.locator('.cal-gantt-barre[data-id="2"]');
++    assert.equal(await barre.getAttribute('draggable'), null);
++    assert.match(await barre.getAttribute('class'), /cal-grise/);
++    await barre.focus();
++    await lecture.keyboard.press('Alt+ArrowRight');
++    assert.deepEqual(await appels(lecture, 'deplacer'), []);
++  }],
++  ['700 × 400 : le Gantt défile dans les deux sens, les titres restent collés à gauche et l\'en-tête en haut ; un mois vide le dit', async ({ ouvrir }) => {
++    const beaucoup = Array.from({ length: 30 }, (_, i) => ({ id: i + 1, titre: `Tâche ${i + 1}`, debut: `2026-11-${String(i + 1).padStart(2, '0')}` }));
++    const page = await ouvrir({ lignes: beaucoup, options: GANTT });
++    const defile = page.locator('.cal-gantt');
++    const tailles = await defile.evaluate(e => ({ largeur: e.scrollWidth > e.clientWidth, hauteur: e.scrollHeight > e.clientHeight }));
++    assert.deepEqual(tailles, { largeur: true, hauteur: true });
++    await defile.evaluate(e => { e.scrollLeft = 300; e.scrollTop = 200; });
++    const [nom, cadre, entete] = [await page.locator('.cal-gantt-nom').nth(10).boundingBox(), await defile.boundingBox(), await page.locator('.cal-gantt-entete').boundingBox()];
++    assert.ok(Math.abs(nom.x - cadre.x) < 2, 'le titre reste au bord gauche');
++    assert.ok(Math.abs(entete.y - cadre.y) < 2, 'l\'en-tête reste en haut');
++    const dessus = await page.evaluate(([x, y]) => document.elementFromPoint(x, y).closest('.cal-gantt-entete, .cal-gantt-nom')?.className, [cadre.x + 10, entete.y + 5]);
++    assert.equal(dessus, 'cal-gantt-entete', 'l\'en-tête passe par-dessus les titres en défilant');
++    const vide = await ouvrir({ lignes: [], options: GANTT });
++    assert.equal(await vide.locator('.cal-gantt-vide').innerText(), 'Rien ce mois-ci.');
++  }],
++  ['en anglais : le coin, les initiales des jours et le mois vide suivent la langue de l\'hôte', async ({ ouvrir }) => {
++    const page = await ouvrir({ ...LARGE, lignes: PROJET, options: { ...GANTT, langue: 'en' } });
++    assert.equal(await page.locator('.cal-gantt-coin').innerText(), 'Event');
++    assert.equal(await page.locator('.cal-gantt-jour[data-jour="2026-11-02"] .cal-gantt-initiale').innerText(), 'M');
++    assert.equal((await porte(page, 'etat')).titre, 'November 2026');
++  }],
++];
++
++export async function gantt(env) {
++  for (const [nom, essai] of ESSAIS) {
++    const ouvertes = [];
++    try {
++      await essai({ ouvrir: options => ouvrirCalendrier(env, ouvertes, options) });
++      check(`calendrier, Gantt : ${nom}`, true);
++    } catch (erreur) {
++      check(`calendrier, Gantt : ${nom}`, false, String(erreur && erreur.message || erreur).slice(0, 700));
++    }
++    for (const page of ouvertes) await page.context().close();
++  }
++}
+diff --git a/navigateur/scenarios-calendrier-gestes.mjs b/navigateur/scenarios-calendrier-gestes.mjs
+index 2f8760a..48d7de2 100644
+--- a/navigateur/scenarios-calendrier-gestes.mjs
++++ b/navigateur/scenarios-calendrier-gestes.mjs
+@@ -20,7 +20,7 @@ export const LIGNES = [
+   { id: 9, titre: 'Date cassée', debut: 'demain' },
+ ];
+ // Les vues que le module dessine (etat().vues, correctif 0003).
+-export const VUES = ['mois', 'semaine', 'jour', 'annee', 'liste'];
++export const VUES = ['mois', 'semaine', 'jour', 'annee', 'liste', 'gantt'];
+ export const HEURES = [
+   { id: 20, titre: 'Point équipe', debut: '2026-11-03T09:30', fin: '2026-11-03T10:30' },
+   { id: 21, titre: 'Atelier', debut: '2026-11-03T10:00', fin: '2026-11-03T12:00' },
+diff --git a/test/calendrier-gantt.test.mjs b/test/calendrier-gantt.test.mjs
+new file mode 100644
+index 0000000..f5d7721
+--- /dev/null
++++ b/test/calendrier-gantt.test.mjs
+@@ -0,0 +1,56 @@
++// La vue Gantt (correctif 0006, idée du porteur de Calendrier+ du 02/12/2026) : les jours du mois, les lignes groupées par catégorie, les colonnes coupées aux bords, le titre et la
++// navigation du mois. Le noyau seulement : le dessin, le glisser et le clavier se mesurent dans le navigateur (navigateur/scenarios-calendrier-gantt.mjs).
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import { normaliser } from '../js/calendrier/noyau/evenements.js';
++import { joursDuGantt, lignesDuGantt } from '../js/calendrier/noyau/gantt.js';
++import { periodeDe, voisin } from '../js/calendrier/noyau/navigation.js';
++import { titreDeLaPeriode } from '../js/calendrier/noyau/format.js';
++
++const evenements = lignes => normaliser(lignes).evenements;
++
++test('joursDuGantt : tous les jours du mois, février bissextile compris', () => {
++  const nov = joursDuGantt('2026-11-17');
++  assert.equal(nov.length, 30);
++  assert.deepEqual([nov[0], nov.at(-1)], ['2026-11-01', '2026-11-30']);
++  assert.equal(joursDuGantt('2028-02-10').length, 29);
++  assert.equal(joursDuGantt('2026-12-31').length, 31);
++});
++
++test('lignesDuGantt : groupes par catégorie dans l\'ordre où elles viennent, « sans catégorie » à la fin ; tri par début puis heure, fin, titre', () => {
++  const jours = joursDuGantt('2026-11-01');
++  const liste = evenements([
++    { id: 1, titre: 'Rédaction', debut: '2026-11-10', fin: '2026-11-20', categorie: 'Projet' },
++    { id: 2, titre: 'Sans', debut: '2026-11-02' },
++    { id: 3, titre: 'Lancement', debut: '2026-11-03', categorie: 'Projet' },
++    { id: 4, titre: 'Point', debut: '2026-11-03T09:00', fin: '2026-11-03T10:00', categorie: 'Réunion' },
++    { id: 5, titre: 'Atelier', debut: '2026-11-03T08:00', categorie: 'Réunion' },
++    { id: 6, titre: 'À planifier', categorie: 'Projet' },
++    { id: 7, titre: 'Décembre', debut: '2026-12-02', categorie: 'Projet' },
++  ]);
++  const { groupes, total } = lignesDuGantt(liste, jours);
++  assert.equal(total, 5, 'ni « Sans date » ni un autre mois');
++  assert.deepEqual(groupes.map(g => [g.cle, g.lignes.map(l => l.evenement.id)]), [['Projet', [3, 1]], ['Réunion', [5, 4]], ['', [2]]]);
++  const redaction = groupes[0].lignes[1];
++  assert.deepEqual([redaction.colDebut, redaction.colFin, redaction.avant, redaction.apres], [9, 19, false, false]);
++});
++
++test('lignesDuGantt : une barre qui déborde du mois est coupée aux bords, et le dit', () => {
++  const jours = joursDuGantt('2026-11-01');
++  const [ligne] = lignesDuGantt(evenements([{ id: 1, titre: 'Long', debut: '2026-10-25', fin: '2026-12-03' }]), jours).groupes[0].lignes;
++  assert.deepEqual([ligne.colDebut, ligne.colFin, ligne.avant, ligne.apres], [0, 29, true, true]);
++  const [fin] = lignesDuGantt(evenements([{ id: 2, debut: '2026-11-28', fin: '2026-12-01' }]), jours).groupes[0].lignes;
++  assert.deepEqual([fin.colDebut, fin.colFin, fin.avant, fin.apres], [27, 29, false, true]);
++});
++
++test('lignesDuGantt : sans jour ni événement, rien', () => {
++  assert.deepEqual(lignesDuGantt(evenements([{ id: 1, debut: '2026-11-02' }]), []), { groupes: [], total: 0 });
++  assert.deepEqual(lignesDuGantt([], joursDuGantt('2026-11-01')), { groupes: [], total: 0 });
++});
++
++test('le Gantt montre le mois : même période, même titre, même pas que le Mois', () => {
++  assert.deepEqual(periodeDe('gantt', '2026-11-17'), { debut: '2026-11-01', fin: '2026-11-30' });
++  assert.equal(titreDeLaPeriode('gantt', '2026-11-17', 'fr'), 'Novembre 2026');
++  assert.equal(voisin('gantt', '2026-11-17', 1), '2026-12-17');
++  assert.equal(voisin('gantt', '2026-01-31', -1), '2025-12-31');
++});
+diff --git a/test/calendrier-navigation.test.mjs b/test/calendrier-navigation.test.mjs
+index 3a4f542..04120ef 100644
+--- a/test/calendrier-navigation.test.mjs
++++ b/test/calendrier-navigation.test.mjs
+@@ -13,8 +13,8 @@ test('un jour demandé par l\'hôte est respecté', () => {
+   assert.equal(jourInitial('2026-02-10', new Date(2026, 10, 3)), '2026-02-10');
+ });
+ 
+-test('vueValide : mois par défaut ; Année et Liste viennent avec le correctif 0003', () => {
+-  assert.deepEqual([...VUES], ['mois', 'semaine', 'jour', 'annee', 'liste']);
++test('vueValide : mois par défaut ; Année et Liste viennent avec le correctif 0003, le Gantt avec le 0006', () => {
++  assert.deepEqual([...VUES], ['mois', 'semaine', 'jour', 'annee', 'liste', 'gantt']);
+   for (const vue of VUES) assert.equal(vueValide(vue), vue);
+   for (const faux of ['year', 'Annee', '', null, undefined, 3]) assert.equal(vueValide(faux), 'mois');
+ });
+-- 
+2.43.0
+

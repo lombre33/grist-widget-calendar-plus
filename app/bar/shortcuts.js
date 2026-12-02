@@ -1,8 +1,8 @@
-// Les raccourcis du clavier de la maquette v4.1 : J, S, M, A, L pour les vues (D, W, M, Y, L en anglais), T pour aujourd'hui, ← et → pour la période, Ctrl+Z pour annuler,
+// Les raccourcis du clavier de la maquette v4.1 : J, S, M, A, L pour les vues (D, W, M, Y, L en anglais), G pour le Gantt (idée du 02/12), T pour aujourd'hui, ← et → pour la période, Ctrl+Z pour annuler,
 // Ctrl+Maj+Z ou Ctrl+Y pour rétablir (⌘ sur Mac). Rien pendant une saisie (le champ garde ses propres touches), ni quand un menu ou une fenêtre est ouvert. Pur : aucun DOM.
 export const VIEW_KEYS = Object.freeze({
-  fr: Object.freeze({ j: 'jour', s: 'semaine', m: 'mois', a: 'annee', l: 'liste' }),
-  en: Object.freeze({ d: 'jour', w: 'semaine', m: 'mois', y: 'annee', l: 'liste' }),
+  fr: Object.freeze({ j: 'jour', s: 'semaine', m: 'mois', a: 'annee', l: 'liste', g: 'gantt' }),
+  en: Object.freeze({ d: 'jour', w: 'semaine', m: 'mois', y: 'annee', l: 'liste', g: 'gantt' }),
 });
 
 const keysOf = language => VIEW_KEYS[language === 'en' ? 'en' : 'fr'];

@@ -185,6 +185,8 @@ export const TEXTS = {
   'views.mois': { fr: 'Mois', en: 'Month' },
   'views.annee': { fr: 'Année', en: 'Year' },
   'views.liste': { fr: 'Liste', en: 'List' },
+  'views.gantt': { fr: 'Gantt', en: 'Gantt' },
+  'views.ganttSoon': { fr: 'Bientôt : le Gantt arrive avec la prochaine version du kit de Grist Factory.', en: 'Coming soon: the Gantt view comes with the next Grist Factory kit.' },
   'views.grid': { fr: 'Grille des heures', en: 'Hour grid' },
   'views.gridSub': { fr: 'Jour et Semaine ; sinon les événements seuls, en cartes', en: 'Day and Week; otherwise only the events, as cards' },
   'views.weekEnds': { fr: 'Week-ends', en: 'Weekends' },

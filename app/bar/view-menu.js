@@ -1,10 +1,10 @@
 // Le menu des vues (maquette v4.1, capture 48) : Jour, Semaine, Mois, Année, Liste avec leur touche, puis « Affichage » : la grille des heures, les week-ends, les numéros de
 // semaine, l'heure dans le Mois (en vue Mois), la journée (en vues Jour et Semaine). Les vues que le module ne sait pas dessiner (Année, Liste et les cartes « Événements » avant
-// son correctif 0003) restent grisées, avec leur raison : l'hôte lit `etat().vues`.
+// son correctif 0003, le Gantt avant le 0006) restent grisées, avec leur raison : l'hôte lit `etat().vues`.
 import { canStep, stepDay, toggleFlag } from './display.js';
 import { keyOfView } from './shortcuts.js';
 
-export const VIEWS = Object.freeze(['jour', 'semaine', 'mois', 'annee', 'liste']);
+export const VIEWS = Object.freeze(['jour', 'semaine', 'mois', 'annee', 'liste', 'gantt']);
 // Les vues d'un module qui ne dit pas les siennes (kit 0.34.0, avant le correctif 0003).
 export const LEGACY_VIEWS = Object.freeze(['jour', 'semaine', 'mois']);
 // Les vues que le module sait dessiner, dans l'ordre du menu ; state : son état (`etat()`).
@@ -37,7 +37,7 @@ export function viewMenuItems({ t, language, view, display, ready = LEGACY_VIEWS
   const flag = (id, label, sub) => ({ check: { id, label: t(label), sub: t(sub), on: current[id], onPick: () => { current = toggleFlag(current, id); onDisplay(current); } } });
   const views = VIEWS.map(v => {
     const can = ready.includes(v);
-    return { id: `view-${v}`, label: t(`views.${v}`), key: keyOfView(v, language), current: v === view, disabled: !can, reason: can ? undefined : t('bar.soon'), onPick: () => onView(v) };
+    return { id: `view-${v}`, label: t(`views.${v}`), key: keyOfView(v, language), current: v === view, disabled: !can, reason: can ? undefined : t(v === 'gantt' ? 'views.ganttSoon' : 'bar.soon'), onPick: () => onView(v) };
   });
   return [
     ...views,
