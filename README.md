@@ -2,7 +2,7 @@
 
 Le widget de calendrier de [Grist Factory Suite (GFS)](https://github.com/lombre33/grist-widget-GFS) : il marche seul sur n'importe quelle table de Grist,
 et Tuesday l'intègre comme sa vue Calendrier. Le module du calendrier est dans le kit commun (`kit/js/calendrier/`) ; cette app le monte et parle à Grist.
-Plan : [`docs/plan.md`](docs/plan.md) ; état pour GFS : [`GFS-ETAT.md`](GFS-ETAT.md) ; auto-audit de la V1 : [`docs/audit-v1.md`](docs/audit-v1.md).
+Plan : [`docs/plan.md`](docs/plan.md) ; état pour GFS : [`GFS-ETAT.md`](GFS-ETAT.md) ; auto-audit de la V1 : [`docs/audit-v1.md`](docs/audit-v1.md) ; idées pour la suite : [`docs/idees.md`](docs/idees.md).
 
 *In English: Calendrier+ shows the rows of any Grist table on a calendar (day, week, month, year, list), and lets you move, stretch and create events
 that are written back to your own columns. The interface speaks French and English.*
