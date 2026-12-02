@@ -11,16 +11,19 @@ const politique = new Map(
     .map(d => { const [nom, ...valeurs] = d.split(/\s+/); return [nom, valeurs]; }),
 );
 
+const AGENDAS = ['https://calendar.google.com', 'https://outlook.office365.com', 'https://outlook.office.com', 'https://outlook.live.com', 'https://*.icloud.com', 'https://calendar.proton.me'];
+
 test('S1 et S2 : une politique en balise, qui part de default-src \'none\' et ferme object, base et form', () => {
   assert.deepEqual(politique.get('default-src'), ["'none'"]);
   for (const d of ['object-src', 'base-uri', 'form-action', 'frame-src']) assert.deepEqual(politique.get(d), ["'none'"], d);
 });
 
-test('S3 : les appels sortants n\'ouvrent que \'self\' (et data: pour les images), jamais * ni https:', () => {
+test('S3 : les appels sortants n\'ouvrent que \'self\' et les hôtes des agendas en lien (et data: pour les images), jamais * ni https:', () => {
   for (const [nom, valeurs] of politique) {
     for (const v of valeurs) assert.ok(!['*', 'https:', 'http:'].includes(v), `${nom} ouvre ${v}`);
   }
-  assert.deepEqual(politique.get('connect-src'), ["'self'"]);
+  // Les agendas en lien (02/12/2026, choix du porteur : liens directs, sans relais) : les seuls hôtes des agendas courants, déclarés dans « Adresses que l'app appelle » de GFS-ETAT.
+  assert.deepEqual(politique.get('connect-src'), ["'self'", ...AGENDAS]);
   assert.deepEqual(politique.get('img-src'), ["'self'", 'data:']);
   for (const d of ['font-src', 'media-src', 'worker-src']) assert.equal(politique.has(d), false, `${d} reste fermé par default-src`);
 });

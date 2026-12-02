@@ -14,6 +14,8 @@ const columnFor = (state, role) => {
 
 // Une ligne d'une table superposée : lue seulement (overlay.js).
 const foreign = line => Boolean(line && splitId(line.id));
+// La raison de griser un geste sur une ligne qui n'est pas de la table lue : un agenda en lien (« ics:1:7 ») ou une table superposée.
+const foreignReason = line => (String(line.id).startsWith('ics:') ? 'feeds.readOnly' : 'overlay.readOnly');
 const overlayOf = (state, tableId) => (state.overlays ?? []).find(o => o.tableId === tableId) ?? null;
 
 // La ligne du module, dans la table lue ou dans une table superposée.
@@ -37,7 +39,7 @@ export function createRefusal(state) {
 // de la fiche (une ligne superposée est en lecture seule).
 export function personRefusal(state, hosted, tables = [], { roleOnly = false, line = null } = {}) {
   if (!hosted) return 'person.notGfs';
-  if (foreign(line)) return 'overlay.readOnly';
+  if (foreign(line)) return foreignReason(line);
   if (!ready(state)) return 'create.notReady';
   const context = { mapping: state.mapping, columns: state.model.tables[state.tableId]?.columns ?? [], attributes: state.attributes ?? [] };
   return personRefusalOf(context, tables, { roleOnly });
@@ -75,7 +77,7 @@ export function detailsOf(state, id, words) {
 // Pourquoi on ne peut pas cocher une tâche de la description (une clé de texte), ou null.
 export function taskRefusal(state, line = null) {
   if (state?.status === 'access') return 'status.access';
-  if (foreign(line)) return 'overlay.readOnly';
+  if (foreign(line)) return foreignReason(line);
   if (!ready(state)) return 'create.notReady';
   const column = columnFor(state, 'description');
   if (!column) return 'tasks.noColumn';
@@ -86,14 +88,14 @@ export function taskRefusal(state, line = null) {
 export function moveRefusal(state, line) {
   if (state?.status === 'access') return 'status.access';
   if (!ready(state)) return 'create.notReady';
-  if (foreign(line)) return 'overlay.readOnly';
+  if (foreign(line)) return foreignReason(line);
   if (!state.abilities?.move || line?.modifiable === false) return 'postpone.readOnly';
   return null;
 }
 
 // getState() : l'état de la source ; side : le volet (sa recherche) ; select(id) : sélectionner une ligne dans Grist ; directory : { hosted() : GFS héberge l'app,
 // choose(titre) : la fenêtre de l'annuaire de GFS, qui rend la personne ou null ; tables() : les tables des annuaires que GFS a dites, [] tant qu'il n'a rien dit }.
-export function gristShellAdapter({ getState, source, side, select, t, today, directory = { hosted: () => false, choose: null, tables: () => [] } }) {
+export function gristShellAdapter({ getState, source, side, select, t, today, feeds = null, directory = { hosted: () => false, choose: null, tables: () => [] } }) {
   const directoryTables = () => directory.tables?.() ?? [];
   const words = () => ({ yes: t('side.yes'), no: t('side.no') });
   // Un geste écrit par la source ({ undo, redo } : des actions de Grist) en de quoi Annuler et Rétablir ; null quand rien n'a été écrit.
@@ -104,8 +106,8 @@ export function gristShellAdapter({ getState, source, side, select, t, today, di
     tableName: () => (ready(getState()) ? getState().tableId : null),
     // Le fuseau de la colonne Début quand elle a des heures ; une colonne Date n'en a pas : celui du navigateur.
     timeZone: () => (ready(getState()) ? timeZoneOf(columnFor(getState(), 'start')?.type) : null),
-    lineOf: id => lineOf(getState(), id),
-    detailsOf: id => detailsOf(getState(), id, words()),
+    lineOf: id => (feeds?.isFeed(id) ? (ready(getState()) ? feeds.lineOf(id) : null) : lineOf(getState(), id)),
+    detailsOf: id => (feeds?.isFeed(id) ? feeds.detailsOf(id) : detailsOf(getState(), id, words())),
     showInGrist: id => select(id),
     // Grist ne place le curseur que dans la table de la vue : une ligne superposée ne s'y montre pas.
     showRefusal: line => (foreign(line) ? 'overlay.noShow' : null),

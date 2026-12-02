@@ -9,6 +9,7 @@ import { OPTION_ATTRIBUTES, attributeColumns, cleanAttributes } from '../side/at
 import { addAttributeAction, displayAction, isColumnEmpty, withAttribute, withoutAttribute } from './attribute-actions.js';
 import { personAction } from './people.js';
 import { newTableAction } from './new-table.js';
+import { OPTION_FEEDS, cleanFeeds, withFeed, withoutFeed } from '../feeds/feeds.js';
 import { OPTION_OVERLAYS, cleanOverlays, overlayMapping, overlayProblem, readOverlay, withOverlay } from './overlay.js';
 
 export const OPTION_TABLE = 'cal_table';
@@ -286,6 +287,16 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
       return check;
     },
     overlays: savedOverlays,
+    feeds: () => cleanFeeds(options?.[OPTION_FEEDS]),
+    // « Agendas en lien » : ajouter (`feed` : { url, name }) ou retirer (`url`) un lien ; rend { undo, redo }. Un lien refusé (pas https, déjà là, cinq déjà) lève sa clé.
+    async setFeeds({ add = null, remove = null }) {
+      if (state.status !== 'ready') throw new Error('écriture refusée : source pas prête');
+      const before = cleanFeeds(options?.[OPTION_FEEDS]);
+      const after = add ? withFeed(before, add) : withoutFeed(before, remove);
+      const put = list => async () => { await saveOption({ [OPTION_FEEDS]: list }); changed(); };
+      await put(after)();
+      return { undo: put(before), redo: put(after) };
+    },
     // « Superposer une table » : cocher ou décocher une table ; rend { undo, redo } (la liste d'avant, celle d'après), ou null quand rien ne change. Rien ne s'écrit dans les tables.
     async setOverlay(tableId, on) {
       if (state.status !== 'ready') throw new Error('écriture refusée : source pas prête');

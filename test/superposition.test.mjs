@@ -159,6 +159,11 @@ test('le menu « Superposer une table » : une case par table, cochée ou grisé
   items[1].check.onPick();
   assert.deepEqual(picked, [['Taches', false]]);
   assert.deepEqual(overlayItems([], k => k, () => {}), [{ note: 'overlay.none' }]);
+  let opened = 0;
+  const withFeeds = overlayItems([], k => k, () => {}, () => { opened += 1; });
+  assert.deepEqual(withFeeds.slice(0, 2), [{ note: 'overlay.none' }, { separator: true }]);
+  withFeeds[2].onPick();
+  assert.equal(opened, 1, 'la dernière ligne ouvre « Agendas en lien »');
 });
 
 test('overlayTint : la couleur des tables superposées vient des jetons du kit (fond creusé, texte gris) ; sans eux ou sans navigateur, rien', () => {

@@ -6,6 +6,7 @@ import { browserZone } from './bar/zone.js';
 import { createIcsExport } from './export/export-host.js';
 import { overlayChoices } from './grist/overlay.js';
 import { openOverlayMenu } from './overlay-menu.js';
+import { attachFeeds, feedNotice } from './feeds/feeds-attach.js';
 import { createColumnsWindow } from './columns-window.js';
 import { refusalReason } from './grist/entries.js';
 import { answerClose } from './grist/pending.js';
@@ -105,7 +106,10 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   // Le volet de gauche : ses filtres passent sur les lignes avant le module ; son « … » ouvre la fenêtre des colonnes.
   const side = attachSide({ app: root, I18n, storage, goTo: day => shell.onState(calendar.aller(day)), onFilters: () => { drawCalendar(); shell.onState(); }, onOpenColumns: () => columns.open(),
     actions: { addAttribute: attributes.addAttribute, removeAttribute: column => attributes.removeAttribute(column) } });
-  const adapter = gristShellAdapter({ getState: () => state, source, side, select, t, today: () => side.today(), directory });
+  // Les agendas en lien (liens .ics relus à l'ouverture) : par-dessus, en lecture seule, au fuseau de la colonne Début.
+  const linked = attachFeeds({ I18n, source, getState: () => state, record: entry => shell.record(entry), zone: () => adapter.timeZone() ?? browserZone(), today: () => side.today(),
+    onChange: () => render() });
+  const adapter = gristShellAdapter({ getState: () => state, source, side, select, t, today: () => side.today(), directory, feeds: linked.feeds });
   const shell = createShell({ root, I18n, storage, side, flash, redraw: () => drawCalendar(), adapter });
   // « Exporter en .ics » (roue) : les lignes que montrent les filtres, au fuseau de la colonne Début.
   const exportIcs = createIcsExport({ lines: () => shownLines, zone: () => adapter.timeZone() ?? browserZone(), source: () => state?.tableId ?? '', flash,
@@ -121,7 +125,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
       } catch (error) {
         flash(refusalReason(error));
       }
-    } }),
+    }, feeds: () => linked.menu.open() }),
   };
   const calendar = creerCalendrier({
     onOuvrir: (id, details) => { select(id); shell.openEvent(id, details?.ancre); },
@@ -141,7 +145,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   // Les lignes superposées, passées par la recherche et « À venir » du volet (ses cases portent sur la table lue), d'une seule couleur : celle des jetons du kit, lue au thème du moment.
   function overlayLines() {
     const tint = overlayTint(root);
-    return side.shown((state.overlays ?? []).flatMap(o => o.lines), { rows: [], columns: [] }).map(line => (tint ? { ...line, couleur: tint } : line));
+    return side.shown([...(state.overlays ?? []).flatMap(o => o.lines), ...linked.feeds.lines()], { rows: [], columns: [] }).map(line => (tint ? { ...line, couleur: tint } : line));
   }
 
   function drawCalendar() {
@@ -152,9 +156,10 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   }
 
   function render() {
+    linked.sync();
     drawCalendar();
     side.panel.update(sideDataOf(state, side.today()));
-    notice.show(flasher.current ?? noticeFor(state));
+    notice.show(flasher.current ?? noticeFor(state) ?? (state?.status === 'ready' ? feedNotice(linked.feeds.results()) : null));
     shell.onState();
     if (state?.status === 'setup' && !setupShown && !columns.isOpen()) { setupShown = true; columns.open(); }
   }
@@ -169,6 +174,6 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
     barEnd: shell.barEnd,
     // Le thème a changé : la couleur des tables superposées suit.
     redraw: () => drawCalendar(),
-    refresh() { render(); columns.retranslate(); side.retranslate(); attributes.window.retranslate(); shell.refresh(); },
+    refresh() { render(); columns.retranslate(); side.retranslate(); attributes.window.retranslate(); linked.window.retranslate(); shell.refresh(); },
   };
 }

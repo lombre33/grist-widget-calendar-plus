@@ -144,3 +144,16 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .side-add { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 4px; border: 0; border-radius: var(--radius-sm, 7px); background: transparent; color: var(--accent-ink); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
 .side-add:hover { background: var(--surface-sunken); }
 .side-add[aria-disabled="true"] { color: var(--text-muted); opacity: .7; cursor: not-allowed; }
+
+/* « Agendas en lien » (02/12/2026) : un agenda par ligne, son lien coupé, ce qu'il a donné, « Retirer » au bout. */
+.feeds-list { display: grid; gap: 6px; margin: 0 0 10px; padding: 0; list-style: none; }
+.feeds-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm, 7px); }
+.feeds-text { display: grid; flex: 1; min-width: 0; }
+.feeds-name { overflow: hidden; font-size: 13px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.feeds-url { overflow: hidden; color: var(--text-muted); font-size: 11.5px; white-space: nowrap; text-overflow: ellipsis; }
+.feeds-status { color: var(--text-muted); font-size: 12px; }
+.feeds-status.feeds-problem { color: var(--danger-ink); }
+.feeds-remove { flex: none; }
+.feeds-help { margin: 4px 0 0; color: var(--text-muted); font-size: 12.5px; }
+.feeds-help summary { cursor: pointer; }
+.feeds-help ul { margin: 6px 0 0; padding-left: 18px; }

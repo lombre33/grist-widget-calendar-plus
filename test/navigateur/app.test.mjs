@@ -95,7 +95,7 @@ test('le menu de la roue tient dans 700 × 400, sous la roue, calé à droite ; 
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('ArrowUp');
-  assert.match(await actif(), /^Superposer une table/, 'une ligne grisée reste atteignable');
+  assert.match(await actif(), /^Superposer…/, 'une ligne grisée reste atteignable');
   await page.keyboard.press('ArrowUp');
   assert.match(await actif(), /^Ajouter un attribut/);
   await page.keyboard.press('ArrowUp');

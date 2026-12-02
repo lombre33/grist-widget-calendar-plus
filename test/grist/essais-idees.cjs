@@ -194,6 +194,52 @@ const taches = {
     await cadre.locator('.cal-evt, .cal-bloc', { hasText: 'Relire le plan v2' }).first().waitFor({ timeout: 30000 });
   });
 
+  // Les agendas en lien : les vrais hôtes ne sont pas joignables du labo ; Chromium les sert ici par `route`, avec ou sans l'en-tête CORS (le navigateur l'applique quand même).
+  await essai('« Agendas en lien » : un lien Google et un lien webcal:// Outlook s\'affichent par-dessus, en lecture seule, relus à l\'ouverture ; rien n\'est écrit dans la table', async () => {
+    const jour = new Date((lundi + 3 * JOUR) * 1000).toISOString().slice(0, 10).replace(/-/g, '');
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'X-WR-CALNAME:Perso', 'BEGIN:VEVENT', 'UID:g1', `DTSTART;TZID=Europe/Paris:${jour}T140000`, `DTEND;TZID=Europe/Paris:${jour}T150000`,
+      'RRULE:FREQ=DAILY;COUNT=2', 'SUMMARY:Dentiste', 'DESCRIPTION:- [ ] Carte vitale', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    let lectures = 0;
+    await page.context().route('https://calendar.google.com/**', route => { lectures += 1; return route.fulfill({ status: 200, contentType: 'text/calendar', headers: { 'Access-Control-Allow-Origin': '*' }, body: ics }); });
+    // `route` passe outre le contrôle CORS de Chromium : ce que Google ou Outlook laissent lire se mesure avec un vrai lien, pas ici. Le refus se teste sous Node (feedProblem).
+    await page.context().route('https://outlook.office365.com/**', route => route.fulfill({ status: 200, contentType: 'text/calendar', body: ics }));
+    const { doc, cadre } = await ouvrirRdv();
+    await cadre.click('#app-settings');
+    await cadre.locator('#app-settings-menu [data-id="overlay"]').click();
+    await cadre.locator('#app-overlay-menu [data-id="feeds"]').click();
+    const fenetre = cadre.locator('#app-feeds-window .pp-modal-box');
+    await fenetre.waitFor();
+    await cadre.fill('#feeds-url', 'https://calendar.google.com/calendar/ical/essai/basic.ics');
+    await cadre.fill('#feeds-name', 'Perso');
+    await cadre.click('#app-feeds-window .pp-modal-primary');
+    await fenetre.locator('.feeds-status', { hasText: '2 événements lus' }).waitFor();
+    await cadre.fill('#feeds-url', 'webcal://outlook.office365.com/owa/calendar/essai/calendar.ics');
+    await cadre.click('#app-feeds-window .pp-modal-primary');
+    await fenetre.locator('.feeds-status', { hasText: '2 événements lus' }).nth(1).waitFor();
+    await shot('agendas-fenetre');
+    await cadre.click('#app-feeds-window .pp-modal-box button:not(.pp-modal-primary):not(.feeds-remove)');
+    const rdv = cadre.locator('.cal-bloc', { hasText: 'Dentiste' });
+    await rdv.first().waitFor();
+    assert.equal(await rdv.count(), 4, 'deux liens, la répétition dépliée dans chacun');
+    await shot('agendas');
+    await rdv.first().click();
+    const fiche = cadre.locator('.app-bubble[role="dialog"]');
+    await fiche.waitFor();
+    assert.match(await fiche.innerText(), /Perso/);
+    assert.equal(await fiche.locator('.app-bubble-notes input').getAttribute('aria-disabled'), 'true');
+    await page.keyboard.press('Escape');
+    assert.deepEqual((await doc.api.table(doc.id, 'Rdv')).length, 2, 'rien n\'est écrit dans la table');
+    // Rouvrir le widget relit le lien (le réglage est gardé par Grist en attente de son « Enregistrer » : on l'enregistre d'abord).
+    const avant = lectures;
+    await page.locator('.test-section-menu-small-btn-save').click();
+    await page.waitForTimeout(800);
+    const cadre2 = await ouvrir(labo, doc);
+    await cadre2.locator('.cal-evt, .cal-bloc', { hasText: 'Dentiste' }).first().waitFor({ timeout: 20000 });
+    assert.ok(lectures > avant, 'relu à l\'ouverture');
+    await page.context().unroute('https://calendar.google.com/**');
+    await page.context().unroute('https://outlook.office365.com/**');
+  });
+
   await essai('aucune violation de la politique de sécurité, aucune erreur de page', async () => {
     assert.deepEqual(labo.violations, []);
   });

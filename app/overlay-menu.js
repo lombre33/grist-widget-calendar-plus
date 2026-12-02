@@ -1,16 +1,17 @@
 // « Superposer une table » (roue) : un second menu, une case par table du document. Cochée, la table se montre par-dessus celle qu'on lit, d'une seule couleur et en lecture
 // seule ; grisée avec sa raison quand elle ne peut pas (la table lue, sans Titre ou Début reconnus, trois déjà superposées). Chaque case est un geste d'Annuler et Rétablir.
-// host : { choices() → [{ tableId, on, problem }], toggle(tableId, on) → promesse }.
+// choices() → [{ tableId, on, problem }] ; toggle(tableId, on) → promesse ; feeds() : ouvrir « Agendas en lien » (dernière ligne du menu).
 import { openMenu } from './menu.js';
 
-export function overlayItems(choices, t, toggle) {
-  if (!choices.length) return [{ note: t('overlay.none') }];
-  return choices.map(({ tableId, on, problem }) => ({
+export function overlayItems(choices, t, toggle, feeds = null) {
+  const tail = feeds ? [{ separator: true }, { id: 'feeds', label: t('menu.feeds'), sub: t('menu.feedsSub'), onPick: () => feeds() }] : [];
+  if (!choices.length) return [{ note: t('overlay.none') }, ...tail];
+  return [...choices.map(({ tableId, on, problem }) => ({
     check: { id: `overlay-${tableId}`, label: tableId, sub: on ? t('overlay.onSub') : '', on, disabled: Boolean(problem), reason: problem ? t(problem) : '', onPick: () => toggle(tableId, !on) },
-  }));
+  })), ...tail];
 }
 
-export function openOverlayMenu({ anchor, t, choices, toggle }) {
-  const show = () => openMenu({ anchor, items: overlayItems(choices(), t, async (tableId, on) => { await toggle(tableId, on); show(); }), label: t('menu.overlay'), id: 'app-overlay-menu', align: 'end' });
+export function openOverlayMenu({ anchor, t, choices, toggle, feeds = null }) {
+  const show = () => openMenu({ anchor, items: overlayItems(choices(), t, async (tableId, on) => { await toggle(tableId, on); show(); }, feeds), label: t('menu.overlay'), id: 'app-overlay-menu', align: 'end' });
   return show();
 }
