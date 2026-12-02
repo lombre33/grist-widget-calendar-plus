@@ -1,6 +1,6 @@
 # GFS-ETAT : Calendrier+
 
-Mis à jour le 2026-12-02 (consignes 003 et 004 de GFS : outil de la fiche dégrisé, kit 0.38.0, « Nouvel attribut › Personne » en Liste de références vers l'annuaire ; tâches de la description, « Reporter » et export .ics ; V1 de la maquette v4.1 livrée : lots A à D, auto-audit `docs/audit-v1.md` ; kit 0.37.0 monté, consigne 002 ; l'annuaire de GFS pour la colonne Personne ; « Créer la table Événements » ; le menu des vues prêt pour le Gantt), au commit de la fusion du 02/12 (le dernier commit de code que cette page décrit : la version 0.12.0, qui réunit la consigne 004 et les idées du porteur).
+Mis à jour le 2026-12-02 (consignes 003 et 004 de GFS : outil de la fiche dégrisé, kit 0.38.0, « Nouvel attribut › Personne » en Liste de références vers l'annuaire ; tâches de la description, « Reporter » et export .ics ; V1 de la maquette v4.1 livrée : lots A à D, auto-audit `docs/audit-v1.md` ; kit 0.37.0 monté, consigne 002 ; l'annuaire de GFS pour la colonne Personne ; « Créer la table Événements » ; le menu des vues prêt pour le Gantt), au commit `2a73861` (la fusion du 02/12, le dernier commit de code que cette page décrit : la version 0.12.0, qui réunit la consigne 004 et les idées du porteur).
 
 ## Consignes
 Les lignes « tuesday/… » sont celles que GFS rangeait dans le dossier de Tuesday avant le 01/12 : lues et faites, elles ne se relisent pas. Le dossier de Calendar+ est `consignes/calendar-plus/` (prochaine : 005).
