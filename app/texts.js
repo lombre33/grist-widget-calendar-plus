@@ -193,8 +193,6 @@ export const TEXTS = {
   'side.weekShort': { fr: 'S', en: 'W' },
   'side.week': { fr: 'Semaine {n}', en: 'Week {n}' },
   'side.agendas': { fr: 'Agendas', en: 'Calendars' },
-  'side.rows': { fr: '{n} {n|ligne|lignes}', en: '{n} {n|row|rows}' },
-  'side.events': { fr: '{n} {n|événement|événements}', en: '{n} {n|event|events}' },
   'agenda.more': { fr: 'Agenda « {name} » : options', en: 'Calendar "{name}": options' },
   'agenda.show': { fr: 'Montrer cet agenda', en: 'Show this calendar' },
   'agenda.hide': { fr: 'Cacher cet agenda (pour vous seulement)', en: 'Hide this calendar (for you only)' },

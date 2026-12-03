@@ -243,3 +243,18 @@ test('« Temps passé… » sous les rubriques (retour du 03/12) : la fenêtre s
   assert.deepEqual(page.erreurs, []);
   await page.contexte.close();
 });
+
+// Retour d'Antoine du 03/12 : « 3 lignes » sous l'agenda, « pas du tout utile de compter le nb d'événements ».
+test('la rubrique « Agendas » ne compte pas les événements : le nom seul, sans « N lignes »', async () => {
+  const page = await ouvrir({ largeur: 1100, hauteur: 700 });
+  try {
+    if (!await page.locator('#side').isVisible()) await page.locator('#app-side-toggle').click();
+    const ligne = page.locator('.side-agenda').first();
+    await ligne.waitFor();
+    assert.doesNotMatch(await ligne.innerText(), /\d+\s*(ligne|événement)/);
+    assert.equal(await ligne.locator('small').count(), 0);
+    assert.deepEqual(page.erreurs, []);
+  } finally {
+    await page.contexte.close();
+  }
+});

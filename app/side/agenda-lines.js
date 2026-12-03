@@ -1,4 +1,5 @@
-// La rubrique « Agendas » de la colonne de gauche, en DOM : une ligne par agenda (sa case, sa couleur, son nom, son nombre d'événements, son menu « … ») et « Ajouter un agenda ».
+// La rubrique « Agendas » de la colonne de gauche, en DOM : une ligne par agenda (sa case, sa couleur, son nom, ce qui ne va pas, son menu « … ») et « Ajouter un agenda ». Le nombre
+// d'événements n'y est plus (retour d'Antoine du 03/12 : « pas du tout utile »).
 // Sans état : panel.js la redessine. Les gestes viennent de l'hôte (`actions`) : null hors de Grist, la ligne reste alors visible et grisée, avec sa raison (charte).
 import { h } from '../../kit/js/dom.js';
 import { ColorMath } from '../../kit/js/color-math.js';
@@ -13,13 +14,12 @@ function agendaMenu({ agenda, t, actions, button }) {
   openMenu({ anchor: button, label: t('agenda.more', { name: agenda.name }), id: 'side-agenda-menu', items });
 }
 
-// Une ligne : la case (cochée = montré) teintée de la couleur de l'agenda, le nom et ce qu'il compte (ou ce qui ne va pas), et « … ».
+// Une ligne : la case (cochée = montré) teintée de la couleur de l'agenda, le nom (et ce qui ne va pas, s'il y a lieu), et « … ».
 export function agendaRow({ agenda, t, actions, onToggle }) {
-  const sub = agenda.problem ? t('agenda.problem') : t(agenda.kind === 'main' ? 'side.rows' : 'side.events', { n: agenda.count });
   const check = h('button', {
     type: 'button', class: `side-row side-agenda${agenda.color ? ' side-row-color' : ''}`, role: 'checkbox', 'aria-checked': String(agenda.shown), dataset: { focus: `agenda:${agenda.key}` },
     title: t(agenda.shown ? 'agenda.hide' : 'agenda.show'), vars: agenda.color ? { '--side-swatch': agenda.color, '--side-ink': agenda.color, '--side-tick': ColorMath.inkOn(agenda.color) } : undefined, on: { click: () => onToggle(agenda.key) },
-  }, h('span', { class: 'side-check', 'aria-hidden': 'true' }), h('span', { class: 'side-label' }, agenda.name, h('small', null, sub)));
+  }, h('span', { class: 'side-check', 'aria-hidden': 'true' }), h('span', { class: 'side-label' }, agenda.name, agenda.problem ? h('small', null, t('agenda.problem')) : null));
   const name = t('agenda.more', { name: agenda.name });
   const more = h('button', { type: 'button', class: 'side-more', 'aria-label': name, title: name, 'aria-haspopup': 'menu', 'aria-expanded': 'false', dataset: { focus: `agenda-more:${agenda.key}` } },
     h('span', { class: 'side-icon side-icon-more', 'aria-hidden': 'true' }));
