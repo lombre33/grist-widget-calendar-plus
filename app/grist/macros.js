@@ -37,16 +37,13 @@ export function macrosInfo(tables) {
   return name && start ? { exists: true, nameRef: name.ref ?? null, refusal: null } : { exists: true, nameRef: null, refusal: 'attr.reason.macrosOther' };
 }
 
-// Le premier lot : la table s'il le faut, puis la Référence (une colonne de données) dans la table lue ; elle montre le nom quand la table existe déjà (`nameRef`).
+// La table s'il le faut, seule dans son lot ; sinon la Référence (une colonne de données) dans la table lue, qui montre le nom (`nameRef`) dès son AddColumn. Jamais un ModifyColumn
+// de `visibleCol` après coup : le courtier de GFS a refusé une écriture des modèles le 03/12 (essai du porteur), on n'envoie que des gestes qu'il accepte déjà (« Personne »,
+// consigne 004). La colonne d'aide suit (displayAction d'attribute-actions.js).
 export function macroActions(tableId, colId, label, { exists, nameRef = null }) {
-  const info = { type: `Ref:${MACROS_TABLE}`, label, isFormula: false, ...(exists && Number.isInteger(nameRef) ? { visibleCol: nameRef } : {}) };
-  const column = ['AddColumn', tableId, colId, info];
-  return exists ? [column] : [macrosTableAction(), column];
+  if (!exists) return [macrosTableAction()];
+  return [['AddColumn', tableId, colId, { type: `Ref:${MACROS_TABLE}`, label, isFormula: false, ...(Number.isInteger(nameRef) ? { visibleCol: nameRef } : {}) }]];
 }
-
-// Le second lot, quand la table vient de naître : la Référence montre le nom (le numéro de Name n'est connu qu'après), sans quoi Grist montre des numéros. La colonne d'aide suit
-// (displayAction d'attribute-actions.js).
-export const macroShowAction = (tableId, colId, nameRef) => ['ModifyColumn', tableId, colId, { visibleCol: nameRef }];
 
 const role = (cols, id) => cols.find(c => c.id === id) ?? null;
 

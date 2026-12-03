@@ -4,7 +4,7 @@
 import { createAgendaWindow } from './agenda-window.js';
 import { browserZone } from './bar/zone.js';
 import { agendaOpening, agendaTablesProblem } from './grist/agenda-files.js';
-import { refusalReason } from './grist/entries.js';
+import { refusalDetail, refusalReason } from './grist/entries.js';
 import { templateById } from './templates/catalog.js';
 
 // Un modèle que l'app ne connaît pas ne s'ouvre pas (kit, « Un modèle de départ » : `{ ouvert: false }`, jamais un modèle vierge à la place).
@@ -13,7 +13,7 @@ export const knownOpening = asked => (asked && (!asked.template || templateById(
 // source : la source de Grist (docTables, newAgenda, openAgenda, start) ; record(entrée) : la pile Annuler / Rétablir de la coquille ; onOpened() : un agenda vient de s'ouvrir
 // (l'hôte referme « Colonnes et attributs », que GFS a pu laisser ouverte : mesuré dans sa copie).
 export function attachAgendaFiles({ I18n, source, record, GfsLink, onOpened = () => {} }) {
-  const window = createAgendaWindow({ I18n, refusal: refusalReason,
+  const window = createAgendaWindow({ I18n, refusal: refusalReason, detail: refusalDetail,
     context: () => ({ tables: source.docTables(), problem: agendaTablesProblem(source.docTables()) }),
     onCreate: async ({ name, template, examples }) => {
       const made = await source.newAgenda({ name, zone: browserZone(), template, examples });

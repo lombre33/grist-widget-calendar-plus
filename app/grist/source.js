@@ -9,7 +9,7 @@ import { baseType } from './dates.js';
 import { createPending } from './pending.js';
 import { OPTION_ATTRIBUTES, attributeColumns, cleanAttributes, fieldColumns } from '../side/attributes.js';
 import { addAttributeAction, attributeProblem, columnIdFor, displayAction, isColumnEmpty, withAttribute, withoutAttribute } from './attribute-actions.js';
-import { MACROS_TABLE, MACRO_COLUMNS, macroActions, macroItems, macroShowAction, macroSpecs, macrosInfo } from './macros.js';
+import { MACROS_TABLE, MACRO_COLUMNS, macroActions, macroItems, macroSpecs, macrosInfo } from './macros.js';
 import { personAction } from './people.js';
 import { newTableAction } from './new-table.js';
 import { RESPONSES_TABLE, PERSON, answerAction, responsesActions, responsesInfo, tally } from './responses.js';
@@ -173,37 +173,38 @@ function attributeGestures({ state, port, pending, columns, reload, saveOption, 
     await reload();
     return { tableId: RESPONSES_TABLE, colId, label: column.label, createdTable: !info.exists, responses: true };
   }
-  // Un Macro-événement (macros.js) : la table Calendrier_Macros la première fois, puis la Référence dans la table lue, qui montre le nom (un second lot quand la table vient de naître,
-  // car le numéro de Name n'est connu qu'après). Refusé au second lot : ce qui vient d'être créé repart. « Annuler » retire la colonne vide, et la table si elle est née ici et vide.
+  // Un Macro-événement (macros.js) : la table Calendrier_Macros la première fois, seule dans son lot (sa page va sous celle du widget, pages.js), puis, les tables relues, la Référence
+  // dans la table lue, qui montre le nom dès son AddColumn, puis sa colonne d'aide. Refusé en route : ce qui vient d'être créé repart. « Annuler » retire la colonne vide, et la table
+  // si elle est née ici et vide.
   async function addMacroColumn(tableId, template, draft) {
-    const info = macrosInfo(state.model.tables);
+    let info = macrosInfo(state.model.tables);
     if (info.refusal) throw new Error(`écriture refusée : ${info.refusal}`);
     const problem = attributeProblem(template, draft, columns());
     if (problem) throw new Error(`écriture refusée : ${problem}`);
     const label = String(draft.name).trim();
-    const answers = await pending.track(port.apply(macroActions(tableId, columnIdFor(draft.name), label, info)));
-    // La page de Calendrier_Macros, quand elle naît, va sous celle du widget (règle du 03/12, pages.js).
-    if (!info.exists) await pending.track(nestCreatedPages(port, answers));
-    const answer = answers?.at?.(-1);
-    const colId = typeof answer?.colId === 'string' ? answer.colId : columnIdFor(draft.name);
+    const createdTable = !info.exists;
+    if (createdTable) {
+      await pending.track(nestCreatedPages(port, await pending.track(port.apply(macroActions(tableId, null, label, info)))));
+      await reload();
+      info = macrosInfo(state.model.tables);
+    }
+    let colId = null;
     try {
-      if (!info.exists) {
-        await reload();
-        const { nameRef } = macrosInfo(state.model.tables);
-        if (!Number.isInteger(nameRef)) throw new Error('écriture refusée : numéro de colonne absent');
-        await pending.track(port.apply([macroShowAction(tableId, colId, nameRef)]));
-      }
+      if (!Number.isInteger(info.nameRef)) throw new Error('écriture refusée : numéro de colonne absent');
+      const [answer] = await pending.track(port.apply(macroActions(tableId, columnIdFor(draft.name), label, info)));
+      colId = typeof answer?.colId === 'string' ? answer.colId : columnIdFor(draft.name);
       if (!Number.isInteger(answer?.colRef)) throw new Error('écriture refusée : numéro de colonne absent');
       await pending.track(port.apply([displayAction(tableId, answer.colRef, colId, MACRO_COLUMNS.name)]));
     } catch (error) {
-      await pending.track(port.apply(info.exists ? [['RemoveColumn', tableId, colId]] : [['RemoveColumn', tableId, colId], ['RemoveTable', MACROS_TABLE]])).catch(() => {});
+      const undo = [...(colId ? [['RemoveColumn', tableId, colId]] : []), ...(createdTable ? [['RemoveTable', MACROS_TABLE]] : [])];
+      if (undo.length) await pending.track(port.apply(undo)).catch(() => {});
       await reload();
       throw error;
     }
     const list = withAttribute(savedAttributes(), colId, { shown: state.attributes.map(c => c.id) });
     if (list) await saveOption({ [OPTION_ATTRIBUTES]: list });
     await reload();
-    return { tableId, colId, label, macro: true, macrosTable: !info.exists };
+    return { tableId, colId, label, macro: true, macrosTable: createdTable };
   }
   return {
     // « Créer la colonne » (lot A2) : la colonne de données dans la table lue ; la liste des rubriques, si elle est enregistrée, la reçoit aussi.

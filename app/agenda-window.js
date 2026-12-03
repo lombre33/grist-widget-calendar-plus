@@ -1,5 +1,5 @@
-// La fenêtre « Nouvel agenda » (consigne 007 de GFS : « Nouveau › Agenda » dans l'explorateur) : le nom de l'agenda, son modèle (catalog.js : ses champs, son affichage, ses
-// exemples si on les veut) et la phrase qui dit exactement ce qui sera créé. Rien n'est écrit avant « Créer l'agenda » (contrats de GFS 5.4 : un fichier vierge naît à son premier
+// La fenêtre « Nouvel agenda » (consigne 007 de GFS : « Nouveau › Agenda » dans l'explorateur) : une galerie de modèles comme « Depuis un modèle » de GFS (retour d'Antoine du
+// 03/12 : « s'inspirer de la vue template de GFS »), le nom de l'agenda, ses exemples si on les veut et la phrase qui dit exactement ce qui sera créé. Rien n'est écrit avant « Créer l'agenda » (contrats de GFS 5.4 : un fichier vierge naît à son premier
 // enregistrement) ; c'est l'hôte qui crée (onCreate). GFS range lui-même le nouvel agenda dans le dossier où la personne était.
 import { h } from '../kit/js/dom.js';
 import { ModalBase } from '../kit/js/modal-base.js';
@@ -26,30 +26,67 @@ export function agendaSummary(t, name, tables = {}, template = null, examples = 
 // Pourquoi « Avec des exemples » est grisée (une clé de texte), ou null.
 export const examplesProblem = template => (template?.examples().events.length ? null : 'agenda.noExamples');
 
+const lang = I18n => (I18n.language === 'en' ? 'en' : 'fr');
+// La vignette d'un modèle (modeles/<id>.webp, prise dans un vrai Grist : essais-modeles.cjs) ; le vierge a un « + » au trait.
+const thumb = item => (item.id === CALENDAR_TEMPLATES[0].id ? h('span', { class: 'agenda-card-thumb agenda-card-blank', 'aria-hidden': 'true' })
+  : h('img', { class: 'agenda-card-thumb', src: `./modeles/${item.id}.webp`, alt: '', loading: 'lazy', width: '96', height: '128' }));
+
+// La galerie, comme « Nouveau › Depuis un modèle » de GFS : une carte par modèle (vignette et nom), un seul choisi (un groupe de boutons radio, flèches au clavier).
+function gallery({ I18n, chosen, onPick }) {
+  const cards = CALENDAR_TEMPLATES.map(item => h('button', {
+    type: 'button', class: 'agenda-card', role: 'radio', 'aria-checked': String(item.id === chosen), tabindex: item.id === chosen ? '0' : '-1', dataset: { template: item.id },
+    on: { click: () => onPick(item.id) },
+  }, thumb(item), h('span', { class: 'agenda-card-name' }, item.name[lang(I18n)])));
+  const group = h('div', { class: 'agenda-gallery', role: 'radiogroup', id: 'agenda-template', 'aria-label': I18n.t('agenda.template') }, ...cards);
+  group.addEventListener('keydown', event => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    // Le modèle choisi maintenant (la carte cochée), pas celui de l'ouverture.
+    const at = CALENDAR_TEMPLATES.findIndex(item => item.id === group.querySelector('[aria-checked="true"]')?.dataset.template);
+    const next = CALENDAR_TEMPLATES[(at + step + CALENDAR_TEMPLATES.length) % CALENDAR_TEMPLATES.length].id;
+    onPick(next, { focus: true });
+  });
+  return group;
+}
+
 // context() : { tables, problem } (problem : la clé d'un refus qui grise « Créer l'agenda », ou null) ; onCreate({ name, template, examples }) → promesse (refusée : la fenêtre dit
-// pourquoi et reste ouverte) ; refusal(erreur) → la clé de texte d'un refus.
-export function createAgendaWindow({ I18n, context, onCreate, refusal }) {
+// pourquoi et reste ouverte) ; refusal(erreur) → la clé de texte d'un refus ; detail(erreur) → le message brut à montrer dessous, ou null.
+export function createAgendaWindow({ I18n, context, onCreate, refusal, detail = () => null }) {
   const t = (key, vars) => I18n.t(key, vars);
   const win = ModalBase.create({ id: 'app-agenda-window', titleId: 'app-agenda-title', size: 'lg', onEscape: () => close(false) });
   const { cancel, ok } = win.addButtons();
   const name = h('input', { type: 'text', id: 'agenda-name', class: 'attr-input', maxlength: '120' });
-  const pick = h('select', { id: 'agenda-template', class: 'attr-input' });
-  const about = h('p', { class: 'attr-note', id: 'agenda-template-about' });
+  const heading = h('h3', { class: 'agenda-detail-title' });
+  const about = h('p', { class: 'agenda-detail-about', id: 'agenda-template-about' });
+  const tags = h('p', { class: 'agenda-tags' });
   const examples = h('input', { type: 'checkbox', id: 'agenda-examples' });
   const examplesLabel = h('span');
   const summary = h('p', { class: 'attr-note attr-summary' });
   const errorLine = h('p', { class: 'attr-error', role: 'alert' });
   let busy = false;
   let settle = null;
-
-  const say = key => { errorLine.textContent = key ? t(key) : ''; errorLine.hidden = !key; };
   let chosenId = CALENDAR_TEMPLATES[0].id;
+  let picker = null;
+
+  const say = (key, raw = null) => {
+    errorLine.replaceChildren(...(key ? [t(key)] : []), ...(key && raw ? [h('small', { class: 'agenda-error-detail' }, raw)] : []));
+    errorLine.hidden = !key;
+  };
   const template = () => templateById(chosenId);
   const withExamples = () => examples.checked && !examplesProblem(template());
   const problem = () => context().problem ?? templateProblem(context().tables, template()) ?? null;
+  const defaultName = item => (item && item.id !== CALENDAR_TEMPLATES[0].id ? item.name[lang(I18n)] : t('agenda.defaultName'));
   function refresh() {
     const chosen = template();
-    about.textContent = chosen?.description[I18n.language === 'en' ? 'en' : 'fr'] ?? '';
+    heading.textContent = chosen?.name[lang(I18n)] ?? '';
+    about.textContent = chosen?.description[lang(I18n)] ?? '';
+    tags.replaceChildren(...(chosen?.tags ?? []).map(tag => h('span', { class: 'agenda-tag' }, tag[lang(I18n)])));
+    for (const card of picker?.children ?? []) {
+      const on = card.dataset.template === chosenId;
+      card.setAttribute('aria-checked', String(on));
+      card.tabIndex = on ? 0 : -1;
+    }
     const noSample = examplesProblem(chosen);
     examples.setAttribute('aria-disabled', String(Boolean(noSample)));
     examples.title = noSample ? t(noSample) : '';
@@ -58,19 +95,26 @@ export function createAgendaWindow({ I18n, context, onCreate, refusal }) {
     ok.setAttribute('aria-disabled', String(Boolean(refused) || busy || !agendaName(name.value)));
     ok.title = refused ? t(refused) : agendaName(name.value) ? '' : t('agenda.noName');
   }
+  // Choisir un modèle : son nom remplace celui qu'on n'a pas changé, ses exemples sont cochés s'il en a.
+  function pick(id, { focus = false } = {}) {
+    if (name.value === defaultName(template())) name.value = defaultName(templateById(id));
+    chosenId = id;
+    examples.checked = !examplesProblem(template());
+    say(null);
+    refresh();
+    if (focus) picker.querySelector(`[data-template="${id}"]`)?.focus();
+  }
   function fill() {
     win.title.textContent = t('agenda.title');
     cancel.textContent = t('app.cancel');
     ok.textContent = t('agenda.create');
     name.placeholder = t('agenda.namePlaceholder');
-    const lang = I18n.language === 'en' ? 'en' : 'fr';
-    pick.replaceChildren(...CALENDAR_TEMPLATES.map(item => h('option', { value: item.id }, item.name[lang])));
-    pick.value = chosenId;
     examplesLabel.textContent = t('agenda.examples');
-    win.body.replaceChildren(h('p', { class: 'attr-intro' }, t('agenda.intro')),
-      h('label', { class: 'attr-row', for: 'agenda-name' }, h('span', null, t('agenda.name')), name),
-      h('label', { class: 'attr-row', for: 'agenda-template' }, h('span', null, t('agenda.template')), pick), about,
-      h('label', { class: 'attr-check', for: 'agenda-examples' }, examples, examplesLabel), summary, errorLine);
+    picker = gallery({ I18n, chosen: chosenId, onPick: pick });
+    const detail = h('div', { class: 'agenda-detail' }, heading, about, tags,
+      h('label', { class: 'agenda-field', for: 'agenda-name' }, h('span', null, t('agenda.name')), name),
+      h('label', { class: 'agenda-check', for: 'agenda-examples' }, examples, examplesLabel), summary, errorLine);
+    win.body.replaceChildren(h('div', { class: 'agenda-layout' }, picker, detail));
     refresh();
   }
   function close(created) {
@@ -89,14 +133,13 @@ export function createAgendaWindow({ I18n, context, onCreate, refusal }) {
       await onCreate({ name: agendaName(name.value), template: template(), examples: withExamples() });
       close(true);
     } catch (failure) {
-      say(refusal(failure));
+      say(refusal(failure), detail(failure));
     } finally {
       busy = false;
       refresh();
     }
   }
   name.addEventListener('input', () => { say(null); refresh(); });
-  pick.addEventListener('change', () => { chosenId = pick.value; say(null); refresh(); });
   // Grisée, jamais masquée : la case ne se coche pas pour un modèle sans exemples.
   examples.addEventListener('click', event => { if (examples.getAttribute('aria-disabled') === 'true') event.preventDefault(); });
   examples.addEventListener('change', refresh);
@@ -110,8 +153,8 @@ export function createAgendaWindow({ I18n, context, onCreate, refusal }) {
       settle?.(false);
       const preset = templateById(templateId);
       chosenId = preset?.id ?? CALENDAR_TEMPLATES[0].id;
-      examples.checked = Boolean(preset && !examplesProblem(preset));
-      name.value = preset && preset.id !== CALENDAR_TEMPLATES[0].id ? preset.name[I18n.language === 'en' ? 'en' : 'fr'] : t('agenda.defaultName');
+      examples.checked = !examplesProblem(template());
+      name.value = defaultName(template());
       say(null);
       fill();
       const answer = new Promise(resolve => { settle = resolve; });

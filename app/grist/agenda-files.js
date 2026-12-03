@@ -49,7 +49,8 @@ export const agendaName = name => String(name ?? '').trim().slice(0, NAME_MAX);
 // `zone` : le fuseau du navigateur (Début et Fin gardent l'heure) ; `me` : l'adresse de la personne, ou null ; `now` : la date en secondes. Seules les colonnes que la table a
 // reçoivent une valeur. `settings` : le texte de `Settings` (un modèle), ou '' ; la colonne est ajoutée à une table d'avant qui ne l'a pas, seulement s'il y a des réglages.
 // `before` : les actions d'un modèle (ses colonnes), posées entre les tables et la ligne. Rend { actions, createdTables, createdSettings }.
-export function newAgendaActions(tables = {}, { name, zone = 'UTC', me = null, now = Math.floor(Date.now() / 1000), settings = '', before = [] }) {
+// `eventOptions` : { colonne : widgetOptions } des colonnes de base quand Calendrier_Events naît (les choix de Category d'un modèle).
+export function newAgendaActions(tables = {}, { name, zone = 'UTC', me = null, now = Math.floor(Date.now() / 1000), settings = '', before = [], eventOptions = {} }) {
   const clean = agendaName(name);
   if (!clean) throw new Error('écriture refusée : agenda.noName');
   const problem = agendaTablesProblem(tables);
@@ -65,7 +66,7 @@ export function newAgendaActions(tables = {}, { name, zone = 'UTC', me = null, n
   if (!tables[EVENTS_TABLE]) {
     createdTables.push(EVENTS_TABLE);
     actions.push(['AddTable', EVENTS_TABLE, [{ id: AGENDA, label: AGENDA, type: `Ref:${AGENDAS_TABLE}`, isFormula: false },
-      ...EVENT_COLUMNS.map(([id, type]) => ({ id, label: id, type: type === 'DateTime' ? `DateTime:${zone}` : type, isFormula: false }))]]);
+      ...EVENT_COLUMNS.map(([id, type]) => ({ id, label: id, type: type === 'DateTime' ? `DateTime:${zone}` : type, isFormula: false, ...(eventOptions[id] ? { widgetOptions: eventOptions[id] } : {}) }))]]);
   }
   const old = tables[AGENDAS_TABLE]?.columns ?? null;
   const createdSettings = Boolean(old && settings && !old.some(c => c.id === settingsCol));

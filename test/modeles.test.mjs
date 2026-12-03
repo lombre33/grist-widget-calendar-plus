@@ -97,21 +97,25 @@ test('les réglages d\'un agenda (sa cellule Settings) : du JSON, les seules cl�
   assert.equal(templateSettings(BLANK), null);
 });
 
-test('un modèle sur un document neuf : la table des macros, les colonnes qui manquent, les choix de Category ; rien pour le vierge', () => {
-  const { actions, createdColumns, createdMacros, restore } = templateColumnActions({}, PUI);
-  assert.equal(createdMacros, true);
-  assert.equal(actions[0][1], MACROS_TABLE);
-  assert.deepEqual(createdColumns, ['Themes', 'Audience', 'Organizer', 'Partners', 'Macro', 'Status', 'Registration', 'Seats']);
-  const category = actions.find(a => a[2] === 'Category');
-  assert.equal(category[0], 'ModifyColumn', 'Category naît avec Calendrier_Events : ses choix seulement');
-  assert.deepEqual(JSON.parse(category[3].widgetOptions).choices, ['Atelier', 'Conférence', 'Table ronde', 'Visite', 'Webinaire', 'Salon', 'Afterwork']);
-  assert.deepEqual(JSON.parse(category[3].widgetOptions).choiceOptions.Atelier, { fillColor: '#E3ECFD', textColor: '#2A5BD7' });
-  assert.deepEqual(restore, [], 'une table qui naît n\'a rien à rendre');
-  const registration = actions.find(a => a[2] === 'Registration');
+test('un modèle sur un document neuf : la table des macros seule d\'abord, les colonnes qui manquent, les choix de Category dans le AddTable ; rien pour le vierge', () => {
+  const plan = templateColumnActions({}, PUI);
+  assert.equal(plan.createdMacros, true);
+  assert.deepEqual(plan.tableActions.map(a => [a[0], a[1]]), [['AddTable', MACROS_TABLE]]);
+  assert.deepEqual(plan.createdColumns, ['Themes', 'Audience', 'Organizer', 'Partners', 'Macro', 'Status', 'Registration', 'Seats']);
+  assert.deepEqual(plan.choiceActions, [], 'Category naît avec Calendrier_Events : ses choix vont dans son AddTable');
+  assert.deepEqual(JSON.parse(plan.baseOptions.Category).choices, ['Atelier', 'Conférence', 'Table ronde', 'Visite', 'Webinaire', 'Salon', 'Afterwork']);
+  assert.deepEqual(JSON.parse(plan.baseOptions.Category).choiceOptions.Atelier, { fillColor: '#E3ECFD', textColor: '#2A5BD7' });
+  const fresh = newAgendaActions({}, { name: 'PUI', eventOptions: plan.baseOptions });
+  assert.equal(fresh.actions[1][2].find(c => c.id === 'Category').widgetOptions, plan.baseOptions.Category);
+  assert.equal(plan.actions.find(a => a[2] === 'Macro')[3].visibleCol, undefined, 'la table n\'existe pas encore : pas de numéro à viser');
+  const registration = plan.actions.find(a => a[2] === 'Registration');
   assert.deepEqual(registration, ['AddColumn', EVENTS_TABLE, 'Registration', { type: 'Text', label: 'Registration', isFormula: false, widgetOptions: '{"widget":"HyperLink"}' }]);
-  assert.ok(actions.every(a => !JSON.stringify(a).includes('"formula"')), 'aucune formule');
-  assert.deepEqual(templateColumnActions({}, BLANK), { actions: [], createdColumns: [], createdMacros: false, restore: [] });
-  assert.deepEqual(templateColumnActions({}, null), { actions: [], createdColumns: [], createdMacros: false, restore: [] });
+  assert.ok([...plan.tableActions, ...plan.actions].every(a => !JSON.stringify(a).includes('"formula"')), 'aucune formule');
+  const after = templateColumnActions({ [MACROS_TABLE]: { columns: [col('Name', 'Text', { ref: 41 }), col('Start', 'Date')] } }, PUI);
+  assert.deepEqual([after.tableActions, after.actions.find(a => a[2] === 'Macro')[3].visibleCol], [[], 41], 'la table née : la Référence la vise dans son AddColumn');
+  const empty = { tableActions: [], actions: [], choiceActions: [], baseOptions: {}, createdColumns: [], createdMacros: false, restore: [] };
+  assert.deepEqual(templateColumnActions({}, BLANK), empty);
+  assert.deepEqual(templateColumnActions({}, null), empty);
 });
 
 test('un modèle sur des tables qui existent : une colonne de même sorte sert telle quelle, un Choix reçoit les choix qui lui manquent sans rien perdre, et Annuler les lui rend', () => {
@@ -119,14 +123,15 @@ test('un modèle sur des tables qui existent : une colonne de même sorte sert t
     options: { choices: ['Congé', 'Perso'], choiceOptions: { 'Congé': { fillColor: '#111111' } }, alignment: 'center' } }),
     col('Approval', 'Choice', { choices: [{ value: 'Demandé', fill: null, text: null }, { value: 'Validé', fill: null, text: null }, { value: 'Refusé', fill: null, text: null }] })] } };
   const leave = templateById('conges-absences');
-  const { actions, createdColumns, restore } = templateColumnActions(tables, leave);
+  const { actions, choiceActions, createdColumns, restore } = templateColumnActions(tables, leave);
   assert.deepEqual(createdColumns, ['HalfDay']);
-  const category = actions.find(a => a[2] === 'Category');
+  assert.deepEqual(actions.map(a => a[0]), ['AddColumn']);
+  const category = choiceActions.find(a => a[2] === 'Category');
   const options = JSON.parse(category[3].widgetOptions);
   assert.deepEqual(options.choices, ['Congé', 'Perso', 'RTT', 'Maladie', 'Formation', 'Télétravail'], 'les anciens d\'abord');
   assert.deepEqual(options.choiceOptions['Congé'], { fillColor: '#111111' }, 'la couleur qu\'on lui avait donnée reste');
   assert.equal(options.alignment, 'center', 'ses autres réglages aussi');
-  assert.ok(!actions.some(a => a[2] === 'Approval'), 'tous ses choix y sont : rien ne change');
+  assert.ok(!choiceActions.some(a => a[2] === 'Approval'), 'tous ses choix y sont : rien ne change');
   assert.deepEqual(restore, [['ModifyColumn', EVENTS_TABLE, 'Category', { widgetOptions: JSON.stringify({ choices: ['Congé', 'Perso'], choiceOptions: { 'Congé': { fillColor: '#111111' } }, alignment: 'center' }) }]]);
 });
 
@@ -141,9 +146,9 @@ test('un modèle refusé : une colonne du même nom d\'une autre sorte ou en for
   assert.equal(refusalReason(new Error('écriture refusée : agenda.templateClash')), 'agenda.templateClash');
 });
 
-test('le deuxième lot : la Référence Macro créée montre le nom de la macro (visibleCol, puis la colonne d\'aide)', () => {
+test('le lot suivant : la Référence Macro créée a sa colonne d\'aide (SetDisplayFormula seul, jamais un ModifyColumn)', () => {
   const tables = { [MACROS_TABLE]: { columns: [col('Name', 'Text', { ref: 41 }), col('Start', 'Date', { ref: 42 })] }, [EVENTS_TABLE]: { columns: [col('Macro', `Ref:${MACROS_TABLE}`, { ref: 77 }), col('Seats', 'Numeric', { ref: 78 })] } };
-  assert.deepEqual(templateDisplayActions(tables, ['Macro', 'Seats']), [['ModifyColumn', EVENTS_TABLE, 'Macro', { visibleCol: 41 }], ['SetDisplayFormula', EVENTS_TABLE, null, 77, '$Macro.Name']]);
+  assert.deepEqual(templateDisplayActions(tables, ['Macro', 'Seats']), [['SetDisplayFormula', EVENTS_TABLE, null, 77, '$Macro.Name']]);
   assert.deepEqual(templateDisplayActions(tables, ['Seats']), []);
 });
 
@@ -241,7 +246,9 @@ function fakeDoc(initial = {}) {
       const names = ['id', ...doc[id].columns.map(c => c.id)];
       return Object.fromEntries(names.map(n => [n, doc[id].rows.map(r => r[n] ?? null)]));
     },
+    refuse: null,
     async apply(actions) {
+      if (port.refuse && actions.some(a => a[0] === port.refuse)) throw new Error(`GFS : ${port.refuse} non autorisé`);
       port.applied.push(...actions);
       return actions.map(action => applyOne(doc, action, () => nextRef++));
     },
@@ -256,7 +263,7 @@ function applyOne(doc, [kind, tableId, a, b], newRef) {
   const t = doc[tableId];
   const nextId = () => Math.max(0, ...t.rows.map(r => r.id)) + 1;
   switch (kind) {
-    case 'AddTable': doc[tableId] = { columns: a.map(c => ({ ref: newRef(), id: c.id, type: c.type })), rows: [] }; return { table_id: tableId };
+    case 'AddTable': doc[tableId] = { columns: a.map(c => ({ ref: newRef(), id: c.id, type: c.type, widgetOptions: c.widgetOptions })), rows: [] }; return { table_id: tableId };
     case 'RemoveTable': delete doc[tableId]; return null;
     case 'AddColumn': { const ref = newRef(); t.columns.push({ ref, id: a, type: b.type, widgetOptions: b.widgetOptions, visibleCol: b.visibleCol }); return { colId: a, colRef: ref }; }
     case 'ModifyColumn': Object.assign(t.columns.find(c => c.id === a), b); return null;
@@ -282,7 +289,9 @@ test('la source : le modèle de la maquette avec ses exemples, puis le palier 2 
   await source.start();
   assert.deepEqual(source.ui(), ['search'], 'hors agenda : le profil de la page');
   const made = await source.newAgenda({ name: 'Événements PUI', zone: 'Europe/Paris', template: PUI, examples: true });
-  assert.deepEqual(Object.keys(port.doc), ['Taches', AGENDAS_TABLE, EVENTS_TABLE, MACROS_TABLE]);
+  assert.deepEqual(Object.keys(port.doc), ['Taches', MACROS_TABLE, AGENDAS_TABLE, EVENTS_TABLE], 'la table des macros d\'abord, seule dans son lot');
+  const lots = port.applied.map(a => a[0]);
+  assert.ok(!port.applied.some(a => a[0] === 'ModifyColumn'), `aucun ModifyColumn (refusé par le courtier de GFS) : ${lots.join()}`);
   assert.equal(port.doc[EVENTS_TABLE].rows.length, 47);
   assert.equal(port.doc[MACROS_TABLE].rows.length, 2);
   assert.ok(port.doc[EVENTS_TABLE].rows.filter(r => r.Macro === 1).length >= 5, 'les événements de la Semaine de l\'innovation la citent');
@@ -320,6 +329,26 @@ test('la source : un deuxième agenda d\'un autre modèle partage la table ; Ann
   await made.redo();
   await source.create({ titre: 'Congé de printemps', debut: '2027-04-12T09:00', fin: '2027-04-16T18:00' });
   await assert.rejects(made.undo(), /agenda\.filled/);
+});
+
+test('dans GFS, dont le courtier refuse un ModifyColumn : le deuxième agenda naît quand même, ses colonnes et ses exemples aussi ; Category garde ses choix ; Annuler et Rétablir marchent', async () => {
+  const port = fakeDoc(VUE);
+  port.options = { ...options };
+  port.refuse = 'ModifyColumn';
+  const source = createSource(port, quick);
+  await source.start();
+  await source.newAgenda({ name: 'Événements PUI', zone: 'UTC', template: PUI, examples: true });
+  assert.equal(port.doc[EVENTS_TABLE].rows.length, 47, 'un document neuf : aucun ModifyColumn à refuser');
+  const made = await source.newAgenda({ name: 'Congés', zone: 'UTC', template: templateById('conges-absences'), examples: true });
+  assert.equal(source.agenda().name, 'Congés');
+  assert.deepEqual(port.doc[EVENTS_TABLE].columns.map(c => c.id).slice(-2), ['Approval', 'HalfDay']);
+  assert.equal(JSON.parse(port.doc[EVENTS_TABLE].columns.find(c => c.id === 'Category').widgetOptions).choices.includes('RTT'), false, 'le refus laisse Category telle quelle');
+  assert.equal(port.doc[EVENTS_TABLE].rows.length, 52);
+  await made.undo();
+  assert.equal(port.doc[EVENTS_TABLE].rows.length, 47);
+  assert.ok(!port.doc[EVENTS_TABLE].columns.some(c => c.id === 'HalfDay'));
+  await made.redo();
+  assert.equal(source.agenda().name, 'Congés');
 });
 
 test('la source : les champs et le profil d\'un agenda d\'avant les modèles s\'écrivent dans Settings (la colonne vient alors), avec Annuler et Rétablir ; hors agenda, refusé', async () => {

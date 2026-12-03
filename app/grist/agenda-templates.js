@@ -6,7 +6,7 @@
 // 3. les exemples, si la personne les veut : les macros, puis les événements, datés autour de la semaine en cours.
 // Une colonne du même nom mais d'une autre sorte, ou une formule : le modèle est refusé, rien n'est écrit (jamais une colonne changée de nature). Pur : aucun Grist, aucun DOM.
 import { baseType, toGrist } from './dates.js';
-import { MACROS_TABLE, MACRO_COLUMNS, macroShowAction, macrosInfo, macrosTableAction } from './macros.js';
+import { MACROS_TABLE, MACRO_COLUMNS, macrosInfo, macrosTableAction } from './macros.js';
 import { displayAction } from './attribute-actions.js';
 import { AGENDA, EVENTS_TABLE, eventBaseColumns } from './agenda-files.js';
 import { ajouterJours, aujourdhui, debutDeSemaine } from '../../kit/js/calendrier/noyau/dates.js';
@@ -67,39 +67,46 @@ function widgetOptions(wanted, found = null) {
   return Object.keys(options).length ? JSON.stringify(options) : null;
 }
 
-// Le premier lot du modèle, avant la ligne de l'agenda : { actions, createdColumns, createdMacros, restore }. `createdColumns` : les colonnes ajoutées à Calendrier_Events
-// (Annuler les retire tant qu'elles sont vides) ; `createdMacros` : la table des macros est née ici ; `restore` : les actions qui rendent leurs choix d'avant aux colonnes de
-// choix complétées. Une colonne de choix déjà là ne perd aucun de ses choix ni de ses couleurs.
+// Ce que le modèle écrit avant la ligne de l'agenda : { tableActions, actions, choiceActions, baseOptions, createdColumns, createdMacros, restore }.
+// - `tableActions` : la table Calendrier_Macros, seule dans son lot ; la Référence Macro reçoit ensuite `visibleCol` dans son AddColumn, comme « Personne » que GFS accepte
+//   (consigne 004), plutôt qu'un ModifyColumn (le courtier de GFS a refusé une écriture des modèles le 03/12, essai d'Antoine : on n'envoie plus que des gestes qu'il accepte déjà) ;
+// - `actions` : les colonnes qui manquent à Calendrier_Events (`createdColumns`, qu'Annuler retire tant qu'elles sont vides) ;
+// - `choiceActions` : les choix qui manquent à une colonne de choix déjà là (un ModifyColumn de ses options, sans rien perdre), dans un lot à part qui peut être refusé sans
+//   défaire l'agenda ; `restore` les lui rend ; `baseOptions` : les options des colonnes de base quand Calendrier_Events naît avec l'agenda (dans son AddTable).
 export function templateColumnActions(tables = {}, template = null) {
   const problem = templateProblem(tables, template);
   if (problem) throw new Error(`écriture refusée : ${problem}`);
   const actions = [];
+  const choiceActions = [];
   const createdColumns = [];
   const restore = [];
+  const baseOptions = {};
   const columns = template?.columns ?? [];
   const createdMacros = columns.some(isMacroRef) && !tables[MACROS_TABLE];
-  if (createdMacros) actions.push(macrosTableAction());
+  const { nameRef } = macrosInfo(tables);
   const existing = eventColumns(tables);
   for (const wanted of columns) {
     const found = existing.find(column => column.id === wanted.id);
     const options = widgetOptions(wanted, found);
     if (!found) {
       createdColumns.push(wanted.id);
-      actions.push(['AddColumn', EVENTS_TABLE, wanted.id, { type: wanted.type, label: wanted.id, isFormula: false, ...(options ? { widgetOptions: options } : {}) }]);
+      const shown = isMacroRef(wanted) && Number.isInteger(nameRef) ? { visibleCol: nameRef } : {};
+      actions.push(['AddColumn', EVENTS_TABLE, wanted.id, { type: wanted.type, label: wanted.id, isFormula: false, ...(options ? { widgetOptions: options } : {}), ...shown }]);
     } else if ((wanted.choices ?? []).some(c => !found.choices?.some(old => old.value === c.value))) {
-      actions.push(['ModifyColumn', EVENTS_TABLE, wanted.id, { widgetOptions: options }]);
-      if (tables[EVENTS_TABLE]) restore.push(['ModifyColumn', EVENTS_TABLE, wanted.id, { widgetOptions: Object.keys(found.options ?? {}).length ? JSON.stringify(found.options) : widgetOptions({}, found) ?? '' }]);
+      if (!tables[EVENTS_TABLE]) { baseOptions[wanted.id] = options; continue; }
+      choiceActions.push(['ModifyColumn', EVENTS_TABLE, wanted.id, { widgetOptions: options }]);
+      restore.push(['ModifyColumn', EVENTS_TABLE, wanted.id, { widgetOptions: Object.keys(found.options ?? {}).length ? JSON.stringify(found.options) : widgetOptions({}, found) ?? '' }]);
     }
   }
-  return { actions, createdColumns, createdMacros, restore };
+  return { tableActions: createdMacros ? [macrosTableAction()] : [], actions, choiceActions, baseOptions, createdColumns, createdMacros, restore };
 }
 
-// Le deuxième lot, une fois les tables relues : chaque Référence vers Calendrier_Macros créée ici montre le nom de la macro (sans quoi Grist montre des numéros).
+// Le lot suivant, une fois les tables relues : chaque Référence vers Calendrier_Macros créée ici a sa colonne d'aide (sans quoi Grist montre des numéros ; consigne 004 de GFS :
+// SetDisplayFormula dans un second lot, sur un numéro qui existe déjà).
 export function templateDisplayActions(tables = {}, createdColumns = []) {
-  const { nameRef } = macrosInfo(tables);
   const columns = tables[EVENTS_TABLE]?.columns ?? [];
   return createdColumns.map(id => columns.find(column => column.id === id)).filter(column => column && isMacroRef(column))
-    .flatMap(column => [macroShowAction(EVENTS_TABLE, column.id, nameRef), displayAction(EVENTS_TABLE, column.ref, column.id, MACRO_COLUMNS.name)]);
+    .map(column => displayAction(EVENTS_TABLE, column.ref, column.id, MACRO_COLUMNS.name));
 }
 
 const SKIP = new Set(['day', 'from', 'to', 'endDay', 'macro', 'key']);

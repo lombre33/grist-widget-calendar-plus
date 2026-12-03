@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  MACROS_TABLE, MACRO_COLUMNS, jumpOf, macroActions, macroItems, macroShowAction, macroSpecs, macrosInfo, macrosTableAction, pickedMacro, referenced, spanDays, spanText,
+  MACROS_TABLE, MACRO_COLUMNS, jumpOf, macroActions, macroItems, macroSpecs, macrosInfo, macrosTableAction, pickedMacro, referenced, spanDays, spanText,
 } from '../app/grist/macros.js';
 import { templateOf } from '../app/grist/attribute-actions.js';
 import { createSource, OPTION_MAPPING, OPTION_TABLE } from '../app/grist/source.js';
@@ -31,13 +31,11 @@ test('macrosInfo : pas de table, la nôtre (avec le numéro de Name), ou une tab
   assert.ok(TEXTS['attr.reason.macrosOther'].fr && TEXTS['attr.reason.macrosOther'].en);
 });
 
-test('macroActions : la table puis la Référence la première fois ; ensuite la Référence seule, qui montre Name ; le second lot montre le nom', () => {
+test('macroActions : la table seule la première fois ; ensuite la Référence, qui montre Name dès son AddColumn (jamais un ModifyColumn, refusé par le courtier de GFS)', () => {
   const first = macroActions('Evenements', 'Temps_fort', 'Temps fort', { exists: false });
-  assert.deepEqual(first.map(a => a[0]), ['AddTable', 'AddColumn']);
-  assert.deepEqual(first[1], ['AddColumn', 'Evenements', 'Temps_fort', { type: 'Ref:Calendrier_Macros', label: 'Temps fort', isFormula: false }]);
+  assert.deepEqual(first.map(a => [a[0], a[1]]), [['AddTable', 'Calendrier_Macros']]);
   const more = macroActions('Evenements', 'Temps_fort', 'Temps fort', { exists: true, nameRef: 41 });
   assert.deepEqual(more, [['AddColumn', 'Evenements', 'Temps_fort', { type: 'Ref:Calendrier_Macros', label: 'Temps fort', isFormula: false, visibleCol: 41 }]]);
-  assert.deepEqual(macroShowAction('Evenements', 'Temps_fort', 41), ['ModifyColumn', 'Evenements', 'Temps_fort', { visibleCol: 41 }]);
   assert.equal(templateOf('macro').macro, true);
 });
 
@@ -159,12 +157,13 @@ function fakePort() {
 }
 const startSource = async port => { const source = createSource(port, { wait: () => Promise.resolve() }); await source.start(); return source; };
 
-test('source.addAttribute (Macro-événement) : la table et la Référence au premier lot, puis la Référence montre Name ; la rubrique et les macros se lisent ; Annuler retire tout tant que c\'est vide', async () => {
+test('source.addAttribute (Macro-événement) : la table seule, puis la Référence qui montre Name dès son AddColumn (aucun ModifyColumn, refusé par GFS) ; la rubrique et les macros se lisent ; Annuler retire tout tant que c\'est vide', async () => {
   const { port, data } = fakePort();
   const source = await startSource(port);
   const made = await source.addAttribute(templateOf('macro'), { name: 'Temps fort' });
-  assert.deepEqual(port.applied.map(a => a[0]), ['AddTable', 'AddColumn', 'ModifyColumn', 'SetDisplayFormula']);
-  assert.equal(port.applied[3][4], '$Temps_fort.Name');
+  assert.deepEqual(port.applied.map(a => a[0]), ['AddTable', 'AddColumn', 'SetDisplayFormula']);
+  assert.equal(Number.isInteger(port.applied[1][3].visibleCol), true, 'la Référence vise Name dans son AddColumn');
+  assert.equal(port.applied[2][4], '$Temps_fort.Name');
   assert.deepEqual(made, { tableId: 'Evenements', colId: 'Temps_fort', label: 'Temps fort', macro: true, macrosTable: true });
   // Une macro écrite dans Grist, un événement qui la désigne : la source la lit.
   data.Calendrier_Macros = { id: [1], Name: ['Semaine de l\'innovation'], Start: [day('2026-11-23')], End: [day('2026-11-27')], Place: ['Bordeaux'] };
@@ -200,6 +199,11 @@ test('source : refusée au second lot, la Référence et la table qui viennent d
   port.refuse = 'SetDisplayFormula';
   await assert.rejects(() => source.addAttribute(templateOf('macro'), { name: 'Temps fort' }), /refusé/);
   assert.deepEqual(port.applied.slice(-2), [['RemoveColumn', 'Evenements', 'Temps_fort'], ['RemoveTable', 'Calendrier_Macros']]);
+  const fresh = fakePort().port;
+  const other = await startSource(fresh);
+  fresh.refuse = 'AddColumn';
+  await assert.rejects(() => other.addAttribute(templateOf('macro'), { name: 'Temps fort' }), /refusé/);
+  assert.deepEqual(fresh.applied.map(a => a[0]), ['AddTable', 'RemoveTable'], 'la Référence refusée : la table née repart seule');
 });
 
 test('source : un nom déjà pris ou une table Calendrier_Macros qui n\'est pas la nôtre : rien n\'est écrit', async () => {

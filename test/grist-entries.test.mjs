@@ -1,7 +1,7 @@
 // Des lignes de Grist aux lignes du module, et des gestes aux actions (app/grist/entries.js), puis la réponse à « fermer » (app/grist/pending.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addAction, moveAction, refusalReason, toLines } from '../app/grist/entries.js';
+import { addAction, moveAction, refusalDetail, refusalReason, toLines } from '../app/grist/entries.js';
 import { answerClose, createPending } from '../app/grist/pending.js';
 
 const utc = (y, m, d, hh = 0, mm = 0) => Date.UTC(y, m - 1, d, hh, mm) / 1000;
@@ -217,4 +217,14 @@ test('creationSteps : défaire retire la ligne créée, refaire la rajoute avec 
   const { creationSteps } = await import('../app/grist/entries.js');
   const action = ['AddRecord', 'E', null, { Titre: 'A', Debut: utc(2026, 11, 25) }];
   assert.deepEqual(creationSteps(action, 41), { undo: ['RemoveRecord', 'E', 41], redo: ['AddRecord', 'E', 41, { Titre: 'A', Debut: utc(2026, 11, 25) }] });
+});
+
+test('refusalDetail : le message brut d\'un refus sans nom (bug du 03/12 dans GFS), coupé à 200 signes ; rien quand la clé suffit', () => {
+  assert.equal(refusalDetail(new Error('GFS : action non autorisée  (ModifyColumn)\n')), 'GFS : action non autorisée (ModifyColumn)');
+  assert.equal(refusalDetail(new Error('Blocked by access rules')), null);
+  assert.equal(refusalDetail(new Error('formula not allowed')), null);
+  assert.equal(refusalDetail(''), null);
+  const long = refusalDetail(new Error('x'.repeat(500)));
+  assert.equal(long.length, 200);
+  assert.ok(long.endsWith('…'));
 });

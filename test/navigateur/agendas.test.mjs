@@ -15,10 +15,10 @@ async function fenetre(page, { tables = {}, problem = null, refus = false, model
     if (!globalThis.fenetre) {
       const { createAgendaWindow } = await import('/app/agenda-window.js');
       const { I18n } = await import('/kit/js/i18n.js');
-      const { refusalReason } = await import('/app/grist/entries.js');
-      globalThis.fenetre = createAgendaWindow({ I18n, refusal: refusalReason, context: () => ({ tables: globalThis.essai.tables, problem: globalThis.essai.problem }),
+      const { refusalDetail, refusalReason } = await import('/app/grist/entries.js');
+      globalThis.fenetre = createAgendaWindow({ I18n, refusal: refusalReason, detail: refusalDetail, context: () => ({ tables: globalThis.essai.tables, problem: globalThis.essai.problem }),
         onCreate: async ({ name, template, examples }) => {
-          if (globalThis.essai.refus) throw new Error('Blocked by table add access rules');
+          if (globalThis.essai.refus) throw new Error(typeof globalThis.essai.refus === 'string' ? globalThis.essai.refus : 'Blocked by table add access rules');
           globalThis.crees.push(name);
           globalThis.choix = { template: template?.id ?? null, examples };
         } });
@@ -68,6 +68,13 @@ test('« Nouvel agenda » : un refus de Grist se dit et la fenêtre reste ; des 
     assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= 700 && box.y + box.height <= 400, JSON.stringify(box));
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => globalThis.reponse === false);
+    // Un refus que l'app ne sait pas nommer (le bug du 03/12 dans GFS) : la phrase, puis le message de Grist, à transmettre.
+    win = await fenetre(page, { refus: 'Action ModifyColumn non autorisée par GFS' });
+    await win.locator('.pp-modal-primary').click();
+    assert.equal(await win.locator('.attr-error').innerText(), 'Non enregistré : Grist a refusé le changement.\nAction ModifyColumn non autorisée par GFS');
+    assert.equal(await win.locator('.agenda-error-detail').innerText(), 'Action ModifyColumn non autorisée par GFS');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => globalThis.reponse === false);
     win = await fenetre(page, { problem: 'agenda.badEvents' });
     const ok = win.locator('.pp-modal-primary');
     assert.equal(await ok.getAttribute('aria-disabled'), 'true');
@@ -115,32 +122,51 @@ test('Ouverture par GFS : « Nouveau » au démarrage tient l\'hôte occupé jus
   }
 });
 
-test('« Nouvel agenda » : le modèle se choisit (vierge d\'abord), sa description et la phrase disent ses colonnes et ses exemples ; « Avec des exemples » grisée pour le vierge ; tient dans 700 × 400', async () => {
+test('« Nouvel agenda » : une galerie de modèles comme celle de GFS (vierge d\'abord) ; une carte choisie, sa description, son nom et ses exemples ; « Avec des exemples » grisée pour le vierge ; flèches au clavier ; tient dans 700 × 400', async () => {
   const page = await banc.ouvrir({});
   try {
     let win = await fenetre(page);
-    const choix = win.locator('#agenda-template');
-    assert.equal(await choix.inputValue(), 'vierge');
-    assert.equal(await win.locator('#agenda-template option').count(), 10);
+    const cartes = win.locator('#agenda-template[role="radiogroup"] [role="radio"]');
+    assert.equal(await cartes.count(), 10);
+    assert.deepEqual(await win.locator('[role="radio"][aria-checked="true"]').evaluateAll(list => list.map(c => c.dataset.template)), ['vierge']);
+    assert.equal(await win.locator('[data-template="vierge"] .agenda-card-blank').count(), 1, 'le vierge : un « + » au trait');
+    assert.equal(await win.locator('[data-template="conges-absences"] img').getAttribute('src'), './modeles/conges-absences.webp');
     const exemples = win.locator('#agenda-examples');
     assert.equal(await exemples.getAttribute('aria-disabled'), 'true');
     assert.equal(await exemples.getAttribute('title'), 'Ce modèle n\'a pas d\'exemples.');
     await exemples.click({ force: true });
     assert.equal(await exemples.isChecked(), false, 'grisée, jamais cochée');
-    await choix.selectOption('conges-absences');
+    await win.locator('[data-template="conges-absences"]').click();
+    assert.deepEqual(await win.locator('[role="radio"][aria-checked="true"]').evaluateAll(list => list.map(c => c.dataset.template)), ['conges-absences']);
     assert.match(await win.locator('#agenda-template-about').innerText(), /Qui est absent et quand/);
-    assert.match(await win.locator('.attr-summary').innerText(), /ajoute à Calendrier_Events, pour tous les agendas : Approval, HalfDay\./);
+    assert.equal(await win.locator('.agenda-detail-title').innerText(), await win.locator('[data-template="conges-absences"] .agenda-card-name').innerText());
+    assert.equal(await win.locator('#agenda-name').inputValue(), await win.locator('.agenda-detail-title').innerText(), 'le nom qu\'on n\'a pas changé suit le modèle');
+    assert.equal(await exemples.isChecked(), true, 'un modèle qui a des exemples les coche');
+    assert.match(await win.locator('.attr-summary').innerText(), /ajoute à Calendrier_Events, pour tous les agendas : Approval, HalfDay\..*Puis 5 événements d'exemple\./s);
+    await exemples.uncheck();
+    assert.doesNotMatch(await win.locator('.attr-summary').innerText(), /exemple/);
     await exemples.check();
-    assert.match(await win.locator('.attr-summary').innerText(), /Puis 5 événements d'exemple\./);
+    await win.locator('#agenda-name').fill('Congés de l\'équipe');
+    await win.locator('[data-template="conges-absences"]').focus();
+    await page.keyboard.press('ArrowRight');
+    const suivant = await page.evaluate(() => document.activeElement.dataset.template);
+    assert.notEqual(suivant, 'conges-absences', 'la flèche passe au modèle suivant');
+    assert.equal(await win.locator('#agenda-name').inputValue(), 'Congés de l\'équipe', 'un nom tapé reste');
+    await page.keyboard.press('ArrowLeft');
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.template), 'conges-absences');
     await win.locator('.pp-modal-primary').click();
     await page.waitForFunction(() => globalThis.reponse === true);
     assert.deepEqual(await page.evaluate(() => globalThis.choix), { template: 'conges-absences', examples: true });
     // Depuis un modèle de GFS : la fenêtre s'ouvre sur lui, avec ses exemples cochés et son nom.
     win = await fenetre(page, { modele: 'evenements-innovation' });
-    assert.equal(await win.locator('#agenda-template').inputValue(), 'evenements-innovation');
+    assert.equal(await win.locator('[data-template="evenements-innovation"]').getAttribute('aria-checked'), 'true');
     assert.equal(await win.locator('#agenda-name').inputValue(), 'Agenda d\'événements innovation');
     assert.equal(await win.locator('#agenda-examples').isChecked(), true);
     assert.match(await win.locator('.attr-summary').innerText(), /crée Calendrier_Agendas, Calendrier_Events, Calendrier_Macros, puis l'agenda.*Puis 47 événements d'exemple/s);
+    for (const part of ['.agenda-gallery', '.agenda-detail', '.pp-modal-primary']) {
+      const r = await win.locator(part).boundingBox();
+      assert.ok(r && r.width > 0 && r.y + Math.min(r.height, 24) <= 400, `${part} visible : ${JSON.stringify(r)}`);
+    }
     const box = await win.locator('.pp-modal-box').boundingBox();
     assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= 700 && box.y + box.height <= 400, JSON.stringify(box));
     if (process.env.CAL_CAPTURES) await page.screenshot({ path: `${process.env.CAL_CAPTURES}/nouvel-agenda-modele.png` });

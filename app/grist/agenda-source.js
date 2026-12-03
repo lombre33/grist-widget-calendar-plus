@@ -59,7 +59,6 @@ async function removalActions(port, made) {
     ...(freedMacros.length && !macrosGone ? [['BulkRemoveRecord', MACROS_TABLE, freedMacros]] : []),
     ['RemoveRecord', AGENDAS_TABLE, made.id],
     ...freedColumns.map(id => ['RemoveColumn', EVENTS_TABLE, id]),
-    ...(made.restore.length && !gone[EVENTS_TABLE] ? made.restore : []),
     ...(made.createdSettings && !gone[AGENDAS_TABLE] && agendas.every(row => blank(row[SETTINGS])) ? [['RemoveColumn', AGENDAS_TABLE, SETTINGS]] : []),
     ...(macrosGone ? [['RemoveTable', MACROS_TABLE]] : []),
     ...[EVENTS_TABLE, AGENDAS_TABLE].filter(id => gone[id]).map(id => ['RemoveTable', id]),
@@ -85,28 +84,51 @@ export function agendaGestures({ state, port, pending, reload, identity, current
     if (state.status !== 'loading') await reload();
     return !state.agenda?.problem;
   }
+  // La table des macros d'un modèle, seule dans son lot, puis relue : la Référence Macro la vise ensuite avec `visibleCol` (agenda-templates.js). Rend le plan à jour.
+  async function macrosFirst(template) {
+    let plan = templateColumnActions(state.model.tables, template);
+    if (!plan.tableActions.length) return plan;
+    await pending.track(nestCreatedPages(port, await pending.track(port.apply(plan.tableActions))));
+    await reload();
+    plan = templateColumnActions(state.model.tables, template);
+    return { ...plan, createdMacros: true };
+  }
+  // Les lots qui peuvent manquer sans défaire l'agenda : les choix ajoutés à une colonne déjà là (refusés, l'agenda garde ses valeurs, sans leurs couleurs).
+  async function bestEffort(actions) {
+    if (!actions.length) return true;
+    try { await pending.track(port.apply(actions)); return true; } catch (error) { return false; }
+  }
   async function create({ name, zone, template = null, examples = false, now = new Date() }) {
     if (state.status === 'loading') throw new Error('écriture refusée : source pas prête');
-    const columns = templateColumnActions(state.model.tables, template);
-    const { actions, createdTables, createdSettings } = newAgendaActions(state.model.tables, { name, zone, me: identity.me(), settings: settingsText(templateSettings(template)), before: columns.actions });
-    const answers = await pending.track(port.apply(actions));
+    const plan = await macrosFirst(template);
+    const dropMacros = () => (plan.createdMacros ? bestEffort([['RemoveTable', MACROS_TABLE]]) : true);
+    const { actions, createdTables, createdSettings } = newAgendaActions(state.model.tables, { name, zone, me: identity.me(), settings: settingsText(templateSettings(template)),
+      before: plan.actions, eventOptions: plan.baseOptions });
+    let answers;
+    try { answers = await pending.track(port.apply(actions)); } catch (error) { await dropMacros(); await reload(); throw error; }
     // Les tables neuves vont sous la page du widget (règle du 03/12, pages.js).
     await pending.track(nestCreatedPages(port, answers));
     const id = answers?.[actions.length - 1];
     if (!Number.isInteger(id)) { await reload(); throw new Error('écriture refusée : agenda.noId'); }
-    const made = { id, createdTables, createdSettings, createdColumns: columns.createdColumns, createdMacros: columns.createdMacros, restore: columns.restore, macros: [], events: [] };
+    const made = { id, createdTables, createdSettings, createdColumns: plan.createdColumns, createdMacros: plan.createdMacros, restore: [], macros: [], events: [] };
     try {
       await open(id);
       const shows = templateDisplayActions(state.model.tables, made.createdColumns);
       if (shows.length) await pending.track(port.apply(shows));
+      if (await bestEffort(plan.choiceActions)) made.restore = plan.restore;
       if (examples && template) Object.assign(made, await addExamples({ state, port, pending }, template, id, now));
     } catch (error) {
-      await pending.track(port.apply(await removalActions(port, made))).catch(() => {});
+      await remove(made).catch(() => {});
       await leave();
       throw error;
     }
     await reload();
     return made;
+  }
+  // Retire un agenda créé ici, puis rend leurs choix d'avant aux colonnes complétées (un lot à part, qui peut manquer).
+  async function remove(made) {
+    await pending.track(port.apply(await removalActions(port, made)));
+    if (made.restore.length && state.model.tables[EVENTS_TABLE]) await bestEffort(made.restore);
   }
   async function leave() { current.set(null); state.agenda = null; state.scope = null; await reload(); }
   // Les réglages de l'agenda ouvert : `change` les modifie (une fonction des réglages d'avant) ; rend { undo, redo }, ou null quand rien ne change. La colonne `Settings` est
@@ -155,7 +177,7 @@ export function agendaGestures({ state, port, pending, reload, identity, current
       const make = async () => { const next = await create({ name, zone, template, examples }); await remember?.(next.id); return next; };
       let made = await make();
       const undo = async () => {
-        await pending.track(port.apply(await removalActions(port, made)));
+        await remove(made);
         await remember?.(previous);
         if (previous) await open(previous); else await leave();
       };

@@ -193,3 +193,12 @@ export function refusalReason(error) {
   if (/table introuvable|column .* not found|KeyError|Invalid column|absente/i.test(text)) return 'refusal.column';
   return 'refusal.other';
 }
+
+// Le message brut d'un refus que refusalReason ne sait pas nommer (« refusal.other »), coupé à 200 signes, pour que la personne puisse le transmettre (le bug du 03/12 dans GFS
+// n'avait que « Grist a refusé le changement ») ; null quand la clé suffit.
+export function refusalDetail(error) {
+  if (refusalReason(error) !== 'refusal.other') return null;
+  const text = String(error?.message ?? error ?? '').replace(/\s+/g, ' ').trim();
+  if (!text) return null;
+  return text.length > 200 ? `${text.slice(0, 199)}…` : text;
+}

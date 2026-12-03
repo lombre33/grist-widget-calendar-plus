@@ -33,9 +33,9 @@ const CATALOGUE = JSON.parse(fs.readFileSync(path.join(root, 'modeles/modeles.js
   const shot = nom => page.screenshot({ path: path.join(sortie, `grist-modeles-${nom}.png`) });
   const attendre = async (fn, ms = 10000) => { const fin = Date.now() + ms; let v; while (Date.now() < fin) { v = await fn().catch(() => null); if (v) return v; await page.waitForTimeout(250); } return v; };
   const pret = async cadre => {
-    await cadre.waitForSelector('#app-columns-window .pp-modal-box', { state: 'visible' });
-    await cadre.click('#app-columns-window .pp-modal-primary');
-    await cadre.waitForSelector('#app-columns-window .pp-modal-box', { state: 'hidden' });
+    await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'visible' });
+    await cadre.click('#app-setup-window .pp-modal-primary');
+    await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'hidden' });
     await cadre.locator('#calendar', { hasText: 'Atelier' }).waitFor({ state: 'attached' }).catch(async error => { await shot('pret'); throw error; });
   };
   const volet = async cadre => { if (!(await cadre.locator('#side').isVisible())) await cadre.click('#app-side-toggle'); await cadre.locator('#side').waitFor(); };
@@ -45,9 +45,9 @@ const CATALOGUE = JSON.parse(fs.readFileSync(path.join(root, 'modeles/modeles.js
     await cadre.locator('#side-add-agenda-menu [data-id="new"]').click();
     const win = cadre.locator('#app-agenda-window');
     await win.locator('.pp-modal-box').waitFor();
-    await win.locator('#agenda-template').selectOption(modele);
+    await win.locator(`#agenda-template [data-template="${modele}"]`).click();
     if (nom) await win.locator('#agenda-name').fill(nom);
-    if (exemples) await win.locator('#agenda-examples').check();
+    if (exemples) await win.locator('#agenda-examples').check(); else await win.locator('#agenda-examples').uncheck();
     await win.locator('.pp-modal-primary').click();
     await win.locator('.pp-modal-box').waitFor({ state: 'hidden', timeout: 30000 });
   };
