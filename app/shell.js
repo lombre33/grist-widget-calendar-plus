@@ -7,7 +7,7 @@ import { moduleOptions, readDisplay, setHours, writeDisplay } from './bar/displa
 import { fitHours } from './bar/fit-hours.js';
 import { periodTitle } from './bar/period-title.js';
 import { shortcutOf } from './bar/shortcuts.js';
-import { cardsReady, isTimeView, readyViews, viewMenuItems } from './bar/view-menu.js';
+import { cardsReady, hasCardMode, isTimeView, readyViews, viewMenuItems } from './bar/view-menu.js';
 import { openCreateBubble } from './bubble/create-bubble.js';
 import { openEventCard } from './bubble/event-card.js';
 import { postponed } from './bubble/postpone.js';
@@ -87,7 +87,7 @@ function barModel(ctx) {
     period: periodTitle(state, { language: ctx.I18n.language, weekNumbers: display.weekNumbers, compact: ctx.root.clientWidth < WIDE_PX, today: adapter.today() }),
     viewLabel: t(`views.${state?.vue ?? 'mois'}`),
     timeView: isTimeView(state?.vue),
-    mode: { hours: display.hours, ready: cardsReady(state) },
+    mode: { hours: display.hours, ready: cardsReady(state), shown: hasCardMode(state), grid: !isTimeView(state?.vue) },
     query: adapter.query(),
     past: { hidden: Boolean(ctx.side?.panel?.filters?.upcoming) },
     undated: { count: state?.sansDate ?? 0, open: Boolean(state?.plateau) },

@@ -12,6 +12,8 @@ export const readyViews = state => (Array.isArray(state?.vues) ? VIEWS.filter(v 
 // Les cartes « Événements » viennent avec le même correctif que les vues Année et Liste.
 export const cardsReady = state => Array.isArray(state?.vues);
 export const isTimeView = view => view === 'jour' || view === 'semaine';
+// Les vues où Heures | Événements a un sens : celles que le module dit (`vuesEnCartes`, correctif 0008), sinon le Jour et la Semaine.
+export const hasCardMode = state => (Array.isArray(state?.vuesEnCartes) ? state.vuesEnCartes.includes(state?.vue) : isTimeView(state?.vue));
 
 const hourText = (t, hour) => t('views.hour', { h: hour });
 

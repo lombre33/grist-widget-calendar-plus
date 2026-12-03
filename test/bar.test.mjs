@@ -56,8 +56,9 @@ test('display : « Journée » − et + gardent au moins deux heures, de 0 h à 
 
 test('display : les options du module suivent les choix, et les heures sont écrites « 9 h 30 »', () => {
   assert.deepEqual(moduleOptions({ hours: true, weekEnds: false, weekNumbers: false, hourInMonth: true, dayStart: 7, dayEnd: 19, firstDay: 1 }),
-    { modeSemaine: 'heures', weekEnds: false, numerosSemaine: false, heureDansLeMois: true, plageHoraire: { debut: 7, fin: 19 }, formatHeure: 'lisible', debutSemaine: 1 });
+    { modeSemaine: 'heures', modeMoisAnnee: 'grille', weekEnds: false, numerosSemaine: false, heureDansLeMois: true, plageHoraire: { debut: 7, fin: 19 }, formatHeure: 'lisible', debutSemaine: 1 });
   assert.equal(moduleOptions({ ...DEFAULT_DISPLAY, hours: false }).modeSemaine, 'evenements');
+  assert.equal(moduleOptions({ ...DEFAULT_DISPLAY, hours: false }).modeMoisAnnee, 'evenements', 'Événements vaut aussi pour le Mois et l\'Année (correctif 0008)');
 });
 
 test('display : Heures | Événements et « Grille des heures » sont un seul choix, retenu comme les autres', () => {
@@ -266,4 +267,12 @@ test('la fiche : un adaptateur dont personRefusal() rend null laisse « Ajouter 
   const demo = cardTools({ t, adapter: {} }, line);
   assert.deepEqual(demo.person, { disabled: true, reason: '«person.notGfs»' });
   assert.deepEqual(demo.showInGrist, { disabled: true, reason: '«card.demoGrist»' });
+});
+
+test('Heures | Événements : seulement dans les vues que le module dit (vuesEnCartes, correctif 0008), sinon le Jour et la Semaine', async () => {
+  const { hasCardMode } = await import('../app/bar/view-menu.js');
+  assert.equal(hasCardMode({ vue: 'mois' }), false, 'un module d\'avant le 0008 : pas de cartes au Mois');
+  assert.equal(hasCardMode({ vue: 'semaine' }), true);
+  assert.equal(hasCardMode({ vue: 'mois', vuesEnCartes: ['semaine', 'jour', 'mois', 'annee'] }), true);
+  assert.equal(hasCardMode({ vue: 'liste', vuesEnCartes: ['semaine', 'jour', 'mois', 'annee'] }), false);
 });

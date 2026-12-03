@@ -52,6 +52,8 @@ export const setFirstDay = (display, day) => (FIRST_DAYS.includes(day) ? { ...di
 // `modeSemaine` : il garde la grille des heures, et l'hôte grise alors Événements.
 export const moduleOptions = display => ({
   modeSemaine: display.hours ? 'heures' : 'evenements',
+  // Le Mois et l'Année en cases de cartes (correctif 0008, idée d'Antoine du 03/12 : « même principe qu'à la semaine ») ; un module d'avant l'ignore.
+  modeMoisAnnee: display.hours ? 'grille' : 'evenements',
   weekEnds: display.weekEnds,
   numerosSemaine: display.weekNumbers,
   heureDansLeMois: display.hourInMonth,

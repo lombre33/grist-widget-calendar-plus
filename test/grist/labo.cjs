@@ -19,8 +19,11 @@ function serveur() {
         res.end(JSON.stringify([{ name: 'Calendrier+', url: `http://localhost:${s.address().port}/index.html`, widgetId: 'calendar-plus', published: true, accessLevel: 'full' }]));
         return;
       }
-      const f = path.join(root, url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname));
-      if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end(); return; }
+      // CAL_KIT : une copie de travail du kit (un correctif à essayer avant que GFS le publie), servie à la place de kit/, qui n'est jamais touché.
+      const kit = process.env.CAL_KIT && url.pathname.startsWith('/kit/') ? path.resolve(process.env.CAL_KIT) : null;
+      const base = kit ?? root;
+      const f = kit ? path.join(kit, decodeURIComponent(url.pathname).slice('/kit'.length)) : path.join(root, url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname));
+      if (!f.startsWith(base) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end(); return; }
       res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' });
       fs.createReadStream(f).pipe(res);
     }).listen(Number(process.env.CAL_PORT) || 0, () => resolve(s));

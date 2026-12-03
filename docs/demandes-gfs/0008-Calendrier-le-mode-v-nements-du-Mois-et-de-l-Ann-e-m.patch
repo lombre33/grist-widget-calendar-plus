@@ -1,0 +1,437 @@
+From f07f15d662e4062996fd76bbe66bef3d9cd680ad Mon Sep 17 00:00:00 2001
+From: Calendar+ <noreply@anthropic.com>
+Date: Thu, 3 Dec 2026 14:38:25 +0000
+Subject: [PATCH] =?UTF-8?q?Calendrier=20:=20le=20mode=20=C2=AB=20=C3=89v?=
+ =?UTF-8?q?=C3=A9nements=20=C2=BB=20du=20Mois=20et=20de=20l'Ann=C3=A9e=20(?=
+ =?UTF-8?q?modeMoisAnnee,=20etat().vuesEnCartes)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ CHANGELOG.md                               |  8 ++++
+ css/calendrier.css                         | 13 ++++++
+ js/calendrier/index.js                     | 17 +++++---
+ js/calendrier/noyau/cartes.js              | 19 +++++++++
+ js/calendrier/textes.js                    |  2 +
+ js/calendrier/vue/cartes-periode.js        | 48 ++++++++++++++++++++++
+ js/calendrier/vue/cartes.js                |  9 ++--
+ navigateur/scenarios-calendrier-gestes.mjs |  7 ++--
+ navigateur/scenarios-calendrier-hote.mjs   | 10 ++---
+ navigateur/scenarios-calendrier-vues.mjs   | 20 +++++++++
+ test/calendrier-vues.test.mjs              | 27 +++++++++++-
+ 11 files changed, 162 insertions(+), 18 deletions(-)
+ create mode 100644 js/calendrier/vue/cartes-periode.js
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index ee782c7..81c2d1d 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -2,6 +2,14 @@
+ 
+ Une version = une étiquette Git (`v0.1.0`). Une app avance sa référence au kit quand elle le décide ; chaque ligne ci-dessous dit ce qui change pour elle.
+ 
++## Prochaine version : le mode « Événements » du Mois et de l'Année (demande de Calendar+, 03/12/2026)
++
++Huitième correctif de Calendar+ (`docs/demandes-gfs/0008-*.patch` de son dépôt, à appliquer après le 0007), idée de son porteur le 03/12 (« la vue Événements aurait du sens aussi en mode mois et année, même principe qu'à la semaine »). Tout est additif : sans `modeMoisAnnee`, le Mois et l'Année restent des grilles.
++
++- **Option** `modeMoisAnnee: 'evenements'` : le Mois en cases de cartes, une par jour qui a quelque chose (et aujourd'hui), l'en-tête ouvre le Jour, on y dépose une carte, « Ajouter » y crée ; l'Année en douze cases, une par mois, l'en-tête ouvre le Mois, chaque carte dit son jour. Les cartes et les en-têtes sont ceux de la Semaine. **`etat().vuesEnCartes`** dit les vues qui ont un mode « Événements », pour que l'hôte n'offre le choix que là.
++- **Noyau** : `casesDuMois`, `casesDeLAnnee` (`noyau/cartes.js`). **Vue** : `vue/cartes-periode.js` ; `construireCarte`, `construireTete` et `accepterSurLaColonne` exportés de `vue/cartes.js`.
++- **Essais** : deux sous Node dans `test/calendrier-vues.test.mjs` (sous les trois fuseaux) ; un dans le navigateur (`navigateur/scenarios-calendrier-vues.mjs`). Les essais qui comparaient `etat()` en entier lisent `vuesEnCartes` exprès.
++
+ ## Prochaine version : la vue « Personnalisée » du calendrier (demande de Calendar+, 03/12/2026)
+ 
+ Septième correctif de Calendar+ (`docs/demandes-gfs/0007-*.patch` de son dépôt, à appliquer sur la 0.39.0), demandé par son porteur le 03/12 (« une vue de plus, genre personnalisée », pour qui travaille le week-end) et accordé par GFS (consigne 006). Tout est additif : un hôte qui ne demande pas `vue: 'personnalisee'` ne voit rien changer ; le numéro de version est à choisir par GFS.
+diff --git a/css/calendrier.css b/css/calendrier.css
+index 1494c96..a1b9948 100644
+--- a/css/calendrier.css
++++ b/css/calendrier.css
+@@ -198,6 +198,19 @@ button.cal-cartes-tete:hover { background: var(--accent-solid-hover, var(--accen
+   .cal-carte-titre { font-size: 14px; }
+ }
+ 
++/* Le mode « Événements » du Mois et de l'Année (modeMoisAnnee) : des cases de cartes en grille, autant de colonnes que la largeur en tient ; les en-têtes et les cartes sont ceux
++   de la Semaine. Une case de mois sans rien est plus discrète. */
++.cal-cartes-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); align-items: start; align-content: start; gap: 8px; flex: 1 1 auto; min-height: 0;
++  overflow: auto; padding: 10px 12px; background: var(--surface-sunken); }
++.cal-cartes-case { display: flex; flex-direction: column; min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow-card); }
++.cal-cartes-case.cal-survol { outline: 2px dashed var(--accent); outline-offset: -2px; }
++.cal-cartes-annee .cal-cartes-tete { min-height: 52px; justify-content: flex-end; }
++.cal-cartes-case-vide { box-shadow: none; }
++.cal-cartes-case-vide .cal-cartes-tete, .cal-cartes-case-vide button.cal-cartes-tete:hover { background: var(--surface-sunken); color: var(--text-muted); }
++.cal-cartes-vide { display: flex; align-items: center; justify-content: center; }
++.cal-cartes-case .cal-carte-titre { font-size: 14px; line-height: 18px; }
++@container cal (max-width: 480px) { .cal-cartes-grille { grid-template-columns: minmax(0, 1fr); padding: 8px; } }
++
+ /* La vue Année : douze petits mois, les jours teintés selon ce qu'ils portent, aujourd'hui cerclé, le mois en cours encadré. */
+ .cal-annee { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(min-content, 1fr); gap: 10px; flex: 1 1 auto; min-height: 0; overflow: auto; padding: 12px 14px 4px; }
+ .cal-an-mois { display: flex; flex-direction: column; min-width: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; }
+diff --git a/js/calendrier/index.js b/js/calendrier/index.js
+index 1ec490d..6642d1d 100644
+--- a/js/calendrier/index.js
++++ b/js/calendrier/index.js
+@@ -11,7 +11,8 @@
+ //   barre (false : l'hôte dessine la barre), saisie ('hote' : l'hôte ouvre sa propre bulle de création, par onCreer), plageHoraire ({ debut: 8, fin: 20 }), weekEnds (false : la
+ //   Semaine du lundi au vendredi), formatHeure ('lisible' : « 9 h 30 »), numerosSemaine (false), heureDansLeMois (false), modeSemaine ('evenements' : les vues Semaine et Jour en
+ //   cartes, une colonne par jour), fuseau (un texte court, « UTC+1 », dans le coin de l'en-tête des jours), joursVisibles (la vue « personnalisee » : les jours de la semaine montrés,
+-//   1 = lundi … 7 = dimanche ; tous sans elle). `etat().vues` dit les vues que ce module dessine.
++//   1 = lundi … 7 = dimanche ; tous sans elle), modeMoisAnnee ('evenements' : le Mois et l'Année en cases de cartes ; la grille sans elle). `etat().vues` dit les vues que ce
++//   module dessine, `etat().vuesEnCartes` celles qui ont un mode « Événements ».
+ import { h } from './lien-kit.js';
+ import { creerTraduction } from './textes.js';
+ import { aujourdhui as aujourdhuiDe, estJour, joursVisiblesValides } from './noyau/dates.js';
+@@ -24,6 +25,7 @@ import { PAR_PAGE } from './noyau/liste.js';
+ import { construireAnnee } from './vue/annee.js';
+ import { construireBarre } from './vue/barre.js';
+ import { construireCartes } from './vue/cartes.js';
++import { construireAnneeEnCartes, construireMoisEnCartes } from './vue/cartes-periode.js';
+ import { construireGantt } from './vue/gantt.js';
+ import { construireListe } from './vue/liste.js';
+ import { HEURE_AU_DEFILEMENT, placerMaintenant } from './vue/horaire.js';
+@@ -109,17 +111,19 @@ function selecteurDuFocus(element) {
+ // Ce que montre le milieu : la grille du mois, les heures ou les cartes de la Semaine et du Jour, l'Année, la Liste.
+ function construirePrincipal(ctx) {
+   const { vue, jour } = ctx.etat;
+-  if (vue === 'annee') return construireAnnee(ctx);
++  const enCartes = ctx.options.modeMoisAnnee === 'evenements';
++  if (vue === 'annee') return enCartes ? construireAnneeEnCartes(ctx) : construireAnnee(ctx);
+   if (vue === 'liste') return construireListe(ctx);
+   if (vue === 'gantt') return construireGantt(ctx);
+   const lignes = lignesDeLaVue(vue, jour, ctx.premierJour(), JOURS_DE_LA_SEMAINE(ctx.options, ctx.etat));
++  if (vue === 'mois' && enCartes) return construireMoisEnCartes(ctx, lignes.flat().map(cellule => cellule.jour).filter(j => j.slice(0, 7) === jour.slice(0, 7)));
+   if (vue === 'mois') return construireGrille(ctx, lignes);
+   if (ctx.options.modeSemaine === 'evenements') return construireCartes(ctx, lignes[0].map(cellule => cellule.jour));
+   return construireVueHoraire(ctx, lignes[0]);
+ }
+ 
+ // Ce qui défile dans les cartes, l'Année et la Liste garde sa place quand le calendrier se redessine sur la même vue, au même jour (l'hôte redonne ses lignes, « Afficher la suite »).
+-const DEFILANTS = '.cal-cartes, .cal-annee, .cal-agenda-corps, .cal-gantt';
++const DEFILANTS = '.cal-cartes, .cal-cartes-grille, .cal-annee, .cal-agenda-corps, .cal-gantt';
+ function retenirDefilement(element, memeVue) {
+   const defilant = memeVue ? element.querySelector(DEFILANTS) : null;
+   const place = defilant ? { haut: defilant.scrollTop, gauche: defilant.scrollLeft } : null;
+@@ -149,7 +153,7 @@ function creerRendu(element, ctx) {
+ 
+   function dessiner() {
+     const { etat, modele } = ctx;
+-    const cartes = (etat.vue === 'semaine' || etat.vue === 'jour') && ctx.options.modeSemaine === 'evenements';
++    const cartes = ((etat.vue === 'semaine' || etat.vue === 'jour') && ctx.options.modeSemaine === 'evenements') || ((etat.vue === 'mois' || etat.vue === 'annee') && ctx.options.modeMoisAnnee === 'evenements');
+     element.classList.toggle('cal-sans-semaines', ctx.options.numerosSemaine === false);
+     const barre = ctx.options.barre === false ? null : construireBarre(ctx, { titre: ctx.etatComplet().titre });
+     const defile = element.querySelector('.cal-heures');
+@@ -200,6 +204,9 @@ function creerRendu(element, ctx) {
+   };
+ }
+ 
++// Les vues qui ont un mode « Événements » (modeSemaine pour la Semaine et le Jour, modeMoisAnnee pour le Mois et l'Année) : l'hôte n'offre le choix que là.
++const VUES_EN_CARTES = Object.freeze(['semaine', 'jour', 'personnalisee', 'mois', 'annee']);
++
+ // L'état que l'hôte lit pour dessiner sa barre : la vue, le jour, le titre et les bornes de la période, le nombre de lignes sans date et si leur plateau est ouvert.
+ function etatDe({ etat, options, modele, traduction }) {
+   const premier = premierJourValide(options.debutSemaine);
+@@ -208,7 +215,7 @@ function etatDe({ etat, options, modele, traduction }) {
+   const aPartirDu = jour => traduction.t('cal.aPartirDu', { jour });
+   return {
+     vue: vueVisible(etat), jourCourant: etat.jour, titre: titreDeLaPeriode(etat.vue, etat.jour, traduction.language, premier, { ...semaine, aPartirDu }), ...periodeDe(etat.vue, etat.jour, premier, semaine),
+-    sansDate, plateau: Boolean(etat.plateau && sansDate), vues: [...VUES],
++    sansDate, plateau: Boolean(etat.plateau && sansDate), vues: [...VUES], vuesEnCartes: [...VUES_EN_CARTES],
+   };
+ }
+ 
+diff --git a/js/calendrier/noyau/cartes.js b/js/calendrier/noyau/cartes.js
+index a6571aa..360b5a2 100644
+--- a/js/calendrier/noyau/cartes.js
++++ b/js/calendrier/noyau/cartes.js
+@@ -45,3 +45,22 @@ export function ongletVoisin(jours, courant, touche) {
+   const rang = Math.max(0, jours.indexOf(courant));
+   return jours[(rang + pas + jours.length) % jours.length];
+ }
++
++// Le mode « Événements » du Mois et de l'Année (option modeMoisAnnee : 'evenements') : des cases remplies de cartes, sur le principe de la Semaine.
++// Le Mois : une case par jour du mois qui a quelque chose (aujourd'hui aussi, vide, pour s'y retrouver), dans l'ordre. `jours` : les jours du mois (AAAA-MM-JJ).
++export function casesDuMois(evenements, jours, aujourdhui = null) {
++  return jours.map(jour => ({ jour, cartes: cartesDuJour(evenements, jour) })).filter(c => c.cartes.length || c.jour === aujourdhui);
++}
++
++// L'Année : douze cases, une par mois, avec les événements qui le touchent (par date de début, puis par titre) et le jour à écrire sur chaque carte (son début, ou le 1er du mois
++// quand il a commencé avant).
++export function casesDeLAnnee(evenements, annee) {
++  return Array.from({ length: 12 }, (_, i) => {
++    const mois = `${annee}-${String(i + 1).padStart(2, '0')}`;
++    const [premier, dernier] = [`${mois}-01`, `${mois}-31`];
++    const cartes = evenements.filter(e => !e.sansDate && e.debut <= dernier && e.fin >= premier)
++      .sort((a, b) => comparerTexte(a.debut, b.debut) || comparerTexte(a.heureDebut ?? '', b.heureDebut ?? '') || comparerTexte(a.titre, b.titre) || comparerTexte(String(a.id), String(b.id)))
++      .map(evenement => ({ evenement, jour: evenement.debut < premier ? premier : evenement.debut }));
++    return { mois: premier, cartes };
++  });
++}
+diff --git a/js/calendrier/textes.js b/js/calendrier/textes.js
+index e161904..d565e8f 100644
+--- a/js/calendrier/textes.js
++++ b/js/calendrier/textes.js
+@@ -35,6 +35,8 @@ export const TEXTES = {
+   'cal.ouvrirJour': { fr: 'Ouvrir le {jour} en vue Jour', en: 'Open {jour} in Day view' },
+   'cal.ouvrirMois': { fr: 'Ouvrir {mois} en vue Mois', en: 'Open {mois} in Month view' },
+   'cal.rienDePrevu': { fr: 'Rien de prévu', en: 'Nothing planned' },
++  'cal.rienCeMois': { fr: 'Rien de prévu ce mois-ci.', en: 'Nothing planned this month.' },
++  'cal.nEvenements': { fr: '{n|Un événement|{n} événements}', en: '{n|One event|{n} events}' },
+   'cal.weekEnd': { fr: 'Week-end', en: 'Weekend' },
+   'cal.ajouter': { fr: 'Ajouter', en: 'Add' },
+   'cal.creerLe': { fr: 'Créer le {jour}', en: 'Create on {jour}' },
+diff --git a/js/calendrier/vue/cartes-periode.js b/js/calendrier/vue/cartes-periode.js
+new file mode 100644
+index 0000000..a0d099b
+--- /dev/null
++++ b/js/calendrier/vue/cartes-periode.js
+@@ -0,0 +1,48 @@
++// Le mode « Événements » du Mois et de l'Année (option modeMoisAnnee : 'evenements', idée du porteur de Calendar+ du 03/12 : « même principe qu'à la semaine ») : des cases
++// remplies de cartes, en grille qui s'adapte à la largeur. Le Mois : une case par jour qui a quelque chose (son en-tête ouvre le Jour, on y dépose une carte, « Ajouter » y crée) ;
++// l'Année : une case par mois (son en-tête ouvre le Mois), chaque carte dit son jour. Les cartes sont celles de la Semaine (vue/cartes.js).
++import { h } from '../lien-kit.js';
++import { casesDeLAnnee, casesDuMois } from '../noyau/cartes.js';
++import { estWeekEnd } from '../noyau/dates.js';
++import { libelleJour, majuscule, nomDuMois, titreDuMois } from '../noyau/format.js';
++import { accepterSurLaColonne, construireCarte, construireTete } from './cartes.js';
++import { demanderCreation } from './saisie.js';
++
++function boutonAjouter(ctx, jour) {
++  const bouton = h('button', {
++    type: 'button', class: 'cal-cartes-ajouter', dataset: { jour }, title: ctx.t('cal.creerLe', { jour: libelleJour(jour, ctx.langue) }),
++    on: { click: () => demanderCreation(ctx, { jour, cellule: bouton, decalage: 0 }) },
++  }, h('span', { class: 'cal-icone-plus', 'aria-hidden': 'true' }), ctx.t('cal.ajouter'));
++  return bouton;
++}
++
++function caseDuJour(ctx, { jour, cartes }) {
++  const classes = ['cal-cartes-case', estWeekEnd(jour) ? 'cal-we' : '', jour === ctx.aujourdhui() ? 'cal-aujourdhui-col' : ''];
++  const boite = h('section', { class: classes.filter(Boolean).join(' '), dataset: { jour }, 'aria-label': libelleJour(jour, ctx.langue) }, construireTete(ctx, jour, true));
++  if (!cartes.length) boite.append(h('div', { class: 'cal-cartes-note' }, ctx.t('cal.rienDePrevu')));
++  for (const evenement of cartes) boite.append(construireCarte(ctx, evenement, jour, boite));
++  if (ctx.peutAjouter()) boite.append(boutonAjouter(ctx, jour));
++  accepterSurLaColonne(ctx, boite, jour);
++  return boite;
++}
++
++export function construireMoisEnCartes(ctx, jours) {
++  const cases = casesDuMois(ctx.modele.evenements, jours, ctx.aujourdhui());
++  if (!cases.length) return h('div', { class: 'cal-cartes-grille cal-cartes-vide' }, h('p', { class: 'cal-cartes-note' }, ctx.t('cal.rienCeMois')));
++  return h('div', { class: 'cal-cartes-grille' }, cases.map(c => caseDuJour(ctx, c)));
++}
++
++function caseDuMois(ctx, { mois, cartes }) {
++  const courant = mois.slice(0, 7) === ctx.aujourdhui().slice(0, 7);
++  const tete = h('button', { type: 'button', class: 'cal-cartes-tete', title: ctx.t('cal.ouvrirMois', { mois: titreDuMois(mois, ctx.langue) }), on: { click: () => ctx.allerVers('mois', mois) } },
++    h('span', { class: 'cal-cartes-nom' }, cartes.length ? ctx.t('cal.nEvenements', { n: cartes.length }) : ''), h('span', { class: 'cal-cartes-date' }, majuscule(nomDuMois(mois, ctx.langue))));
++  const boite = h('section', { class: `cal-cartes-case${courant ? ' cal-aujourdhui-col' : ''}${cartes.length ? '' : ' cal-cartes-case-vide'}`, dataset: { mois: mois.slice(0, 7) }, 'aria-label': titreDuMois(mois, ctx.langue) }, tete);
++  if (!cartes.length) boite.append(h('div', { class: 'cal-cartes-note' }, ctx.t('cal.rienDePrevu')));
++  for (const { evenement, jour } of cartes) boite.append(construireCarte(ctx, evenement, jour, boite, { avecDate: true }));
++  return boite;
++}
++
++export function construireAnneeEnCartes(ctx) {
++  const cases = casesDeLAnnee(ctx.modele.evenements, Number(ctx.etat.jour.slice(0, 4)));
++  return h('div', { class: 'cal-cartes-grille cal-cartes-annee' }, cases.map(c => caseDuMois(ctx, c)));
++}
+diff --git a/js/calendrier/vue/cartes.js b/js/calendrier/vue/cartes.js
+index 9b29801..8aeca49 100644
+--- a/js/calendrier/vue/cartes.js
++++ b/js/calendrier/vue/cartes.js
+@@ -23,7 +23,8 @@ export function texteDeLHeure(ctx, evenement, jour) {
+ 
+ export const iconeDuLieu = () => h('span', { class: 'cal-icone-lieu', 'aria-hidden': 'true' });
+ 
+-function construireCarte(ctx, evenement, jour, colonne) {
++// `avecDate` : la carte dit aussi son jour (« 4 déc. · 9 h »), dans les cases de l'Année.
++export function construireCarte(ctx, evenement, jour, colonne, { avecDate = false } = {}) {
+   const modifiable = !ctx.lectureSeule && evenement.modifiable;
+   const ouvrir = () => ctx.ouvrir(evenement.id, carte);
+   const titre = evenement.titre || ctx.t('cal.sansTitre');
+@@ -31,7 +32,7 @@ function construireCarte(ctx, evenement, jour, colonne) {
+     class: `cal-carte${modifiable ? '' : ' cal-grise'}`, role: 'button', tabindex: '0', dataset: { id: String(evenement.id) },
+     title: modifiable ? titre : `${titre} · ${ctx.t(ctx.lectureSeule ? 'cal.lectureSeule' : 'cal.nonModifiable')}`, on: { click: ouvrir, keydown: surTouche(ouvrir) },
+   },
+-  h('div', { class: 'cal-carte-haut' }, h('span', { class: 'cal-carte-heure' }, texteDeLHeure(ctx, evenement, jour)), evenement.categorie ? h('span', { class: 'cal-carte-type' }, evenement.categorie) : null),
++  h('div', { class: 'cal-carte-haut' }, h('span', { class: 'cal-carte-heure' }, avecDate ? `${jourMoisCourt(jour, ctx.langue)} · ${texteDeLHeure(ctx, evenement, jour)}` : texteDeLHeure(ctx, evenement, jour)), evenement.categorie ? h('span', { class: 'cal-carte-type' }, evenement.categorie) : null),
+   h('div', { class: 'cal-carte-titre' }, titre),
+   evenement.lieu ? h('div', { class: 'cal-carte-lieu' }, iconeDuLieu(), h('span', {}, evenement.lieu)) : null,
+   evenement.responsables.length ? h('div', { class: 'cal-carte-qui' }, evenement.responsables.join(', ')) : null);
+@@ -41,7 +42,7 @@ function construireCarte(ctx, evenement, jour, colonne) {
+ }
+ 
+ // L'en-tête d'une colonne : le nom du jour et sa date en toutes lettres, ou en court quand la colonne est mince (la feuille choisit) ; un bouton en Semaine, qui ouvre le jour en vue Jour.
+-function construireTete(ctx, jour, cliquable) {
++export function construireTete(ctx, jour, cliquable) {
+   const contenu = [
+     h('span', { class: 'cal-cartes-nom' }, h('span', { class: 'cal-long' }, nomLong(jour, ctx.langue)), h('span', { class: 'cal-court' }, nomCourt(jour, ctx.langue))),
+     h('span', { class: 'cal-cartes-date' }, h('span', { class: 'cal-long' }, jourMoisCourt(jour, ctx.langue)), h('span', { class: 'cal-court' }, numeroDuJour(jour))),
+@@ -52,7 +53,7 @@ function construireTete(ctx, jour, cliquable) {
+ }
+ 
+ // Une colonne accepte qu'on y dépose une carte (d'un autre jour) ou une puce du plateau « Sans date » : le module calcule les dates, l'hôte écrit.
+-function accepterSurLaColonne(ctx, colonne, jour) {
++export function accepterSurLaColonne(ctx, colonne, jour) {
+   colonne.addEventListener('dragover', glisser => { if (!ctx.glisse.courant) return; accepterLeDepot(glisser); colonne.classList.add('cal-survol'); });
+   colonne.addEventListener('dragleave', glisser => { if (!colonne.contains(glisser.relatedTarget)) colonne.classList.remove('cal-survol'); });
+   colonne.addEventListener('drop', glisser => {
+diff --git a/navigateur/scenarios-calendrier-gestes.mjs b/navigateur/scenarios-calendrier-gestes.mjs
+index 9e18547..27d350f 100644
+--- a/navigateur/scenarios-calendrier-gestes.mjs
++++ b/navigateur/scenarios-calendrier-gestes.mjs
+@@ -21,6 +21,7 @@ export const LIGNES = [
+ ];
+ // Les vues que le module dessine (etat().vues, correctif 0003).
+ export const VUES = ['mois', 'semaine', 'jour', 'annee', 'liste', 'gantt', 'personnalisee'];
++export const VUES_EN_CARTES = ['semaine', 'jour', 'personnalisee', 'mois', 'annee'];
+ export const HEURES = [
+   { id: 20, titre: 'Point équipe', debut: '2026-11-03T09:30', fin: '2026-11-03T10:30' },
+   { id: 21, titre: 'Atelier', debut: '2026-11-03T10:00', fin: '2026-11-03T12:00' },
+@@ -212,7 +213,7 @@ const ESSAIS = [
+     assert.equal(await page.locator('.cal-fond').last().getAttribute('data-jour'), '2026-11-08');
+     assert.equal(await page.locator('.cal-colonne').count(), 7);
+     assert.match(await titre(page), /2.*8 nov.*2026/);
+-    assert.deepEqual((await appels(page, 'etat')).at(-1), { vue: 'semaine', jourCourant: '2026-11-03', titre: await titre(page), debut: '2026-11-02', fin: '2026-11-08', sansDate: 2, plateau: false, vues: VUES });
++    assert.deepEqual((await appels(page, 'etat')).at(-1), { vue: 'semaine', jourCourant: '2026-11-03', titre: await titre(page), debut: '2026-11-02', fin: '2026-11-08', sansDate: 2, plateau: false, vues: VUES, vuesEnCartes: VUES_EN_CARTES });
+     assert.equal(await page.locator('.cal-bande .cal-evt[data-id="1"]').count(), 1);
+     await page.getByRole('button', { name: 'Suivant' }).click();
+     assert.equal(await page.locator('.cal-fond').first().getAttribute('data-jour'), '2026-11-09');
+@@ -243,7 +244,7 @@ const ESSAIS = [
+     await page.getByRole('button', { name: 'Suivant' }).click();
+     assert.equal(await titre(page), 'Mercredi 4 novembre 2026');
+     assert.equal(await page.locator('.cal-colonne').getAttribute('data-jour'), '2026-11-04');
+-    assert.deepEqual((await appels(page, 'etat')).at(-1), { vue: 'jour', jourCourant: '2026-11-04', titre: 'Mercredi 4 novembre 2026', debut: '2026-11-04', fin: '2026-11-04', sansDate: 2, plateau: false, vues: VUES });
++    assert.deepEqual((await appels(page, 'etat')).at(-1), { vue: 'jour', jourCourant: '2026-11-04', titre: 'Mercredi 4 novembre 2026', debut: '2026-11-04', fin: '2026-11-04', sansDate: 2, plateau: false, vues: VUES, vuesEnCartes: VUES_EN_CARTES });
+   }],
+   ['les blocs horaires : à leur heure, de leur durée, côte à côte quand ils se chevauchent', async ({ ouvrir }) => {
+     const page = await ouvrir({ lignes: HEURES, options: { vue: 'semaine' } });
+@@ -335,7 +336,7 @@ const ESSAIS = [
+     assert.equal(await titre(page), 'Octobre 2026');
+     await page.getByRole('button', { name: 'Aujourd\'hui' }).click();
+     assert.equal(await titre(page), 'Novembre 2026');
+-    assert.deepEqual((await appels(page, 'etat')).at(-1), { vue: 'mois', jourCourant: '2026-11-03', titre: 'Novembre 2026', debut: '2026-11-01', fin: '2026-11-30', sansDate: 2, plateau: false, vues: VUES });
++    assert.deepEqual((await appels(page, 'etat')).at(-1), { vue: 'mois', jourCourant: '2026-11-03', titre: 'Novembre 2026', debut: '2026-11-01', fin: '2026-11-30', sansDate: 2, plateau: false, vues: VUES, vuesEnCartes: VUES_EN_CARTES });
+   }],
+   ['en anglais : les textes, les noms des jours et les numéros de semaine suivent', async ({ ouvrir }) => {
+     const page = await ouvrir({ options: { langue: 'en' } });
+diff --git a/navigateur/scenarios-calendrier-hote.mjs b/navigateur/scenarios-calendrier-hote.mjs
+index 01d4bd0..a2e30e9 100644
+--- a/navigateur/scenarios-calendrier-hote.mjs
++++ b/navigateur/scenarios-calendrier-hote.mjs
+@@ -3,7 +3,7 @@
+ // onCreer({ debut, fin, ancre }), la case marquée ou le bloc fantôme de la grille horaire tant que la bulle reste ouverte). Demande de Calendar+ (maquette v4.1, lots B et C).
+ import assert from 'node:assert/strict';
+ import { check } from './aide.mjs';
+-import { HEURES, LIGNES, VUES, ouvrirCalendrier } from './scenarios-calendrier-gestes.mjs';
++import { HEURES, LIGNES, VUES, VUES_EN_CARTES, ouvrirCalendrier } from './scenarios-calendrier-gestes.mjs';
+ 
+ const appels = (page, nom) => page.evaluate(n => kit.appels.filter(a => a.nom === n).map(a => a.valeur), nom);
+ const porte = (page, nom, ...args) => page.evaluate(([n, a]) => kit.calendrier[n](...a), [nom, args]);
+@@ -18,13 +18,13 @@ const ESSAIS = [
+     assert.equal(await page.locator('.cal-corps .cal-ligne').count(), 6);
+     const [cal, entete] = [await page.locator('.cal').boundingBox(), await page.locator('.cal-entete').boundingBox()];
+     assert.ok(entete.y - cal.y < 4, `la grille commence en haut : ${entete.y - cal.y} px`);
+-    assert.deepEqual(await porte(page, 'etat'), { vue: 'mois', jourCourant: '2026-11-03', titre: 'Novembre 2026', debut: '2026-11-01', fin: '2026-11-30', sansDate: 2, plateau: false, vues: VUES });
++    assert.deepEqual(await porte(page, 'etat'), { vue: 'mois', jourCourant: '2026-11-03', titre: 'Novembre 2026', debut: '2026-11-01', fin: '2026-11-30', sansDate: 2, plateau: false, vues: VUES, vuesEnCartes: VUES_EN_CARTES });
+     assert.deepEqual(page.erreurs, []);
+   }],
+   ['la porte de la barre : naviguer, changerVue, aller et aujourdhui rendent l\'état d\'après et appellent onEtat avec le même', async ({ ouvrir }) => {
+     const page = await ouvrir({ options: { barre: false } });
+     const suivant = await porte(page, 'naviguer', 1);
+-    assert.deepEqual(suivant, { vue: 'mois', jourCourant: '2026-12-03', titre: 'Décembre 2026', debut: '2026-12-01', fin: '2026-12-31', sansDate: 2, plateau: false, vues: VUES });
++    assert.deepEqual(suivant, { vue: 'mois', jourCourant: '2026-12-03', titre: 'Décembre 2026', debut: '2026-12-01', fin: '2026-12-31', sansDate: 2, plateau: false, vues: VUES, vuesEnCartes: VUES_EN_CARTES });
+     assert.deepEqual((await appels(page, 'etat')).at(-1), suivant);
+     const semaine = await porte(page, 'changerVue', 'semaine');
+     assert.equal(semaine.vue, 'semaine');
+@@ -33,7 +33,7 @@ const ESSAIS = [
+     assert.equal(await page.locator('.cal-colonne').count(), 7);
+     assert.equal((await porte(page, 'naviguer', -1)).debut, '2026-11-23');
+     assert.equal((await porte(page, 'aller', '2027-02-10')).jourCourant, '2027-02-10');
+-    assert.deepEqual(await porte(page, 'aujourdhui'), { vue: 'semaine', jourCourant: '2026-11-03', titre: (await porte(page, 'etat')).titre, debut: '2026-11-02', fin: '2026-11-08', sansDate: 2, plateau: false, vues: VUES });
++    assert.deepEqual(await porte(page, 'aujourdhui'), { vue: 'semaine', jourCourant: '2026-11-03', titre: (await porte(page, 'etat')).titre, debut: '2026-11-02', fin: '2026-11-08', sansDate: 2, plateau: false, vues: VUES, vuesEnCartes: VUES_EN_CARTES });
+     assert.equal((await porte(page, 'changerVue', 'jour')).titre, 'Mardi 3 novembre 2026');
+     assert.deepEqual((await appels(page, 'etat')).at(-1), await porte(page, 'etat'));
+   }],
+@@ -60,7 +60,7 @@ const ESSAIS = [
+   ['avec la barre du module, onEtat porte aussi l\'état complet, dans la langue de l\'hôte', async ({ ouvrir }) => {
+     const page = await ouvrir({ options: { langue: 'en' } });
+     await page.getByRole('button', { name: 'Next' }).click();
+-    assert.deepEqual((await appels(page, 'etat')).at(-1), { vue: 'mois', jourCourant: '2026-12-03', titre: 'December 2026', debut: '2026-12-01', fin: '2026-12-31', sansDate: 2, plateau: false, vues: VUES });
++    assert.deepEqual((await appels(page, 'etat')).at(-1), { vue: 'mois', jourCourant: '2026-12-03', titre: 'December 2026', debut: '2026-12-01', fin: '2026-12-31', sansDate: 2, plateau: false, vues: VUES, vuesEnCartes: VUES_EN_CARTES });
+     assert.equal(await page.locator('.cal-titre').innerText(), 'December 2026', 'la barre du module et l\'état ont le même titre');
+   }],
+   ['onOuvrir reçoit l\'ancre : la barre cliquée, ou choisie au clavier', async ({ ouvrir }) => {
+diff --git a/navigateur/scenarios-calendrier-vues.mjs b/navigateur/scenarios-calendrier-vues.mjs
+index 6a73e18..f20f97f 100644
+--- a/navigateur/scenarios-calendrier-vues.mjs
++++ b/navigateur/scenarios-calendrier-vues.mjs
+@@ -28,6 +28,26 @@ export const AGENDA = [
+ const CARTES = { vue: 'semaine', modeSemaine: 'evenements' };
+ 
+ const ESSAIS = [
++  ['modeMoisAnnee : le Mois en cases de cartes (les jours remplis et aujourd\'hui ; l\'en-tête ouvre le Jour), l\'Année en douze cases (l\'en-tête ouvre le Mois) ; vuesEnCartes', async ({ ouvrir }) => {
++    const page = await ouvrir({ ...LARGE, lignes: AGENDA, options: { vue: 'mois', barre: false, modeMoisAnnee: 'evenements', formatHeure: 'lisible' } });
++    assert.equal(await page.locator('.cal-ligne').count(), 0, 'pas de grille du mois');
++    assert.deepEqual(await page.locator('.cal-cartes-case').evaluateAll(es => es.map(e => e.dataset.jour)), ['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-07']);
++    assert.deepEqual(await page.locator('.cal-cartes-case[data-jour="2026-11-02"] .cal-carte').evaluateAll(es => es.map(e => e.dataset.id)), ['2', '1', '3']);
++    assert.ok((await porte(page, 'etat')).vuesEnCartes.includes('mois'));
++    await page.locator('.cal-carte[data-id="4"]').click();
++    assert.deepEqual(await appels(page, 'ouvrir'), [4]);
++    await page.locator('.cal-cartes-case[data-jour="2026-11-07"] .cal-cartes-tete').click();
++    assert.deepEqual([(await porte(page, 'etat')).vue, (await porte(page, 'etat')).jourCourant], ['jour', '2026-11-07']);
++    await porte(page, 'changerVue', 'annee');
++    assert.equal(await page.locator('.cal-cartes-annee .cal-cartes-case').count(), 12);
++    assert.deepEqual(await textes(page, '.cal-cartes-case[data-mois="2026-12"] .cal-carte-heure'), ['15 déc. · Journée']);
++    assert.equal(await page.locator('.cal-cartes-case[data-mois="2026-01"]').getAttribute('class'), 'cal-cartes-case cal-cartes-case-vide');
++    await page.locator('.cal-cartes-case[data-mois="2026-12"] .cal-cartes-tete').click();
++    assert.deepEqual([(await porte(page, 'etat')).vue, (await porte(page, 'etat')).jourCourant.slice(0, 7)], ['mois', '2026-12']);
++    const grille = await ouvrir({ ...LARGE, lignes: AGENDA, options: { vue: 'mois', barre: false } });
++    assert.equal(await grille.locator('.cal-cartes-case').count(), 0, 'sans l\'option : la grille, comme avant');
++    assert.deepEqual(page.erreurs, []);
++  }],
+   ['l\'en-tête des jours : le jour en abrégé et son numéro, aujourd\'hui dans un rond, le fuseau dans le coin, « Journée » devant la bande, la première heure lisible', async ({ ouvrir }) => {
+     const page = await ouvrir({ ...LARGE, lignes: AGENDA, options: { vue: 'semaine', barre: false, fuseau: 'UTC+1', plageHoraire: { debut: 8, fin: 20 } } });
+     assert.deepEqual(await textes(page, '.cal-tete-nom'), ['LUN', 'MAR', 'MER', 'JEU', 'VEN', 'SAM', 'DIM']);
+diff --git a/test/calendrier-vues.test.mjs b/test/calendrier-vues.test.mjs
+index eb7de86..c106ea8 100644
+--- a/test/calendrier-vues.test.mjs
++++ b/test/calendrier-vues.test.mjs
+@@ -3,7 +3,7 @@
+ import { test } from 'node:test';
+ import assert from 'node:assert/strict';
+ import { normaliser } from '../js/calendrier/noyau/evenements.js';
+-import { cartesDuJour, colonnesDeCartes, heureDeLaCarte, ongletVoisin } from '../js/calendrier/noyau/cartes.js';
++import { cartesDuJour, casesDeLAnnee, casesDuMois, colonnesDeCartes, heureDeLaCarte, ongletVoisin } from '../js/calendrier/noyau/cartes.js';
+ import { moisDeLAnnee, niveauDuJour, nombresParJour } from '../js/calendrier/noyau/annee.js';
+ import { listeAPartirDe, motifDe, PAR_PAGE } from '../js/calendrier/noyau/liste.js';
+ import { joursDeSemaine } from '../js/calendrier/noyau/dates.js';
+@@ -128,3 +128,28 @@ test('le motif d\'une affiche : six dessins, le même pour un même texte', () =
+   assert.ok(new Set(motifs).size >= 3, 'des catégories différentes ne tombent pas toutes sur le même dessin');
+   assert.equal(motifDe(null), motifDe(''));
+ });
++
++test('modeMoisAnnee : le Mois en cases, une par jour qui a quelque chose (aujourd\'hui aussi), dans l\'ordre des jours', () => {
++  const liste = evenements([
++    { id: 1, titre: 'Comité', debut: '2026-12-04T14:00' }, { id: 2, titre: 'Atelier', debut: '2026-12-04T09:00' },
++    { id: 3, titre: 'Séminaire', debut: '2026-12-09', fin: '2026-12-10' }, { id: 4, titre: 'Ailleurs', debut: '2026-11-30' },
++  ]);
++  const jours = Array.from({ length: 31 }, (_, i) => `2026-12-${String(i + 1).padStart(2, '0')}`);
++  const cases = casesDuMois(liste, jours, '2026-12-03');
++  assert.deepEqual(cases.map(c => [c.jour, ids(c.cartes)]), [['2026-12-03', []], ['2026-12-04', [2, 1]], ['2026-12-09', [3]], ['2026-12-10', [3]]]);
++  assert.deepEqual(casesDuMois(liste, jours).map(c => c.jour), ['2026-12-04', '2026-12-09', '2026-12-10'], 'sans aujourd\'hui : seulement les jours remplis');
++});
++
++test('modeMoisAnnee : l\'Année en douze cases, les événements de chaque mois par date, le jour écrit sur la carte (le 1er pour ce qui a commencé avant)', () => {
++  const liste = evenements([
++    { id: 1, titre: 'Vœux', debut: '2026-01-08T10:00' }, { id: 2, titre: 'Congé', debut: '2026-01-28', fin: '2026-02-03' },
++    { id: 3, titre: 'Salon', debut: '2026-03-14' }, { id: 4, titre: 'Autre année', debut: '2025-12-30' }, { id: 5, titre: 'Bilan', debut: '2026-03-02' },
++  ]);
++  const cases = casesDeLAnnee(liste, 2026);
++  assert.equal(cases.length, 12);
++  assert.deepEqual(cases.map(c => c.mois).slice(0, 3), ['2026-01-01', '2026-02-01', '2026-03-01']);
++  assert.deepEqual(cases[0].cartes.map(c => [c.evenement.id, c.jour]), [[1, '2026-01-08'], [2, '2026-01-28']]);
++  assert.deepEqual(cases[1].cartes.map(c => [c.evenement.id, c.jour]), [[2, '2026-02-01']]);
++  assert.deepEqual(cases[2].cartes.map(c => c.evenement.id), [5, 3]);
++  assert.deepEqual(cases[11].cartes, []);
++});
+-- 
+2.43.0
+

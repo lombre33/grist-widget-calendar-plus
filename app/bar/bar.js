@@ -61,7 +61,7 @@ export function createBar({ t, actions }) {
     period.textContent = model.period;
     period.title = model.period;
     viewLabel.textContent = model.viewLabel;
-    mode.hidden = !model.timeView;
+    mode.hidden = !(model.mode?.shown ?? model.timeView);
     if (document.activeElement !== input && input.value !== model.query) input.value = model.query ?? '';
     undo.set(model.undo, t('bar.undo'));
     redo.set(model.redo, t('bar.redo'));
@@ -79,9 +79,9 @@ export function createBar({ t, actions }) {
     next.set({ title: t('bar.nextTip') }, t('bar.next'));
     views.set({ title: t('bar.viewsTip') });
     const showHours = model.mode?.hours !== false || !model.mode?.ready;
-    hours.button.textContent = t('bar.hours');
+    hours.button.textContent = t(model.mode?.grid ? 'bar.grid' : 'bar.hours');
     hours.button.setAttribute('aria-pressed', String(showHours));
-    hours.set({ title: t('bar.hoursTip') });
+    hours.set({ title: t(model.mode?.grid ? 'bar.gridTip' : 'bar.hoursTip') });
     cards.button.textContent = t('bar.events');
     cards.button.setAttribute('aria-pressed', String(!showHours));
     cards.set(model.mode?.ready ? { title: t('bar.eventsTip') } : { disabled: true, reason: t('bar.soon') });

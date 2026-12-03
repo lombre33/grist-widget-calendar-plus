@@ -42,7 +42,7 @@ test('Heures | Événements : les cartes à la place de la grille, la même case
     assert.equal(await page.locator('#app-mode-hours').getAttribute('aria-pressed'), 'false');
     assert.equal(await periode(page), titre, 'la période ne change pas');
     await page.locator('#app-views').click();
-    const grille = page.locator('#app-views-menu [role="menuitemcheckbox"]', { hasText: 'Grille des heures' });
+    const grille = page.locator('#app-views-menu [role="menuitemcheckbox"]', { hasText: /^Grille/ });
     assert.equal(await grille.getAttribute('aria-checked'), 'false');
     await page.keyboard.press('Escape');
     assert.equal((await choixGardes(page)).hours, false);
@@ -51,7 +51,7 @@ test('Heures | Événements : les cartes à la place de la grille, la même case
     await encore.keyboard.press('s');
     assert.equal(await encore.locator('.cal-cartes-col').count(), 7, 'gardé dans le navigateur');
     await encore.locator('#app-views').click();
-    await encore.locator('#app-views-menu [role="menuitemcheckbox"]', { hasText: 'Grille des heures' }).click();
+    await encore.locator('#app-views-menu [role="menuitemcheckbox"]', { hasText: /^Grille/ }).click();
     assert.equal(await encore.locator('.cal-heures').count(), 1);
     assert.equal(await encore.locator('#app-mode-hours').getAttribute('aria-pressed'), 'true');
     await encore.keyboard.press('Escape');
@@ -131,7 +131,7 @@ test('le cadre devient étroit : le Mois passe en Liste ; la Semaine en cartes m
     await page.keyboard.press('s');
     assert.equal(await page.locator('.app-bar-mode').isVisible(), false, 'en panneau, Heures | Événements laisse sa place (maquette) : le menu des vues le garde');
     await page.locator('#app-views').click();
-    await page.locator('#app-views-menu [role="menuitemcheckbox"]', { hasText: 'Grille des heures' }).click();
+    await page.locator('#app-views-menu [role="menuitemcheckbox"]', { hasText: /^Grille/ }).click();
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('.cal-onglet').count(), 7);
     assert.equal(await page.locator('.cal-cartes-col:visible').count(), 1, 'la seule colonne du jour courant');
