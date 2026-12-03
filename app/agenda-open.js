@@ -6,12 +6,14 @@ import { browserZone } from './bar/zone.js';
 import { agendaOpening, agendaTablesProblem } from './grist/agenda-files.js';
 import { refusalReason } from './grist/entries.js';
 
-// source : la source de Grist (docTables, newAgenda, openAgenda, start) ; record(entrée) : la pile Annuler / Rétablir de la coquille.
-export function attachAgendaFiles({ I18n, source, record, GfsLink }) {
+// source : la source de Grist (docTables, newAgenda, openAgenda, start) ; record(entrée) : la pile Annuler / Rétablir de la coquille ; onOpened() : un agenda vient de s'ouvrir
+// (l'hôte referme « Table et colonnes », que GFS a pu laisser ouverte : mesuré dans sa copie).
+export function attachAgendaFiles({ I18n, source, record, GfsLink, onOpened = () => {} }) {
   const window = createAgendaWindow({ I18n, refusal: refusalReason,
     context: () => ({ tables: source.docTables(), problem: agendaTablesProblem(source.docTables()) }),
     onCreate: async name => {
       const made = await source.newAgenda({ name, zone: browserZone() });
+      onOpened();
       record({ key: 'done.agenda', vars: { name }, undo: made.undo, redo: made.redo });
     } });
   // Rend vrai quand l'app a ouvert ce que GFS demandait, faux quand la personne annule ou que ce n'est pas un agenda.
@@ -20,15 +22,21 @@ export function attachAgendaFiles({ I18n, source, record, GfsLink }) {
     if (!asked) return false;
     if (asked.kind === 'new') return window.open();
     await source.openAgenda(asked.id);
+    onOpened();
     return true;
   }
+  // L'ouverture que GFS donne au démarrage, lue une fois (GFS ne la rend qu'une fois).
+  const first = agendaOpening(GfsLink.opening?.() ?? null);
+  let starting = first?.kind === 'new';
   return {
     window,
+    // Un agenda est ouvert, ou va l'être (« Nouveau » au démarrage, fenêtre ouverte) : la fenêtre « Table et colonnes » ne s'ouvre pas d'elle-même (mesuré dans la copie de GFS :
+    // sur un document sans table datée, elle passait par-dessus « Nouvel agenda » puis par-dessus l'agenda créé).
+    busy: () => starting || window.isOpen() || Boolean(source.agenda()),
     // Le démarrage de la source, avec l'ouverture de GFS : l'agenda demandé est lu dès la première lecture ; « Nouveau » ouvre la fenêtre une fois les tables connues.
     start() {
-      const first = agendaOpening(GfsLink.opening?.() ?? null);
       if (first?.kind === 'open') source.openAgenda(first.id);
-      const started = source.start().then(() => { if (first?.kind === 'new') window.open(); });
+      const started = source.start().then(() => { if (first?.kind === 'new') { const asked = window.open(); starting = false; return asked; } return null; });
       GfsLink.onOpen?.(answer);
       return started;
     },

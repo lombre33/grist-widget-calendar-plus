@@ -76,3 +76,37 @@ test('« Nouvel agenda » : un refus de Grist se dit et la fenêtre reste ; des 
     await page.contexte.close();
   }
 });
+
+// Mesuré dans la copie de GFS : sur un document sans table datée, « Table et colonnes » passait par-dessus « Nouvel agenda », puis par-dessus l'agenda ouvert.
+test('Ouverture par GFS : « Nouveau » au démarrage tient l\'hôte occupé jusqu\'à la fin de la fenêtre ; un agenda ouvert prévient l\'hôte (onOpened) et le garde occupé', async () => {
+  const page = await banc.ouvrir({});
+  try {
+    const vu = await page.evaluate(async () => {
+      const { attachAgendaFiles } = await import('/app/agenda-open.js');
+      const { I18n } = await import('/kit/js/i18n.js');
+      let ouvert = null;
+      let repondre = null;
+      const ouverts = [];
+      const source = {
+        docTables: () => ({}), agenda: () => ouvert, start: async () => {},
+        openAgenda: async id => { ouvert = { id }; },
+        newAgenda: async ({ name }) => { ouvert = { id: 7, name }; return { id: 7, undo: [], redo: [] }; },
+      };
+      const GfsLink = { opening: () => ({ type: 'agenda' }), onOpen: fn => { repondre = fn; } };
+      const files = attachAgendaFiles({ I18n, source, record: () => {}, GfsLink, onOpened: () => ouverts.push(source.agenda()?.id) });
+      const avant = files.busy();
+      const fin = files.start();
+      await new Promise(resolve => setTimeout(resolve, 50));
+      const pendant = { busy: files.busy(), fenetre: files.window.isOpen() };
+      document.querySelector('#app-agenda-window .pp-modal-actions button:not(.pp-modal-primary)').click();
+      const cree = await fin;
+      const apresAnnuler = files.busy();
+      const reponse = await repondre({ fichier: { type: 'agenda', id: 3 } });
+      return { avant, pendant, cree, apresAnnuler, reponse, ouverts, apresOuvrir: files.busy() };
+    });
+    assert.deepEqual(vu, { avant: true, pendant: { busy: true, fenetre: true }, cree: false, apresAnnuler: false, reponse: true, ouverts: [3], apresOuvrir: true });
+    assert.deepEqual(page.erreurs, []);
+  } finally {
+    await page.contexte.close();
+  }
+});

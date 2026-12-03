@@ -216,7 +216,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
     side.panel.update({ ...sideDataOf(state, side.today()), agendaSource: agendas.source() });
     notice.show(flasher.current ?? noticeFor(state) ?? (state?.status === 'ready' ? feedNotice(linked.feeds.results()) : null));
     shell.onState();
-    if (state?.status === 'setup' && !setupShown && !columns.isOpen()) { setupShown = true; columns.open(); }
+    if (state?.status === 'setup' && !setupShown && !columns.isOpen() && !agendaFiles.busy()) { setupShown = true; columns.open(); }
   }
 
   // « Table et colonnes » choisit la table de la vue : un agenda ouvert a les siennes (celles de Calendrier+), la fenêtre est grisée avec sa raison.
@@ -225,12 +225,12 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
     const refused = columnsProblem();
     if (refused) flash(refused); else columns.open();
   }
-  const agendaFiles = attachAgendaFiles({ I18n, source, record: entry => shell.record(entry), GfsLink });
+  const agendaFiles = attachAgendaFiles({ I18n, source, record: entry => shell.record(entry), GfsLink, onOpened: () => columns.close() });
 
   grist.ready({ requiredAccess: 'full', onEditOptions: () => openColumns() });
   GfsLink.onClose?.(() => answerClose(source.pending));
   render();
-  agendaFiles.start();
+  agendaFiles.start().then(() => render()); // « Nouvel agenda » annulé sur un document sans table datée : la fenêtre des colonnes vient alors
 
   return {
     menu: { openColumns: () => openColumns(), columnsProblem, addAttribute: attributes.addAttribute, overlays, exportIcs, simplify: { open: () => uiWindow.open() }, ui },

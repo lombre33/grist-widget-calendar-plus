@@ -136,6 +136,8 @@ export function createColumnsWindow({ I18n, source, onSaved = () => {}, onError 
       win.show();
     },
     isOpen: () => win.isOpen(),
+    // Un agenda de GFS vient de s'ouvrir : il a ses colonnes à lui, la fenêtre n'a plus rien à choisir.
+    close: () => win.hide(),
     retranslate() { if (win.isOpen()) fill(); },
   };
 }

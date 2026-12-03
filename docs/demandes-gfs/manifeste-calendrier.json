@@ -2,7 +2,7 @@
   "contrat": 0,
   "id": "calendrier",
   "nom": { "fr": "Calendrier+", "en": "Calendar+" },
-  "version": "0.27.0",
+  "version": "0.28.0",
   "texte": {
     "fr": "Les lignes datées d'une table du document, en jour, semaine, mois, année et liste.",
     "en": "The dated rows of a table of the document, by day, week, month, year and list."
@@ -43,5 +43,15 @@
       "note": { "fr": "Le script de l’API des widgets de Grist : indispensable pour parler au document, demandé à cette adresse, sans copie dans l’app.",
         "en": "The script of Grist’s widget API: needed to talk to the document, asked for at this address, with no copy in the app." } }
   ],
-  "actions": { "ouvrir": [], "choisir": [], "personnes": { "choisir": true, "reference": true } }
+  "fichiers": [{
+    "table": "Calendrier_Agendas",
+    "colonnes": { "id": "id", "nom": "Name", "type": "Kind", "date": "ModifiedAt", "par": "ModifiedBy" },
+    "typeParDefaut": "agenda",
+    "types": [{ "valeur": "agenda", "nom": { "fr": "Agenda", "en": "Calendar" }, "icone": "calendar" }],
+    "suppression": { "ligne": true },
+    "copie": { "ligne": true },
+    "partage": { "liees": [{ "table": "Calendrier_Events", "colonne": "Agenda" }] }
+  }],
+  "ouverture": { "fichier": true, "nouveau": true },
+  "actions": { "ouvrir": ["agenda"], "choisir": [], "personnes": { "choisir": true, "reference": true } }
 }
