@@ -98,9 +98,7 @@ test('le menu de la roue tient dans 700 × 400, sous la roue, calé à droite ; 
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('ArrowUp');
-  assert.match(await actif(), /^Superposer…/, 'une ligne grisée reste atteignable');
-  await page.keyboard.press('ArrowUp');
-  assert.match(await actif(), /^Ajouter un attribut/);
+  assert.match(await actif(), /^Ajouter un attribut/, 'une ligne grisée reste atteignable (« Superposer… » n\'est plus dans la roue, retour du 03/12)');
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('ArrowUp');
   assert.equal(await actif(), 'grist-factory.fr', 'du haut, on repart du bas : le lien des crédits est la dernière ligne');
@@ -200,4 +198,35 @@ test('couleurs des blocs (retour du 03/12) : vives en clair, profondes en sombre
   assert.ok(lum(await fond()) < 0.15, await fond());
   assert.deepEqual(page.erreurs, []);
   await page.contexte.close();
+});
+
+// Retour d'Antoine du 03/12 : dans GFS, c'est GFS qui règle la langue et le thème ; la roue ne les montre que hors de GFS.
+test('la roue : Langue et Thème hors de GFS seulement', async () => {
+  const page = await banc.ouvrir({});
+  try {
+    const vu = await page.evaluate(async () => {
+      const { createSettings } = await import('/app/settings.js');
+      const { I18n } = await import('/kit/js/i18n.js');
+      const Theme = { choice: 'system', set: () => {} };
+      const gear = document.createElement('button');
+      document.body.append(gear);
+      const texte = hosted => {
+        createSettings({ I18n, Theme, hosted, host: {} }).open(gear);
+        const menu = document.querySelector('#app-settings-menu');
+        const out = { radios: menu.querySelectorAll('[role="menuitemradio"]').length, texte: menu.textContent };
+        gear.click();
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        menu.remove();
+        return out;
+      };
+      return { seule: texte(false), gfs: texte(true) };
+    });
+    assert.ok(vu.seule.radios >= 5, JSON.stringify(vu.seule));
+    assert.match(vu.seule.texte, /Langue/);
+    assert.equal(vu.gfs.radios, 0, vu.gfs.texte);
+    assert.doesNotMatch(vu.gfs.texte, /Langue|Thème/);
+    assert.deepEqual(page.erreurs, []);
+  } finally {
+    await page.contexte.close();
+  }
 });

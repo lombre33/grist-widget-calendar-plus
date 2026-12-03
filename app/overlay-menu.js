@@ -12,6 +12,6 @@ export function overlayItems(choices, t, toggle, feeds = null) {
 }
 
 export function openOverlayMenu({ anchor, t, choices, toggle, feeds = null, align = 'end' }) {
-  const show = () => openMenu({ anchor, items: overlayItems(choices(), t, async (tableId, on) => { await toggle(tableId, on); show(); }, feeds), label: t('menu.overlay'), id: 'app-overlay-menu', align });
+  const show = () => openMenu({ anchor, items: overlayItems(choices(), t, async (tableId, on) => { await toggle(tableId, on); show(); }, feeds), label: t('agenda.addTable'), id: 'app-overlay-menu', align });
   return show();
 }

@@ -89,8 +89,11 @@ test('700 × 400 : la fiche avec ses tâches et « Reporter » tient dans le cad
     assert.equal(await fiche.locator('.app-bubble-tasks-count').innerText(), '1 of 3 tasks done');
     assert.equal(await fiche.locator('.app-bubble-postpone .app-fold-label').innerText(), 'Postpone');
     await fiche.locator('.app-bubble-postpone .app-fold-toggle').click();
-    const b = await fiche.boundingBox();
-    assert.ok(b.x >= 0 && b.x + b.width <= 700 && b.y >= 0 && b.y + b.height <= 400, JSON.stringify(b));
+    // La fiche se replace à l'image suivante (ResizeObserver de popover.js) : on attend qu'elle tienne, au plus une seconde.
+    const tient = b => b && b.x >= 0 && b.x + b.width <= 700 && b.y >= 0 && b.y + b.height <= 400;
+    let b = await fiche.boundingBox();
+    for (let i = 0; i < 20 && !tient(b); i += 1) { await page.waitForTimeout(50); b = await fiche.boundingBox(); }
+    assert.ok(tient(b), JSON.stringify(b));
     await fiche.locator('[data-postpone="tomorrow"]').scrollIntoViewIfNeeded();
     assert.ok(await fiche.locator('[data-postpone="tomorrow"]').isVisible(), 'on atteint « Reporter » en faisant défiler la fiche');
   });
@@ -176,5 +179,15 @@ test('un Tag en lecture seule : ses pastilles sont grisées, jamais masquées, e
     await puce.click({ force: true });
     assert.equal(await fiche.locator('.app-bubble-reason').innerText(), 'Dans Grist seulement : la démonstration n\'a pas de table.');
     assert.deepEqual(await page.evaluate(() => globalThis.ecrits), []);
+  });
+});
+
+// Retour d'Antoine du 03/12 : « Superposer » dans la roue n'avait pas de sens ; une autre table s'ajoute par « Ajouter un agenda » du volet.
+test('la roue n\'a plus « Superposer… » (une autre table s\'ajoute par « Ajouter un agenda » du volet)', async () => {
+  await avecLaPage({ largeur: 1440, hauteur: 850 }, async page => {
+    await page.locator('#app-settings').click();
+    await page.locator('#app-settings-menu').waitFor();
+    assert.equal(await page.locator('#app-settings-menu [data-id="overlay"]').count(), 0);
+    assert.doesNotMatch(await page.locator('#app-settings-menu').innerText(), /Superposer/);
   });
 });

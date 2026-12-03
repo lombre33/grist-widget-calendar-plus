@@ -41,6 +41,8 @@ function columnFrom(meta, byId) {
     target: targetTable(meta.type), visible: visible ? visible.colId : null, position: meta.parentPos ?? 0,
     // widget : le widget de cellule (« HyperLink » pour un Lien), ou null.
     widget: typeof parseOptions(meta.widgetOptions).widget === 'string' ? parseOptions(meta.widgetOptions).widget : null,
+    // options : les options de cellule telles que Grist les garde (couleurs des choix, alignement…), pour qu'une modification des valeurs n'en perde aucune.
+    options: parseOptions(meta.widgetOptions),
   };
 }
 
