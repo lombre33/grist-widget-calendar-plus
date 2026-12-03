@@ -3,7 +3,7 @@
 // l'hôte qui crée (onCreate). « Personne » (consigne 004 de GFS) demande à GFS ses annuaires à chaque ouverture : la liste peut changer d'une ouverture à l'autre.
 import { h } from '../kit/js/dom.js';
 import { ModalBase } from '../kit/js/modal-base.js';
-import { TEMPLATES, attributeProblem, columnIdFor, directoryRefusal } from './grist/attribute-actions.js';
+import { TEMPLATES, attributeProblem, badgeOf, columnIdFor, directoryRefusal } from './grist/attribute-actions.js';
 import { refusalReason } from './grist/entries.js';
 
 const emptyDraft = () => ({ template: null, name: '', values: '', directory: null });
@@ -13,7 +13,8 @@ function card(template, chosen, t, reason, onPick) {
   return h('button', {
     type: 'button', class: `attr-card attr-icon-${template.id}`, 'aria-pressed': String(chosen), 'aria-disabled': reason ? 'true' : undefined,
     title: reason ? t(reason) : t(`attr.tpl.${template.id}.desc`), dataset: { kind: template.id }, on: { click: () => onPick(template) },
-  }, h('span', { class: 'attr-card-icon', 'aria-hidden': 'true' }), t(`attr.tpl.${template.id}`));
+  }, h('span', { class: 'attr-card-top' }, h('span', { class: 'attr-card-icon', 'aria-hidden': 'true' }), reason ? h('span', { class: 'attr-card-badge' }, t(badgeOf(reason))) : null),
+  t(`attr.tpl.${template.id}`));
 }
 
 // La clé du refus à dire : celle de la vérification (attr.error.*) ou celle d'un refus de Grist.

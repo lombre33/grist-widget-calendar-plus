@@ -6,6 +6,7 @@ import { ColorMath } from '../kit/js/color-math.js';
 import { createColorPalette } from '../kit/js/color-palette.js';
 import { closeMenu, openMenu } from './menu.js';
 import { agendaTint, fadePast, keyOfLine, paintLines } from './side/agendas.js';
+import { vividLines } from './side/vivid.js';
 
 // Les rangées de la palette proposées pour un agenda : les tons foncé, vif et clair (ni les gris, ni le pastel, trop pâle pour se distinguer).
 const AGENDA_ROWS = [1, 2, 3];
@@ -66,7 +67,7 @@ export function createAgendaHost({ t, getState, source, linked, toggleOverlay, o
       const tints = new Map();
       if (theme) for (const [key, color] of Object.entries(source.colors())) { const tint = agendaTint(color, theme); if (tint) tints.set(key, tint); }
       const feedUrls = new Map(linked.feeds.results().map(result => [result.feedId, result.url]));
-      const painted = paintLines(lines, { hidden, tints, keyOf: line => keyOfLine(line, { table: state.tableId, feedUrls }), fallback: line => (line.source ? fallback : null) });
+      const painted = vividLines(paintLines(lines, { hidden, tints, keyOf: line => keyOfLine(line, { table: state.tableId, feedUrls }), fallback: line => (line.source ? fallback : null) }), theme);
       return now ? fadePast(painted, now, theme) : painted;
     },
   };

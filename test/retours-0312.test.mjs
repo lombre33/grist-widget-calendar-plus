@@ -184,6 +184,16 @@ test('deux vues du widget sur la même table : celle dont les réglages enregist
   assert.equal(findOwnSection({ sections: [{ id: 3, tableRef: 1, parentKey: 'custom', options: 'pas du json' }], tables: TABLES, sectionTable: 'Evenements', href: HREF, saved: {} }), null);
 });
 
+test('vue ajoutée depuis une galerie de widgets (sans adresse, un widgetId) : la seule vue personnalisée de la table, sinon celle des réglages reçus, sinon celle qui a des clés cal_ (échoue sur l\'ancien code)', () => {
+  const gallery = (id, tableRef, widgetOptions = {}) => ({ id, tableRef, parentKey: 'custom', options: JSON.stringify({ customView: JSON.stringify({ mode: 'url', url: null, widgetId: '@gfs/calendar-plus', widgetOptions, access: 'full' }) }) });
+  assert.equal(findOwnSection({ sections: [gallery(4, 1), gallery(6, 2)], tables: TABLES, sectionTable: 'Evenements', href: HREF, saved: {} }), 4);
+  const two = [gallery(4, 1, { cal_table: 'Evenements' }), gallery(5, 1, { autre: 1 })];
+  assert.equal(findOwnSection({ sections: two, tables: TABLES, sectionTable: 'Evenements', href: HREF, saved: { cal_table: 'Evenements' } }), 4);
+  assert.equal(findOwnSection({ sections: two, tables: TABLES, sectionTable: 'Evenements', href: HREF, saved: null }), 4, 'réglages reçus inconnus : celle qui a des clés cal_');
+  assert.equal(findOwnSection({ sections: [gallery(4, 1, { cal_a: 1 }), gallery(5, 1, { cal_b: 1 })], tables: TABLES, sectionTable: 'Evenements', href: HREF, saved: null }), null, 'deux candidates : jamais au hasard');
+  assert.equal(findOwnSection({ sections: [gallery(4, 1)], tables: TABLES, sectionTable: 'Evenements', href: undefined, saved: {} }), 4);
+});
+
 test('même page : sans requête, fragment, « index.html » ni barre finale ; une autre origine ou un autre chemin n\'est pas la même', () => {
   assert.equal(samePage('https://a.test/app/', 'https://a.test/app/index.html?x=1#y'), true);
   assert.equal(samePage('https://a.test/app', 'https://a.test/app/'), true);

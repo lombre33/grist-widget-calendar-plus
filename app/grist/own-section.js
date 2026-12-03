@@ -29,15 +29,20 @@ const sameJson = (a, b) => JSON.stringify(a ?? {}) === JSON.stringify(b ?? {});
 // saved : les réglages reçus à l'ouverture. Rend l'identifiant de la ligne de la vue, ou null.
 export function findOwnSection({ sections = [], tables = [], sectionTable, href, saved }) {
   const table = tables.find(row => row.tableId === sectionTable);
-  if (!table || !href) return null;
-  const mine = sections.filter(row => {
-    if (row.parentKey !== 'custom' || row.tableRef !== table.id) return false;
-    const custom = parse(parse(row.options)?.customView);
-    return Boolean(custom && samePage(custom.url, href));
-  });
-  if (mine.length === 1) return mine[0].id;
-  const same = mine.filter(row => sameJson(parse(parse(row.options)?.customView)?.widgetOptions, saved));
-  return same.length === 1 ? same[0].id : null;
+  if (!table) return null;
+  const custom = row => { const outer = parse(row.options); return outer ? parse(outer.customView) : null; };
+  const views = sections.filter(row => row.parentKey === 'custom' && row.tableRef === table.id && custom(row));
+  // L'adresse d'abord. Une vue ajoutée depuis une galerie de widgets (Grist de la DINUM, catalogue de GFS) n'a pas d'adresse, seulement un `widgetId` : on reprend alors toutes
+  // les vues personnalisées de la table (retour du 03/12 : l'avis « Enregistrer » restait affiché dans Grist).
+  const byUrl = href ? views.filter(row => samePage(custom(row).url, href)) : [];
+  const pool = byUrl.length ? byUrl : views;
+  // Une seule vue personnalisée sur la table : c'est forcément celle-ci, puisque ce widget en est une.
+  if (pool.length === 1) return pool[0].id;
+  const same = pool.filter(row => sameJson(custom(row).widgetOptions, saved));
+  if (same.length === 1) return same[0].id;
+  // Plusieurs encore : celle qui a déjà des réglages de Calendrier+ (clés « cal_ »).
+  const ours = (same.length ? same : pool).filter(row => Object.keys(custom(row).widgetOptions ?? {}).some(key => key.startsWith('cal_')));
+  return ours.length === 1 ? ours[0].id : null;
 }
 
 // Le texte neuf de la colonne `options` de la vue : tout ce qu'elle avait, avec les réglages du widget remplacés (la colonne `customView` est elle-même un texte JSON).

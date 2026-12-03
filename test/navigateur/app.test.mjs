@@ -185,3 +185,16 @@ test('la démonstration marche : glisser une tâche la déplace, ajouter une tâ
   assert.deepEqual(page.erreurs, []);
   await page.contexte.close();
 });
+
+test('couleurs des blocs (retour du 03/12) : vives en clair, profondes en sombre, et refaites quand le système passe en sombre sans recharger', async () => {
+  const page = await ouvrir();
+  const fond = () => page.locator('.cal-evt').first().evaluate(el => getComputedStyle(el).backgroundColor);
+  const lum = rgb => { const [r, g, b] = rgb.match(/\d+/g).map(Number).map(c => c / 255).map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const clair = await fond();
+  assert.ok(lum(clair) > 0.4, clair);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.waitForFunction(avant => getComputedStyle(document.querySelector('.cal-evt')).backgroundColor !== avant, clair);
+  assert.ok(lum(await fond()) < 0.15, await fond());
+  assert.deepEqual(page.erreurs, []);
+  await page.contexte.close();
+});

@@ -16,6 +16,12 @@ export const TEMPLATES = [
 
 export const templateOf = id => TEMPLATES.find(template => template.id === id) ?? null;
 
+// Le mot court écrit sur une carte grisée (retour du 03/12 : sans lui, les cartes prêtes semblaient choisies et les grisées, seulement pâles) ; la raison entière reste en infobulle.
+export function badgeOf(reason) {
+  if (reason === 'attr.reason.directoryWait') return 'attr.badge.wait';
+  return String(reason).startsWith('attr.reason.directory') ? 'attr.badge.directory' : 'attr.badge.soon';
+}
+
 // L'identifiant de colonne que Grist donnera au nom : sans accents, lettres, chiffres et « _ », jamais en tête un chiffre (Grist fait de même et ajoute un numéro s'il est pris).
 export function columnIdFor(name) {
   const plain = String(name ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9_]+/g, '_').replace(/_+/g, '_').replace(/^_+|_+$/g, '');

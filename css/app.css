@@ -111,8 +111,13 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .attr-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0 0 8px; }
 .attr-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; padding: 6px 4px; text-align: center; overflow-wrap: anywhere; border: 1px solid var(--border-strong); border-radius: var(--radius-sm, 7px); background: var(--surface); color: var(--text); font: inherit; font-size: 12px; line-height: 1.15; cursor: pointer; }
 .attr-card:hover { background: var(--surface-sunken); }
-.attr-card[aria-pressed="true"] { border-color: var(--accent-soft-border); background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
-.attr-card[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+.attr-card[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+/* Grisée, jamais masquée : fond enfoncé, bord en pointillés, texte atténué et le mot « Bientôt » ; une carte prête garde un fond plein et un bord continu (retour du 03/12). */
+.attr-card[aria-disabled="true"] { border-style: dashed; border-color: var(--border); background: var(--surface-sunken); color: var(--text-muted); cursor: not-allowed; }
+.attr-card[aria-disabled="true"]:hover { background: var(--surface-sunken); }
+/* Le mot à côté de l'icône : il n'ajoute pas de hauteur (la fenêtre tient dans le panneau de 700 × 400). */
+.attr-card-top { display: flex; align-items: center; gap: 4px; }
+.attr-card-badge { font-size: 9px; font-weight: 600; line-height: 1; letter-spacing: .02em; text-transform: uppercase; color: var(--text-muted); }
 .attr-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .attr-card-icon { flex: 0 0 14px; width: 14px; height: 14px; background-color: currentColor; }
 .attr-icon-tag .attr-card-icon { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12V4h8l10 10-8 8z'/%3E%3Ccircle cx='7.5' cy='8.5' r='1.5'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12V4h8l10 10-8 8z'/%3E%3Ccircle cx='7.5' cy='8.5' r='1.5'/%3E%3C/svg%3E"); -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-size: contain; mask-size: contain; -webkit-mask-position: center; mask-position: center; }

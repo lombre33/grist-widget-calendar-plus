@@ -12,6 +12,7 @@ import { startDemo } from './demo-host.js';
 import { startGrist } from './grist-host.js';
 import { createSettings } from './settings.js';
 import { TEXTS } from './texts.js';
+import { onThemeShift } from './theme-watch.js';
 
 Theme.init({ storageKey: 'cal_theme' });
 I18n.add(TEXTS);
@@ -38,6 +39,7 @@ async function start() {
   const corner = mountCorner(host.barEnd ?? root, { t: I18n.t, openSettings: gear => settings.open(gear) });
   I18n.onChange(() => { host.refresh(); corner.retranslate(); settings.retranslate(); });
   Theme.onChange(() => host.redraw?.());
+  onThemeShift(() => host.redraw?.());
   keepClear(root, GfsLink.bar());
   GfsLink.onBar(bar => keepClear(root, bar));
 }

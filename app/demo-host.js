@@ -10,6 +10,8 @@ import { createIcsExport } from './export/export-host.js';
 import { createRecapWindow } from './recap/recap-window.js';
 import { createShell } from './shell.js';
 import { attachSide } from './side/attach.js';
+import { vividLines } from './side/vivid.js';
+import { themeColors } from './agenda-host.js';
 
 // Les lignes de démonstration et leurs gestes, en mémoire : chaque geste rend de quoi se défaire et se refaire.
 export function createDemoRows(initial = demoRows()) {
@@ -57,7 +59,7 @@ export function startDemo({ root, main, slot, I18n, storage, creerCalendrier }) 
   const banner = h('div', { class: 'demo-banner', role: 'status' }, t('app.demo'));
   const side = attachSide({ app: root, I18n, storage, goTo: day => shell.onState(calendar.aller(day)), onFilters: () => { draw(); shell.onState(); } });
   const shownLines = () => side.shown(demo.rows, { columns: DEMO_ATTRIBUTES }).map(demoLine);
-  const draw = () => calendar.definir({ lignes: shownLines(), options: { ...shell.options(), langue: I18n.language } });
+  const draw = () => calendar.definir({ lignes: vividLines(shownLines(), themeColors(root)), options: { ...shell.options(), langue: I18n.language } });
   // « Exporter en .ics » marche aussi sur la démonstration : un vrai fichier, de ses lignes en mémoire.
   const exportIcs = createIcsExport({ lines: shownLines, zone: browserZone, source: () => t('app.demoTable'), flash: flasher.flash });
   const recapWindow = createRecapWindow({ I18n, lines: shownLines, today: () => side.today() });
@@ -113,6 +115,7 @@ export function startDemo({ root, main, slot, I18n, storage, creerCalendrier }) 
   return {
     menu: { exportIcs },
     barEnd: shell.barEnd,
+    redraw: () => draw(),
     refresh() { refresh(); recapWindow.retranslate(); side.retranslate(); banner.textContent = t('app.demo'); showNotice(); shell.refresh(); },
   };
 }

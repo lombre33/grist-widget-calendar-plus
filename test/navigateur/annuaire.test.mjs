@@ -225,3 +225,24 @@ test('700 × 400 en anglais : la Personne et ses deux annuaires tiennent dans la
     assert.ok(await corps.evaluate(el => el.scrollHeight <= el.clientHeight + 1), 'sans défiler');
   });
 });
+
+test('cartes de sorte (retour du 03/12) : prête, « Bientôt » et choisie se distinguent ; une grisée n\'a plus l\'air choisie ; capture', async () => {
+  await avecLaPage({}, async page => {
+    const fenetre = await fenetreAttribut(page, [EQUIPE]);
+    await page.waitForFunction(() => document.querySelector('#app-attribute-window .attr-card[data-kind="person"]')?.getAttribute('aria-disabled') === null);
+    const style = kind => fenetre.locator(`.attr-card[data-kind="${kind}"]`).evaluate(el => { const c = getComputedStyle(el); return { bord: c.borderTopStyle, fond: c.backgroundColor, couleur: c.color }; });
+    assert.equal(await fenetre.locator('.attr-card[data-kind="act"] .attr-card-badge').textContent(), 'Bientôt');
+    assert.equal(await fenetre.locator('.attr-card[data-kind="tag"] .attr-card-badge').count(), 0);
+    const [pret, bientot] = [await style('tag'), await style('act')];
+    assert.equal(pret.bord, 'solid');
+    assert.equal(bientot.bord, 'dashed');
+    assert.notEqual(pret.fond, bientot.fond);
+    await fenetre.locator('.attr-card[data-kind="bool"]').click();
+    const choisie = await style('bool');
+    assert.notEqual(choisie.fond, pret.fond);
+    assert.notEqual(choisie.couleur, pret.couleur);
+    const boite = await fenetre.locator('.pp-modal-box').boundingBox();
+    assert.ok(boite.y + boite.height <= 400, JSON.stringify(boite));
+    if (process.env.CAL_CAPTURES) await fenetre.locator('.pp-modal-box').screenshot({ path: `${process.env.CAL_CAPTURES}/nouvel-attribut-etats.png` });
+  });
+});
