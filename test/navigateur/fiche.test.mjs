@@ -123,17 +123,21 @@ test('l\'épingle garde « Reporter » ouvert sur la fiche suivante ; déséping
   });
 });
 
-// La fiche telle que Grist la donne avec un Tag « Niveau » (Choix multiple) : un hôte d'essai garde ce que la fiche écrit et rend la ligne relue.
-async function ficheAvecTag(page, { disabled = false } = {}) {
-  await page.evaluate(async disabled => {
+// La fiche telle que Grist la donne (mise en page D, choix du porteur du 03/12) : un Tag « Niveau » (Choix multiple) dans l'encadré, une ligne « Organisateur », deux Actions
+// (« Participe » à trois choix, « Je viens » à un seul), un lien et « Modifier ». Un hôte d'essai garde ce que la fiche écrit et rend la ligne relue.
+async function ficheAvecTag(page, { disabled = false, answerDisabled = false } = {}) {
+  await page.evaluate(async ({ disabled, answerDisabled }) => {
     const { eventCardContent } = await import('/app/bubble/event-card.js');
     const { cardPins } = await import('/app/bubble/fold.js');
     const { tagBlock } = await import('/app/grist/tags.js');
     const { I18n } = await import('/kit/js/i18n.js');
-    const column = { id: 'Niveau', label: 'Niveau', type: 'ChoiceList', isFormula: false, choices: [{ value: 'Débutant' }, { value: 'Confirmé' }, { value: 'Expert' }] };
+    const column = { id: 'Niveau', label: 'Niveau', type: 'ChoiceList', isFormula: false, choices: [{ value: 'Débutant' }, { value: 'Confirmé', fill: '#ffeeaa' }, { value: 'Expert' }] };
     const row = { id: 3, Niveau: null };
     globalThis.ecrits = [];
-    const tag = { disabled, reason: disabled ? 'Dans Grist seulement : la démonstration n\'a pas de table.' : '',
+    globalThis.reponses = [];
+    globalThis.grist = 0;
+    const raison = 'Dans Grist seulement : la démonstration n\'a pas de table.';
+    const tag = { disabled, reason: disabled ? raison : '',
       set: async (colId, value) => {
         globalThis.ecrits.push([colId, value]);
         const values = (row.Niveau ?? ['L']).slice(1);
@@ -141,23 +145,89 @@ async function ficheAvecTag(page, { disabled = false } = {}) {
         row.Niveau = next.length ? ['L', ...next] : null;
       },
       latest: () => [tagBlock(row, column)] };
+    let mine = { Participe: null, Viens: null };
+    const counts = { Oui: 4, 'Peut-être': 1, Non: 0, 'Je viens': 2 };
+    const answers = () => [
+      { colId: 'Participe', label: 'Participe', mine: mine.Participe, choices: ['Oui', 'Peut-être', 'Non'].map(value => ({ value, count: counts[value] + (mine.Participe === value ? 1 : 0), mine: mine.Participe === value })) },
+      { colId: 'Viens', label: 'Viens', mine: mine.Viens, choices: [{ value: 'Je viens', count: counts['Je viens'] + (mine.Viens ? 1 : 0), mine: Boolean(mine.Viens) }] }];
+    const answer = { disabled: answerDisabled, reason: answerDisabled ? 'Cet agenda est en lecture seule.' : '',
+      respond: async (colId, value) => { globalThis.reponses.push([colId, value]); mine = { ...mine, [colId]: mine[colId] === value ? null : value }; }, latest: answers };
     const boite = Object.assign(document.createElement('div'), { id: 'essai', className: 'app-bubble app-event-card' });
-    boite.style.cssText = 'position: fixed; left: 8px; top: 8px; z-index: 50; width: 380px; background: var(--surface);';
-    boite.append(...eventCardContent({ t: (k, v) => I18n.t(k, v), language: 'fr', line: { id: 3, titre: 'Atelier', debut: '2026-12-04T10:00', fin: '2026-12-04T11:00' },
-      details: { agenda: 'Evenements', kind: '', rows: [], notes: null, tags: [tagBlock(row, column)] }, showInGrist: null, tag, pins: cardPins(), close: () => {} }));
+    boite.style.cssText = 'position: fixed; left: 8px; top: 8px; z-index: 50; width: 400px; max-height: 800px; background: var(--surface);';
+    const items = [{ type: 'row', id: 'Orga', label: 'Organisateur', value: 'PUI', kind: 'tag', href: null }, { type: 'tag', ...tagBlock(row, column) }];
+    boite.append(...eventCardContent({ t: (k, v) => I18n.t(k, v), language: 'fr', line: { id: 3, titre: 'Atelier', debut: '2026-12-04T10:00', fin: '2026-12-04T11:00', couleur: { fond: '#1d4ed8' } },
+      details: { agenda: 'Agenda PUI', kind: 'Atelier', rows: [], notes: null, tags: [tagBlock(row, column)], items, answers: answers(), links: [{ id: 'Inscription', label: 'S\'inscrire', href: 'https://exemple.fr/a' }] },
+      showInGrist: { run: () => { globalThis.grist += 1; } }, tag, answer, pins: cardPins(), close: () => {} }));
     document.body.append(boite);
-  }, disabled);
+  }, { disabled, answerDisabled });
   return page.locator('#essai');
 }
 
-test('un Tag se remplit depuis la fiche : replié avec « à remplir », ouvert ses choix en pastilles ; un clic pose la valeur, un autre en ajoute une, le même la retire', async () => {
+test('la fiche D : le bandeau dit le type et l\'agenda, l\'encadré suit l\'ordre avec ses intitulés, le pied réunit Actions, lien et « Modifier »', async () => {
+  await avecLaPage({ largeur: 1440, hauteur: 850 }, async page => {
+    const fiche = await ficheAvecTag(page);
+    assert.equal(await fiche.locator('.app-bubble-band-text').innerText(), 'ATELIER · AGENDA PUI');
+    assert.equal(await fiche.locator('.app-bubble-band [data-tool="x"]').count(), 1, 'fermer dans le bandeau');
+    const bandeau = await fiche.locator('.app-bubble-band').evaluate(el => ({ ink: el.style.getPropertyValue('--band-ink'), fill: el.style.getPropertyValue('--band-fill'),
+      color: getComputedStyle(el).color, text: getComputedStyle(document.body).color }));
+    assert.equal(bandeau.ink, 'var(--text)', 'un fond seul : le texte du thème, lisible');
+    assert.match(bandeau.fill, /color-mix\(in srgb, #1d4ed8 30%/, 'un fond seul se pâlit');
+    assert.deepEqual(await fiche.locator('.app-panel-label').allInnerTexts(), ['ORGANISATEUR', 'NIVEAU']);
+    assert.deepEqual(await fiche.locator('.app-foot-buttons > *').evaluateAll(list => list.map(el => el.textContent.trim())), ['Participe5', 'Je viens2', 'S\'inscrire', 'Modifier']);
+    const lien = fiche.locator('.app-foot-link');
+    assert.deepEqual([await lien.getAttribute('href'), await lien.getAttribute('target'), await lien.getAttribute('rel')], ['https://exemple.fr/a', '_blank', 'noopener noreferrer']);
+    await fiche.locator('.app-foot-edit').click();
+    assert.equal(await page.evaluate(() => globalThis.grist), 1, '« Modifier » sélectionne la ligne dans Grist');
+    const pied = await fiche.locator('.app-bubble-foot').boundingBox();
+    const encadre = await fiche.locator('.app-bubble-panel').boundingBox();
+    assert.ok(pied.y >= encadre.y + encadre.height, 'le pied est sous l\'encadré');
+  });
+});
+
+test('une Action à plusieurs choix : le clic montre ses choix au-dessus des boutons ; répondre la passe en bleu, le même choix retire ; à un seul choix, un clic répond', async () => {
+  await avecLaPage({ largeur: 1440, hauteur: 850 }, async page => {
+    const fiche = await ficheAvecTag(page);
+    const choix = fiche.locator('.app-foot-choices');
+    assert.equal(await choix.isHidden(), true);
+    await fiche.locator('.app-foot-action[data-action="Participe"]').click();
+    assert.equal(await fiche.locator('.app-foot-action[data-action="Participe"]').getAttribute('aria-expanded'), 'true');
+    assert.deepEqual(await choix.locator('.app-answer').allInnerTexts(), ['Oui\n4', 'Peut-être\n1', 'Non']);
+    await choix.locator('[data-answer="Oui"]').click();
+    await choix.locator('[data-answer="Oui"][aria-pressed="true"]').waitFor();
+    assert.equal(await fiche.locator('.app-foot-action[data-action="Participe"]').getAttribute('aria-pressed'), 'true');
+    assert.equal(await choix.locator('[data-answer="Oui"] .app-answer-count').innerText(), '5');
+    await choix.locator('[data-answer="Oui"]').click();
+    await choix.locator('[data-answer="Oui"][aria-pressed="false"]').waitFor();
+    await fiche.locator('.app-foot-action[data-action="Participe"]').click();
+    assert.equal(await choix.isHidden(), true, 'un second clic sur l\'Action replie ses choix');
+    await fiche.locator('.app-foot-action[data-action="Viens"]').click();
+    await fiche.locator('.app-foot-action[data-action="Viens"][aria-pressed="true"]').waitFor();
+    assert.deepEqual(await page.evaluate(() => globalThis.reponses), [['Participe', 'Oui'], ['Participe', 'Oui'], ['Viens', 'Je viens']]);
+  });
+});
+
+test('sans droit de répondre : les Actions restent visibles, grisées, et un clic dit pourquoi sans rien écrire', async () => {
+  await avecLaPage({ largeur: 1440, hauteur: 850 }, async page => {
+    const fiche = await ficheAvecTag(page, { answerDisabled: true });
+    const viens = fiche.locator('.app-foot-action[data-action="Viens"]');
+    assert.equal(await viens.getAttribute('aria-disabled'), 'true');
+    await viens.click({ force: true });
+    assert.equal(await fiche.locator('.app-bubble-reason').innerText(), 'Cet agenda est en lecture seule.');
+    await fiche.locator('.app-foot-action[data-action="Participe"]').click();
+    await fiche.locator('.app-foot-choices [data-answer="Non"]').click({ force: true });
+    assert.deepEqual(await page.evaluate(() => globalThis.reponses), []);
+  });
+});
+
+test('un Tag se remplit depuis l\'encadré : « à remplir », un clic montre ses choix en pastilles ; un clic pose la valeur, un autre en ajoute une, le même la retire', async () => {
   await avecLaPage({ largeur: 1440, hauteur: 850 }, async page => {
     const fiche = await ficheAvecTag(page);
     const partie = fiche.locator('.app-bubble-tag');
-    assert.equal(await partie.locator('.app-fold-label').innerText(), 'Niveau');
-    assert.equal(await partie.locator('.app-fold-summary').innerText(), 'à remplir');
-    assert.equal(await partie.locator('.app-fold-toggle').getAttribute('aria-expanded'), 'false');
-    await partie.locator('.app-fold-toggle').click();
+    assert.equal(await partie.locator('.app-panel-label').innerText(), 'NIVEAU');
+    assert.equal(await partie.locator('.app-panel-values').innerText(), 'à remplir');
+    assert.equal(await partie.locator('.app-panel-value').getAttribute('aria-expanded'), 'false');
+    assert.equal(await partie.locator('.app-tag').first().isHidden(), true);
+    await partie.locator('.app-panel-value').click();
     assert.deepEqual(await partie.locator('.app-tag').allInnerTexts(), ['Débutant', 'Confirmé', 'Expert']);
     await partie.locator('[data-tag="Confirmé"]').click();
     await page.waitForFunction(() => globalThis.ecrits.length === 1);
@@ -165,7 +235,7 @@ test('un Tag se remplit depuis la fiche : replié avec « à remplir », ouvert 
     await partie.locator('[data-tag="Expert"]').click();
     await partie.locator('[data-tag="Confirmé"]').click();
     await page.waitForFunction(() => globalThis.ecrits.length === 3);
-    assert.equal(await partie.locator('.app-fold-summary').innerText(), 'Expert');
+    assert.equal(await partie.locator('.app-panel-chip').evaluateAll(list => list.map(el => el.textContent).join()), 'Expert');
     assert.deepEqual(await page.evaluate(() => globalThis.ecrits), [['Niveau', 'Confirmé'], ['Niveau', 'Expert'], ['Niveau', 'Confirmé']]);
   });
 });
@@ -173,7 +243,7 @@ test('un Tag se remplit depuis la fiche : replié avec « à remplir », ouvert 
 test('un Tag en lecture seule : ses pastilles sont grisées, jamais masquées, et un clic dit pourquoi sans rien écrire', async () => {
   await avecLaPage({ largeur: 1440, hauteur: 850 }, async page => {
     const fiche = await ficheAvecTag(page, { disabled: true });
-    await fiche.locator('.app-bubble-tag .app-fold-toggle').click();
+    await fiche.locator('.app-bubble-tag .app-panel-value').click();
     const puce = fiche.locator('[data-tag="Expert"]');
     assert.equal(await puce.getAttribute('aria-disabled'), 'true');
     await puce.click({ force: true });

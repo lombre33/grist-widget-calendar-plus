@@ -285,6 +285,7 @@ export const TEXTS = {
   // La fiche d'un événement en bulle (app/bubble/event-card.js).
   'card.showInGrist': { fr: 'Afficher la ligne dans Grist', en: 'Show the row in Grist' },
   'card.close': { fr: 'Fermer (Échap)', en: 'Close (Esc)' },
+  'card.edit': { fr: 'Modifier', en: 'Edit' },
   'card.untitled': { fr: 'Sans titre', en: 'Untitled' },
   'card.allDay': { fr: 'journée', en: 'all day' },
   'card.noDate': { fr: 'Sans date', en: 'No date' },
