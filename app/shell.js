@@ -432,6 +432,11 @@ export function createShell({ root, I18n, storage, side, flash, adapter, redraw,
     openKeys: () => ctx.keys.open(),
     goToMacro: item => macroJump(ctx, item),
     // La vue d'ouverture d'un agenda (agenda-open.js) : seulement une vue que le module dessine ; le profil peut encore la remplacer (show).
-    openView(view) { if (ctx.calendar && readyViews(ctx.state).includes(view) && view !== ctx.state?.vue) show(ctx, ctx.calendar.changerVue(view)); },
+    // Son affichage d'ouverture (`mode` : les heures ou les cartes) vaut le temps de la page, sans être retenu dans le navigateur : ce n'est pas un geste de la personne.
+    openView({ view = null, mode = null } = {}) {
+      const hours = { heures: true, evenements: false }[mode] ?? readDisplay(ctx.storage).hours;
+      if (hours !== ctx.display.hours) { ctx.display = setHours(ctx.display, hours); ctx.redraw(); update(ctx); }
+      if (view && ctx.calendar && readyViews(ctx.state).includes(view) && view !== ctx.state?.vue) show(ctx, ctx.calendar.changerVue(view));
+    },
   };
 }

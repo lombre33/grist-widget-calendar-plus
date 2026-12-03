@@ -16,7 +16,7 @@ export function attachAgendaFiles({ I18n, source, record, GfsLink, onOpened = ()
   const window = createAgendaWindow({ I18n, refusal: refusalReason, detail: refusalDetail,
     context: () => ({ tables: source.docTables(), problem: agendaTablesProblem(source.docTables()) }),
     onCreate: async ({ name, template, examples }) => {
-      const made = await source.newAgenda({ name, zone: browserZone(), template, examples });
+      const made = await source.newAgenda({ name, zone: browserZone(), template, examples, lang: I18n.language === 'en' ? 'en' : 'fr' });
       onOpened();
       record({ key: 'done.agenda', vars: { name }, undo: made.undo, redo: made.redo });
     } });
@@ -61,9 +61,13 @@ export function attachAgendaFiles({ I18n, source, record, GfsLink, onOpened = ()
 let shownAgenda = null;
 // `state` : l'état de la source. Rend la vue à montrer quand un agenda prêt n'est pas celui de la dernière fois, sinon null.
 export function openingView(state, memory = { get: () => shownAgenda, set: id => { shownAgenda = id; } }) {
-  const agenda = state?.status === 'ready' ? state.agenda : null;
+  // Un état qui n'est pas prêt (chargement, agenda illisible) ne change rien : la vue d'ouverture ne revient pas à chaque relecture.
+  if (state?.status !== 'ready') return null;
+  const agenda = state.agenda ?? null;
   const id = agenda?.id ?? null;
   if (id === memory.get()) return null;
   memory.set(id);
-  return agenda?.settings?.view ?? null;
+  // Un agenda sans affichage d'ouverture, ou plus d'agenda : `mode` null rend à la personne l'affichage qu'elle a retenu.
+  const { view = null, mode = null } = agenda?.settings ?? {};
+  return { view, mode };
 }

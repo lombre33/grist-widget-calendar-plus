@@ -4,6 +4,7 @@
 // d'emblée (le préfixe est celui du manifeste de l'app dans GFS). Le calendrier que la personne utilisait déjà reste une vue sur sa table (`cal_table`) : rien n'est converti.
 // Pur : aucun Grist, aucun DOM.
 import { suits } from './new-table.js';
+import { columnLabel } from './column-labels.js';
 
 export const AGENDAS_TABLE = 'Calendrier_Agendas';
 export const EVENTS_TABLE = 'Calendrier_Events';
@@ -50,7 +51,7 @@ export const agendaName = name => String(name ?? '').trim().slice(0, NAME_MAX);
 // reçoivent une valeur. `settings` : le texte de `Settings` (un modèle), ou '' ; la colonne est ajoutée à une table d'avant qui ne l'a pas, seulement s'il y a des réglages.
 // `before` : les actions d'un modèle (ses colonnes), posées entre les tables et la ligne. Rend { actions, createdTables, createdSettings }.
 // `eventOptions` : { colonne : widgetOptions } des colonnes de base quand Calendrier_Events naît (les choix de Category d'un modèle).
-export function newAgendaActions(tables = {}, { name, zone = 'UTC', me = null, now = Math.floor(Date.now() / 1000), settings = '', before = [], eventOptions = {} }) {
+export function newAgendaActions(tables = {}, { name, zone = 'UTC', me = null, now = Math.floor(Date.now() / 1000), settings = '', before = [], eventOptions = {}, lang = 'en' }) {
   const clean = agendaName(name);
   if (!clean) throw new Error('écriture refusée : agenda.noName');
   const problem = agendaTablesProblem(tables);
@@ -61,17 +62,17 @@ export function newAgendaActions(tables = {}, { name, zone = 'UTC', me = null, n
   if (!tables[AGENDAS_TABLE]) {
     createdTables.push(AGENDAS_TABLE);
     actions.push(['AddTable', AGENDAS_TABLE, [[nameCol, 'Text'], [kind, 'Text'], [at, `DateTime:${zone}`], [by, 'Text'], [settingsCol, 'Text']]
-      .map(([id, type]) => ({ id, label: id, type, isFormula: false }))]);
+      .map(([id, type]) => ({ id, label: columnLabel(id, lang), type, isFormula: false }))]);
   }
   if (!tables[EVENTS_TABLE]) {
     createdTables.push(EVENTS_TABLE);
-    actions.push(['AddTable', EVENTS_TABLE, [{ id: AGENDA, label: AGENDA, type: `Ref:${AGENDAS_TABLE}`, isFormula: false },
-      ...EVENT_COLUMNS.map(([id, type]) => ({ id, label: id, type: type === 'DateTime' ? `DateTime:${zone}` : type, isFormula: false, ...(eventOptions[id] ? { widgetOptions: eventOptions[id] } : {}) }))]]);
+    actions.push(['AddTable', EVENTS_TABLE, [{ id: AGENDA, label: columnLabel(AGENDA, lang), type: `Ref:${AGENDAS_TABLE}`, isFormula: false },
+      ...EVENT_COLUMNS.map(([id, type]) => ({ id, label: columnLabel(id, lang), type: type === 'DateTime' ? `DateTime:${zone}` : type, isFormula: false, ...(eventOptions[id] ? { widgetOptions: eventOptions[id] } : {}) }))]]);
   }
   const old = tables[AGENDAS_TABLE]?.columns ?? null;
   const createdSettings = Boolean(old && settings && !old.some(c => c.id === settingsCol));
   if (old?.some(c => c.id === settingsCol && c.isFormula) && settings) throw new Error('écriture refusée : agenda.badAgendas');
-  if (createdSettings) actions.push(['AddColumn', AGENDAS_TABLE, settingsCol, { type: 'Text', label: settingsCol, isFormula: false }]);
+  if (createdSettings) actions.push(['AddColumn', AGENDAS_TABLE, settingsCol, { type: 'Text', label: columnLabel(settingsCol, lang), isFormula: false }]);
   actions.push(...before);
   const has = id => !old || createdSettings && id === settingsCol || old.some(c => c.id === id && !c.isFormula);
   const values = { [nameCol]: clean, [kind]: AGENDA_KIND, [at]: now, [by]: me ?? '', ...(settings ? { [settingsCol]: settings } : {}) };

@@ -29,7 +29,8 @@ export function createAttributeHost({ I18n, source, getState, flash, directories
     I18n, context,
     directories: async () => directoryChoices(await directories(), source.docTables?.() ?? {}),
     onCreate: async (template, draft) => {
-      const made = await source.addAttribute(template, draft);
+      // La langue de l'app, pour les libellés d'une table que l'attribut crée (column-labels.js).
+      const made = await source.addAttribute(template, { ...draft, lang: I18n.language === 'en' ? 'en' : 'fr' });
       flash(template.responses ? 'attr.createdResponses' : template.macro ? 'attr.createdMacro' : template.field ? 'attr.createdField' : 'attr.created', { vars: { name: made.label, table: made.tableId }, action: { key: 'app.cancel', run: () => undo(made) }, long: true });
     },
   });

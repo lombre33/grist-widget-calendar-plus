@@ -29,7 +29,10 @@ const PUI = {
     { id: 'Registration', type: 'Text', widget: 'HyperLink' },
     { id: 'Seats', type: 'Numeric' },
   ],
-  settings: { fields: ['Category', 'Themes', 'Audience', 'Organizer', 'Partners', 'Macro', 'Status', 'Registration', 'Seats'], ui: EVENTS_PROFILE, view: 'mois' },
+  // Comme la maquette cible (canvas « Agenda PUI » du 03/12) : la Semaine en cartes ; au volet, les macro-événements puis Catégorie, Organisateur et Public ; la fiche dans son
+  // ordre ; le récap montré.
+  settings: { fields: ['Category', 'Organizer', 'Partners', 'Audience', 'Macro', 'Seats', 'Status', 'Registration', 'Themes'], side: ['Macro', 'Category', 'Organizer', 'Audience'],
+    ui: EVENTS_PROFILE.filter(key => key !== 'recap'), view: 'semaine', mode: 'evenements' },
   examples: () => ({ events: PUI_EVENTS, macros: PUI_MACROS }),
 };
 

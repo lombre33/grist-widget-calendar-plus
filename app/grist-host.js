@@ -55,7 +55,10 @@ export function noticeFor(state) {
 // Ce que le volet de gauche montre de la source : la table lue, ses lignes et ses rubriques quand elle est prête, rien sinon (accès, colonnes à choisir, erreur).
 export function sideDataOf(state, today) {
   if (state?.status !== 'ready') return { table: null, rowCount: 0, attributes: [], rows: [], labels: new Map(), today };
-  return { table: state.tableId, rowCount: state.rows.length, attributes: state.attributes, rows: state.rows, labels: state.attributeLabels, today };
+  // Les rubriques du volet : celles que l'agenda ouvert choisit (Settings.side, dans son ordre), sinon toutes ; les autres restent dans la fiche.
+  const chosen = state.agenda?.settings?.side;
+  const attributes = Array.isArray(chosen) ? chosen.map(id => state.attributes.find(column => column.id === id)).filter(Boolean) : state.attributes;
+  return { table: state.tableId, rowCount: state.rows.length, attributes, rows: state.rows, labels: state.attributeLabels, today };
 }
 
 // L'annuaire de GFS (contrats de GFS 5.4, points 16 et 17) : seulement quand GFS héberge l'app et a répondu ; la fenêtre est la sienne, l'app ne reçoit que la personne choisie.
