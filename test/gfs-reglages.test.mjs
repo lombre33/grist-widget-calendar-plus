@@ -39,5 +39,8 @@ test('le manifeste proposé à GFS déclare chaque réglage de la vue que le cod
   const keys = new Set(files.flatMap(path => [...readFileSync(path, 'utf8').matchAll(/export const OPTION_[A-Z_]+ = '(cal_[a-z_]+)'/g)].map(m => m[1])));
   assert.ok(keys.has('cal_colors') && keys.size >= 6, [...keys].join(','));
   const declared = JSON.parse(readFileSync('docs/demandes-gfs/manifeste-calendrier.json', 'utf8')).reglages;
-  for (const key of keys) assert.ok(declared.includes(key), `${key} manque au manifeste`);
+  // cal_agenda : écrit hors de GFS seulement (dans GFS, l'ouverture de GFS dit l'agenda ; test/modeles.test.mjs le vérifie), donc rien à déclarer.
+  const outsideGfs = new Set(['cal_agenda']);
+  for (const key of keys) if (!outsideGfs.has(key)) assert.ok(declared.includes(key), `${key} manque au manifeste`);
+  assert.ok(![...outsideGfs].some(key => declared.includes(key)));
 });

@@ -10,7 +10,7 @@ import { PUI_EVENTS, PUI_MACROS } from '../app/templates/pui-data.js';
 import { ELEMENTS, EVENTS_PROFILE, cleanHidden } from '../app/ui/profile.js';
 import { MACROS_TABLE } from '../app/grist/macros.js';
 import { agendaSummary, examplesProblem } from '../app/agenda-window.js';
-import { openingView } from '../app/agenda-open.js';
+import { knownOpening, openingView } from '../app/agenda-open.js';
 import { createSource } from '../app/grist/source.js';
 import { refusalReason } from '../app/grist/entries.js';
 import { TEXTS } from '../app/texts.js';
@@ -187,6 +187,9 @@ test('« Créer l\'agenda » depuis un modèle : la table des agendas naît avec
 test('une ouverture de GFS « Depuis un modèle » ouvre la fenêtre sur ce modèle ; la fenêtre dit les colonnes ajoutées et le nombre d\'exemples ; « Avec des exemples » est grisée pour le vierge', () => {
   assert.deepEqual(agendaOpening({ fichier: null, type: 'agenda', raison: 'modele', modele: { id: 'evenements-innovation' } }), { kind: 'new', template: 'evenements-innovation' });
   assert.deepEqual(agendaOpening({ fichier: null, type: 'agenda', raison: 'modele', modele: null }), { kind: 'new' });
+  assert.equal(knownOpening(agendaOpening({ fichier: null, type: 'agenda', raison: 'modele', modele: { id: 'inconnu' } })), null, 'un modèle inconnu ne s\'ouvre pas : jamais le vierge à sa place');
+  assert.deepEqual(knownOpening({ kind: 'new', template: 'suivi-projet' }), { kind: 'new', template: 'suivi-projet' });
+  assert.deepEqual(knownOpening({ kind: 'open', id: 3 }), { kind: 'open', id: 3 });
   const t = (key, vars = {}) => `${key}${JSON.stringify(vars)}`;
   const text = agendaSummary(t, 'PUI', {}, PUI, true);
   assert.match(text, /agenda\.summaryTablesShort\{"name":"PUI","tables":"Calendrier_Agendas, Calendrier_Events, Calendrier_Macros"\}/);
@@ -288,6 +291,8 @@ test('la source : le modèle de la maquette avec ses exemples, puis le palier 2 
   assert.deepEqual(source.state.attributes.map(c => c.id), ['Category', 'Themes', 'Audience', 'Organizer', 'Partners', 'Macro', 'Status'], 'les rubriques de l\'agenda, dans son ordre');
   assert.deepEqual(source.ui(), EVENTS_PROFILE, 'son profil remplace celui de la page');
   assert.equal(source.state.lines.length, 47);
+  assert.equal(source.state.mapping.color, 'Category', 'Status ne prend pas la place de la catégorie pour la couleur');
+  assert.ok(source.state.lines.every(line => line.couleur), 'chaque exemple a la couleur de sa catégorie');
   assert.equal(source.state.macros.length, 1);
   assert.deepEqual(port.options, options, 'aucun réglage de la vue écrit');
   await made.undo();
@@ -373,4 +378,24 @@ test('hors de GFS, la page retient l\'agenda créé (cal_agenda, au seul geste) 
   const ignored = createSource(gfs, quick);
   await ignored.start();
   assert.equal(ignored.agenda(), null);
+});
+
+test('modeles/modeles.json est à jour (node outils/modeles.mjs) et chaque vignette est là : WebP 240 × 320, 12 Ko au plus, prise dans un vrai Grist (essais-modeles.cjs)', async () => {
+  const { readFileSync, statSync } = await import('node:fs');
+  const { texte, catalogue } = await import('../outils/modeles.mjs');
+  assert.equal(readFileSync(new URL('../modeles/modeles.json', import.meta.url), 'utf8'), texte());
+  assert.equal(catalogue().length, CALENDAR_TEMPLATES.length - 1, 'tous sauf le vierge (« Nouveau › Agenda »)');
+  for (const entry of catalogue()) {
+    assert.deepEqual(Object.keys(entry), ['id', 'type', 'nom', 'description', 'etiquettes', 'vignette', 'tables']);
+    assert.equal(entry.type, 'agenda');
+    const file = new URL(`../modeles/${entry.vignette}`, import.meta.url);
+    const bytes = readFileSync(file);
+    assert.ok(statSync(file).size <= 12288, entry.vignette);
+    assert.equal(bytes.toString('latin1', 0, 4) + bytes.toString('latin1', 8, 12), 'RIFFWEBP', entry.vignette);
+    const chunk = bytes.toString('latin1', 12, 16);
+    const size = chunk === 'VP8 ' ? [bytes.readUInt16LE(26) & 0x3fff, bytes.readUInt16LE(28) & 0x3fff]
+      : chunk === 'VP8L' ? [1 + (bytes.readUInt32LE(21) & 0x3fff), 1 + ((bytes.readUInt32LE(21) >> 14) & 0x3fff)]
+        : [1 + bytes.readUIntLE(24, 3), 1 + bytes.readUIntLE(27, 3)];
+    assert.deepEqual(size, [240, 320], entry.vignette);
+  }
 });

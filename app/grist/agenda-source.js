@@ -16,7 +16,10 @@ const blank = value => value === null || value === undefined || value === '' || 
 export function chooseAgendaTable(state, id, port) {
   state.tableId = state.model.tables[EVENTS_TABLE] ? EVENTS_TABLE : null;
   state.saved = true;
-  state.mapping = recognize(state.model.tables[EVENTS_TABLE]?.columns ?? []).mapping;
+  const columns = state.model.tables[EVENTS_TABLE]?.columns ?? [];
+  state.mapping = recognize(columns).mapping;
+  // La couleur d'un événement est sa catégorie (Category, colonne de base) : un modèle peut ajouter un autre Choix au nom reconnu (Status), qui la rendait ambiguë (labo, 0.30.0).
+  if (columns.some(c => c.id === 'Category' && !c.isFormula)) state.mapping.color = 'Category';
   state.scope = { id };
   port.watchOtherTable?.(Boolean(state.tableId && state.tableId !== state.sectionTable));
 }

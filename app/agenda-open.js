@@ -5,6 +5,10 @@ import { createAgendaWindow } from './agenda-window.js';
 import { browserZone } from './bar/zone.js';
 import { agendaOpening, agendaTablesProblem } from './grist/agenda-files.js';
 import { refusalReason } from './grist/entries.js';
+import { templateById } from './templates/catalog.js';
+
+// Un modèle que l'app ne connaît pas ne s'ouvre pas (kit, « Un modèle de départ » : `{ ouvert: false }`, jamais un modèle vierge à la place).
+export const knownOpening = asked => (asked && (!asked.template || templateById(asked.template)) ? asked : null);
 
 // source : la source de Grist (docTables, newAgenda, openAgenda, start) ; record(entrée) : la pile Annuler / Rétablir de la coquille ; onOpened() : un agenda vient de s'ouvrir
 // (l'hôte referme « Table et colonnes », que GFS a pu laisser ouverte : mesuré dans sa copie).
@@ -18,7 +22,7 @@ export function attachAgendaFiles({ I18n, source, record, GfsLink, onOpened = ()
     } });
   // Rend vrai quand l'app a ouvert ce que GFS demandait, faux quand la personne annule ou que ce n'est pas un agenda.
   async function answer(opening) {
-    const asked = agendaOpening(opening);
+    const asked = knownOpening(agendaOpening(opening));
     if (!asked) return false;
     if (asked.kind === 'new') return window.open(asked.template);
     await source.openAgenda(asked.id);
@@ -26,7 +30,7 @@ export function attachAgendaFiles({ I18n, source, record, GfsLink, onOpened = ()
     return true;
   }
   // L'ouverture que GFS donne au démarrage, lue une fois (GFS ne la rend qu'une fois).
-  const first = agendaOpening(GfsLink.opening?.() ?? null);
+  const first = knownOpening(agendaOpening(GfsLink.opening?.() ?? null));
   let starting = first?.kind === 'new';
   return {
     window,
