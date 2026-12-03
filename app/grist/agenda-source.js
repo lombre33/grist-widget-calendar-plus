@@ -3,6 +3,7 @@
 // Grist que par son port ; aucun réglage de la vue n'est écrit : l'agenda ouvert ne vit que dans la page.
 import { rowsOf } from './model.js';
 import { recognize, verify } from './mapping.js';
+import { nestCreatedPages } from './pages.js';
 import { AGENDAS_TABLE, AGENDA_COLUMNS, EVENTS_TABLE, agendaEvents, agendaRow, agendaTablesProblem, newAgendaActions } from './agenda-files.js';
 
 // La table lue quand un agenda est ouvert : `Calendrier_Events`, reconnue par ses noms (Title, Start…), jamais un réglage de la vue. `state.scope` : { id } de l'agenda.
@@ -41,6 +42,8 @@ export function agendaGestures({ state, port, pending, reload, identity, current
     if (state.status === 'loading') throw new Error('écriture refusée : source pas prête');
     const { actions, createdTables } = newAgendaActions(state.model.tables, { name, zone, me: identity.me() });
     const answers = await pending.track(port.apply(actions));
+    // Les tables neuves vont sous la page du widget (règle du 03/12, pages.js).
+    await pending.track(nestCreatedPages(port, answers));
     const id = answers?.[actions.length - 1];
     if (!Number.isInteger(id)) { await reload(); throw new Error('écriture refusée : agenda.noId'); }
     await open(id);

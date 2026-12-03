@@ -200,6 +200,14 @@ const taches = { id: 'Taches', colonnes: [{ id: 'Tache', type: 'Text' }, { id: '
     assert.deepEqual(cols.map(c => [c.id, c.fields.type]), [['Event', 'Ref:Evenements'], ['Person', 'Text'], ['Reponse', 'Choice']]);
     assert.equal(cols.find(c => c.id === 'Person').fields.formula, 'user.Email');
     assert.ok(!(await doc.api.colonnes(doc.id, 'Evenements')).some(c => c.id === 'Reponse'), 'la table lue ne change pas');
+    // Règle d'Antoine du 03/12 (pages.js) : la page de la table créée est rangée sous celle du widget, avec un retrait.
+    const pages = (await doc.api.table(doc.id, '_grist_Pages')).map(r => r.fields).sort((a, b) => a.pagePos - b.pagePos);
+    const vues = (await doc.api.table(doc.id, '_grist_Views_section')).map(r => ({ id: r.id, ...r.fields }));
+    const tablesG = (await doc.api.table(doc.id, '_grist_Tables')).map(r => ({ id: r.id, ...r.fields }));
+    const vueReponses = vues.find(v => v.tableRef === tablesG.find(t => t.tableId === 'Calendrier_Responses').id && v.parentId).parentId;
+    const at = pages.findIndex(p => p.viewRef === doc.vue);
+    assert.equal(pages[at + 1]?.viewRef, vueReponses, JSON.stringify(pages));
+    assert.equal(pages[at + 1].indentation, pages[at].indentation + 1);
     await page.waitForTimeout(500);
     await cadre.locator('.cal-evt', { hasText: 'Revue' }).first().click();
     const fiche = cadre.locator('.app-bubble');

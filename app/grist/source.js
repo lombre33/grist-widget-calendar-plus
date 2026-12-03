@@ -2,6 +2,7 @@
 // États : 'loading' (premier chargement), 'access' (l'accès complet n'est pas donné), 'setup' (aucune correspondance valable enregistrée), 'ready', 'error'.
 import { columnOf, docModel, rowsOf } from './model.js';
 import { abilities, cleanMapping, recognize, verify } from './mapping.js';
+import { nestCreatedPages } from './pages.js';
 import { addAction, createAction, creationSteps, moveAction, replayConflict, taskAction, toLines, undoOfUpdate } from './entries.js';
 import { baseType } from './dates.js';
 import { createPending } from './pending.js';
@@ -158,7 +159,8 @@ function attributeGestures({ state, port, pending, columns, reload, saveOption, 
     const info = responsesInfo(state.model.tables, tableId);
     if (info.refusal) throw new Error(`écriture refusée : ${info.refusal}`);
     const [, , colId, column] = addAttributeAction(RESPONSES_TABLE, template, draft, info.all);
-    await pending.track(port.apply(responsesActions(tableId, { id: colId, ...column }, { ...info, trigger: !identity.known() })));
+    const answers = await pending.track(port.apply(responsesActions(tableId, { id: colId, ...column }, { ...info, trigger: !identity.known() })));
+    await pending.track(nestCreatedPages(port, answers));
     await reload();
     return { tableId: RESPONSES_TABLE, colId, label: column.label, createdTable: !info.exists, responses: true };
   }
@@ -237,8 +239,10 @@ function tableGestures({ state, port, pending, reload }) {
     async createTable(language, zone) {
       if (!['ready', 'setup'].includes(state.status)) throw new Error('écriture refusée : source pas prête');
       const action = newTableAction(language, zone);
-      const [answer] = await pending.track(port.apply([action]));
+      const answers = await pending.track(port.apply([action]));
+      await pending.track(nestCreatedPages(port, answers));
       await reload();
+      const [answer] = answers ?? [];
       return { tableId: typeof answer?.table_id === 'string' ? answer.table_id : action[1] };
     },
     async undoTable(tableId) {
