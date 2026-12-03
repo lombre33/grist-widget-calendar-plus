@@ -9,6 +9,7 @@ import { CALENDAR_TEMPLATES, BLANK, templateById } from '../app/templates/catalo
 import { PUI_EVENTS, PUI_MACROS } from '../app/templates/pui-data.js';
 import { ELEMENTS, EVENTS_PROFILE, cleanHidden } from '../app/ui/profile.js';
 import { MACROS_TABLE } from '../app/grist/macros.js';
+import { FR_LABELS } from '../app/grist/column-labels.js';
 import { agendaSummary, examplesProblem } from '../app/agenda-window.js';
 import { knownOpening, openingView } from '../app/agenda-open.js';
 import { createSource } from '../app/grist/source.js';
@@ -48,8 +49,10 @@ test('chaque modèle : des colonnes valables, ses champs parmi ses colonnes ou c
     assert.ok(t.settings.ui.every(key => KEYS.has(key)), `${t.id} : profil`);
     assert.deepEqual(cleanHidden(t.settings.ui), [...t.settings.ui].sort((a, b) => [...KEYS].indexOf(a) - [...KEYS].indexOf(b)), `${t.id} : jamais toutes les vues`);
     assert.ok(!t.settings.ui.includes(`view-${t.settings.view}`), `${t.id} : la vue d'ouverture se voit`);
+    for (const id of t.settings.side ?? []) assert.ok(t.settings.fields.includes(id), `${t.id} : rubrique ${id} parmi ses champs`);
   }
-  assert.deepEqual(PUI.settings.ui, EVENTS_PROFILE, 'le modèle de la maquette a le profil « agenda d\'événements »');
+  assert.deepEqual(PUI.settings.ui, EVENTS_PROFILE.filter(key => key !== 'recap'), 'le modèle de la maquette : le profil « agenda d\'événements », récap montré comme dans la maquette');
+  assert.deepEqual([PUI.settings.view, PUI.settings.mode, PUI.settings.side], ['semaine', 'evenements', ['Macro', 'Category', 'Organizer', 'Audience']], 'la Semaine en cartes et les quatre rubriques de la maquette');
 });
 
 test('une colonne partagée par deux modèles a la même sorte partout (Calendrier_Events est commune) ; un statut propre à un cas porte un nom à lui', () => {
@@ -84,6 +87,9 @@ test('les exemples : des jours et des heures lisibles, une fin après le début,
     }
   }
   assert.equal(PUI_EVENTS.length, 47);
+  // Retour du porteur du 03/12 : « pour les autres templates, la donnée est vide ? » (4 à 6 exemples) : chaque vue doit avoir de quoi se lire.
+  for (const t of CALENDAR_TEMPLATES.filter(x => x.settings)) assert.ok(t.examples().events.length >= 15, `${t.id} : ${t.examples().events.length} exemples`);
+  for (const t of CALENDAR_TEMPLATES.filter(x => x.settings)) assert.ok(t.examples().events.some(e => e.day >= 0 && e.day <= 4), `${t.id} : la semaine en cours a des exemples`);
   assert.deepEqual(PUI_MACROS.map(m => m.key), ['sdi', 'fis']);
   assert.ok(PUI_EVENTS.filter(e => e.macro === 'sdi').length >= 5, 'la Semaine de l\'innovation regroupe des événements');
 });
@@ -91,9 +97,11 @@ test('les exemples : des jours et des heures lisibles, une fin après le début,
 test('les réglages d\'un agenda (sa cellule Settings) : du JSON, les seules clés qui ont un sens ; vide ou illisible donne null', () => {
   assert.deepEqual(parseSettings('{"fields":["Category","Category",3],"ui":["mode"],"view":"mois","template":"x","autre":1}'), { fields: ['Category'], ui: ['mode'], view: 'mois', template: 'x' });
   assert.deepEqual(parseSettings({ view: 'gantt', ui: [] }), { ui: [], view: 'gantt' }, 'un profil vide : tout se voit');
+  assert.deepEqual(parseSettings({ side: ['Macro', 'Macro', ''], mode: 'evenements' }), { side: ['Macro'], mode: 'evenements' });
+  assert.equal(parseSettings({ mode: 'cartes' }), null, 'un affichage inconnu ne compte pas');
   for (const raw of ['', '  ', 'pas du json', '[1]', null, 3, '{"view":"siècle"}']) assert.equal(parseSettings(raw), null, String(raw));
   assert.equal(settingsText(null), '');
-  assert.deepEqual(JSON.parse(settingsText(templateSettings(PUI))), { fields: PUI.settings.fields, ui: EVENTS_PROFILE, view: 'mois', template: 'evenements-innovation' });
+  assert.deepEqual(JSON.parse(settingsText(templateSettings(PUI))), { fields: PUI.settings.fields, side: PUI.settings.side, ui: PUI.settings.ui, view: 'semaine', mode: 'evenements', template: 'evenements-innovation' });
   assert.equal(templateSettings(BLANK), null);
 });
 
@@ -116,6 +124,23 @@ test('un modèle sur un document neuf : la table des macros seule d\'abord, les 
   const empty = { tableActions: [], actions: [], choiceActions: [], baseOptions: {}, createdColumns: [], createdMacros: false, restore: [] };
   assert.deepEqual(templateColumnActions({}, BLANK), empty);
   assert.deepEqual(templateColumnActions({}, null), empty);
+});
+
+test('les libellés des colonnes créées suivent la langue de l\'app (retour du 03/12 : « le template est en anglais ? ») ; les identifiants restent anglais', async () => {
+  const plan = templateColumnActions({}, PUI, { lang: 'fr' });
+  assert.deepEqual(plan.actions.map(a => [a[2], a[3].label]).slice(0, 4), [['Themes', 'Thématiques'], ['Audience', 'Public cible'], ['Organizer', 'Organisateur'], ['Partners', 'Partenaires']]);
+  assert.deepEqual(plan.tableActions[0][2].map(c => [c.id, c.label]), [['Name', 'Nom'], ['Start', 'Début'], ['End', 'Fin'], ['Place', 'Lieu']]);
+  const fresh = newAgendaActions({}, { name: 'PUI', lang: 'fr', settings: '{}' });
+  assert.deepEqual(fresh.actions[0][2].map(c => c.label), ['Nom', 'Sorte', 'Modifié le', 'Modifié par', 'Réglages']);
+  assert.deepEqual(fresh.actions[1][2].map(c => [c.id, c.label]).slice(0, 5), [['Agenda', 'Agenda'], ['Title', 'Titre'], ['Start', 'Début'], ['End', 'Fin'], ['Category', 'Catégorie']]);
+  assert.equal(templateColumnActions({}, PUI, { lang: 'en' }).actions[0][3].label, 'Themes', 'en anglais, le libellé est l\'identifiant');
+  for (const t of CALENDAR_TEMPLATES) for (const c of t.columns) assert.ok(FR_LABELS[c.id], `${t.id} : ${c.id} a son libellé français`);
+  const port = fakeDoc(VUE);
+  port.options = { ...options };
+  const source = createSource(port, quick);
+  await source.start();
+  await source.newAgenda({ name: 'PUI', zone: 'UTC', template: PUI, examples: false, lang: 'fr' });
+  assert.equal(source.state.attributes.find(c => c.id === 'Organizer').label, 'Organisateur', 'la rubrique et la fiche montrent le libellé');
 });
 
 test('un modèle sur des tables qui existent : une colonne de même sorte sert telle quelle, un Choix reçoit les choix qui lui manquent sans rien perdre, et Annuler les lui rend', () => {
@@ -211,11 +236,13 @@ test('la vue d\'ouverture d\'un agenda : une fois, quand il vient de s\'ouvrir',
   let last = null;
   const memory = { get: () => last, set: id => { last = id; } };
   const ready = id => ({ status: 'ready', agenda: { id, settings: { view: 'gantt' } } });
-  assert.equal(openingView(ready(1), memory), 'gantt');
+  assert.deepEqual(openingView(ready(1), memory), { view: 'gantt', mode: null });
   assert.equal(openingView(ready(1), memory), null, 'la personne garde la vue choisie ensuite');
+  assert.deepEqual(openingView({ status: 'ready', agenda: null }, memory), { view: null, mode: null }, 'plus d\'agenda : l\'affichage retenu revient');
   assert.equal(openingView({ status: 'ready', agenda: null }, memory), null);
-  assert.equal(openingView(ready(1), memory), 'gantt', 'rouvert');
-  assert.equal(openingView({ status: 'ready', agenda: { id: 2, settings: null } }, memory), null);
+  assert.deepEqual(openingView(ready(1), memory), { view: 'gantt', mode: null }, 'rouvert');
+  assert.deepEqual(openingView({ status: 'ready', agenda: { id: 4, settings: { mode: 'evenements' } } }, memory), { view: null, mode: 'evenements' }, 'l\'affichage seul');
+  assert.deepEqual(openingView({ status: 'ready', agenda: { id: 2, settings: null } }, memory), { view: null, mode: null });
   assert.equal(openingView({ status: 'agenda', agenda: { id: 3, settings: { view: 'mois' } } }, memory), null, 'un agenda qui ne se lit pas');
 });
 
@@ -236,7 +263,7 @@ function fakeDoc(initial = {}) {
       const ids = Object.keys(doc);
       const tables = { id: ids.map((_, i) => i + 1), tableId: ids, summarySourceTable: ids.map(() => 0) };
       const cols = ids.flatMap((tableId, i) => doc[tableId].columns.map((c, j) => ({ ...c, parentId: i + 1, pos: j })));
-      const columns = { id: cols.map(c => c.ref), parentId: cols.map(c => c.parentId), colId: cols.map(c => c.id), label: cols.map(c => c.id), type: cols.map(c => c.type),
+      const columns = { id: cols.map(c => c.ref), parentId: cols.map(c => c.parentId), colId: cols.map(c => c.id), label: cols.map(c => c.label ?? c.id), type: cols.map(c => c.type),
         isFormula: cols.map(() => false), formula: cols.map(() => ''), widgetOptions: cols.map(c => c.widgetOptions ?? ''), visibleCol: cols.map(c => c.visibleCol ?? 0), parentPos: cols.map(c => c.pos) };
       return { tables, columns };
     },
@@ -263,9 +290,9 @@ function applyOne(doc, [kind, tableId, a, b], newRef) {
   const t = doc[tableId];
   const nextId = () => Math.max(0, ...t.rows.map(r => r.id)) + 1;
   switch (kind) {
-    case 'AddTable': doc[tableId] = { columns: a.map(c => ({ ref: newRef(), id: c.id, type: c.type, widgetOptions: c.widgetOptions })), rows: [] }; return { table_id: tableId };
+    case 'AddTable': doc[tableId] = { columns: a.map(c => ({ ref: newRef(), id: c.id, label: c.label, type: c.type, widgetOptions: c.widgetOptions })), rows: [] }; return { table_id: tableId };
     case 'RemoveTable': delete doc[tableId]; return null;
-    case 'AddColumn': { const ref = newRef(); t.columns.push({ ref, id: a, type: b.type, widgetOptions: b.widgetOptions, visibleCol: b.visibleCol }); return { colId: a, colRef: ref }; }
+    case 'AddColumn': { const ref = newRef(); t.columns.push({ ref, id: a, label: b.label, type: b.type, widgetOptions: b.widgetOptions, visibleCol: b.visibleCol }); return { colId: a, colRef: ref }; }
     case 'ModifyColumn': Object.assign(t.columns.find(c => c.id === a), b); return null;
     case 'RemoveColumn': t.columns = t.columns.filter(c => c.id !== a); t.rows.forEach(r => delete r[a]); return null;
     case 'SetDisplayFormula': return null;
@@ -297,8 +324,10 @@ test('la source : le modèle de la maquette avec ses exemples, puis le palier 2 
   assert.ok(port.doc[EVENTS_TABLE].rows.filter(r => r.Macro === 1).length >= 5, 'les événements de la Semaine de l\'innovation la citent');
   assert.equal(port.doc[EVENTS_TABLE].columns.find(c => c.id === 'Macro').visibleCol, port.doc[MACROS_TABLE].columns.find(c => c.id === 'Name').ref, 'la Référence montre le nom');
   assert.deepEqual(source.agendaFields(), PUI.settings.fields);
-  assert.deepEqual(source.state.attributes.map(c => c.id), ['Category', 'Themes', 'Audience', 'Organizer', 'Partners', 'Macro', 'Status'], 'les rubriques de l\'agenda, dans son ordre');
-  assert.deepEqual(source.ui(), EVENTS_PROFILE, 'son profil remplace celui de la page');
+  assert.deepEqual(source.state.attributes.map(c => c.id), ['Category', 'Organizer', 'Partners', 'Audience', 'Macro', 'Status', 'Themes'], 'les attributs de l\'agenda, dans son ordre');
+  const { sideDataOf } = await import('../app/grist-host.js');
+  assert.deepEqual(sideDataOf(source.state, '2026-12-01').attributes.map(c => c.id), ['Macro', 'Category', 'Organizer', 'Audience'], 'au volet, les quatre rubriques de la maquette');
+  assert.deepEqual(source.ui(), PUI.settings.ui, 'son profil remplace celui de la page');
   assert.equal(source.state.lines.length, 47);
   assert.equal(source.state.mapping.color, 'Category', 'Status ne prend pas la place de la catégorie pour la couleur');
   assert.ok(source.state.lines.every(line => line.couleur), 'chaque exemple a la couleur de sa catégorie');
@@ -322,10 +351,12 @@ test('la source : un deuxième agenda d\'un autre modèle partage la table ; Ann
   const made = await source.newAgenda({ name: 'Congés', zone: 'UTC', template: templateById('conges-absences'), examples: true });
   assert.deepEqual(port.doc[EVENTS_TABLE].columns.map(c => c.id).slice(-2), ['Approval', 'HalfDay']);
   assert.deepEqual(JSON.parse(port.doc[EVENTS_TABLE].columns.find(c => c.id === 'Category').widgetOptions).choices, ['Réunion', 'Projet', 'Jalon', 'Congé', 'RTT', 'Maladie', 'Formation', 'Télétravail']);
-  assert.equal(source.state.lines.length, 5, 'seulement ses événements');
+  const leaves = templateById('conges-absences').examples().events.length;
+  const simple = templateById('agenda-simple').examples().events.length;
+  assert.equal(source.state.lines.length, leaves, 'seulement ses événements');
   await made.undo();
   assert.deepEqual(port.doc[EVENTS_TABLE].columns.map(c => [c.id, c.widgetOptions ?? '']), before.map(c => [c.id, c.widgetOptions ?? '']), 'les colonnes d\'avant, avec leurs choix');
-  assert.equal(port.doc[EVENTS_TABLE].rows.length, 6, 'les exemples du premier agenda restent');
+  assert.equal(port.doc[EVENTS_TABLE].rows.length, simple, 'les exemples du premier agenda restent');
   await made.redo();
   await source.create({ titre: 'Congé de printemps', debut: '2027-04-12T09:00', fin: '2027-04-16T18:00' });
   await assert.rejects(made.undo(), /agenda\.filled/);
@@ -343,7 +374,7 @@ test('dans GFS, dont le courtier refuse un ModifyColumn : le deuxième agenda na
   assert.equal(source.agenda().name, 'Congés');
   assert.deepEqual(port.doc[EVENTS_TABLE].columns.map(c => c.id).slice(-2), ['Approval', 'HalfDay']);
   assert.equal(JSON.parse(port.doc[EVENTS_TABLE].columns.find(c => c.id === 'Category').widgetOptions).choices.includes('RTT'), false, 'le refus laisse Category telle quelle');
-  assert.equal(port.doc[EVENTS_TABLE].rows.length, 52);
+  assert.equal(port.doc[EVENTS_TABLE].rows.length, 47 + templateById('conges-absences').examples().events.length);
   await made.undo();
   assert.equal(port.doc[EVENTS_TABLE].rows.length, 47);
   assert.ok(!port.doc[EVENTS_TABLE].columns.some(c => c.id === 'HalfDay'));

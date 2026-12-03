@@ -193,3 +193,22 @@ test('« La semaine commence le » Dimanche : le Mois et le mini-mois partent du
     await page.contexte.close();
   }
 });
+
+test('la vue « Personnalisée » (kit 0.40.0) : au menu des vues ; « Jours montrés » ôte le dimanche, la semaine n\'a plus que six jours, gardé à la visite suivante ; le dernier jour reste', async () => {
+  await essai({}, async page => {
+    await page.locator('#app-views').click();
+    await page.locator('#app-views-menu [role="menuitem"]', { hasText: 'Personnalisée' }).click();
+    assert.equal(await page.locator('.cal-tete-jour').count(), 7);
+    await page.locator('#app-views').click();
+    const jours = page.locator('#app-views-menu [role="group"][aria-label="Jours montrés"] [role="menuitemcheckbox"]');
+    assert.deepEqual(await jours.allInnerTexts(), ['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim']);
+    await jours.nth(6).click();
+    await page.waitForFunction(() => document.querySelectorAll('.cal-tete-jour').length === 6);
+    assert.equal(await jours.nth(6).getAttribute('aria-checked'), 'false');
+    assert.deepEqual((await choixGardes(page)).customDays, [1, 2, 3, 4, 5, 6]);
+    for (const n of [0, 1, 2, 3, 4]) await jours.nth(n).click();
+    await jours.nth(5).click();
+    assert.equal(await jours.nth(5).getAttribute('aria-checked'), 'true', 'le samedi, seul coché, reste');
+    await page.waitForFunction(() => document.querySelectorAll('.cal-tete-jour').length === 1);
+  });
+});

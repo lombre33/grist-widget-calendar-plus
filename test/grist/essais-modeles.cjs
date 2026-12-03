@@ -68,7 +68,7 @@ const CATALOGUE = JSON.parse(fs.readFileSync(path.join(root, 'modeles/modeles.js
     agendaId = agendas[0].id;
     const settings = JSON.parse(agendas[0].fields.Settings);
     assert.equal(settings.template, 'evenements-innovation');
-    assert.equal(settings.view, 'mois');
+    assert.deepEqual([settings.view, settings.mode, settings.side], ['semaine', 'evenements', ['Macro', 'Category', 'Organizer', 'Audience']]);
     assert.ok(settings.ui.includes('mode') && settings.fields.includes('Themes'), JSON.stringify(settings));
     const cols = await doc.api.colonnes(doc.id, 'Calendrier_Events');
     assert.equal(colonne(cols, 'Themes').fields.type, 'ChoiceList');
@@ -90,15 +90,19 @@ const CATALOGUE = JSON.parse(fs.readFileSync(path.join(root, 'modeles/modeles.js
     assert.equal(sdi, lundi, 'la Semaine de l\'innovation commence le lundi de la semaine en cours');
   });
 
-  await essai('palier 2 : la vue Mois, le profil « agenda d\'événements » (sans « Mode », sans Jour), les rubriques de l\'agenda dans son ordre, les événements dessinés', async () => {
+  await essai('palier 2, comme la maquette cible : la Semaine en cartes, le profil « agenda d\'événements » (sans « Mode », sans Jour, récap montré), au volet les macro-événements puis Catégorie, Organisateur, Public, en français', async () => {
     assert.ok(await attendre(async () => (await cadre.locator('#app').getAttribute('data-hide'))?.includes('mode')), 'profil appliqué');
     const masque = await cadre.locator('#app').getAttribute('data-hide');
-    assert.ok(masque.includes('view-jour') && masque.includes('addAttribute'), masque);
-    assert.ok(await attendre(async () => (await cadre.locator('#app-views .app-bar-view-label').innerText()) === 'Mois'), 'vue Mois');
-    await cadre.locator('.side-section[data-key="attr:Themes"]').waitFor({ state: 'attached' });
+    assert.ok(masque.includes('view-jour') && masque.includes('addAttribute') && !masque.includes('recap'), masque);
+    assert.ok(await attendre(async () => (await cadre.locator('#app-views .app-bar-view-label').innerText()) === 'Semaine'), 'vue Semaine');
+    await cadre.locator('#calendar .cal-cartes .cal-carte:visible').first().waitFor({ timeout: 15000 });
+    await cadre.locator('.side-section[data-key="attr:Macro"]').waitFor({ state: 'attached' });
     const rubriques = await cadre.locator('.side-section[data-key^="attr:"]').evaluateAll(els => els.map(e => e.dataset.key.slice(5)));
-    assert.deepEqual(rubriques.slice(0, 3), ['Category', 'Themes', 'Audience']);
-    await cadre.locator('.cal-evt, .cal-carte', { hasText: /./ }).first().waitFor();
+    assert.deepEqual(rubriques, ['Macro', 'Category', 'Organizer', 'Audience']);
+    const titres = await cadre.locator('.side-section[data-key^="attr:"] .side-head-title').allInnerTexts();
+    assert.deepEqual(titres.map(x => x.trim()), ['Macro-événement', 'Catégorie', 'Organisateur', 'Public cible']);
+    const cols = await doc.api.colonnes(doc.id, 'Calendrier_Events');
+    assert.deepEqual(['Title', 'Themes', 'Seats'].map(id => colonne(cols, id).fields.label), ['Titre', 'Thématiques', 'Places'], 'libellés en français, identifiants anglais');
     await shot('pui');
   });
 
@@ -133,7 +137,7 @@ const CATALOGUE = JSON.parse(fs.readFileSync(path.join(root, 'modeles/modeles.js
     const apres = JSON.parse(colonne(cols, 'Category').fields.widgetOptions).choices;
     assert.deepEqual(apres.slice(0, avant.length), avant);
     assert.ok(apres.includes('RTT'));
-    assert.equal((await doc.api.table(doc.id, 'Calendrier_Events')).length, 52);
+    assert.equal((await doc.api.table(doc.id, 'Calendrier_Events')).length, 47 + 29, '47 de la maquette et 29 congés');
     await cadre.click('#app-undo');
     assert.ok(await attendre(async () => !colonne(await doc.api.colonnes(doc.id, 'Calendrier_Events'), 'Approval')), 'Approval repart');
     assert.deepEqual(JSON.parse(colonne(await doc.api.colonnes(doc.id, 'Calendrier_Events'), 'Category').fields.widgetOptions).choices, avant);
@@ -149,7 +153,7 @@ const CATALOGUE = JSON.parse(fs.readFileSync(path.join(root, 'modeles/modeles.js
     await pret(c);
     const avant = (await autre.api.tables(autre.id)).join();
     await nouvelAgenda(c, { modele: 'evenements-innovation' });
-    await c.locator('.cal-evt, .cal-carte', { hasText: /./ }).first().waitFor();
+    await c.locator('.cal-evt:visible, .cal-carte:visible', { hasText: /./ }).first().waitFor();
     await c.click('#app-undo');
     const ok = await attendre(async () => (await autre.api.tables(autre.id)).join() === avant, 20000);
     if (!ok) throw new Error(`reste ${(await autre.api.tables(autre.id)).join()} ; avis : ${await c.locator('.app-notice').innerText().catch(() => '')}`);

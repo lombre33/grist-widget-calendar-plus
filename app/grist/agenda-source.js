@@ -85,12 +85,12 @@ export function agendaGestures({ state, port, pending, reload, identity, current
     return !state.agenda?.problem;
   }
   // La table des macros d'un modèle, seule dans son lot, puis relue : la Référence Macro la vise ensuite avec `visibleCol` (agenda-templates.js). Rend le plan à jour.
-  async function macrosFirst(template) {
-    let plan = templateColumnActions(state.model.tables, template);
+  async function macrosFirst(template, lang) {
+    let plan = templateColumnActions(state.model.tables, template, { lang });
     if (!plan.tableActions.length) return plan;
     await pending.track(nestCreatedPages(port, await pending.track(port.apply(plan.tableActions))));
     await reload();
-    plan = templateColumnActions(state.model.tables, template);
+    plan = templateColumnActions(state.model.tables, template, { lang });
     return { ...plan, createdMacros: true };
   }
   // Les lots qui peuvent manquer sans défaire l'agenda : les choix ajoutés à une colonne déjà là (refusés, l'agenda garde ses valeurs, sans leurs couleurs).
@@ -98,12 +98,12 @@ export function agendaGestures({ state, port, pending, reload, identity, current
     if (!actions.length) return true;
     try { await pending.track(port.apply(actions)); return true; } catch (error) { return false; }
   }
-  async function create({ name, zone, template = null, examples = false, now = new Date() }) {
+  async function create({ name, zone, template = null, examples = false, now = new Date(), lang = 'en' }) {
     if (state.status === 'loading') throw new Error('écriture refusée : source pas prête');
-    const plan = await macrosFirst(template);
+    const plan = await macrosFirst(template, lang);
     const dropMacros = () => (plan.createdMacros ? bestEffort([['RemoveTable', MACROS_TABLE]]) : true);
     const { actions, createdTables, createdSettings } = newAgendaActions(state.model.tables, { name, zone, me: identity.me(), settings: settingsText(templateSettings(template)),
-      before: plan.actions, eventOptions: plan.baseOptions });
+      before: plan.actions, eventOptions: plan.baseOptions, lang });
     let answers;
     try { answers = await pending.track(port.apply(actions)); } catch (error) { await dropMacros(); await reload(); throw error; }
     // Les tables neuves vont sous la page du widget (règle du 03/12, pages.js).
@@ -172,9 +172,9 @@ export function agendaGestures({ state, port, pending, reload, identity, current
     setAgendaUi: list => writeSettings(settings => ({ ...settings, ui: list })),
     // « Créer l'agenda » : `template` (catalog.js, ou null) et `examples` (avec ses exemples) ; rend { id, undo, redo } ; Annuler retire l'agenda, ses exemples et ce qui est né
     // pour lui (resté vide) tant qu'il n'a pas d'autre événement, et revient à la table de la vue ; Rétablir le recrée tel quel.
-    async newAgenda({ name, zone, template = null, examples = false }) {
+    async newAgenda({ name, zone, template = null, examples = false, lang = 'en' }) {
       const previous = current.get();
-      const make = async () => { const next = await create({ name, zone, template, examples }); await remember?.(next.id); return next; };
+      const make = async () => { const next = await create({ name, zone, template, examples, lang }); await remember?.(next.id); return next; };
       let made = await make();
       const undo = async () => {
         await remove(made);

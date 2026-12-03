@@ -1,7 +1,8 @@
 // Un petit menu flottant de l'app (la roue des Réglages, une rubrique du volet) : ancré sous son bouton, au-dessus des autres couches (Layers du kit), fermé à Échap (le clavier revient
 // au bouton), d'un clic à côté, à Tab ou au choix d'une ligne. Les flèches vont d'une ligne à l'autre. Une ligne indisponible reste visible et atteignable, grisée : la choisir montre
 // sa raison au pied du menu (charte : grisé jamais masqué, raison en infobulle et après un clic). Un seul menu ouvert à la fois.
-// items : { label, sub, key, current, disabled, reason, onPick } · { radios: { label, value, options: [{ value, label, title }], disabled, reason, onPick } }
+// items : { label, sub, key, current, disabled, reason, onPick } · { radios: { label, value, options: [{ value, label, title }], disabled, reason, onPick, multi } } (multi : plusieurs cochées,
+//   `value` est une liste ; la dernière cochée ne se décoche pas)
 //   · { content: élément } (un contenu tout fait : la palette de couleurs du kit) · { check: { label, sub, on, disabled, reason, onPick } } (la case suit, le menu reste ouvert) · { stepper: { label, steps: [{ joiner, value, dec, inc }] } } (dec et inc :
 //   { label, disabled, onPick }, onPick rend { value, decDisabled, incDisabled }) · { separator: true } · { note } (un lien d'une note est une ligne du menu : role="menuitem")
 import { h } from '../kit/js/dom.js';
@@ -73,14 +74,23 @@ function stepperRow({ label, sub, steps }) {
 }
 
 // Un choix parmi quelques-uns (la langue, le thème) : le menu reste ouvert, la case cochée suit.
-function radiosRow({ label, value, options, disabled, reason, onPick }, showReason) {
+function radiosRow({ label, value, options, disabled, reason, onPick, multi = false }, showReason) {
+  const checked = option => (multi ? (value ?? []).includes(option.value) : option.value === value);
+  const pick = (event, option) => {
+    if (disabled) { showReason(reason); return; }
+    const target = event.currentTarget;
+    if (multi) {
+      const on = target.getAttribute('aria-checked') === 'true';
+      if (on && buttons.filter(item => item.getAttribute('aria-checked') === 'true').length === 1) return;
+      target.setAttribute('aria-checked', String(!on));
+    } else {
+      for (const item of buttons) item.setAttribute('aria-checked', String(item === target));
+    }
+    onPick(option.value);
+  };
   const buttons = options.map(option => h('button', {
-    type: 'button', class: 'app-menu-radio', role: 'menuitemradio', 'aria-checked': String(option.value === value), 'aria-disabled': disabled ? 'true' : undefined, title: disabled ? reason : option.title,
-    on: { click: event => {
-      if (disabled) { showReason(reason); return; }
-      for (const item of buttons) item.setAttribute('aria-checked', String(item === event.currentTarget));
-      onPick(option.value);
-    } },
+    type: 'button', class: 'app-menu-radio', role: multi ? 'menuitemcheckbox' : 'menuitemradio', 'aria-checked': String(checked(option)), 'aria-disabled': disabled ? 'true' : undefined, title: disabled ? reason : option.title,
+    on: { click: event => pick(event, option) },
   }, option.label));
   return h('div', { class: 'app-menu-group', role: 'group', 'aria-label': label },
     h('span', { class: 'app-menu-group-label' }, label), h('span', { class: 'app-menu-seg' }, buttons), disabled && reason ? h('small', { class: 'app-menu-sub app-menu-why' }, reason) : null);

@@ -9,12 +9,16 @@ import { baseType, toGrist } from './dates.js';
 import { MACROS_TABLE, MACRO_COLUMNS, macrosInfo, macrosTableAction } from './macros.js';
 import { displayAction } from './attribute-actions.js';
 import { AGENDA, EVENTS_TABLE, eventBaseColumns } from './agenda-files.js';
+import { columnLabel } from './column-labels.js';
 import { ajouterJours, aujourdhui, debutDeSemaine } from '../../kit/js/calendrier/noyau/dates.js';
 
 const VIEWS = ['jour', 'semaine', 'mois', 'annee', 'liste', 'gantt'];
+// L'affichage d'ouverture : la grille des heures, ou les cartes « Événements » (la Semaine en cartes de la maquette PUI).
+const MODES = ['heures', 'evenements'];
 const strings = list => (Array.isArray(list) ? [...new Set(list.filter(item => typeof item === 'string' && item))] : undefined);
 
-// Les réglages d'un agenda lus dans sa cellule `Settings` (du JSON) : { fields?, ui?, view?, template? }, les seules clés qui ont un sens ; null pour une cellule vide ou illisible.
+// Les réglages d'un agenda lus dans sa cellule `Settings` (du JSON) : { fields?, side?, ui?, view?, mode?, template? }, les seules clés qui ont un sens ; null pour une cellule vide
+// ou illisible. `side` : les rubriques du volet, dans leur ordre (les autres champs restent dans la fiche) ; `mode` : l'affichage d'ouverture.
 export function parseSettings(raw) {
   let value = raw;
   if (typeof raw === 'string') {
@@ -24,8 +28,10 @@ export function parseSettings(raw) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const settings = {};
   if (strings(value.fields)) settings.fields = strings(value.fields);
+  if (strings(value.side)) settings.side = strings(value.side);
   if (strings(value.ui)) settings.ui = strings(value.ui);
   if (VIEWS.includes(value.view)) settings.view = value.view;
+  if (MODES.includes(value.mode)) settings.mode = value.mode;
   if (typeof value.template === 'string' && value.template) settings.template = value.template;
   return Object.keys(settings).length ? settings : null;
 }
@@ -73,7 +79,7 @@ function widgetOptions(wanted, found = null) {
 // - `actions` : les colonnes qui manquent à Calendrier_Events (`createdColumns`, qu'Annuler retire tant qu'elles sont vides) ;
 // - `choiceActions` : les choix qui manquent à une colonne de choix déjà là (un ModifyColumn de ses options, sans rien perdre), dans un lot à part qui peut être refusé sans
 //   défaire l'agenda ; `restore` les lui rend ; `baseOptions` : les options des colonnes de base quand Calendrier_Events naît avec l'agenda (dans son AddTable).
-export function templateColumnActions(tables = {}, template = null) {
+export function templateColumnActions(tables = {}, template = null, { lang = 'en' } = {}) {
   const problem = templateProblem(tables, template);
   if (problem) throw new Error(`écriture refusée : ${problem}`);
   const actions = [];
@@ -91,14 +97,14 @@ export function templateColumnActions(tables = {}, template = null) {
     if (!found) {
       createdColumns.push(wanted.id);
       const shown = isMacroRef(wanted) && Number.isInteger(nameRef) ? { visibleCol: nameRef } : {};
-      actions.push(['AddColumn', EVENTS_TABLE, wanted.id, { type: wanted.type, label: wanted.id, isFormula: false, ...(options ? { widgetOptions: options } : {}), ...shown }]);
+      actions.push(['AddColumn', EVENTS_TABLE, wanted.id, { type: wanted.type, label: columnLabel(wanted.id, lang), isFormula: false, ...(options ? { widgetOptions: options } : {}), ...shown }]);
     } else if ((wanted.choices ?? []).some(c => !found.choices?.some(old => old.value === c.value))) {
       if (!tables[EVENTS_TABLE]) { baseOptions[wanted.id] = options; continue; }
       choiceActions.push(['ModifyColumn', EVENTS_TABLE, wanted.id, { widgetOptions: options }]);
       restore.push(['ModifyColumn', EVENTS_TABLE, wanted.id, { widgetOptions: Object.keys(found.options ?? {}).length ? JSON.stringify(found.options) : widgetOptions({}, found) ?? '' }]);
     }
   }
-  return { tableActions: createdMacros ? [macrosTableAction()] : [], actions, choiceActions, baseOptions, createdColumns, createdMacros, restore };
+  return { tableActions: createdMacros ? [macrosTableAction(lang)] : [], actions, choiceActions, baseOptions, createdColumns, createdMacros, restore };
 }
 
 // Le lot suivant, une fois les tables relues : chaque Référence vers Calendrier_Macros créée ici a sa colonne d'aide (sans quoi Grist montre des numéros ; consigne 004 de GFS :

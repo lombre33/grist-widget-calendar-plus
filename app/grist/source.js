@@ -187,7 +187,7 @@ function attributeGestures({ state, port, pending, columns, reload, saveOption, 
     const label = String(draft.name).trim();
     const createdTable = !info.exists;
     if (createdTable) {
-      await pending.track(nestCreatedPages(port, await pending.track(port.apply(macroActions(tableId, null, label, info)))));
+      await pending.track(nestCreatedPages(port, await pending.track(port.apply(macroActions(tableId, null, label, info, draft.lang)))));
       await reload();
       info = macrosInfo(state.model.tables);
     }

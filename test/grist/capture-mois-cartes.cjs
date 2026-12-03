@@ -1,4 +1,4 @@
-// Capture du mode « Événements » au Mois et à l'Année (correctif 0008 du kit) dans un VRAI Grist (labo.cjs), avec une copie de travail du kit corrigé :
+// Capture du mode « Événements » au Mois et à l'Année (correctif 0012 du kit) dans un VRAI Grist (labo.cjs), avec une copie de travail du kit corrigé :
 // `CAL_KIT=/chemin/du/kit-corrige node test/grist/capture-mois-cartes.cjs` (CAL_CAPTURES : dossier de sortie ; CAL_LARGEUR, CAL_HAUTEUR : la page).
 const path = require('node:path');
 const { demarrer, creerDocument, ouvrir } = require('./labo.cjs');

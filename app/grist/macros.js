@@ -5,6 +5,7 @@
 // donne le bandeau et le saut à sa semaine. Pur : aucun Grist, aucun DOM.
 import { baseType, fromGrist, isDateType } from './dates.js';
 import { AGENDAS_TABLE } from './agenda-files.js';
+import { columnLabel } from './column-labels.js';
 
 const NAMES = {
   start: ['start', 'debut', 'début', 'date', 'startdate', 'datedebut'],
@@ -18,12 +19,12 @@ export const MACROS_TABLE = 'Calendrier_Macros';
 export const MACRO_COLUMNS = Object.freeze({ name: 'Name', start: 'Start', end: 'End', place: 'Place' });
 
 // La table la première fois : son nom, ses dates (des jours, sans heure), son lieu ; Grist ajoute sa page comme « Ajouter une table ».
-export function macrosTableAction() {
+export function macrosTableAction(lang = 'en') {
   return ['AddTable', MACROS_TABLE, [
-    { id: MACRO_COLUMNS.name, label: MACRO_COLUMNS.name, type: 'Text', isFormula: false },
-    { id: MACRO_COLUMNS.start, label: MACRO_COLUMNS.start, type: 'Date', isFormula: false },
-    { id: MACRO_COLUMNS.end, label: MACRO_COLUMNS.end, type: 'Date', isFormula: false },
-    { id: MACRO_COLUMNS.place, label: MACRO_COLUMNS.place, type: 'Text', isFormula: false },
+    { id: MACRO_COLUMNS.name, label: columnLabel(MACRO_COLUMNS.name, lang), type: 'Text', isFormula: false },
+    { id: MACRO_COLUMNS.start, label: columnLabel(MACRO_COLUMNS.start, lang), type: 'Date', isFormula: false },
+    { id: MACRO_COLUMNS.end, label: columnLabel(MACRO_COLUMNS.end, lang), type: 'Date', isFormula: false },
+    { id: MACRO_COLUMNS.place, label: columnLabel(MACRO_COLUMNS.place, lang), type: 'Text', isFormula: false },
   ]];
 }
 
@@ -40,8 +41,8 @@ export function macrosInfo(tables) {
 // La table s'il le faut, seule dans son lot ; sinon la Référence (une colonne de données) dans la table lue, qui montre le nom (`nameRef`) dès son AddColumn. Jamais un ModifyColumn
 // de `visibleCol` après coup : le courtier de GFS a refusé une écriture des modèles le 03/12 (essai du porteur), on n'envoie que des gestes qu'il accepte déjà (« Personne »,
 // consigne 004). La colonne d'aide suit (displayAction d'attribute-actions.js).
-export function macroActions(tableId, colId, label, { exists, nameRef = null }) {
-  if (!exists) return [macrosTableAction()];
+export function macroActions(tableId, colId, label, { exists, nameRef = null }, lang = 'en') {
+  if (!exists) return [macrosTableAction(lang)];
   return [['AddColumn', tableId, colId, { type: `Ref:${MACROS_TABLE}`, label, isFormula: false, ...(Number.isInteger(nameRef) ? { visibleCol: nameRef } : {}) }]];
 }
 
