@@ -7,6 +7,7 @@ import { moduleOptions, readDisplay, setHours, writeDisplay } from './bar/displa
 import { fitHours } from './bar/fit-hours.js';
 import { periodTitle } from './bar/period-title.js';
 import { shortcutOf } from './bar/shortcuts.js';
+import { createKeysWindow } from './bar/keys-window.js';
 import { cardsReady, hasCardMode, isTimeView, readyViews, viewMenuItems } from './bar/view-menu.js';
 import { openCreateBubble } from './bubble/create-bubble.js';
 import { openEventCard } from './bubble/event-card.js';
@@ -189,19 +190,54 @@ export async function addPerson(ctx, line) {
 
 const createFrom = (ctx, anchor) => create(ctx, defaultRequest(ctx.state, ctx.adapter.today()), anchor);
 
-// Les raccourcis du clavier (shortcuts.js) : rien pendant une saisie, ni quand un menu, une bulle ou une fenêtre est ouvert ; une vue que le module ne dessine pas dit pourquoi.
+// Les raccourcis du clavier (shortcuts.js) : rien pendant une saisie, ni quand un menu, une bulle de création ou une fenêtre est ouvert ; une fiche ouverte ne laisse passer que
+// Suppr. Une vue que le module ne dessine pas dit pourquoi ; ce que le profil d'interface masque ne répond pas.
+const cardOpen = () => Boolean(document.querySelector('.app-bubble.app-event-card'));
 function onShortcut(ctx, event) {
-  const found = shortcutOf(event, { language: ctx.I18n.language, typing: isTyping(event.target), blocked: isMenuOpen() || isBubbleOpen() || modalOpen() });
+  const card = cardOpen();
+  const found = shortcutOf(event, { language: ctx.I18n.language, typing: isTyping(event.target), blocked: isMenuOpen() || (isBubbleOpen() && !card) || modalOpen(), card });
   if (!found || !ctx.bar) return;
+  const target = found.kind === 'trash' ? trashTarget(ctx, event, card) : null;
+  if (found.kind === 'trash' && !target) return;
   event.preventDefault();
-  const { calendar } = ctx;
-  if (found.kind === 'undo' || found.kind === 'redo') replay(ctx, found.kind);
-  else if (found.kind === 'today') show(ctx, calendar.aujourdhui());
-  else if (found.kind === 'prev' || found.kind === 'next') show(ctx, calendar.naviguer(found.kind === 'prev' ? -1 : 1));
+  const run = KEY_ACTIONS[found.kind];
+  if (run) run(ctx, found, target);
   else if (hides(ctx, viewKey(found.view))) return;
-  else if (readyViews(ctx.state).includes(found.view)) show(ctx, calendar.changerVue(found.view));
+  else if (readyViews(ctx.state).includes(found.view)) show(ctx, ctx.calendar.changerVue(found.view));
   else ctx.flash('bar.soon');
 }
+
+// L'événement que vise Suppr : celui de la fiche ouverte, sinon celui où est le clavier (un bloc, une barre, une carte du module portent son numéro).
+function trashTarget(ctx, event, card) {
+  if (hides(ctx, 'trash')) return null;
+  if (card) return ctx.cardLine ?? null;
+  const id = event.target?.closest?.('[data-id]')?.dataset.id;
+  if (id === undefined || !ctx.calendar?.element.contains(event.target)) return null;
+  return ctx.adapter.lineOf(/^\d+$/.test(id) ? Number(id) : id);
+}
+
+// « / » : la recherche de la barre quand elle se voit, sinon celle du volet (ouvert au besoin).
+function focusSearch(ctx) {
+  if (hides(ctx, 'search')) return;
+  const bar = ctx.bar.search;
+  if (bar?.getClientRects().length) { bar.focus(); bar.select(); return; }
+  if (ctx.side?.side && !ctx.side.side.open) ctx.side.side.toggle.click();
+  const field = ctx.root.querySelector('.side-search-input');
+  field?.focus();
+  field?.select?.();
+}
+
+const KEY_ACTIONS = {
+  undo: ctx => replay(ctx, 'undo'),
+  redo: ctx => replay(ctx, 'redo'),
+  today: ctx => show(ctx, ctx.calendar.aujourdhui()),
+  prev: ctx => show(ctx, ctx.calendar.naviguer(-1)),
+  next: ctx => show(ctx, ctx.calendar.naviguer(1)),
+  create: ctx => createFrom(ctx, ctx.bar.create),
+  search: ctx => focusSearch(ctx),
+  help: ctx => ctx.keys.open(),
+  trash: (ctx, found, line) => trashLine(ctx, line),
+};
 
 // Les gestes de la barre (bar.js, `actions`).
 const barActions = ctx => ({
@@ -300,6 +336,21 @@ export async function postponeTo(ctx, line, day) {
   }
 }
 
+// « Mettre à la corbeille » (la fiche, Suppr) : la fiche se ferme, l'événement part à la corbeille, et l'avis le dit avec « Annuler » (la première fois, il dit aussi la colonne
+// ajoutée à la table). Grisé avec sa raison quand l'hôte ne peut pas l'écrire.
+export async function trashLine(ctx, line) {
+  const refused = ctx.adapter.trashRefusal ? ctx.adapter.trashRefusal(line) : 'card.demoGrist';
+  if (refused) { ctx.flash(refused); return; }
+  closeBubble();
+  try {
+    const made = await ctx.adapter.trash(line.id);
+    const vars = { title: line.titre || ctx.t('card.untitled'), column: made.createdColumn ?? '', table: ctx.adapter.tableName() ?? '' };
+    record(ctx, { key: made.createdColumn ? 'trash.movedNew' : 'trash.moved', vars, undo: made.undo, redo: made.redo });
+  } catch (error) {
+    ctx.flash(ctx.adapter.refusal(error));
+  }
+}
+
 // Ce que la fiche prête aux tâches et à « Reporter » : grisés avec leur raison quand l'hôte ne peut pas les écrire.
 export function cardGestures(ctx, line, details) {
   const { adapter, t } = ctx;
@@ -323,7 +374,9 @@ export function cardTools(ctx, line) {
   const showInGrist = shown ? { disabled: true, reason: t(shown) } : { run: () => adapter.showInGrist(line.id) };
   const refused = typeof adapter.personRefusal === 'function' ? adapter.personRefusal(line) : 'person.notGfs';
   const person = refused ? { disabled: true, reason: t(refused) } : { run: () => addPerson(ctx, line) };
-  return { showInGrist: hides(ctx, 'showInGrist') ? null : showInGrist, person: hides(ctx, 'person') ? null : person };
+  const trashRefused = adapter.trashRefusal ? adapter.trashRefusal(line) : 'card.demoGrist';
+  const trash = trashRefused ? { disabled: true, reason: t(trashRefused) } : { run: () => trashLine(ctx, line) };
+  return { showInGrist: hides(ctx, 'showInGrist') ? null : showInGrist, person: hides(ctx, 'person') ? null : person, trash: hides(ctx, 'trash') ? null : trash };
 }
 
 // La fiche d'un événement en bulle, près de l'élément cliqué.
@@ -332,6 +385,7 @@ function openEvent(ctx, id, anchor) {
   const line = anchor ? adapter.lineOf(id) : null;
   if (!line) return;
   const details = adapter.detailsOf(id);
+  ctx.cardLine = line;
   openEventCard({ host: ctx.root, anchor, minTop: minTop(ctx), pins: ctx.pins, t, language: ctx.I18n.language, line, details, ...cardTools(ctx, line), ...cardGestures(ctx, line, details) });
 }
 
@@ -353,6 +407,7 @@ function recordMove(ctx, line, { debut, fin }, steps) {
 export function createShell({ root, I18n, storage, side, flash, adapter, redraw, ui = null }) {
   const ctx = { root, I18n, storage, side, flash, adapter, redraw, ui, t: (key, vars) => I18n.t(key, vars), calendar: null, bar: null, state: null, display: readDisplay(storage), sideCreate: '' };
   ctx.history = createHistory({ onChange: () => update(ctx) });
+  ctx.keys = createKeysWindow({ I18n });
   // Le mini-mois du volet commence la semaine au même jour que le calendrier.
   side?.panel?.update?.({ firstDay: ctx.display.firstDay });
   // Les parties épinglées ouvertes de la fiche (fold.js) : le temps de la page, en attendant les préférences dans Grist.
@@ -372,7 +427,9 @@ export function createShell({ root, I18n, storage, side, flash, adapter, redraw,
     openEvent: (id, anchor) => openEvent(ctx, id, anchor),
     // onCreer du module : la promesse tient tant que la bulle est ouverte (le module garde la case marquée ou le bloc fantôme).
     create: ({ debut, fin, ancre }) => create(ctx, { debut, fin }, ancre),
-    refresh() { closeBubble(); update(ctx); },
+    refresh() { closeBubble(); update(ctx); ctx.keys.retranslate(); },
+    // « Raccourcis clavier… » (roue) : la même fenêtre que la touche « ? ».
+    openKeys: () => ctx.keys.open(),
     goToMacro: item => macroJump(ctx, item),
     // La vue d'ouverture d'un agenda (agenda-open.js) : seulement une vue que le module dessine ; le profil peut encore la remplacer (show).
     openView(view) { if (ctx.calendar && readyViews(ctx.state).includes(view) && view !== ctx.state?.vue) show(ctx, ctx.calendar.changerVue(view)); },

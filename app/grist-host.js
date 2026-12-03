@@ -24,6 +24,7 @@ import { pageProblem } from './ui/profile.js';
 import { createMacroBanner } from './macro/banner.js';
 import { createUiProfile } from './ui/apply.js';
 import { createUiWindow } from './ui/window.js';
+import { createTrashHost } from './trash/trash-host.js';
 
 const VIEW_KEY = 'cal_view';
 
@@ -144,6 +145,8 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   // Le profil d'interface : « Pour tous » est le réglage `cal_ui` de la vue, « Pour moi » reste dans le navigateur (app/ui/).
   const ui = createUiProfile({ root, storage });
   const shell = createShell({ root, I18n, storage, side, flash, redraw: () => drawCalendar(), adapter, ui });
+  // La corbeille (roue › Corbeille…) : restaurer, supprimer définitivement, vider ; chaque geste entre dans la pile Annuler / Rétablir.
+  const trash = createTrashHost({ I18n, source, getState: () => state, record: entry => shell.record(entry), flash, refusal: refusalReason, tableName: () => adapter.tableName() });
   // « Simplifier l'affichage › Pour tous » : un geste de la pile Annuler / Rétablir, comme une table superposée.
   const uiWindow = createUiWindow({ I18n, profile: ui, page: {
     problem: () => pageProblem(state?.status),
@@ -218,6 +221,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
     banner.follow(state?.macros, side.panel.filters.picked);
     drawCalendar();
     side.panel.update({ ...sideDataOf(state, side.today()), agendaSource: agendas.source() });
+    trash.window.refresh();
     notice.show(flasher.current ?? noticeFor(state) ?? (state?.status === 'ready' ? feedNotice(linked.feeds.results()) : null));
     shell.onState();
     const opening = agendaFiles.openingView(state);
@@ -239,10 +243,10 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   agendaFiles.start().then(() => render()); // « Nouvel agenda » annulé sur un document sans table datée : la fenêtre des colonnes vient alors
 
   return {
-    menu: { openColumns: () => openColumns(), columnsProblem, addAttribute: attributes.addAttribute, overlays, exportIcs, simplify: { open: () => uiWindow.open() }, ui },
+    menu: { openColumns: () => openColumns(), columnsProblem, addAttribute: attributes.addAttribute, overlays, exportIcs, simplify: { open: () => uiWindow.open() }, trash: trash.menu, keys: { open: () => shell.openKeys() }, ui },
     barEnd: shell.barEnd,
     // Le thème a changé : la couleur des tables superposées suit.
     redraw: () => drawCalendar(),
-    refresh() { render(); columns.retranslate(); side.retranslate(); attributes.window.retranslate(); linked.window.retranslate(); recapWindow.retranslate(); uiWindow.retranslate(); agendaFiles.window.retranslate(); shell.refresh(); },
+    refresh() { render(); columns.retranslate(); side.retranslate(); attributes.window.retranslate(); linked.window.retranslate(); recapWindow.retranslate(); uiWindow.retranslate(); agendaFiles.window.retranslate(); trash.window.retranslate(); shell.refresh(); },
   };
 }

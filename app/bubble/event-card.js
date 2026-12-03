@@ -25,11 +25,12 @@ function tool({ name, label, disabled, reason, run, showReason }) {
   }, icon(name));
 }
 
+// trash (« Mettre à la corbeille », app/trash/) : { disabled, reason, run }, ou null quand le profil d'interface le masque.
 // line : la ligne du module ; details : { agenda, kind, rows, notes } (details.js) ; showInGrist (null : masqué par le profil d'interface) et person (« Ajouter une personne de l'annuaire », dans GFS) : { disabled, reason, run } ;
 // tasks (cocher une tâche de la description) : { disabled, reason, toggle({ line, done }) } ; postpone (« Reporter ») : { disabled, reason, today, format, run(jour) } ; close : fermer la bulle. La fiche se ferme avant la fenêtre de l'annuaire : l'avis sous le calendrier dit ensuite ce qui est écrit, avec « Annuler ».
 // answer (répondre aux Actions) : { disabled, reason, respond(colId, valeur), latest() } (card-parts.js).
 // tag (remplir un Tag) : { disabled, reason, set(colId, valeur), latest() } ; pins : les parties épinglées ouvertes (fold.js).
-export function eventCardContent({ t, language, line, details, showInGrist, person = null, tasks = null, postpone = null, answer = null, tag = null, pins = cardPins(), close }) {
+export function eventCardContent({ t, language, line, details, showInGrist, person = null, trash = null, tasks = null, postpone = null, answer = null, tag = null, pins = cardPins(), close }) {
   const { element: reason, show: showReason } = reasonLine('app-bubble-reason');
   const square = h('span', { class: 'app-bubble-square', 'aria-hidden': 'true' });
   if (line.couleur?.texte || line.couleur?.fond) square.style.setProperty('--event-ink', line.couleur.texte || line.couleur.fond);
@@ -39,6 +40,7 @@ export function eventCardContent({ t, language, line, details, showInGrist, pers
   const tools = h('div', { class: 'app-bubble-tools' },
     person ? tool({ name: 'person-plus', label: t('person.add'), disabled: person.disabled, reason: person.reason, run: () => { close(); person.run(); }, showReason }) : null,
     showInGrist ? tool({ name: 'table', label: t('card.showInGrist'), disabled: showInGrist.disabled, reason: showInGrist.reason, run: () => { showInGrist.run(); close(); }, showReason }) : null,
+    trash ? tool({ name: 'trash', label: t('trash.tool'), disabled: trash.disabled, reason: trash.reason, run: () => trash.run(), showReason }) : null,
     tool({ name: 'x', label: t('card.close'), run: () => close({ focusAnchor: true }), showReason }));
   const head = h('div', { class: 'app-bubble-head' }, square, h('div', { class: 'app-bubble-heading' },
     h('h2', { class: 'app-bubble-title' }, line.titre || t('card.untitled')),
@@ -51,10 +53,10 @@ export function eventCardContent({ t, language, line, details, showInGrist, pers
   return [tools, head, rows, tags, answers, notes, later, reason].filter(Boolean);
 }
 
-export function openEventCard({ host, anchor, minTop, t, language, line, details, showInGrist, person = null, tasks = null, postpone = null, answer = null, tag = null, pins = cardPins() }) {
+export function openEventCard({ host, anchor, minTop, t, language, line, details, showInGrist, person = null, trash = null, tasks = null, postpone = null, answer = null, tag = null, pins = cardPins() }) {
   let bubble = null;
   const close = options => bubble?.close(options);
-  const content = eventCardContent({ t, language, line, details, showInGrist, person, tasks, postpone, answer, tag, pins, close });
+  const content = eventCardContent({ t, language, line, details, showInGrist, person, trash, tasks, postpone, answer, tag, pins, close });
   bubble = openBubble({ host, anchor, minTop, label: line.titre || t('card.untitled'), className: 'app-event-card', content });
   return bubble;
 }

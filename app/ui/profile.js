@@ -15,8 +15,8 @@ export const ELEMENTS = Object.freeze([
   { key: 'view-gantt', group: 'views' },
   { key: 'side', group: 'side' }, { key: 'month', group: 'side' }, { key: 'agendas', group: 'side' }, { key: 'rubrics', group: 'side' }, { key: 'addAttribute', group: 'side' },
   { key: 'recap', group: 'side' },
-  { key: 'columns', group: 'gear' }, { key: 'overlay', group: 'gear' }, { key: 'export', group: 'gear' },
-  { key: 'postpone', group: 'card' }, { key: 'showInGrist', group: 'card' }, { key: 'person', group: 'card' },
+  { key: 'columns', group: 'gear' }, { key: 'overlay', group: 'gear' }, { key: 'export', group: 'gear' }, { key: 'trashBin', group: 'gear' },
+  { key: 'postpone', group: 'card' }, { key: 'showInGrist', group: 'card' }, { key: 'person', group: 'card' }, { key: 'trash', group: 'card' },
 ]);
 export const GROUPS = Object.freeze(['bar', 'views', 'side', 'gear', 'card']);
 const KEYS = ELEMENTS.map(element => element.key);

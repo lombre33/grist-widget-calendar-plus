@@ -1,7 +1,7 @@
 // La roue des Réglages : un petit menu (lot A2, maquette v4.1), plus de fenêtre. Ce que lit le calendrier (Colonnes et attributs), « Ajouter un attribut », la langue, le thème et les
 // crédits. Dans GFS, la langue se choisit chez GFS : le choix est grisé avec sa raison, jamais masqué (guide des apps, 1.2 point 8 ; consigne 019). Hors de Grist (démonstration),
 // les trois premières lignes sont grisées avec la leur.
-// host : { openColumns(), addAttribute: { open(), problem() -> clé de texte | null }, exportIcs: { run(), problem() }, simplify: { open() },
+// host : { openColumns(), addAttribute: { open(), problem() -> clé de texte | null }, exportIcs: { run(), problem() }, simplify: { open() }, trash: { open(), problem() }, keys: { open() },
 // ui : le profil d'interface } dans Grist ; { exportIcs, simplify, ui } dans la démonstration.
 // « Simplifier l'affichage… » ne se masque jamais (on peut toujours revenir en arrière) ; les lignes que le profil masque ne sont pas dans le menu.
 import { h } from '../kit/js/dom.js';
@@ -26,7 +26,15 @@ function exportItem(host, t) {
 
 
 // La ligne du menu → l'élément du profil d'interface (app/ui/profile.js) qui la masque.
-const UI_KEYS = { columns: 'columns', attribute: 'addAttribute', export: 'export' };
+const UI_KEYS = { columns: 'columns', attribute: 'addAttribute', export: 'export', trash: 'trashBin' };
+
+// « Corbeille… » (app/trash/) : grisée hors de Grist et tant que la table n'est pas choisie. « Raccourcis clavier… » : toujours là (la touche « ? » ouvre la même fenêtre).
+function trashItem(host, t) {
+  const problem = host.trash ? host.trash.problem() : 'menu.gristOnly';
+  return { id: 'trash', label: t('trash.menu'), title: t('trash.menuSub'), disabled: Boolean(problem), reason: problem ? t(problem) : '', onPick: () => host.trash.open() };
+}
+// Sans sous-titre (l'infobulle le porte, comme « Simplifier l'affichage… ») : la roue doit tenir dans le panneau de 700 × 400 avec la langue et le thème.
+const keysItem = (host, t) => ({ id: 'keys', label: t('keys.menu'), title: t('keys.menuSub'), disabled: !host.keys, reason: t('menu.gristOnly'), onPick: () => host.keys.open() });
 
 function simplifyItem(host, t) {
   return { id: 'simplify', label: t('menu.simplify'), title: t('menu.simplifySub'), disabled: !host.simplify, reason: t('menu.gristOnly'), onPick: () => host.simplify.open() };
@@ -43,6 +51,8 @@ export function createSettings({ I18n, Theme, hosted, host = {} }) {
       // « Superposer… » n'est plus dans la roue (retour d'Antoine du 03/12 : « pas de sens ») : une autre table s'ajoute par « Ajouter un agenda » du volet.
       exportItem(host, t),
       simplifyItem(host, t),
+      trashItem(host, t),
+      keysItem(host, t),
       { separator: true },
       // Langue et thème : dans GFS, c'est GFS qui les règle ; ils ne sont montrés que hors de GFS (retour d'Antoine du 03/12, exception voulue à « grisé jamais masqué »).
       ...(hosted ? [] : [

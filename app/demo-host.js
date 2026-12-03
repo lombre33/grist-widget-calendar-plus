@@ -138,7 +138,7 @@ export function startDemo({ root, main, slot, I18n, storage, creerCalendrier }) 
     banner.hidden = Boolean(flasher.current);
   }
   return {
-    menu: { exportIcs, simplify: { open: () => uiWindow.open() }, ui },
+    menu: { exportIcs, simplify: { open: () => uiWindow.open() }, keys: { open: () => shell.openKeys() }, ui },
     barEnd: shell.barEnd,
     redraw: () => draw(),
     refresh() { refresh(); recapWindow.retranslate(); uiWindow.retranslate(); side.retranslate(); banner.textContent = t('app.demo'); showNotice(); shell.refresh(); },

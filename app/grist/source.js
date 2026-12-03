@@ -21,6 +21,8 @@ import { OPTION_OVERLAYS, cleanOverlays, overlayMapping, overlayProblem, readOve
 import { agendaEvents, scopedAction } from './agenda-files.js';
 import { isTagColumn, tagAction } from './tags.js';
 import { agendaGestures, chooseAgendaTable, readAgenda } from './agenda-source.js';
+import { splitTrash, trashColumnOf } from '../trash/trash-model.js';
+import { emptyTrash, trashGestures } from '../trash/trash-source.js';
 
 export const OPTION_TABLE = 'cal_table';
 export const OPTION_MAPPING = 'cal_mapping';
@@ -80,7 +82,9 @@ async function readLines(state, port, savedAttributes) {
   const columns = columnsOfState(state);
   const all = rowsOf(await port.fetchTable(state.tableId));
   // Un agenda ouvert (consigne 007) : ses seuls événements, ceux dont la Référence `Agenda` le désigne.
-  const rows = state.scope ? agendaEvents(all, state.scope.id) : all;
+  // La corbeille (app/trash/) : les lignes dont la colonne « Supprimé le » est remplie ne se montrent pas ; la fenêtre Corbeille les reprend.
+  const trash = trashColumnOf(columns);
+  const { live: rows, trashed } = splitTrash(state.scope ? agendaEvents(all, state.scope.id) : all, trash.column?.id);
   const [person, place] = ['person', 'place'].map(role => (state.mapping[role] ? columnOf(state.model, state.tableId, state.mapping[role]) : null));
   const attributes = attributeColumns(columns, state.mapping, savedAttributes);
   const labels = await refLabelsFor(state, port, [person, place, ...attributes]);
@@ -88,6 +92,7 @@ async function readLines(state, port, savedAttributes) {
   const result = toLines(rows, { mapping: state.mapping, columns, refLabels: labelsOfRole(person), placeLabels: labelsOfRole(place), canMove: abilities(state.mapping, columns).move });
   state.rows = rows;
   state.lines = result.lines;
+  state.trash = { ...trash, rows: trashed, lines: trashed.length ? toLines(trashed, { mapping: state.mapping, columns, refLabels: labelsOfRole(person), placeLabels: labelsOfRole(place) }).lines : [] };
   state.unreadable = result.unreadable;
   state.attributes = attributes;
   state.fields = fieldColumns(columns, state.mapping, savedAttributes);
@@ -135,7 +140,7 @@ async function readOverlays(state, port, chosen) {
       const mapping = overlayMapping(columns);
       const [person, place] = ['person', 'place'].map(role => (mapping[role] ? columnOf(state.model, tableId, mapping[role]) : null));
       const labels = await refLabelsFor(state, port, [person, place]);
-      overlays.push(readOverlay(rows, { tableId, columns, refLabels: person ? labels.get(person.id) : null, placeLabels: place ? labels.get(place.id) : null }));
+      overlays.push(readOverlay(splitTrash(rows, trashColumnOf(columns).column?.id).live, { tableId, columns, refLabels: person ? labels.get(person.id) : null, placeLabels: place ? labels.get(place.id) : null }));
     } catch (error) {
       overlays.push({ tableId, mapping: null, rows: [], lines: [], unreadable: 0, problem: 'overlay.unreadable' });
     }
@@ -360,7 +365,7 @@ const NO_IDENTITY = Object.freeze({ me: () => null, known: () => false, learn: (
 export function createSource(port, { onChange = () => {}, wait = ms => new Promise(r => setTimeout(r, ms)), identity = NO_IDENTITY, keepAgenda = false } = {}) {
   const pending = createPending();
   const state = { status: 'loading', model: { tables: {} }, sectionTable: null, tableId: null, mapping: cleanMapping(null), lines: [], unreadable: 0, error: null, saved: false, rows: [], attributes: [], attributeLabels: new Map(),
-    overlays: [], scope: null, agenda: null };
+    overlays: [], scope: null, agenda: null, trash: emptyTrash() };
   let options = null;
   // L'agenda de GFS ouvert (agenda-source.js), ou null : la table de la vue. Jamais écrit dans les réglages.
   // undefined tant que rien ne l'a choisi : hors de GFS, celui que la page retient (`cal_agenda`) ; null : la table de la vue.
@@ -386,7 +391,7 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
       const ok = agendaId ? await readAgenda(state, port, agendaId) : state.tableId && state.saved && verify(state.mapping, columns()).ok;
       state.status = ok ? 'ready' : agendaId ? 'agenda' : 'setup';
       if (ok) await readLines(state, port, savedAttributes());
-      if (ok) await readOverlays(state, port, savedOverlays()); else state.overlays = [];
+      if (ok) await readOverlays(state, port, savedOverlays()); else { state.overlays = []; state.trash = emptyTrash(); }
       state.error = null;
     } catch (error) {
       state.status = isAccessError(error) ? 'access' : 'error';
@@ -505,6 +510,7 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
       columnsOf: tableId => state.model.tables[tableId]?.columns ?? [], keys: { table: OPTION_TABLE, mapping: OPTION_MAPPING, attributes: OPTION_ATTRIBUTES } }),
     ...tableGestures({ state, port, pending, reload }),
     ...calendarGestures({ state, port, columns, write }),
+    ...trashGestures({ state, port, pending, write, reload }),
     ...responseGestures({ state, port, write, identity }),
     ...agendaFiles,
   };

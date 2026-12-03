@@ -1,0 +1,56 @@
+// La corbeille dans l'hôte de Grist : la raison de griser « Mettre à la corbeille » (la fiche, Suppr), et la fenêtre « Corbeille » de la roue, dont « Restaurer »,
+// « Supprimer définitivement » et « Vider la corbeille » entrent dans la pile Annuler / Rétablir comme les autres gestes. La source (grist/source.js) écrit.
+import { timeZoneOf } from '../grist/dates.js';
+import { emptyTrash } from './trash-source.js';
+import { trashColumnPlan, trashItems } from './trash-model.js';
+import { createTrashWindow } from './trash-window.js';
+
+// Pourquoi on ne peut pas mettre cet événement à la corbeille (une clé de texte), ou null : la source pas prête, une ligne d'ailleurs (agenda en lien, table superposée : lus
+// seulement), une colonne de corbeille à formule.
+export function trashRefusal(state, line = null) {
+  if (state?.status === 'access') return 'status.access';
+  if (state?.status !== 'ready') return 'create.notReady';
+  if (line && typeof line.id !== 'number') return String(line.id).startsWith('ics:') ? 'feeds.readOnly' : 'overlay.readOnly';
+  return state.trash?.problem ?? null;
+}
+
+// Ce que la fenêtre montre : la table (ou le nom de l'agenda ouvert), la colonne (ou celle qui naîtra), les événements de la corbeille.
+export function trashInfo(state, { language = 'fr', tableName = state?.tableId ?? '' } = {}) {
+  const trash = state?.trash ?? emptyTrash();
+  return {
+    table: tableName ?? '',
+    column: trash.column?.label ?? trashColumnPlan(state?.tableId ?? '', language).label,
+    known: Boolean(trash.column),
+    items: trashItems(trash.rows, trash.lines, trash.column?.id ?? null),
+    agenda: state?.agenda?.name ?? null,
+    zone: timeZoneOf(trash.column?.type) ?? undefined,
+  };
+}
+
+// getState() : l'état de la source ; record(geste) : la pile Annuler / Rétablir de la coquille, avec l'avis ; flash(clé) ; refusal(erreur) → clé ; tableName() : la table lue.
+export function createTrashHost({ I18n, source, getState, record, flash, refusal, tableName }) {
+  const t = (key, vars) => I18n.t(key, vars);
+  const titleOf = id => (getState()?.trash?.lines ?? []).find(line => line.id === id)?.titre || t('card.untitled');
+  const guarded = gesture => async (...args) => {
+    try { return await gesture(...args); } catch (error) { flash(refusal(error)); throw error; }
+  };
+  const window = createTrashWindow({
+    I18n,
+    info: () => trashInfo(getState(), { language: I18n.language, tableName: tableName() }),
+    onRestore: guarded(async id => {
+      const title = titleOf(id);
+      const made = await source.restore(id);
+      record({ key: 'trash.restored', vars: { title }, undo: made.undo, redo: made.redo });
+    }),
+    onPurge: guarded(async ids => {
+      const title = ids?.length === 1 ? titleOf(ids[0]) : '';
+      const made = await source.purge(ids);
+      record({ key: ids ? 'trash.purged' : 'trash.emptied', vars: { title, n: made.count }, undo: made.undo, redo: made.redo });
+    }),
+  });
+  return {
+    window,
+    // La ligne de la roue : grisée tant que la source n'est pas prête.
+    menu: { open: () => window.open(), problem: () => (getState()?.status === 'ready' ? null : 'menu.notReady') },
+  };
+}

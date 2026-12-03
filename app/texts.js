@@ -3,6 +3,8 @@ import { UI_TEXTS } from './ui/texts.js';
 import { MACRO_TEXTS } from './macro/texts.js';
 import { AGENDA_TEXTS } from './grist/agenda-texts.js';
 import { SETUP_TEXTS } from './setup/setup-texts.js';
+import { TRASH_TEXTS } from './trash/trash-texts.js';
+import { KEYS_TEXTS } from './bar/keys-texts.js';
 
 export const TEXTS = {
   'app.settings': { fr: 'Réglages', en: 'Settings' },
@@ -411,4 +413,6 @@ export const TEXTS = {
   ...MACRO_TEXTS,
   ...AGENDA_TEXTS,
   ...SETUP_TEXTS,
+  ...TRASH_TEXTS,
+  ...KEYS_TEXTS,
 };

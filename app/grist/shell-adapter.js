@@ -6,6 +6,8 @@ import { refusalReason } from './entries.js';
 import { personRefusalOf, personRefusalReason } from './people.js';
 import { splitId } from './overlay.js';
 import { answerBlocks } from './responses.js';
+import { browserZone } from '../bar/zone.js';
+import { trashRefusal } from '../trash/trash-host.js';
 
 const ready = state => state?.status === 'ready';
 const columnFor = (state, role) => {
@@ -140,6 +142,9 @@ export function gristShellAdapter({ getState, source, side, select, t, today, fe
     async setTag(id, colId, value) { return stepsOf(await source.setTag(id, colId, value)); },
     async toggleTask(id, task) { return stepsOf(await source.toggleTask(id, task)); },
     moveRefusal: line => moveRefusal(getState(), line),
+    // « Mettre à la corbeille » (app/trash/) : la colonne neuve, s'il faut la créer, prend le fuseau de la colonne Début (celui du navigateur pour une colonne Date).
+    trashRefusal: line => trashRefusal(getState(), line),
+    trash: id => source.trash(id, { language: language(), zone: (ready(getState()) ? timeZoneOf(columnFor(getState(), 'start')?.type) : null) ?? browserZone() }),
     async move(id, dates) { return stepsOf(await source.move(id, dates)); },
     async addPerson(id, person) { return stepsOf(await source.addPerson(id, person)); },
     // « Plus d'options » (`select`) : la ligne est créée puis sélectionnée dans Grist, où le reste de la fiche se remplit.
