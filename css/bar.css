@@ -179,6 +179,11 @@
 .app-fold-body[hidden] { display: none; }
 .app-bubble-date { height: 26px; box-sizing: border-box; padding: 0 6px; border: 1px solid var(--border-strong); border-radius: 13px; background: var(--surface); color: var(--text); font: inherit; font-size: 12px; }
 .app-bubble-date[aria-disabled="true"] { opacity: .45; }
+/* Les heures tapées de la bulle de création (time-fields.js) : à la suite du jour, sur la même ligne. */
+.app-create-when .app-bubble-row-text, .app-create-when { align-items: center; flex-wrap: wrap; }
+.app-time-fields { display: inline-flex; align-items: center; gap: 4px; }
+/* Deux champs de texte étroits : ils tiennent sur la ligne du jour dans le panneau de 700 × 400, quelle que soit la langue du navigateur (time-fields.js). */
+.app-time-field { width: 58px; padding: 0 6px; font-size: 13px; font-variant-numeric: tabular-nums; text-align: center; }
 .app-bubble-date:focus-visible, .app-bubble-task input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .app-bubble-reason { margin: 0; padding: 6px 8px; border-radius: var(--radius-sm, 7px); background: var(--surface-sunken); color: var(--text-muted); font-size: 12px; }
 .app-bubble-reason[hidden] { display: none; }

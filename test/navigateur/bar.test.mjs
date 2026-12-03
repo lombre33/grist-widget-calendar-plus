@@ -196,12 +196,12 @@ test('créer dans la grille : une heure libre pose un bloc fantôme et ouvre la 
     assert.equal(await bulle.isVisible(), true);
     assert.equal(await page.locator('.cal-fantome').count(), 1, 'le bloc fantôme marque la place');
     assert.equal(await page.evaluate(() => document.activeElement.className), 'app-create-title');
-    assert.match(await bulle.locator('.app-bubble-row').first().innerText(), /15\sh\s30/);
+    assert.deepEqual([await bulle.locator('.app-time-start').inputValue(), await bulle.locator('.app-time-end').inputValue()], ['15:30', '16:30']);
     await bulle.locator('.app-primary').click();
     assert.equal(await bulle.locator('.app-bubble-reason').innerText(), 'Donnez un titre : rien n\'est écrit sans titre.');
     await bulle.locator('.app-chip', { hasText: /^2 h$/ }).click();
     assert.equal(await bulle.locator('.app-chip', { hasText: /^2 h$/ }).getAttribute('aria-pressed'), 'true');
-    assert.match(await bulle.locator('.app-bubble-row').first().innerText(), /15\sh\s30\s–\s17\sh\s30/);
+    assert.equal(await bulle.locator('.app-time-end').inputValue(), '17:30', '« 2 h » : la fin suit');
     await bulle.locator('.app-chip', { hasText: 'Réunion' }).click();
     await page.locator('.app-create-title').fill('Atelier essai');
     await page.keyboard.press('Enter');
@@ -225,6 +225,36 @@ test('créer dans la grille : une heure libre pose un bloc fantôme et ouvre la 
     await page.locator('.app-notice-action').click();
     await attendre(() => avis(page), /^Annulé : /);
     assert.equal(await neuf.count(), 0, 'le bouton de l\'avis défait aussi');
+  });
+});
+
+test('la bulle de création : l\'heure de début et de fin se tapent à la main (« 14h15 », « 1645 », « 5 pm ») ; le début garde la durée, une fin avant le début ou une heure illisible est refusée et dite ; Entrée dans un champ enregistre', async () => {
+  await avecLaBarre(GRAND, async page => {
+    await page.keyboard.press('s');
+    const dimanche = page.locator('.cal-colonne').nth(6);
+    const colonne = await dimanche.boundingBox();
+    await dimanche.click({ position: { x: colonne.width / 2, y: (2 / 12) * colonne.height } }); // 10 h
+    const bulle = page.locator('.app-create');
+    await bulle.waitFor();
+    const [debut, fin] = [bulle.locator('.app-time-start'), bulle.locator('.app-time-end')];
+    const taper = async (champ, texte) => { await champ.fill(texte); await champ.press('Tab'); };
+    await taper(debut, '14h15');
+    assert.deepEqual([await debut.inputValue(), await fin.inputValue()], ['14:15', '15:15'], 'la durée reste, l\'heure se réécrit « HH:MM »');
+    await taper(fin, '1645');
+    assert.equal(await fin.inputValue(), '16:45');
+    assert.equal(await bulle.locator('.app-chip[aria-pressed="true"]').count(), 0, '2 h 30 : aucune durée toute faite');
+    await taper(fin, '13:00');
+    assert.match(await bulle.locator('.app-bubble-reason').innerText(), /L'heure de fin doit venir après celle du début/);
+    assert.equal(await fin.inputValue(), '16:45', 'l\'heure d\'avant revient');
+    await taper(debut, 'midi');
+    assert.match(await bulle.locator('.app-bubble-reason').innerText(), /^Heure illisible/);
+    assert.equal(await debut.inputValue(), '14:15', 'l\'heure d\'avant revient');
+    await page.locator('.app-create-title').fill('Revue tapée');
+    await fin.fill('5 pm');
+    await fin.press('Enter');
+    await bulle.waitFor({ state: 'detached' });
+    const neuf = blocs(page).filter({ hasText: 'Revue tapée' });
+    assert.match(await neuf.locator('.cal-heure').innerText(), /14\sh\s15\s–\s17\sh/);
   });
 });
 

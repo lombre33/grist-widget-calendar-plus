@@ -1,9 +1,12 @@
-// La bulle de création (maquette v4.1, capture 29) : le titre, la date, les pastilles de durée (30 min, 1 h, 1 h 30, 2 h, Journée), celles d'une colonne Choix, la personne choisie
+// La bulle de création (maquette v4.1, capture 29) : le titre, la date et ses heures de début et de fin tapées à la main (retour du 03/12), les pastilles de durée (30 min, 1 h,
+// 1 h 30, 2 h, Journée), celles d'une colonne Choix, la personne choisie
 // dans l'annuaire de GFS (grisé avec sa raison ailleurs), la table où la ligne s'écrit, « Plus d'options » (la ligne est créée puis sélectionnée dans Grist, où le reste se remplit)
 // et « Enregistrer ». Entrée enregistre, Échap ferme. Rien ne s'écrit sans titre.
 import { h } from '../../kit/js/dom.js';
 import { icon } from '../bar/bar.js';
-import { DURATIONS, draftFrom, draftWhen, isPicked, pickDuration, requestOf } from './draft.js';
+import { DURATIONS, draftFrom, draftTimes, isPicked, pickDuration, requestOf, setEnd, setStart } from './draft.js';
+import { timeFields } from './time-fields.js';
+import { longDay } from './when.js';
 import { reasonLine } from '../reason.js';
 import { openBubble } from './popover.js';
 
@@ -48,16 +51,29 @@ export function createBubbleContent({ t, language, request, info, save, more, cl
   let draft = draftFrom(request, { timed: info.timed });
   let choice = null;
   const title = h('input', { type: 'text', class: 'app-create-title', 'aria-label': t('create.titleLabel'), placeholder: t('create.title'), autocomplete: 'off' });
-  const when = h('span');
+  const day = h('span', { class: 'app-create-day' });
   const durations = h('div', { class: 'app-chips app-chips-indent' });
   const choices = h('div', { class: 'app-chips' });
   const { element: reason, show: explain } = reasonLine('app-bubble-reason');
   // Une durée demande une colonne Début qui garde l'heure et une colonne Fin ; « Journée » marche toujours.
   const durationReason = !info.timed ? t('create.dateOnly') : (!info.withEnd ? t('create.noEnd') : null);
   const person = personRow({ t, refused: info.person === null ? null : t(info.person ?? 'person.notGfs'), explain, pickPerson });
+  // Les heures tapées : le début garde la durée, la fin la change. Une heure illisible, ou une fin qui ne vient pas après le début, est refusée, dite, et l'heure d'avant revient.
+  const typed = (minutes, next, refusal) => {
+    if (next) draft = next;
+    explain(next ? '' : t(minutes === null ? 'create.timeUnreadable' : refusal));
+    render();
+    return Boolean(next);
+  };
+  const times = timeFields({
+    t, explain, onEnter: () => submit(save), startReason: info.timed ? null : t('create.dateOnly'), endReason: durationReason,
+    onStart: minutes => typed(minutes, setStart(draft, minutes)),
+    onEnd: minutes => typed(minutes, setEnd(draft, minutes), 'create.endBefore'),
+  });
 
   function render() {
-    when.textContent = draftWhen(draft, language, { allDay: t('create.allDayWord') }, { withEnd: info.withEnd });
+    day.textContent = `${longDay(draft.day, language, { withYear: false })} ·`;
+    times.set(draftTimes(draft));
     durations.replaceChildren(...[...DURATIONS, 0].map(minutes => chip({
       label: durationLabel(t, minutes), on: isPicked(draft, minutes), explain, disabled: Boolean(minutes && durationReason), reason: durationReason,
       onPick: () => { draft = pickDuration(draft, minutes); render(); },
@@ -85,7 +101,7 @@ export function createBubbleContent({ t, language, request, info, save, more, cl
   const foot = h('div', { class: 'app-create-foot' }, moreButton, h('button', { type: 'button', class: 'app-primary', on: { click: () => submit(save) } }, t('create.save')));
   return {
     title,
-    content: [kind, title, h('div', { class: 'app-bubble-row' }, icon('clock'), when), durations,
+    content: [kind, title, h('div', { class: 'app-bubble-row app-create-when' }, icon('clock'), day, times.element), durations,
       info.choices ? h('div', { class: 'app-bubble-row app-bubble-row-top', title: info.choices.label }, icon('tag'), choices) : null, person.element,
       h('p', { class: 'app-create-note' }, info.demo ? t('create.noteDemo') : t('create.note', { table: info.table })), reason, foot].filter(Boolean),
   };
