@@ -26,6 +26,7 @@ export const SETUP_TEXTS = {
   'setup.useHint': { fr: 'Choisissez une ou plusieurs colonnes de la table : chacune devient un attribut.', en: 'Pick one or more columns of the table: each becomes an attribute.' },
   'setup.useNone': { fr: 'Toutes les colonnes qui peuvent servir sont déjà là.', en: 'Every column that can be used is already here.' },
   'setup.useAdd': { fr: 'Ajouter {n} {n|attribut|attributs}', en: 'Add {n} {n|attribute|attributes}' },
+  'setup.usePick': { fr: 'Ajouter les colonnes choisies', en: 'Add the chosen columns' },
   'setup.add': { fr: 'Ajouter l\'attribut', en: 'Add the attribute' },
   'setup.column': { fr: 'Colonne « {column} » de la table {table}', en: 'Column "{column}" of the table {table}' },
   'setup.columnNew': { fr: 'Colonne créée dans la table {table} à « Enregistrer »', en: 'Column created in the table {table} on "Save"' },

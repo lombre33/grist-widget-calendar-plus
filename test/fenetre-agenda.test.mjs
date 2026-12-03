@@ -26,6 +26,9 @@ test('la sorte d\'une colonne, comme les cartes de « Nouvel attribut »', () =>
 test('l\'essentiel : une carte par rôle, Titre et Début requis, et la raison quand un rôle ne va pas', () => {
   const cards = roleCards(depart(), columns);
   assert.deepEqual(cards.map(c => [c.role, c.colId, c.required]).slice(0, 3), [['title', 'Titre', true], ['start', 'Debut', true], ['end', 'Fin', false]]);
+  assert.ok(!cards.some(c => c.role === 'color'), 'pas de carte Catégorie : la couleur est l\'attribut qui sert de type (pas de doublon)');
+  const avecType = initialDraft({ tableId: 'Rdv', mapping: { title: 'Titre', start: 'Debut', color: 'Type' }, attributes: ['Theme'] });
+  assert.deepEqual([avecType.attributes, avecType.recognized], [['Type', 'Theme'], ['Type', 'Theme']], 'le type est toujours parmi les attributs, sans rien écrire de plus');
   const sansDebut = roleCards(setRole(depart(), 'start', ''), columns).find(c => c.role === 'start');
   assert.equal(sansDebut.colId, null);
   assert.match(sansDebut.problem, /^col\.error\./);

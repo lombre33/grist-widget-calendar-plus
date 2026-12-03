@@ -31,8 +31,23 @@ export function createSetupWindow({ I18n, source, onSaved = () => {} }) {
   const values = createValuesEditor({ t, onChange: text => change({ values: parseValues(text) }), onEnter: () => {} });
 
   const columns = () => source.columnsOf(draft.tableId);
-  const rows = () => (draft.tableId === source.state.tableId ? source.state.rows ?? [] : []);
-  const update = next => { draft = next; say(null); fill(); };
+  // Les lignes de la table choisie (l'aperçu, et « vide » ou non pour Supprimer) : lues à l'ouverture et à chaque changement de table.
+  let sample = { tableId: null, rows: [] };
+  const rows = () => (sample.tableId === draft.tableId ? sample.rows : []);
+  async function loadRows(tableId) {
+    if (!tableId || sample.tableId === tableId) return;
+    try { sample = { tableId, rows: (await source.tableRows?.(tableId)) ?? [] }; } catch (failure) { sample = { tableId, rows: [] }; }
+    if (win.isOpen() && draft?.tableId === tableId) fill();
+  }
+  // Une carte choisie : son détail vient sous les cartes ; on l'amène à l'écran (le panneau ne fait que 400 px de haut).
+  const update = next => {
+    const picked = next.selected && next.selected !== draft?.selected;
+    draft = next;
+    say(null);
+    fill();
+    loadRows(draft.tableId);
+    if (picked) win.body.querySelector('.setup-detail')?.scrollIntoView?.({ block: 'nearest' });
+  };
   const change = edit => { draft = editAttribute(draft, draft.selected, edit); say(null); refreshOk(); };
 
   function chooseTable(anchor) {
@@ -113,7 +128,7 @@ export function createSetupWindow({ I18n, source, onSaved = () => {} }) {
     table.addEventListener('click', () => chooseTable(table));
     const row = sampleRow(rows(), draft.mapping.title, attributes.map(a => a.colId).filter(Boolean));
     win.body.replaceChildren(
-      h('p', { class: 'attr-intro' }, t('setup.intro')), table, newTable(),
+      h('p', { class: 'attr-intro' }, t('setup.intro')), h('div', { class: 'setup-top' }, table, newTable()),
       h('h3', { class: 'setup-heading' }, t('setup.essentials')),
       h('div', { class: 'attr-grid setup-grid', role: 'group', 'aria-label': t('setup.essentials') }, roles.map(info => roleCard(info, { t, selected: draft.selected, onPick: pick }))),
       h('h3', { class: 'setup-heading' }, t('setup.attributes')),
@@ -147,6 +162,8 @@ export function createSetupWindow({ I18n, source, onSaved = () => {} }) {
   return {
     open() {
       draft = fresh(source.state.tableId ?? source.tables()[0] ?? null);
+      sample = { tableId: null, rows: [] };
+      loadRows(draft.tableId);
       tab = 'create';
       picked = [];
       created = null;

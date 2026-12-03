@@ -29,8 +29,10 @@ const roleColumns = mapping => new Set(ROLES.map(role => mapping?.[role]).filter
 
 // Le brouillon de départ : la table lue, ses rôles, ses attributs dans leur ordre (rubriques puis champs, ou la liste enregistrée). `attributes` : les identifiants de colonnes ;
 // `saved` : la liste vient des réglages de la vue (sinon de la reconnaissance, qui reste vivante tant que la personne ne touche pas aux attributs, voir attributesToSave).
+// Le type (la couleur) est toujours parmi les attributs, puisque c'est là qu'il se règle.
 export function initialDraft({ tableId, mapping, attributes = [], saved = false }) {
-  return { tableId, mapping: { ...mapping }, attributes: [...attributes], recognized: saved ? null : [...attributes], edits: {}, deleted: [], created: [], selected: null };
+  const list = mapping?.color && !attributes.includes(mapping.color) ? [mapping.color, ...attributes] : [...attributes];
+  return { tableId, mapping: { ...mapping }, attributes: list, recognized: saved ? null : [...list], edits: {}, deleted: [], created: [], selected: null };
 }
 
 // La liste des attributs à écrire dans les réglages, ou undefined quand elle n'a pas bougé d'une reconnaissance : une colonne à liste ajoutée plus tard dans Grist apparaîtra
@@ -40,10 +42,10 @@ export function attributesToSave(draft, ids) {
   return same ? undefined : ids;
 }
 
-// Les cartes de l'essentiel : un rôle chacune, sa colonne (ou rien), requis ou non, et ce qui ne va pas (une clé de texte, ou null).
+// Les cartes de l'essentiel : un rôle chacune (sauf la couleur : c'est l'attribut « qui sert de type », retour d'Antoine du 03/12 sur les doublons), sa colonne (ou rien), requis ou non, et ce qui ne va pas (une clé de texte, ou null).
 export function roleCards(draft, columns) {
   const check = verify(draft.mapping, columns);
-  return ROLES.map(role => {
+  return ROLES.filter(role => role !== 'color').map(role => {
     const colId = draft.mapping[role] ?? null;
     const column = columns.find(c => c.id === colId) ?? null;
     const error = check.errors.find(e => e.role === role);

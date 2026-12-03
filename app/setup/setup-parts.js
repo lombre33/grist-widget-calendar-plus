@@ -8,9 +8,9 @@ import { editsValues, usedValue } from './setup-model.js';
 const ROLE_ICONS = { title: 'text', start: 'date', end: 'date', color: 'tag', place: 'text', person: 'person', description: 'text' };
 
 // Une carte : son icône, son badge (requis, nouveau, à choisir), son nom et ce qu'elle tient. `pressed` : choisie ; `problem` : bordure d'alerte et raison en infobulle.
-export function card({ key, icon, name, sub = '', badge = null, pressed = false, problem = null, colId = null, t, onPick }) {
+export function card({ key, icon, name, sub = '', badge = null, pressed = false, problem = null, colId = null, isType = false, t, onPick }) {
   return h('button', {
-    type: 'button', class: `attr-card setup-card attr-icon-${icon}${problem ? ' setup-card-problem' : ''}`, 'aria-pressed': String(pressed), dataset: { card: key, col: colId ?? '' },
+    type: 'button', class: `attr-card setup-card attr-icon-${icon}${problem ? ' setup-card-problem' : ''}`, 'aria-pressed': String(pressed), dataset: { card: key, col: colId ?? '', type: isType ? 'true' : undefined },
     title: problem ? t(problem) : sub, on: { click: () => onPick(key) },
   }, h('span', { class: 'attr-card-top' }, h('span', { class: 'attr-card-icon', 'aria-hidden': 'true' }), badge ? h('span', { class: 'attr-card-badge' }, badge) : null),
   h('span', { class: 'setup-card-name' }, name), sub ? h('small', { class: 'setup-card-sub' }, sub) : null);
@@ -22,8 +22,9 @@ export function roleCard(info, { t, selected, onPick }) {
 }
 
 export function attributeCard(info, { t, selected, onPick, typeId }) {
-  const badge = info.isNew ? t('setup.newBadge') : info.colId && info.colId === typeId ? t('setup.typeBadge') : null;
-  return card({ key: info.key, icon: info.kind === 'ref' ? 'macro' : info.kind, name: info.label || '…', sub: t(`attr.tpl.${info.kind === 'ref' ? 'macro' : info.kind}`), badge, pressed: selected === info.key, t, onPick });
+  const isType = Boolean(info.colId) && info.colId === typeId;
+  const badge = info.isNew ? t('setup.newBadge') : isType ? t('setup.typeBadge') : null;
+  return card({ key: info.key, icon: info.kind === 'ref' ? 'macro' : info.kind, name: info.label || '…', sub: t(`attr.tpl.${info.kind === 'ref' ? 'macro' : info.kind}`), badge, pressed: selected === info.key, colId: info.colId, isType, t, onPick });
 }
 
 export const newCard = ({ t, selected, onPick }) => card({ key: 'new', icon: 'plus', name: t('setup.new'), pressed: selected === 'new', t, onPick });
@@ -78,7 +79,7 @@ export function newDetail({ t, tab, free, picked, kind, onTab, onKind, onPickFre
   if (tab === 'use') {
     if (!free.length) return [tabs, h('p', { class: 'attr-note' }, t('setup.useNone'))];
     return [tabs, h('p', { class: 'attr-note' }, t('setup.useHint')), chips({ items: free.map(c => ({ value: c.id, label: c.label, title: t(`attr.tpl.${c.kind}`) })), pressed: picked, label: t('setup.useTab'), onPick: onPickFree }),
-      h('button', { type: 'button', class: 'app-link-button', id: 'setup-use', 'aria-disabled': picked.length ? undefined : 'true', on: { click: () => { if (picked.length) onUse(); } } }, t('setup.useAdd', { n: picked.length }))];
+      h('button', { type: 'button', class: 'app-link-button', id: 'setup-use', 'aria-disabled': picked.length ? undefined : 'true', on: { click: () => { if (picked.length) onUse(); } } }, picked.length ? t('setup.useAdd', { n: picked.length }) : t('setup.usePick'))];
   }
   const grid = h('div', { class: 'attr-grid', role: 'group', 'aria-label': t('attr.kinds') }, TEMPLATES.filter(tpl => !tpl.responses && !tpl.macro && !tpl.directory).map(tpl =>
     h('button', { type: 'button', class: `attr-card attr-icon-${tpl.id}`, 'aria-pressed': String(kind === tpl.id), dataset: { kind: tpl.id }, title: t(`attr.tpl.${tpl.id}.desc`), on: { click: () => onKind(tpl) } },

@@ -10,7 +10,12 @@ fs.mkdirSync(sortie, { recursive: true });
 const filtre = (process.env.CAL_ESSAIS || '').split(',').map(x => x.trim()).filter(Boolean);
 const resultats = [];
 // Ce que la fenêtre « Colonnes et attributs » a choisi : la table lue, ou la colonne d'un rôle (sa carte de l'essentiel).
-const choisi = async (cadre, role) => (role === 'table' ? cadre.locator('#setup-table').getAttribute('data-table') : cadre.locator(`[data-card="role:${role}"]`).getAttribute('data-col'));
+// La couleur n'a pas de carte de l'essentiel : c'est l'attribut qui « sert de type » (badge « type »).
+const choisi = async (cadre, role) => {
+  if (role === 'table') return cadre.locator('#setup-table').getAttribute('data-table');
+  if (role === 'color') return (await cadre.locator('.setup-card[data-type="true"]').count()) ? cadre.locator('.setup-card[data-type="true"]').getAttribute('data-col') : '';
+  return cadre.locator(`[data-card="role:${role}"]`).getAttribute('data-col');
+};
 const innerWidthOf = largeur => (largeur >= 900 ? 'push' : 'over');
 async function essai(nom, fn) {
   if (filtre.length && !filtre.some(m => nom.includes(m))) return;
@@ -418,7 +423,7 @@ const agenda = {
     const cadre = await ouvrir(labo, doc);
     await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'visible' });
     assert.equal(await choisi(cadre, 'place'), 'Lieu', 'une colonne « Lieu » est reconnue par son nom, même en Référence');
-    assert.equal(await cadre.locator('[data-card="role:color"] .setup-card-name').innerText(), 'Catégorie');
+    assert.equal(await choisi(cadre, 'color'), 'Type', 'la Catégorie : l\'attribut qui sert de type');
     await enregistrer(cadre);
     await vueSemaine(cadre);
     const ecart = decalageParis(lundi + JOUR) / 3600;

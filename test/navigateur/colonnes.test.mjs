@@ -20,6 +20,7 @@ async function fenetre(page, tables, { attributs = [], lignes = [] } = {}) {
     const source = {
       state: { status: 'setup', model: modele, sectionTable: 'Notes', tableId: 'Notes', rows: lignes },
       attributeOrder: () => ({ ids: attributs, saved: true }),
+      tableRows: async () => lignes,
       async saveSetup(brouillon) { globalThis.appels.push(['saveSetup', JSON.parse(JSON.stringify(brouillon))]); return { undo: async () => {}, redo: async () => {} }; },
       tables: () => Object.keys(modele.tables),
       columnsOf: id => modele.tables[id]?.columns ?? [],
@@ -89,7 +90,7 @@ test('à 700 × 400 : l\'essentiel et les attributs en cartes, sans défilement 
     const win = await fenetre(page, rdv, { attributs: ['Theme', 'Budget'], lignes: lignesRdv });
     await win.locator('.pp-modal-box').waitFor();
     assert.match(await win.locator('#app-setup-title').innerText(), /Agenda « Notes »/);
-    assert.deepEqual(await win.locator('.setup-grid').first().locator('.setup-card-name').allInnerTexts(), ['Titre', 'Début', 'Fin', 'Catégorie', 'Lieu', 'Personne', 'Description']);
+    assert.deepEqual(await win.locator('.setup-grid').first().locator('.setup-card-name').allInnerTexts(), ['Titre', 'Début', 'Fin', 'Lieu', 'Personne', 'Description']);
     assert.deepEqual(await win.locator('.setup-grid').nth(1).locator('.setup-card-name').allInnerTexts(), ['Thème', 'Budget', 'Nouvel attribut']);
     const corps = win.locator('.pp-modal-body');
     assert.equal(await corps.evaluate(el => el.scrollWidth <= el.clientWidth), true, 'pas de défilement horizontal');
@@ -108,7 +109,7 @@ test('l\'aperçu de la fiche : Alt + flèche haut déplace un attribut ; renomme
   const page = await banc.ouvrir({ largeur: 1100, hauteur: 700 });
   try {
     const win = await fenetre(page, rdv, { attributs: ['Theme', 'Budget'], lignes: lignesRdv });
-    assert.match(await win.locator('.setup-preview-title').innerText(), /Exemple : Comité/);
+    await win.locator('.setup-preview-title', { hasText: 'Exemple : Comité' }).waitFor();
     assert.deepEqual(await win.locator('.setup-preview-value').allInnerTexts(), ['Soins', '4']);
     await win.locator('.setup-preview-row[data-key="col:Budget"]').focus();
     await page.keyboard.press('Alt+ArrowUp');

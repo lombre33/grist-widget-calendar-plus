@@ -493,6 +493,8 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
     ...attributeGestures({ state, port, pending, columns, reload, saveOption, savedAttributes, identity }),
     // La fenêtre unique d'un agenda (app/setup/) : l'ordre des attributs sur la fiche, et son « Enregistrer ».
     // L'ordre des attributs d'une table pour la fenêtre unique : { ids, saved } ; la liste enregistrée pour la table lue, sinon la reconnaissance (avec la correspondance donnée).
+    // Les lignes d'une table, pour l'aperçu de la fenêtre unique et pour savoir si une colonne est vide (lecture seule).
+    async tableRows(tableId) { return tableId === state.tableId && state.rows?.length ? state.rows : rowsOf(await port.fetchTable(tableId)); },
     attributeOrder(tableId = state.tableId, mapping = state.mapping) {
       const saved = tableId === state.tableId ? savedAttributes() : undefined;
       if (saved) return { ids: saved, saved: true };
