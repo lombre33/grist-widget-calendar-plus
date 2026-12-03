@@ -90,6 +90,18 @@ test('menu des vues : un module qui dit ses vues (correctif 0003) les ouvre tout
   assert.equal(choisi.hours, false, 'décocher « Grille des heures » passe aux cartes');
 });
 
+test('menu des vues : « Masquer ce qui est passé » y a sa case quand l\'hôte la donne (la barre la perd sous 940 px), cochée selon la bascule ; sans elle, rien', () => {
+  const t = key => key;
+  const base = { t, language: 'fr', view: 'mois', display: DEFAULT_DISPLAY, onView: () => {}, onDisplay: () => {} };
+  assert.equal(viewMenuItems(base).some(i => i.check?.id === 'past'), false);
+  let bascules = 0;
+  const caseCochee = viewMenuItems({ ...base, past: { hidden: true, onToggle: () => { bascules += 1; } } }).find(i => i.check?.id === 'past').check;
+  assert.deepEqual([caseCochee.label, caseCochee.sub, caseCochee.on], ['side.upcoming', 'views.pastSub', true]);
+  caseCochee.onPick();
+  assert.equal(bascules, 1);
+  assert.equal(viewMenuItems({ ...base, past: { hidden: false, onToggle: () => {} } }).find(i => i.check?.id === 'past').check.on, false);
+});
+
 test('titre : la Liste part du premier jour de la semaine, sans l\'année quand c\'est celle d\'aujourd\'hui (maquette)', () => {
   assert.equal(periodTitle({ vue: 'liste', titre: 'À partir du 23 novembre 2026', debut: '2026-11-23', fin: '2026-11-29' }, { language: 'fr', today: '2026-12-01' }), 'À partir du 23 novembre');
   assert.equal(periodTitle({ vue: 'liste', debut: '2026-11-23' }, { language: 'en', today: '2026-11-25' }), 'From November 23');

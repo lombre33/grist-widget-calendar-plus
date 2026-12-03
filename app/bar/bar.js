@@ -20,7 +20,7 @@ function barButton({ id, className, content, run, explain }) {
   };
 }
 
-// actions : { today, prev, next, search(texte), undo, redo, mode(heures), undated, views(ancre), create(ancre), explain(raison) }.
+// actions : { today, prev, next, search(texte), undo, redo, mode(heures), past, undated, views(ancre), create(ancre), explain(raison) }.
 export function createBar({ t, actions }) {
   const explain = actions.explain;
   const start = h('div', { class: 'app-bar-start' });
@@ -39,6 +39,8 @@ export function createBar({ t, actions }) {
   // seulement, le nom en infobulle et pour les lecteurs d'écran.
   const undatedCount = h('span', { class: 'app-bar-count' });
   const undated = barButton({ id: 'app-undated', className: 'app-bar-pill app-bar-undated', content: [icon('tray'), undatedCount], run: actions.undated, explain });
+  // « Masquer ce qui est passé » (retour du 03/12 : une icône à bascule dans la barre, plus une case entre les agendas du volet) : enfoncée, le passé est caché ; relâchée, il est estompé.
+  const past = barButton({ id: 'app-past', className: 'app-bar-icon app-bar-past', content: icon('history'), run: actions.past, explain });
   const viewLabel = h('span', { class: 'app-bar-view-label' });
   const views = barButton({ id: 'app-views', className: 'app-bar-pill app-bar-views', content: [viewLabel, icon('down')], run: actions.views, explain });
   const create = barButton({ id: 'app-create', className: 'app-bar-create', content: icon('plus'), run: actions.create, explain });
@@ -48,9 +50,9 @@ export function createBar({ t, actions }) {
   views.button.setAttribute('aria-haspopup', 'menu');
   views.button.setAttribute('aria-expanded', 'false');
   const element = h('header', { class: 'app-bar', id: 'app-bar' }, start, table, today.button, prev.button, next.button, period, h('span', { class: 'app-bar-grow' }),
-    search, undo.button, redo.button, mode, undated.button, views.button, create.button, end);
+    search, undo.button, redo.button, mode, past.button, undated.button, views.button, create.button, end);
 
-  // model : { table, period, viewLabel, timeView, mode: { hours, ready }, query, undated: { count, open }, undo, redo, create } (undo, redo, create : { disabled, reason, title }).
+  // model : { table, period, viewLabel, timeView, mode: { hours, ready }, query, past: { hidden }, undated: { count, open }, undo, redo, create } (undo, redo, create : { disabled, reason, title }).
   // mode.ready : le module sait les cartes (correctif 0003) ; sinon Événements reste grisé, avec sa raison.
   function update(model) {
     table.textContent = model.table ?? '';
@@ -63,6 +65,8 @@ export function createBar({ t, actions }) {
     undo.set(model.undo, t('bar.undo'));
     redo.set(model.redo, t('bar.redo'));
     create.set(model.create, t('bar.create'));
+    past.button.setAttribute('aria-pressed', String(Boolean(model.past?.hidden)));
+    past.set({ title: t(model.past?.hidden ? 'bar.pastShow' : 'bar.pastHide') }, t('side.upcoming'));
     undatedCount.textContent = String(model.undated.count);
     undated.button.setAttribute('aria-pressed', String(model.undated.open));
     undated.set(model.undated.count ? { title: t('bar.undatedTip', { count: model.undated.count }) } : { disabled: true, reason: t('bar.undatedNone') }, `${t('bar.undated')} (${model.undated.count})`);

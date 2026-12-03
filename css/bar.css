@@ -13,6 +13,7 @@
 .app-icon-right { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 6 6 6-6 6'/%3E%3C/svg%3E"); }
 .app-icon-down { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
 .app-icon-plus { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E"); }
+.app-icon-history { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 1 0 3-6.7L3 8'/%3E%3Cpath d='M3 3v5h5M12 7v5l3 2'/%3E%3C/svg%3E"); }
 .app-icon-tray { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 13h4l2 3h4l2-3h4'/%3E%3Cpath d='M4 13 6 5h12l2 8v6H4z'/%3E%3C/svg%3E"); }
 .app-icon-search { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-4-4'/%3E%3C/svg%3E"); }
 .app-icon-pin { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z'/%3E%3Ccircle cx='12' cy='9.5' r='2.5'/%3E%3C/svg%3E"); }
@@ -24,8 +25,8 @@
 #app[data-bar="on"] > #main { grid-column: 2; grid-row: 2; height: auto; min-height: 0; }
 #app[data-bar="on"][data-side-mode="over"] > .side { top: calc(var(--app-bar-h) + var(--app-gutter-top, 0px)); }
 #app[data-bar="on"] .side-search { margin-left: 10px; }
-/* Volet ouvert en grand, la recherche de la barre remplace celle du volet ; sous 1150 px, elle revient dans le volet (la barre n'a plus la place). */
-@media (min-width: 1150px) { #app[data-bar="on"][data-side-mode="push"] .side-search { display: none; } }
+/* Volet ouvert en grand, la recherche de la barre remplace celle du volet ; sous 1190 px, elle revient dans le volet (la barre n'a plus la place). */
+@media (min-width: 1190px) { #app[data-bar="on"][data-side-mode="push"] .side-search { display: none; } }
 .app-bar { grid-column: 1 / -1; grid-row: 1; box-sizing: border-box; display: flex; align-items: center; gap: 2px; height: var(--app-bar-h, 52px); min-width: 0; padding: 0 10px 0 6px; border-bottom: 1px solid var(--border); background: var(--surface); color: var(--text); }
 .app-bar-start, .app-bar-end { display: flex; flex: 0 0 auto; align-items: center; }
 .app-bar-end { gap: 2px; }
@@ -57,6 +58,7 @@
 .app-bar-create { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; margin: 0 2px; padding: 0; border: 0; border-radius: 50%; background: var(--accent-solid, var(--accent)); color: var(--on-accent); }
 .app-bar-create:hover:not([aria-disabled="true"]) { background: var(--accent-solid-hover, var(--accent-hover)); }
 .app-bar-create .app-icon { width: 17px; height: 17px; }
+.app-bar-past[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-ink); }
 .app-bar-undated { gap: 6px; padding: 0 12px; margin-right: 4px; }
 .app-bar-undated[aria-pressed="true"] { border-color: var(--accent-soft-border); background: var(--accent-soft); color: var(--accent-ink); }
 .app-bar-count { min-width: 16px; padding: 0 5px; border-radius: 8px; background: var(--surface-sunken); color: var(--text-muted); font-size: 11px; font-weight: 650; text-align: center; }
@@ -73,11 +75,12 @@
 #app[data-side-mode="over"] .app-bar-grow { min-width: 0; }
 #app[data-side-mode="over"] .app-bar-period { margin-left: 4px; font-size: 13.5px; }
 #app[data-side-mode="over"] .app-bar #app-logo { margin: 0 4px; }
-/* Plus le cadre est étroit, plus la période passe avant le reste : Heures | Événements part sous 1340 px (le menu des vues le garde), la recherche sous 1150 px (le volet la
-   reprend), le nom de la table sous 1020 px (le volet le montre) ; « Sans date » y devient un bouton rond, le nombre en pastille. */
-@media (max-width: 1339px) { #app[data-bar="on"] .app-bar-mode { display: none; } }
-@media (max-width: 1149px) { #app[data-bar="on"] .app-bar-search { display: none; } }
-@media (max-width: 1019px) {
+/* Plus le cadre est étroit, plus la période passe avant le reste : Heures | Événements part sous 1380 px (le menu des vues le garde), la recherche sous 1190 px (le volet la reprend),
+   le nom de la table sous 1060 px (le volet le montre ; « Sans date » y devient un bouton rond, le nombre en pastille), « Masquer ce qui est passé » sous 940 px (le menu des vues le garde). */
+@media (max-width: 1379px) { #app[data-bar="on"] .app-bar-mode { display: none; } }
+@media (max-width: 939px) { #app[data-bar="on"] .app-bar-past { display: none; } }
+@media (max-width: 1189px) { #app[data-bar="on"] .app-bar-search { display: none; } }
+@media (max-width: 1059px) {
   #app[data-bar="on"] .app-bar-table { display: none; }
   #app[data-bar="on"] .app-bar-undated { position: relative; justify-content: center; width: 32px; margin-right: 2px; padding: 0; border-color: transparent; background: transparent; color: var(--text-muted); }
   #app[data-bar="on"] .app-bar-undated[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-ink); }

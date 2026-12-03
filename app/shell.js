@@ -83,6 +83,7 @@ function barModel(ctx) {
     timeView: isTimeView(state?.vue),
     mode: { hours: display.hours, ready: cardsReady(state) },
     query: adapter.query(),
+    past: { hidden: Boolean(ctx.side?.panel?.filters?.upcoming) },
     undated: { count: state?.sansDate ?? 0, open: Boolean(state?.plateau) },
     undo: historyButton(ctx, 'undo'),
     redo: historyButton(ctx, 'redo'),
@@ -121,7 +122,7 @@ function openViews(ctx, anchor) {
   openMenu({
     anchor, id: 'app-views-menu', label: t('bar.views'), align: 'end',
     items: viewMenuItems({ t, language: ctx.I18n.language, view: state?.vue, display, ready: readyViews(state), cards: cardsReady(state),
-      onView: view => show(ctx, ctx.calendar.changerVue(view)), onDisplay: next => setDisplay(ctx, next) }),
+      onView: view => show(ctx, ctx.calendar.changerVue(view)), onDisplay: next => setDisplay(ctx, next), past: { hidden: ctx.side.panel.filters.upcoming, onToggle: barActions(ctx).past } }),
   });
 }
 
@@ -198,6 +199,7 @@ const barActions = ctx => ({
   undo: () => replay(ctx, 'undo'),
   redo: () => replay(ctx, 'redo'),
   mode: hours => { if (hours !== ctx.display.hours) setDisplay(ctx, setHours(ctx.display, hours)); },
+  past: () => { ctx.side.panel.setUpcoming(!ctx.side.panel.filters.upcoming); update(ctx); },
   undated: () => show(ctx, ctx.calendar.basculerPlateau()),
   views: anchor => openViews(ctx, anchor),
   create: anchor => createFrom(ctx, anchor),

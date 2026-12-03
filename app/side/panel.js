@@ -49,10 +49,6 @@ function agendaSection(panel) {
 }
 
 // « Masquer ce qui est passé » : une case seule, sans rubrique (l'ancienne rubrique « Période » n'avait qu'elle et son nom ne disait rien, retour du 03/12).
-function pastLine(panel) {
-  const { filters, t } = panel;
-  return h('div', { class: 'side-section side-past' }, checkbox({ label: t('side.upcoming'), on: filters.upcoming, focus: 'upcoming', onClick: () => panel.changeFilters({ ...filters, upcoming: !filters.upcoming }) }));
-}
 
 // Une rubrique se montre quand une ligne a une valeur, ou quand une de ses cases est cochée (pour pouvoir la décocher).
 const isFilled = (panel, column) => hasValue(column, panel.known.rows) || Boolean(panel.filters.picked[column.id]?.length);
@@ -70,7 +66,7 @@ function footLines(panel, searchField) {
   const count = activeCount(filters);
   const masked = known.attributes.filter(column => panel.hidden.has(column.id));
   const empties = known.attributes.filter(column => !panel.hidden.has(column.id) && !isFilled(panel, column));
-  const clear = count ? h('button', { type: 'button', class: 'side-clear', on: { click: () => { searchField.value = ''; panel.changeFilters(emptyFilters()); searchField.focus(); } } }, t('side.clear', { n: count })) : null;
+  const clear = count ? h('button', { type: 'button', class: 'side-clear', on: { click: () => { searchField.value = ''; panel.changeFilters({ ...emptyFilters(), upcoming: filters.upcoming }); searchField.focus(); } } }, t('side.clear', { n: count })) : null;
   if (!known.table) return [clear];
   const hint = known.attributes.length ? null : h('p', { class: 'side-hint' }, t('side.noAttributes'));
   return [hint, emptyLine({ columns: empties, t }), recapLine(panel), hiddenLine({ columns: masked, t, onShowAll: () => panel.setHidden(() => masked.forEach(c => panel.hidden.delete(c.id))) }), addLine({ t, addAttribute: panel.actions.addAttribute ?? null }), clear];
@@ -127,7 +123,7 @@ export function createSidePanel({ I18n, storage, onFilters = () => {}, onGoTo = 
   };
   panel.changeFilters = next => { panel.filters = next; onFilters(next); panel.render(); };
   panel.setHidden = change => { change(); writeStore(storage, HIDDEN_KEY, [...panel.hidden]); panel.changeFilters(keepColumns(panel.filters, shown().map(c => c.id))); };
-  panel.renderSections = () => redraw(body, [agendaSection(panel), pastLine(panel), ...shown().filter(column => isFilled(panel, column)).map(column => attributeSection(panel, column)), ...footLines(panel, searchField)]);
+  panel.renderSections = () => redraw(body, [agendaSection(panel), ...shown().filter(column => isFilled(panel, column)).map(column => attributeSection(panel, column)), ...footLines(panel, searchField)]);
   panel.render = () => {
     element.setAttribute('aria-label', t('side.label'));
     createSlot.render(panel.known.create);
@@ -153,6 +149,8 @@ export function createSidePanel({ I18n, storage, onFilters = () => {}, onGoTo = 
       onFilters(panel.filters);
       panel.renderSections();
     },
+    // « Masquer ce qui est passé », la bascule de la barre (retour du 03/12) : le volet garde le filtre, la barre le montre.
+    setUpcoming(on) { panel.changeFilters({ ...panel.filters, upcoming: Boolean(on) }); },
     // L'hôte donne ce qu'il sait ; les cases d'une colonne qui n'est plus une rubrique tombent (et l'hôte en est prévenu).
     update(next) {
       panel.known = { ...panel.known, ...next };

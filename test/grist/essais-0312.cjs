@@ -67,14 +67,15 @@ const taches = { id: 'Taches', colonnes: [{ id: 'Tache', type: 'Text' }, { id: '
   // Le cadre du widget fait moins de 900 px dans la page de Grist : le volet commence fermé ; on l'ouvre.
   const ouvrirVolet = async () => { if (!(await cadre.locator('#side').isVisible())) await cadre.click('#app-side-toggle'); await cadre.locator('#side').waitFor(); };
 
-  await essai('rubrique vide : « Etiquette » sans valeur n\'a pas de rubrique, elle est nommée dessous ; « Masquer ce qui est passé » remplace « Période »', async () => {
+  await essai('rubrique vide : « Etiquette » sans valeur n\'a pas de rubrique, elle est nommée dessous ; « Masquer ce qui est passé » est une bascule de la barre', async () => {
     await ouvrirVolet();
     const titres = await cadre.locator('.side-head-title').allInnerTexts();
     assert.ok(!titres.some(x => /Etiquette/i.test(x)), titres.join(','));
     assert.ok(titres.some(x => /^type$/i.test(x.trim())), titres.join(','));
     assert.ok(!titres.some(x => /période/i.test(x)));
     await cadre.locator('.side-empty-rubrics', { hasText: 'Etiquette' }).waitFor();
-    await cadre.locator('.side-past [role="checkbox"]', { hasText: 'Masquer ce qui est passé' }).waitFor();
+    assert.equal(await cadre.locator('.side-past').count(), 0, 'plus de case dans le volet');
+    await cadre.locator('#app-past[aria-pressed="false"]').waitFor({ state: 'attached' });
   });
 
   await essai('curseur : la flèche sur une case vide', async () => {
@@ -89,11 +90,17 @@ const taches = { id: 'Taches', colonnes: [{ id: 'Tache', type: 'Text' }, { id: '
     const [passe, avenir] = [await fond('Hier passé'), await fond('Revue')];
     assert.ok(passe && avenir && passe !== avenir, `${passe} / ${avenir}`);
     await shot('mois-passe-estompe');
-    await ouvrirVolet();
-    await cadre.click('.side-past [role="checkbox"]');
+    // La bascule de la barre, ou, quand le cadre de Grist est trop étroit pour elle (sous 940 px), sa case dans le menu des vues.
+    const basculer = async () => {
+      if (await cadre.locator('#app-past').isVisible()) return cadre.click('#app-past');
+      await cadre.click('#app-views');
+      await cadre.locator('#app-views-menu [role="menuitemcheckbox"]', { hasText: 'Masquer ce qui est passé' }).click();
+      return page.keyboard.press('Escape');
+    };
+    await basculer();
     await cadre.locator('.cal-evt', { hasText: 'Hier passé' }).waitFor({ state: 'detached' });
-    await ouvrirVolet();
-    await cadre.click('.side-past [role="checkbox"]');
+    assert.equal(await cadre.locator('#app-past').getAttribute('aria-pressed'), 'true');
+    await basculer();
     await cadre.locator('.cal-evt', { hasText: 'Hier passé' }).first().waitFor();
   });
 

@@ -31,8 +31,9 @@ function dayStepper({ t, display, onDisplay }) {
   return { stepper: { label: t('views.day'), steps: [side('start'), side('end', t('views.to'))] } };
 }
 
-// view : la vue montrée ; display : les choix d'affichage ; ready : les vues que le module dessine ; cards : il sait les cartes ; onView(vue) ; onDisplay(choix) à chaque case ou réglette.
-export function viewMenuItems({ t, language, view, display, ready = LEGACY_VIEWS, cards = false, onView, onDisplay }) {
+// view : la vue montrée ; display : les choix d'affichage ; ready : les vues que le module dessine ; cards : il sait les cartes ; onView(vue) ; onDisplay(choix) à chaque case ou réglette ;
+// past : { hidden, onToggle } pour « Masquer ce qui est passé », la bascule de la barre, gardée ici quand la barre n'a plus la place (sous 940 px).
+export function viewMenuItems({ t, language, view, display, ready = LEGACY_VIEWS, cards = false, onView, onDisplay, past = null }) {
   let current = display;
   const flag = (id, label, sub) => ({ check: { id, label: t(label), sub: t(sub), on: current[id], onPick: () => { current = toggleFlag(current, id); onDisplay(current); } } });
   const views = VIEWS.map(v => {
@@ -42,6 +43,7 @@ export function viewMenuItems({ t, language, view, display, ready = LEGACY_VIEWS
   return [
     ...views,
     { separator: true },
+    past ? { check: { id: 'past', label: t('side.upcoming'), sub: t('views.pastSub'), on: Boolean(past.hidden), onPick: past.onToggle } } : null,
     cards ? flag('hours', 'views.grid', 'views.gridSub') : { check: { id: 'hours', label: t('views.grid'), sub: t('views.gridSub'), on: true, disabled: true, reason: t('bar.soon') } },
     flag('weekEnds', 'views.weekEnds', 'views.weekEndsSub'),
     flag('weekNumbers', 'views.weekNumbers', 'views.weekNumbersSub'),

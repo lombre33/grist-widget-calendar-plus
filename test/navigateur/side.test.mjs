@@ -116,14 +116,29 @@ test('la recherche filtre par le titre, sans accents ni casse, sans perdre la fr
   await page.contexte.close();
 });
 
-test('« Masquer ce qui est passé » (l\'ancienne rubrique « Période », retour du 03/12) cache ce qui est fini et garde les lignes sans date ; une case seule, sans rubrique', async () => {
-  const page = await ouvrir();
-  await page.locator('#app-side-toggle').click();
-  assert.equal(await page.locator('.side-section[data-key="period"]').count(), 0);
-  const caseSeule = page.locator('.side-past .side-row', { hasText: 'Masquer ce qui est passé' });
-  await caseSeule.click();
-  assert.equal(await sansDate(page), '2');
-  assert.equal(await caseSeule.getAttribute('aria-checked'), 'true');
+test('« Masquer ce qui est passé » : une icône à bascule dans la barre, plus une case du volet (retours du 03/12) ; cache ce qui est fini, garde les lignes sans date ; « Effacer les filtres » ne la relâche pas', async () => {
+  const page = await ouvrir({ largeur: 1440, hauteur: 850 });
+  assert.equal(await page.locator('.side-section[data-key="period"], .side-past').count(), 0, 'plus rien dans le volet');
+  const bascule = page.locator('#app-past');
+  assert.equal(await bascule.getAttribute('aria-label'), 'Masquer ce qui est passé');
+  assert.equal(await bascule.getAttribute('aria-pressed'), 'false');
+  const avant = await page.locator('.cal-evt').count();
+  await bascule.click();
+  assert.equal(await sansDate(page), '2', 'les lignes sans date restent');
+  assert.ok(await page.locator('.cal-evt').count() < avant, 'le passé est caché');
+  assert.equal(await bascule.getAttribute('aria-pressed'), 'true');
+  assert.match(await bascule.getAttribute('title'), /Afficher/);
+  await page.locator('.side-row', { hasText: 'Projet' }).first().click();
+  await page.locator('.side-clear').click();
+  assert.equal(await bascule.getAttribute('aria-pressed'), 'true', 'effacer les filtres garde la bascule');
+  await page.setViewportSize({ width: 900, height: 800 });
+  assert.equal(await bascule.isVisible(), false, 'sous 940 px, la barre n\'a plus la place');
+  await page.locator('#app-views').click();
+  const dansMenu = page.locator('#app-views-menu [role="menuitemcheckbox"]', { hasText: 'Masquer ce qui est passé' });
+  assert.equal(await dansMenu.getAttribute('aria-checked'), 'true', 'le menu des vues la garde');
+  await dansMenu.click();
+  assert.equal(await bascule.getAttribute('aria-pressed'), 'false');
+  assert.equal(await page.locator('.cal-evt').count(), avant);
   await page.contexte.close();
 });
 
@@ -144,7 +159,7 @@ test('1200 × 700 : le volet est ouvert et pousse le calendrier ; fermé par la 
   assert.deepEqual(await etat(page), { side: 'open', mode: 'push' });
   assert.equal(Math.round((await page.locator('#side').boundingBox()).width), 240);
   assert.equal(Math.round((await page.locator('.cal').boundingBox()).x), 240);
-  // La recherche est dans la barre de l'app ; celle du volet s'efface (elle revient sous 1150 px).
+  // La recherche est dans la barre de l'app ; celle du volet s'efface (elle revient sous 1190 px).
   assert.equal(await page.locator('.side-search').isVisible(), false);
   assert.equal(await page.locator('#app-search').isVisible(), true);
   await page.locator('#app-side-toggle').click();
@@ -165,7 +180,7 @@ test('en anglais, le volet parle anglais, et il se retraduit sans recharger', as
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('.side-search-input').getAttribute('placeholder'), 'Search');
   assert.match(await page.locator('.side-search-input').getAttribute('aria-label'), /Search events/);
-  assert.match(await page.locator('#side').innerText(), /Hide past events/);
+  assert.equal(await page.locator('#app-past').getAttribute('aria-label'), 'Hide past events');
   assert.match(await page.locator('#app-side-toggle').getAttribute('aria-label'), /Close the panel/);
   assert.deepEqual(page.erreurs, []);
   await page.contexte.close();

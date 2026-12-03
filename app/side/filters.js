@@ -45,7 +45,8 @@ export function filterLines(lines, rows, filters, { columns = [], today }) {
     && (!filters.upcoming || isUpcoming(line, today)));
 }
 
-export const activeCount = filters => Object.values(filters.picked).reduce((n, keys) => n + keys.length, 0) + (normalize(filters.query) ? 1 : 0) + (filters.upcoming ? 1 : 0);
+// « Masquer ce qui est passé » n'est plus un filtre du volet mais une bascule de la barre (retour du 03/12) : il ne compte pas, et « Effacer les filtres » le garde.
+export const activeCount = filters => Object.values(filters.picked).reduce((n, keys) => n + keys.length, 0) + (normalize(filters.query) ? 1 : 0);
 
 // Retirer les cases d'une colonne qui n'est plus une rubrique (attribut retiré, table changée).
 export function keepColumns(filters, colIds) {

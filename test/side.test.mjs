@@ -149,7 +149,7 @@ test('à venir seulement : ce qui finit aujourd\'hui ou après reste, un événe
   assert.equal(isUpcoming({ debut: '2026-11-20' }, '2026-11-21'), false, 'début seul, passé');
   const f = { ...emptyFilters(), upcoming: true };
   assert.deepEqual(filterLines(LINES, ROWS, f, { columns: COLUMNS, today: '2026-11-25' }).map(l => l.id), [2, 3, 4]);
-  assert.equal(activeCount(f), 1);
+  assert.equal(activeCount(f), 0, 'la bascule de la barre ne compte pas parmi les filtres du volet');
 });
 
 test('mini-mois : lundi d\'abord, semaines ISO, jours hors du mois, aujourd\'hui', () => {
