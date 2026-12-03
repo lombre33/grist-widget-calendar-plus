@@ -33,9 +33,3 @@ export function sectionView({ key, title, rows, badge = 0, open, onToggle, more 
     h('span', { class: 'side-head-title' }, title), badge ? h('span', { class: 'side-badge' }, String(badge)) : null, h('span', { class: `side-chevron${open ? ' side-open' : ''}`, 'aria-hidden': 'true' }));
   return h('section', { class: 'side-section', dataset: { key } }, more ? h('div', { class: 'side-head-row' }, head, more) : head, open ? rows : null);
 }
-
-// La ligne de l'agenda relié : la table lue, son nombre de lignes, et « … » vers la fenêtre des colonnes (dans Grist seulement).
-export function agendaLine({ t, table, rowCount, onOpenColumns }) {
-  const columns = onOpenColumns ? h('button', { type: 'button', class: 'side-act', 'aria-label': t('side.columns'), title: t('side.columns'), dataset: { focus: 'columns' }, on: { click: () => onOpenColumns() } }, h('span', { class: 'side-icon side-icon-more', 'aria-hidden': 'true' })) : null;
-  return h('div', { class: 'side-line' }, h('span', { class: 'side-dot', 'aria-hidden': 'true' }), h('span', { class: 'side-label' }, table, h('small', null, t('side.rows', { n: rowCount }))), columns);
-}

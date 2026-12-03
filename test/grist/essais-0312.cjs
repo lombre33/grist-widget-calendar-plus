@@ -1,0 +1,169 @@
+// Les retours d'Antoine du 03/12/2026 dans un VRAI Grist (labo.cjs) : réglages gardés sans le bouton « Enregistrer » de Grist, agendas en couleur, rubriques vides cachées,
+// « Temps passé », événements passés estompés, curseur. Lancer Grist (`sh test/grist/lancer-grist.sh`), puis `node test/grist/essais-0312.cjs` (CAL_ESSAIS= filtre par nom).
+const path = require('node:path');
+const assert = require('node:assert/strict');
+const { demarrer, creerDocument, ouvrir } = require('./labo.cjs');
+
+const sortie = process.env.CAL_CAPTURES || path.join(__dirname, 'captures');
+const filtre = (process.env.CAL_ESSAIS || '').split(',').map(x => x.trim()).filter(Boolean);
+const resultats = [];
+async function essai(nom, fn) {
+  if (filtre.length && !filtre.some(m => nom.includes(m))) return;
+  try { await fn(); resultats.push(true); process.stdout.write(`ok   ${nom}\n`); } catch (e) { resultats.push(false); process.stdout.write(`FAIL ${nom}\n     ${String(e.message || e.stack).split('\n').slice(0, 14).join(' | ').slice(0, 1500)}\n`); }
+}
+
+const JOUR = 86400;
+const auj = new Date();
+const minuit = Date.UTC(auj.getFullYear(), auj.getMonth(), auj.getDate()) / 1000;
+const lundi = minuit - ((auj.getDay() + 6) % 7) * JOUR;
+const decalageParis = s => { const d = new Date(s * 1000); return (new Date(d.toLocaleString('en-US', { timeZone: 'Europe/Paris' })) - new Date(d.toLocaleString('en-US', { timeZone: 'UTC' }))) / 1000; };
+const paris = (jour, h, m = 0) => jour + h * 3600 + m * 60 - decalageParis(jour + h * 3600);
+
+const CHOIX = { choices: ['Réunion', 'Projet'], choiceOptions: { 'Réunion': { fillColor: '#D0DCFF', textColor: '#1D4ED8' }, Projet: { fillColor: '#C8F7C5', textColor: '#15803D' } } };
+const evenements = {
+  id: 'Evenements',
+  colonnes: [
+    { id: 'Titre', type: 'Text' }, { id: 'Debut', type: 'DateTime:Europe/Paris' }, { id: 'Fin', type: 'DateTime:Europe/Paris' },
+    { id: 'Type', type: 'Choice', widgetOptions: CHOIX }, { id: 'Etiquette', type: 'Choice' },
+  ],
+  lignes: {
+    Titre: ['Hier passé', 'Atelier', 'Revue', 'Sans type'],
+    Debut: [paris(minuit - JOUR, 9), paris(minuit + JOUR, 10), paris(minuit + JOUR, 14), paris(minuit + 2 * JOUR, 9)],
+    Fin: [paris(minuit - JOUR, 10), paris(minuit + JOUR, 11, 30), paris(minuit + JOUR, 15), paris(minuit + 2 * JOUR, 9, 45)],
+    Type: ['Réunion', 'Projet', 'Réunion', null],
+    Etiquette: [null, null, null, null],
+  },
+};
+const taches = { id: 'Taches', colonnes: [{ id: 'Tache', type: 'Text' }, { id: 'Echeance', type: 'Date' }], lignes: { Tache: ['Relire'], Echeance: [minuit + JOUR] } };
+
+(async () => {
+  const labo = await demarrer({ largeur: 1100, hauteur: 700 });
+  const { page } = labo;
+  const shot = nom => page.screenshot({ path: path.join(sortie, `grist-0312-${nom}.png`) });
+  const boutonSave = () => page.locator('[class*="small-btn-save"], [class*="test-btn-save"]').count();
+  const options = async doc => {
+    const r = await doc.api.appeler(`/docs/${doc.id}/tables/_grist_Views_section/records`);
+    const custom = r.corps.records.map(x => JSON.parse(x.fields.options || '{}').customView).filter(Boolean).map(c => JSON.parse(c));
+    return custom.find(c => c.widgetOptions)?.widgetOptions ?? null;
+  };
+  let doc;
+  let cadre;
+
+  await essai('colonnes enregistrées : gardées dans la vue sans le bouton « Enregistrer » de Grist, et relues au rechargement', async () => {
+    doc = await creerDocument(labo, { tables: [evenements, taches], tableWidget: 'Evenements' });
+    cadre = await ouvrir(labo, doc);
+    await cadre.waitForSelector('#app-columns-window .pp-modal-box', { state: 'visible' });
+    await cadre.click('#app-columns-window .pp-modal-primary');
+    await cadre.waitForSelector('#app-columns-window .pp-modal-box', { state: 'hidden' });
+    await cadre.locator('.cal-evt, .cal-bloc', { hasText: 'Atelier' }).first().waitFor();
+    assert.equal((await options(doc))?.cal_table, 'Evenements', 'écrit dans la ligne de la vue');
+    assert.equal(await boutonSave(), 0, 'pas de bouton « Enregistrer » dans Grist');
+    assert.equal(await cadre.locator('.app-notice', { hasText: 'Enregistrer' }).count(), 0, 'pas d\'avis « cliquez sur Enregistrer »');
+    cadre = await ouvrir(labo, doc);
+    await cadre.locator('.cal-evt, .cal-bloc', { hasText: 'Atelier' }).first().waitFor();
+    assert.equal(await cadre.locator('#app-columns-window .pp-modal-box').isVisible(), false, 'rechargé : plus de fenêtre des colonnes');
+  });
+
+  // Le cadre du widget fait moins de 900 px dans la page de Grist : le volet commence fermé ; on l'ouvre.
+  const ouvrirVolet = async () => { if (!(await cadre.locator('#side').isVisible())) await cadre.click('#app-side-toggle'); await cadre.locator('#side').waitFor(); };
+
+  await essai('rubrique vide : « Etiquette » sans valeur n\'a pas de rubrique, elle est nommée dessous ; « Masquer ce qui est passé » remplace « Période »', async () => {
+    await ouvrirVolet();
+    const titres = await cadre.locator('.side-head-title').allInnerTexts();
+    assert.ok(!titres.some(x => /Etiquette/i.test(x)), titres.join(','));
+    assert.ok(titres.some(x => /^type$/i.test(x.trim())), titres.join(','));
+    assert.ok(!titres.some(x => /période/i.test(x)));
+    await cadre.locator('.side-empty-rubrics', { hasText: 'Etiquette' }).waitFor();
+    await cadre.locator('.side-past [role="checkbox"]', { hasText: 'Masquer ce qui est passé' }).waitFor();
+  });
+
+  await essai('curseur : la flèche sur une case vide', async () => {
+    const curseur = await cadre.locator('.cal-fond, .cal-colonne').first().evaluate(el => getComputedStyle(el).cursor);
+    assert.equal(curseur, 'default');
+  });
+
+  await essai('passé estompé : décochée, l\'événement d\'hier est plus pâle que celui de demain du même type ; cochée, il disparaît', async () => {
+    await cadre.click('#app-views');
+    await cadre.locator('#app-views-menu [role="menuitem"]', { hasText: 'Mois' }).click();
+    const fond = titre => cadre.locator('.cal-evt', { hasText: titre }).first().evaluate(el => getComputedStyle(el).backgroundColor);
+    const [passe, avenir] = [await fond('Hier passé'), await fond('Revue')];
+    assert.ok(passe && avenir && passe !== avenir, `${passe} / ${avenir}`);
+    await shot('mois-passe-estompe');
+    await ouvrirVolet();
+    await cadre.click('.side-past [role="checkbox"]');
+    await cadre.locator('.cal-evt', { hasText: 'Hier passé' }).waitFor({ state: 'detached' });
+    await ouvrirVolet();
+    await cadre.click('.side-past [role="checkbox"]');
+    await cadre.locator('.cal-evt', { hasText: 'Hier passé' }).first().waitFor();
+  });
+
+  await essai('agendas : superposer une table depuis « Ajouter un agenda », lui donner une couleur ; gardé sans « Enregistrer », relu au rechargement ; cacher un agenda pour soi', async () => {
+    await ouvrirVolet();
+    await cadre.click('.side-add-agenda');
+    await cadre.locator('#side-add-agenda-menu [data-id="table"]').click();
+    await cadre.locator('#app-overlay-menu [data-id="overlay-Taches"]').click();
+    await cadre.locator('.side-agenda', { hasText: 'Taches' }).waitFor({ state: 'attached' });
+    await page.waitForTimeout(300);
+    await cadre.locator('#app-overlay-menu [data-id="overlay-Taches"]').press('Escape');
+    await cadre.locator('#app-overlay-menu').waitFor({ state: 'detached' });
+    await ouvrirVolet();
+    await cadre.locator('.side-agenda', { hasText: 'Taches' }).waitFor();
+    await cadre.locator('.side-agenda-line', { hasText: 'Taches' }).locator('.side-more').click();
+    await cadre.locator('#side-agenda-menu [data-id="color"]').click();
+    await cadre.locator('#side-agenda-color .cp-swatch[data-color="#ef4444"]').click();
+    await page.waitForTimeout(500);
+    const opts = await options(doc);
+    assert.deepEqual(opts.cal_overlays, ['Taches']);
+    assert.deepEqual(opts.cal_colors, { 'table:Taches': '#ef4444' });
+    assert.equal(await boutonSave(), 0, 'pas de bouton « Enregistrer » dans Grist');
+    const tache = () => cadre.locator('.cal-evt', { hasText: 'Relire' }).first();
+    const teinte = await tache().evaluate(el => getComputedStyle(el).backgroundColor);
+    assert.match(teinte, /^rgb/);
+    await shot('agendas-couleur');
+    cadre = await ouvrir(labo, doc);
+    await tache().waitFor();
+    assert.equal(await tache().evaluate(el => getComputedStyle(el).backgroundColor), teinte, 'rechargé : la couleur est restée');
+    await ouvrirVolet();
+    await cadre.locator('.side-agenda', { hasText: 'Taches' }).click();
+    await tache().waitFor({ state: 'detached' });
+    assert.deepEqual((await options(doc)).cal_overlays, ['Taches'], 'cacher ne change pas la vue');
+    await ouvrirVolet();
+    await cadre.locator('.side-agenda', { hasText: 'Taches' }).click();
+    await tache().waitFor();
+  });
+
+  await essai('Temps passé : les heures par type de la semaine (Projet 1 h 30, Réunion 1 h, Sans type 45 min)', async () => {
+    await ouvrirVolet();
+    await cadre.click('.side-recap');
+    const fenetre = cadre.locator('#app-recap-window .pp-modal-box');
+    await fenetre.waitFor();
+    await fenetre.locator('.recap-table, .attr-note').first().waitFor().catch(async e => { await shot('recap-vide'); throw e; });
+    // La semaine qui contient demain et après-demain : au bord d'une semaine, on avance.
+    const lignes = async () => (await fenetre.locator('tbody tr').allInnerTexts()).map(x => x.replace(/\s+/g, ' '));
+    let texte = await lignes();
+    if (!texte.some(x => x.startsWith('Projet'))) { await fenetre.locator('[data-shift="1"]').click(); texte = await lignes(); }
+    assert.ok(texte.some(x => /^Projet .*1 h 30$/.test(x)), `récap : ${texte.join(' / ')}`);
+    assert.ok(texte.some(x => /^Sans type .*45 min$/.test(x)), `récap : ${texte.join(' / ')}`);
+    await shot('temps-passe');
+    await fenetre.locator('[data-scope="mois"]').click();
+    await fenetre.locator('thead th', { hasText: /^S\d+$/ }).first().waitFor();
+    await cadre.click('#app-recap-window .pp-modal-actions button');
+  });
+
+  await essai('raccourcis : dans Grist, les fenêtres de l\'app existent cachées dès l\'ouverture et ne bloquent plus les touches (S donne la Semaine, M le Mois)', async () => {
+    await cadre.locator('#app-period').click();
+    await page.keyboard.press('s');
+    await cadre.locator('.cal-heures, .cal-cartes').first().waitFor();
+    await page.keyboard.press('m');
+    await cadre.locator('.cal-fond').first().waitFor();
+  });
+
+  await essai('aucune violation de la politique de sécurité, aucune erreur de page', async () => {
+    assert.deepEqual(labo.violations, []);
+  });
+
+  await labo.fermer();
+  const echecs = resultats.filter(r => !r).length;
+  process.stdout.write(`\n${resultats.length - echecs}/${resultats.length} essais passés\n`);
+  process.exit(echecs ? 1 : 0);
+})();

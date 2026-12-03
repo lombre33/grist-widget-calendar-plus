@@ -37,7 +37,7 @@ export function createAttributeHost({ I18n, source, getState, flash, directories
     async removeAttribute(column) {
       try {
         await source.removeAttribute(column.id);
-        flash('attr.removed', { vars: { name: column.label }, long: true });
+        flash(source.keptInView?.() ? 'attr.removedKept' : 'attr.removed', { vars: { name: column.label }, long: true });
       } catch (error) {
         flash(refusalReason(error));
       }

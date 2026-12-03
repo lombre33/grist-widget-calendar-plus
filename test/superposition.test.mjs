@@ -180,3 +180,23 @@ test('overlayTint : la couleur des tables superposées vient des jetons du kit (
   }
   assert.equal(overlayTint({}), null, 'sans navigateur');
 });
+
+test('setColor (retours du 03/12) : un geste écrit le seul réglage cal_colors, rend de quoi Annuler et Rétablir ; rien quand rien ne change ; refusé quand la source n\'est pas prête', async () => {
+  const port = fakePort(READY);
+  const source = await start(port);
+  const steps = await source.setColor('table:Taches', '#EF4444');
+  assert.deepEqual(port.saved.at(-1).cal_colors, { 'table:Taches': '#ef4444' });
+  assert.deepEqual(source.colors(), { 'table:Taches': '#ef4444' });
+  assert.equal(await source.setColor('table:Taches', '#ef4444'), null, 'même couleur : rien');
+  await steps.undo();
+  assert.deepEqual(port.saved.at(-1).cal_colors, {});
+  await steps.redo();
+  assert.deepEqual(source.colors(), { 'table:Taches': '#ef4444' });
+  const back = await source.setColor('table:Taches', null);
+  assert.deepEqual(source.colors(), {});
+  await back.undo();
+  assert.deepEqual(source.colors(), { 'table:Taches': '#ef4444' });
+  assert.deepEqual(port.applied, [], 'aucune écriture dans les tables');
+  const notReady = await start(fakePort(null));
+  await assert.rejects(notReady.setColor('table:Taches', '#ef4444'), /pas prête/);
+});

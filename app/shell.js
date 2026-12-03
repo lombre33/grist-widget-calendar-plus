@@ -19,7 +19,8 @@ import { WIDE_PX } from './side/frame.js';
 import { browserZone, utcLabel } from './bar/zone.js';
 
 const isTyping = target => Boolean(target?.closest?.('input, textarea, select, [contenteditable="true"]'));
-const modalOpen = () => Boolean(document.querySelector('[aria-modal="true"]'));
+// Une fenêtre ouverte : une fenêtre du kit existe dès sa création (cachée) ; seule compte celle qui se voit. (Avant le 03/12, une fenêtre cachée bloquait tous les raccourcis.)
+const modalOpen = () => [...document.querySelectorAll('[aria-modal="true"]')].some(element => element.getClientRects().length > 0);
 
 // La demande du bouton Créer : aujourd'hui s'il est dans la période montrée, sinon son premier jour ; une journée (la bulle propose les durées).
 export function defaultRequest(state, today) {
@@ -38,21 +39,30 @@ export function narrowView(state, { wasWide, wide }) {
 const labelOf = (ctx, entry) => (entry ? ctx.t(entry.label.key, entry.label.vars) : '');
 
 // Annuler ou Rétablir, comme la maquette : l'avis dit ce qui est défait (avec « Rétablir ») ou refait (avec « Annuler ») ; un refus de Grist dit pourquoi.
-async function replay(ctx, kind) {
+export async function replay(ctx, kind) {
   try {
     const entry = await ctx.history[kind]();
     if (!entry) return;
     const undone = kind === 'undo';
-    ctx.flash(undone ? 'done.undone' : 'done.redone', { vars: { what: labelOf(ctx, entry) }, action: { key: undone ? 'bar.redo' : 'app.cancel', run: () => replay(ctx, undone ? 'redo' : 'undo') } });
+    const key = undone ? 'done.undone' : 'done.redone';
+    const vars = { what: labelOf(ctx, entry) };
+    const action = { key: undone ? 'bar.redo' : 'app.cancel', run: () => replay(ctx, undone ? 'redo' : 'undo') };
+    if (entry.hint) ctx.flash(null, { text: withHint(ctx, ctx.t(key, vars), entry.hint), long: true, action });
+    else ctx.flash(key, { vars, action });
   } catch (error) {
     ctx.flash(ctx.adapter.refusal(error));
   }
 }
 
+// `hint` : une clé de texte ajoutée après (« pour le garder, cliquez sur Enregistrer dans Grist » quand le geste change un réglage de la vue, que Grist garde en attente).
+const withHint = (ctx, said, hint) => (hint ? `${said} ${ctx.t(hint)}` : said);
+
 // Un geste écrit (key : le texte qui le dit, « « Point équipe » déplacé au mer. 25 nov., 10 h ») : il entre dans la pile, et l'avis le dit avec « Annuler ».
-function record(ctx, { key, vars, undo, redo }) {
-  ctx.history.push({ label: { key, vars }, undo, redo });
-  ctx.flash(key, { vars, action: { key: 'app.cancel', run: () => replay(ctx, 'undo') } });
+export function record(ctx, { key, vars, undo, redo, hint = null }) {
+  ctx.history.push({ label: { key, vars }, undo, redo, hint });
+  const action = { key: 'app.cancel', run: () => replay(ctx, 'undo') };
+  if (hint) ctx.flash(null, { text: withHint(ctx, ctx.t(key, vars), hint), long: true, action });
+  else ctx.flash(key, { vars, action });
 }
 
 // Un bouton Annuler ou Rétablir : son infobulle dit ce qu'il fera, ou pourquoi il est grisé.

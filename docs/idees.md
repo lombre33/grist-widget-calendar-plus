@@ -21,6 +21,19 @@ Trié le 02/12 à la demande d'Antoine (« lancer les idées en attente »). Sa 
 | 16/11-2 Agendas Google et Outlook | **Calendar+ seul** | Même voie : leur lien .ics dans « Agendas en lien ». | **Fait** (0.14.0), sous réserve du CORS de chaque agenda |
 | 16/11-3 SSO | Rien à construire | Le widget hérite déjà de la session Grist ; les liens .ics se lisent sans connexion. | **Clos** (`docs/etudes-idees.md`) |
 
+## 03/12/2026
+
+1. **Curseur** : pas fan de la croix. → Carte : « Flèche normale » (fait, 0.16.0).
+2. **Couleurs plus punchy, modernes, fluides**, et les thèmes de GFS dans GFS. → Fait (0.16.0, `css/vif.css`) ; les thèmes de GFS passent déjà par l'ambiance du kit.
+3. **Plusieurs calendriers**, ajoutés depuis la liste de gauche. → Fait (0.16.0, « Ajouter un agenda »).
+4. **Une couleur par agenda**. → Fait (0.16.0, `cal_colors`).
+5. **Types d'événements définis par la personne, et récap du temps par type**, par jour, semaine, mois. → Types : une colonne Choix (« Ajouter un attribut »), rôle Couleur ; récap : carte « Dans le widget, affiché », fait (0.16.0, « Temps passé »).
+6. **Lien public type formulaire (Form+) pour réserver des créneaux** sur nos disponibilités réelles. → Étude mesurée (`docs/etudes-idees.md`, section 3).
+7. **Le bouton « Save » de Grist** : ne pas avoir à cliquer dessus ; le widget gère tout, indépendamment des filtres de Grist. → Fait (0.16.0) : les réglages s'écrivent dans la vue ; les filtres de Grist n'ont jamais compté (lecture par `fetchTable`).
+8. **Ne pas afficher les catégories ou étiquettes vides** (« Category : No value »). → Fait (0.16.0).
+9. **« Période », c'est quoi ?** → Devenue la case « Masquer ce qui est passé » ; décochée, les événements passés sont estompés (0.16.0).
+10. **Notifications** : dans le widget par défaut, push si la personne l'accepte, un format lisible par GFS qui les montre toutes, filtrables. → Proposition (`docs/etudes-idees.md`, section 5) et demande à GFS.
+
 ## 02/12/2026
 
 1. **Lien avec Tuesday pour caler des tâches sur l'agenda.** Un moyen de faire le lien avec Tuesday pour placer des tâches dans le calendrier.

@@ -5,9 +5,12 @@ import { h } from '../../kit/js/dom.js';
 import { reasonLine } from '../reason.js';
 import { activeCount, emptyFilters, keepColumns } from './filters.js';
 import { shiftMonth } from './month.js';
-import { addLine, hiddenLine, rubricMore, rubricRows } from './rubrics.js';
+import { addAgendaLine, agendaRow } from './agenda-lines.js';
+import { HIDDEN_AGENDAS_KEY, agendaList } from './agendas.js';
+import { hasValue } from './attributes.js';
+import { addLine, emptyLine, hiddenLine, rubricMore, rubricRows } from './rubrics.js';
 import { isPlainObject, isTextList, readStore, writeStore } from './store.js';
-import { agendaLine, checkbox, monthView, sectionView } from './views.js';
+import { checkbox, monthView, sectionView } from './views.js';
 
 const SECTIONS_KEY = 'cal_side_sections';
 const HIDDEN_KEY = 'cal_side_hidden';
@@ -35,16 +38,24 @@ function section(panel, key, title, rows, { badge = 0, openByDefault = true, mor
   return sectionView({ key, title, rows, badge, open, more, onToggle });
 }
 
+// Les agendas : la table lue, les tables superposées, les agendas en lien ; chacun se cache pour soi (sa case) et prend sa couleur (son menu). Le badge compte les agendas cachés.
 function agendaSection(panel) {
   const { known, t } = panel;
-  return known.table ? section(panel, 'agendas', t('side.agendas'), [agendaLine({ t, table: known.table, rowCount: known.rowCount, onOpenColumns: panel.onOpenColumns })]) : null;
+  if (!known.table) return null;
+  const list = agendaList({ table: known.table, rowCount: known.rowCount, ...known.agendaSource, hidden: [...panel.hiddenAgendas] });
+  const actions = { ...(panel.actions.agendas ?? {}), columns: panel.onOpenColumns };
+  const rows = [...list.map(agenda => agendaRow({ agenda, t, actions, onToggle: key => panel.toggleAgenda(key) })), addAgendaLine({ t, actions })];
+  return section(panel, 'agendas', t('side.agendas'), rows, { badge: list.filter(agenda => !agenda.shown).length });
 }
 
-function periodSection(panel) {
+// « Masquer ce qui est passé » : une case seule, sans rubrique (l'ancienne rubrique « Période » n'avait qu'elle et son nom ne disait rien, retour du 03/12).
+function pastLine(panel) {
   const { filters, t } = panel;
-  const row = checkbox({ label: t('side.upcoming'), sub: t('side.upcomingSub'), on: filters.upcoming, focus: 'upcoming', onClick: () => panel.changeFilters({ ...filters, upcoming: !filters.upcoming }) });
-  return section(panel, 'period', t('side.period'), [row], { badge: filters.upcoming ? 1 : 0 });
+  return h('div', { class: 'side-section side-past' }, checkbox({ label: t('side.upcoming'), on: filters.upcoming, focus: 'upcoming', onClick: () => panel.changeFilters({ ...filters, upcoming: !filters.upcoming }) }));
 }
+
+// Une rubrique se montre quand une ligne a une valeur, ou quand une de ses cases est cochée (pour pouvoir la décocher).
+const isFilled = (panel, column) => hasValue(column, panel.known.rows) || Boolean(panel.filters.picked[column.id]?.length);
 
 function attributeSection(panel, column) {
   const { t } = panel;
@@ -58,10 +69,19 @@ function footLines(panel, searchField) {
   const { known, t, filters } = panel;
   const count = activeCount(filters);
   const masked = known.attributes.filter(column => panel.hidden.has(column.id));
+  const empties = known.attributes.filter(column => !panel.hidden.has(column.id) && !isFilled(panel, column));
   const clear = count ? h('button', { type: 'button', class: 'side-clear', on: { click: () => { searchField.value = ''; panel.changeFilters(emptyFilters()); searchField.focus(); } } }, t('side.clear', { n: count })) : null;
   if (!known.table) return [clear];
   const hint = known.attributes.length ? null : h('p', { class: 'side-hint' }, t('side.noAttributes'));
-  return [hint, hiddenLine({ columns: masked, t, onShowAll: () => panel.setHidden(() => masked.forEach(c => panel.hidden.delete(c.id))) }), addLine({ t, addAttribute: panel.actions.addAttribute ?? null }), clear];
+  return [hint, emptyLine({ columns: empties, t }), recapLine(panel), hiddenLine({ columns: masked, t, onShowAll: () => panel.setHidden(() => masked.forEach(c => panel.hidden.delete(c.id))) }), addLine({ t, addAttribute: panel.actions.addAttribute ?? null }), clear];
+}
+
+// « Temps passé… » (retour du 03/12) : le récap des heures par type, sous les rubriques (la roue n'a plus de place dans le panneau de 700 × 400).
+function recapLine(panel) {
+  const recap = panel.actions.recap;
+  if (!recap) return null;
+  return h('button', { type: 'button', class: 'side-add side-recap', title: panel.t('menu.recapSub'), dataset: { focus: 'recap' }, on: { click: () => recap.open() } },
+    h('span', { class: 'side-icon side-icon-clock', 'aria-hidden': 'true' }), panel.t('menu.recap'));
 }
 
 // « Créer » en tête du volet quand la barre de l'hôte est là (lot C) : grisé avec sa raison en lecture seule, dite dessous au clic.
@@ -86,8 +106,9 @@ export function createSidePanel({ I18n, storage, onFilters = () => {}, onGoTo = 
   // Les rubriques ouvertes ou repliées par la personne ({ clé: true | false } ; sans choix, plus de huit cases commencent repliées), et celles qu'elle a masquées.
   const panel = {
     t, I18n, storage, actions, onGoTo, onOpenColumns, filters: emptyFilters(), month: null,
-    known: { table: null, rowCount: 0, attributes: [], rows: [], labels: new Map(), view: 'mois', current: null, today: null, create: null },
+    known: { table: null, rowCount: 0, agendaSource: {}, attributes: [], rows: [], labels: new Map(), view: 'mois', current: null, today: null, create: null },
     choices: readStore(storage, SECTIONS_KEY, isPlainObject, {}), hidden: new Set(readStore(storage, HIDDEN_KEY, isTextList, [])),
+    hiddenAgendas: new Set(readStore(storage, HIDDEN_AGENDAS_KEY, isTextList, [])),
   };
   const shown = () => panel.known.attributes.filter(column => !panel.hidden.has(column.id));
   // Le champ de recherche est construit une fois : le redessiner ferait perdre la frappe en cours.
@@ -98,9 +119,15 @@ export function createSidePanel({ I18n, storage, onFilters = () => {}, onGoTo = 
   // La recherche reste en haut, à côté du bouton ☰ ; le reste défile dessous.
   element.append(h('label', { class: 'side-search' }, h('span', { class: 'side-icon side-icon-search', 'aria-hidden': 'true' }), searchField), h('div', { class: 'side-scroll' }, createSlot.slot, monthSlot, body));
 
+  panel.toggleAgenda = key => {
+    if (panel.hiddenAgendas.has(key)) panel.hiddenAgendas.delete(key); else panel.hiddenAgendas.add(key);
+    writeStore(storage, HIDDEN_AGENDAS_KEY, [...panel.hiddenAgendas]);
+    onFilters(panel.filters);
+    panel.renderSections();
+  };
   panel.changeFilters = next => { panel.filters = next; onFilters(next); panel.render(); };
   panel.setHidden = change => { change(); writeStore(storage, HIDDEN_KEY, [...panel.hidden]); panel.changeFilters(keepColumns(panel.filters, shown().map(c => c.id))); };
-  panel.renderSections = () => redraw(body, [agendaSection(panel), periodSection(panel), ...shown().map(column => attributeSection(panel, column)), ...footLines(panel, searchField)]);
+  panel.renderSections = () => redraw(body, [agendaSection(panel), pastLine(panel), ...shown().filter(column => isFilled(panel, column)).map(column => attributeSection(panel, column)), ...footLines(panel, searchField)]);
   panel.render = () => {
     element.setAttribute('aria-label', t('side.label'));
     createSlot.render(panel.known.create);
@@ -115,6 +142,8 @@ export function createSidePanel({ I18n, storage, onFilters = () => {}, onGoTo = 
   return {
     element,
     get filters() { return panel.filters; },
+    // Les agendas que la personne a cachés (leurs clés « table:… » ou « feed:… »).
+    hiddenAgendas: () => [...panel.hiddenAgendas],
     // La recherche de la barre de l'hôte (lot C) : la même que celle du volet.
     get query() { return panel.filters.query; },
     setQuery(text) {
@@ -133,6 +162,10 @@ export function createSidePanel({ I18n, storage, onFilters = () => {}, onGoTo = 
       if (changed) onFilters(kept);
       panel.render();
     },
+    // Les gestes sur les agendas (couleur, retirer, ajouter) : donnés par l'hôte de Grist après sa naissance ; sans eux, les lignes restent grisées avec leur raison.
+    setAgendaActions(actions) { panel.actions = { ...panel.actions, agendas: actions }; panel.render(); },
+    // « Temps passé… » : { open() }, donné par l'hôte (Grist ou la démonstration).
+    setRecap(recap) { panel.actions = { ...panel.actions, recap }; panel.render(); },
     retranslate() { panel.render(); },
   };
 }

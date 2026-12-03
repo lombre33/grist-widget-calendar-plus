@@ -2,7 +2,7 @@
 // au bouton), d'un clic à côté, à Tab ou au choix d'une ligne. Les flèches vont d'une ligne à l'autre. Une ligne indisponible reste visible et atteignable, grisée : la choisir montre
 // sa raison au pied du menu (charte : grisé jamais masqué, raison en infobulle et après un clic). Un seul menu ouvert à la fois.
 // items : { label, sub, key, current, disabled, reason, onPick } · { radios: { label, value, options: [{ value, label, title }], disabled, reason, onPick } }
-//   · { check: { label, sub, on, disabled, reason, onPick } } (la case suit, le menu reste ouvert) · { stepper: { label, steps: [{ joiner, value, dec, inc }] } } (dec et inc :
+//   · { content: élément } (un contenu tout fait : la palette de couleurs du kit) · { check: { label, sub, on, disabled, reason, onPick } } (la case suit, le menu reste ouvert) · { stepper: { label, steps: [{ joiner, value, dec, inc }] } } (dec et inc :
 //   { label, disabled, onPick }, onPick rend { value, decDisabled, incDisabled }) · { separator: true } · { note } (un lien d'une note est une ligne du menu : role="menuitem")
 import { h } from '../kit/js/dom.js';
 import { Layers } from '../kit/js/layers.js';
@@ -85,6 +85,7 @@ function radiosRow({ label, value, options, disabled, reason, onPick }, showReas
 }
 
 function row(item, showReason) {
+  if (item.content) return item.content;
   if (item.separator) return h('div', { class: 'app-menu-sep', role: 'separator' });
   if (item.note) return h('div', { class: 'app-menu-note' }, item.note);
   if (item.radios) return radiosRow(item.radios, showReason);
@@ -125,6 +126,7 @@ export function openMenu({ anchor, items, label, id, align = 'start', host = doc
   anchor.setAttribute('aria-expanded', 'true');
 
   const onKey = event => {
+    if (event.defaultPrevented) return; // une palette de couleurs a déjà pris la flèche
     if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeMenu({ focusAnchor: true }); } else if (event.key === 'ArrowDown') { event.preventDefault(); moveFocus(element, 1); } else if (event.key === 'ArrowUp') { event.preventDefault(); moveFocus(element, -1); } else if (event.key === 'Tab') closeMenu();
   };
   const onPointer = event => { if (!element.contains(event.target) && !anchor.contains(event.target)) closeMenu(); };

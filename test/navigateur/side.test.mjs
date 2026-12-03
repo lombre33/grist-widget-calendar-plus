@@ -116,12 +116,14 @@ test('la recherche filtre par le titre, sans accents ni casse, sans perdre la fr
   await page.contexte.close();
 });
 
-test('« À venir seulement » cache ce qui est fini et garde les lignes sans date', async () => {
+test('« Masquer ce qui est passé » (l\'ancienne rubrique « Période », retour du 03/12) cache ce qui est fini et garde les lignes sans date ; une case seule, sans rubrique', async () => {
   const page = await ouvrir();
   await page.locator('#app-side-toggle').click();
-  await page.locator('.side-row', { hasText: 'À venir seulement' }).click();
+  assert.equal(await page.locator('.side-section[data-key="period"]').count(), 0);
+  const caseSeule = page.locator('.side-past .side-row', { hasText: 'Masquer ce qui est passé' });
+  await caseSeule.click();
   assert.equal(await sansDate(page), '2');
-  assert.equal(await page.locator('.side-section[data-key="period"] .side-badge').innerText(), '1');
+  assert.equal(await caseSeule.getAttribute('aria-checked'), 'true');
   await page.contexte.close();
 });
 
@@ -163,7 +165,7 @@ test('en anglais, le volet parle anglais, et il se retraduit sans recharger', as
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('.side-search-input').getAttribute('placeholder'), 'Search');
   assert.match(await page.locator('.side-search-input').getAttribute('aria-label'), /Search events/);
-  assert.match(await page.locator('#side').innerText(), /Upcoming only/);
+  assert.match(await page.locator('#side').innerText(), /Hide past events/);
   assert.match(await page.locator('#app-side-toggle').getAttribute('aria-label'), /Close the panel/);
   assert.deepEqual(page.erreurs, []);
   await page.contexte.close();
@@ -197,10 +199,32 @@ test('le « … » d\'une rubrique : la masquer (pour soi, gardé à la visite s
 
 test('« Ajouter un attribut » au pied des rubriques : grisé hors de Grist, la raison dite au clic', async () => {
   const page = await ouvrir({ largeur: 1200, hauteur: 700 });
-  const ajouter = page.locator('.side-add');
+  const ajouter = page.locator('.side-add-line .side-add');
   assert.equal(await ajouter.getAttribute('aria-disabled'), 'true');
   await ajouter.click({ force: true });
   assert.match(await page.locator('.side-add-line .side-hint').innerText(), /Dans Grist seulement/);
+  // « Ajouter un agenda » (retour du 03/12) : grisé de même hors de Grist, jamais masqué.
+  const agenda = page.locator('.side-add-agenda');
+  assert.equal(await agenda.getAttribute('aria-disabled'), 'true');
+  await agenda.click({ force: true });
+  assert.match(await page.locator('.side-agenda-add .side-hint').innerText(), /Dans Grist seulement/);
   assert.equal(await page.locator('#app-attribute-window .pp-modal-box').isVisible().catch(() => false), false);
+  await page.contexte.close();
+});
+
+test('« Temps passé… » sous les rubriques (retour du 03/12) : la fenêtre s\'ouvre sur la semaine, Mois et Année changent les colonnes, Fermer la referme ; les touches marchent ensuite', async () => {
+  const page = await ouvrir({ largeur: 1200, hauteur: 700 });
+  await page.locator('.side-recap').click();
+  const fenetre = page.locator('#app-recap-window .pp-modal-box');
+  await fenetre.waitFor();
+  assert.equal(await fenetre.locator('h2').innerText(), 'Temps passé');
+  assert.equal(await fenetre.locator('[data-scope="semaine"]').getAttribute('aria-pressed'), 'true');
+  await fenetre.locator('[data-scope="annee"]').click();
+  assert.equal(await fenetre.locator('thead th').count() >= 14 || await fenetre.locator('.attr-note').count() > 0, true);
+  await fenetre.locator('.pp-modal-actions button').click();
+  await fenetre.waitFor({ state: 'hidden' });
+  await page.keyboard.press('s');
+  assert.match(await page.locator('#app-period').innerText(), /S\d+/, 'une fenêtre cachée ne bloque pas les raccourcis');
+  assert.deepEqual(page.erreurs, []);
   await page.contexte.close();
 });

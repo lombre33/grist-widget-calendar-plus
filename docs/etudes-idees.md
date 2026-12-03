@@ -31,6 +31,13 @@ Antoine a demandé toutes les idées de `docs/idees.md` « dans l'ordre le plus 
 - **Les créneaux libres** se calculent depuis la table (les événements déjà posés) : c'est une lecture publique de la table, que Grist ne donne qu'avec un document ou une vue partagés publiquement, ou par un service avec une clé.
 - **Le formulaire** relève de Form+ (formulaire public qui écrit dans Grist). La part de Calendrier+ serait le choix du créneau : un composant « créneaux libres » que Form+ monterait, donc dans le kit (demande à GFS).
 - **Fait le 02/12** : la demande est écrite pour Form+, par GFS (« Demandes à GFS » de `GFS-ETAT.md`). Rien dans Calendrier+ avant sa réponse.
+- **Mesuré le 03/12, sans serveur** (retour 6 du porteur : « un lien public type formulaire, basé sur Form+, pour réserver des créneaux sur nos disponibilités réelles ») : un formulaire natif de Grist propose, pour une question Référence, **les seules lignes dont le libellé n'est pas vide** (lu dans `DocApi` de Grist 1.7.19, puis mesuré : `test/grist/essai-creneaux-form.cjs`). D'où un montage tout dans Grist :
+  1. une table **Créneaux** (Début, Fin) : les plages ouvertes à la réservation ;
+  2. une colonne à formule **Pris** : `bool(Reservations.lookupOne(Creneau=$id)) or any(e.Debut < $Fin and e.Fin > $Debut for e in Agenda.all)` (réservé, ou couvert par un événement de l'agenda : nos disponibilités réelles) ;
+  3. une colonne à formule **Libellé** : `"" if $Pris else $Debut.strftime("%d/%m %H:%M")`, colonne affichée de la Référence ;
+  4. une table **Réservations** (Nom, E-mail, Créneau en Référence vers Créneaux), et son formulaire publié par Grist (lien public).
+  Mesuré : sur trois créneaux, l'un chevauché par une réunion, l'autre déjà réservé, le formulaire n'en propose qu'un ; une réservation le retire du formulaire suivant. **Pas encore mesuré** : l'ouverture par le lien public sans compte (le labo force la connexion) ; deux personnes qui réservent le même créneau dans la même minute (Grist ne l'empêche pas : une règle d'accès ou Automation+ peut refuser la seconde).
+- **Part de chacun** : Form+ habille ce formulaire (son lien public, sa page) et peut proposer le champ « créneau » ; Calendrier+ pourrait proposer, au clic, de créer Créneaux et Réservations (deux tables : carte de décision avant), puis montrer les réservations comme un agenda superposé, ce qu'il sait déjà faire.
 
 ## 4. SSO (idée 16/11-3)
 
@@ -45,3 +52,9 @@ Antoine a demandé toutes les idées de `docs/idees.md` « dans l'ordre le plus 
 3. Export : fichier .ics (fait) ; en direct, impossible sans service (voir 2).
 4. Automation+ et Form+ : demandes écrites (`GFS-ETAT.md`).
 5. SSO : rien à construire.
+
+## 5. Notifications (point 10 du porteur, 03/12)
+
+- **Demande** : un module de notifications ; par défaut dans le widget, et, si la personne l'accepte, des notifications du navigateur (« push ») ; un type de notification lisible aussi par GFS : Calendrier+ ne montre que les siennes, GFS montre celles de toutes les apps, avec un filtre.
+- **Ce que permet un widget** : l'API `Notification` du navigateur marche dans le cadre du widget **seulement page ouverte** (pas de service en tâche de fond sans serveur ni service worker sur notre site, et le cadre de Grist peut refuser la permission : à mesurer). Un vrai « push » page fermée demande un serveur : exclu par le choix du porteur du 02/12 (pas de relais).
+- **Proposition** : (1) un format commun `{ app, id, titre, texte, quand, lien, gravite }`, défini par GFS dans le kit (un module « notifications » que chaque app monte, comme l'ambiance) ; (2) dans Calendrier+, une cloche dans la barre : « dans 15 min : Point équipe », les rappels du jour, au geste « Me prévenir » d'un événement ; (3) la case « Notifications du navigateur » demande la permission au seul clic ; (4) dans GFS, la même file, toutes apps confondues, filtrable. Rien n'est codé avant le cadrage de GFS (demande dans `GFS-ETAT.md`) et le choix du porteur.

@@ -1,0 +1,46 @@
+// La rubrique « Agendas » de la colonne de gauche, en DOM : une ligne par agenda (sa case, sa couleur, son nom, son nombre d'événements, son menu « … ») et « Ajouter un agenda ».
+// Sans état : panel.js la redessine. Les gestes viennent de l'hôte (`actions`) : null hors de Grist, la ligne reste alors visible et grisée, avec sa raison (charte).
+import { h } from '../../kit/js/dom.js';
+import { ColorMath } from '../../kit/js/color-math.js';
+import { openMenu } from '../menu.js';
+
+// Le menu « … » d'un agenda : sa couleur, « Table et colonnes… » pour la table lue, « Retirer » pour les autres (la table reste dans Grist, le lien ne s'efface que de la vue).
+function agendaMenu({ agenda, t, actions, button }) {
+  const gristOnly = t('menu.gristOnly');
+  const items = [{ id: 'color', label: t('agenda.color'), sub: t('agenda.colorSub'), disabled: !actions.color, reason: gristOnly, onPick: () => actions.color(agenda, button) }];
+  if (agenda.kind === 'main') items.push({ id: 'columns', label: t('side.columns'), disabled: !actions.columns, reason: gristOnly, onPick: () => actions.columns() });
+  else items.push({ id: 'remove', label: t('agenda.remove'), sub: t(agenda.kind === 'feed' ? 'agenda.removeFeedSub' : 'agenda.removeTableSub'), disabled: !actions.remove, reason: gristOnly, onPick: () => actions.remove(agenda) });
+  openMenu({ anchor: button, label: t('agenda.more', { name: agenda.name }), id: 'side-agenda-menu', items });
+}
+
+// Une ligne : la case (cochée = montré) teintée de la couleur de l'agenda, le nom et ce qu'il compte (ou ce qui ne va pas), et « … ».
+export function agendaRow({ agenda, t, actions, onToggle }) {
+  const sub = agenda.problem ? t('agenda.problem') : t(agenda.kind === 'main' ? 'side.rows' : 'side.events', { n: agenda.count });
+  const check = h('button', {
+    type: 'button', class: `side-row side-agenda${agenda.color ? ' side-row-color' : ''}`, role: 'checkbox', 'aria-checked': String(agenda.shown), dataset: { focus: `agenda:${agenda.key}` },
+    title: t(agenda.shown ? 'agenda.hide' : 'agenda.show'), vars: agenda.color ? { '--side-swatch': agenda.color, '--side-ink': agenda.color, '--side-tick': ColorMath.inkOn(agenda.color) } : undefined, on: { click: () => onToggle(agenda.key) },
+  }, h('span', { class: 'side-check', 'aria-hidden': 'true' }), h('span', { class: 'side-label' }, agenda.name, h('small', null, sub)));
+  const name = t('agenda.more', { name: agenda.name });
+  const more = h('button', { type: 'button', class: 'side-more', 'aria-label': name, title: name, 'aria-haspopup': 'menu', 'aria-expanded': 'false', dataset: { focus: `agenda-more:${agenda.key}` } },
+    h('span', { class: 'side-icon side-icon-more', 'aria-hidden': 'true' }));
+  more.addEventListener('click', () => agendaMenu({ agenda, t, actions, button: more }));
+  return h('div', { class: 'side-agenda-line' }, check, more);
+}
+
+// « + Ajouter un agenda » : une table du document par-dessus, ou un agenda en lien (.ics). Grisé avec sa raison hors de Grist ou avant que la table soit prête.
+export function addAgendaLine({ t, actions }) {
+  const problem = actions.add ? actions.add.problem() : 'menu.gristOnly';
+  const why = h('p', { class: 'side-hint' });
+  why.hidden = true;
+  const button = h('button', {
+    type: 'button', class: 'side-add side-add-agenda', 'aria-disabled': problem ? 'true' : undefined, 'aria-haspopup': problem ? undefined : 'menu', title: problem ? t(problem) : t('agenda.addSub'), dataset: { focus: 'add-agenda' },
+    on: { click: () => {
+      if (problem) { why.textContent = t(problem); why.hidden = false; return; }
+      openMenu({ anchor: button, label: t('agenda.add'), id: 'side-add-agenda-menu', items: [
+        { id: 'table', label: t('agenda.addTable'), sub: t('agenda.addTableSub'), onPick: () => actions.add.table(button) },
+        { id: 'feed', label: t('agenda.addFeed'), sub: t('menu.feedsSub'), onPick: () => actions.add.feed() },
+      ] });
+    } },
+  }, h('span', { class: 'side-icon side-icon-plus', 'aria-hidden': 'true' }), t('agenda.add'));
+  return h('div', { class: 'side-agenda-add' }, button, why);
+}

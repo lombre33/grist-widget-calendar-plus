@@ -1,0 +1,68 @@
+/* Le thème par défaut de Calendrier+, plus vif (retour d'Antoine du 03/12 : « plus punchy, moderne, fluide ») : posé par l'hôte par-dessus la feuille du module, sans la changer
+   (kit/css/calendrier.css est au kit). Rien que des jetons de la charte (kit/css/tokens.css) et les jetons de forme de GFS avec leur valeur d'origine en repli : sous GFS, l'ambiance
+   choisie repeint tout, sans rien de plus à faire. Le bleu reste le seul accent ; la vivacité vient des formes (arrondis, ombres légères), du poids du texte et du mouvement.
+   Le mouvement se coupe quand la personne demande moins d'animations (prefers-reduced-motion). */
+
+/* Le curseur sur les cases vides (retour 1 du 03/12, carte de décision) : la flèche, comme Google Agenda, et la case survolée se teinte. La croix épaisse (cursor: cell) venait du module. */
+.cal-fond, .cal-bande-jour, .cal-colonne { cursor: default; }
+.cal-fond:hover:not(.cal-hors-mois):not(.cal-aujourdhui-fond), .cal-bande-jour:hover { background: color-mix(in srgb, var(--accent-soft) 45%, transparent); }
+
+/* La grille : des traits plus légers, les jours hors du mois à peine grisés, l'en-tête des jours en petites capitales. */
+.cal-fond, .cal-colonne { border-left-color: color-mix(in srgb, var(--border) 70%, transparent); }
+.cal-ligne { border-top-color: color-mix(in srgb, var(--border) 70%, transparent); }
+.cal-hors-mois { background: color-mix(in srgb, var(--surface-sunken) 50%, var(--surface)); }
+.cal-entete { background: var(--surface); text-transform: uppercase; letter-spacing: .05em; font-size: 10.5px; }
+.cal-num { font-weight: 650; }
+.cal-num-aujourdhui, .cal-num-aujourdhui:hover { box-shadow: 0 2px 6px -1px color-mix(in srgb, var(--accent-solid, var(--accent)) 55%, transparent); }
+
+/* Les événements : des pastilles arrondies, un fond teinté franc, un trait de la couleur à gauche, et un léger relief au survol. */
+.cal-evt, .cal-liste-ligne { border-radius: var(--radius-sm, 6px); padding-top: 2px; padding-bottom: 2px; }
+.cal-evt-avant { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.cal-evt-apres { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.cal-bloc { border-radius: var(--radius-sm, 6px); box-shadow: 0 0 0 1px var(--surface); }
+.cal-evt, .cal-bloc, .cal-liste-ligne, .cal-carte, .cal-puce { transition: box-shadow .15s ease, transform .15s ease, filter .15s ease; }
+.cal-evt:hover, .cal-bloc:hover, .cal-liste-ligne:hover, .cal-puce:hover { filter: none; box-shadow: var(--shadow-float); transform: translateY(-1px); }
+
+/* La colonne de gauche : « Créer » en bouton plein, le seul bleu franc de la page ; des cases plus rondes. */
+.side-create { border-color: transparent; background: var(--fill, var(--accent-solid, var(--accent))); color: var(--on-accent); font-weight: 650;
+  box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--accent-solid, var(--accent)) 70%, transparent); transition: box-shadow .15s ease, transform .15s ease; }
+.side-create:hover { background: var(--fill-hover, var(--accent-solid-hover, var(--accent))); transform: translateY(-1px); box-shadow: 0 10px 20px -8px color-mix(in srgb, var(--accent-solid, var(--accent)) 80%, transparent); }
+.side-create .side-icon { color: var(--on-accent); }
+.side-check { border-radius: 4px; transition: background-color .12s ease, border-color .12s ease; }
+.side-row { transition: background-color .12s ease; }
+
+/* Le passage d'une vue ou d'une période à l'autre : un fondu court. */
+@keyframes cal-vif-fondu { from { opacity: .35; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+.cal-corps, .cal-heures { animation: cal-vif-fondu .18s ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cal-corps, .cal-heures { animation: none; }
+  .cal-evt, .cal-bloc, .cal-liste-ligne, .cal-carte, .cal-puce, .side-create, .side-check, .side-row { transition: none; }
+  .cal-evt:hover, .cal-bloc:hover, .cal-liste-ligne:hover, .cal-puce:hover, .side-create:hover { transform: none; }
+}
+
+/* Les agendas de la colonne de gauche : une ligne par agenda, sa case de sa couleur, son menu « … ». */
+.side-agenda-line { display: flex; align-items: flex-start; gap: 2px; }
+.side-agenda-line .side-row { flex: 1 1 auto; min-width: 0; }
+.side-agenda.side-row-color .side-check { border-color: var(--side-swatch); }
+.side-agenda.side-row-color[aria-checked="true"] .side-check::after { background-color: var(--side-tick, var(--on-accent)); }
+.side-agenda[aria-checked="false"] .side-label { color: var(--text-muted); }
+.side-agenda-add .side-add { padding-left: 4px; }
+.side-empty-rubrics { font-style: italic; }
+.app-menu .cp-body, .app-menu .cp-grid { margin: 4px; }
+
+/* La fenêtre « Temps passé » : Semaine | Mois | Année, la période, puis le tableau des heures. */
+.recap-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 10px; }
+.recap-scopes { margin: 0 8px 0 0; }
+.recap-range { font-size: 14px; }
+.recap-scroll { max-width: 100%; overflow-x: auto; }
+.recap-table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.recap-table th, .recap-table td { padding: 5px 8px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+.recap-table th:first-child { text-align: left; font-weight: 600; }
+.recap-table thead th { color: var(--text-muted); font-size: 11px; font-weight: 600; }
+.recap-table .recap-total, .recap-foot th, .recap-foot td { font-weight: 700; }
+.recap-foot th, .recap-foot td { border-bottom: 0; border-top: 2px solid var(--border-strong); }
+.recap-dot { display: inline-block; width: 10px; height: 10px; margin-right: 8px; border: 2px solid var(--recap-texte, var(--accent)); border-radius: 50%; background: var(--recap-fond, var(--accent-soft)); vertical-align: -1px; }
+/* « Temps passé… » sous les rubriques : l'horloge au trait. */
+.side-recap { margin-top: 2px; }
+.side-icon-clock { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E"); -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-size: contain; mask-size: contain; }

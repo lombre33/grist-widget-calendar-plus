@@ -11,6 +11,7 @@ import { personAction } from './people.js';
 import { newTableAction } from './new-table.js';
 import { importAction, importSteps } from '../feeds/import-action.js';
 import { OPTION_FEEDS, cleanFeeds, withFeed, withoutFeed } from '../feeds/feeds.js';
+import { OPTION_COLORS, cleanColors, withColor } from '../side/agendas.js';
 import { OPTION_OVERLAYS, cleanOverlays, overlayMapping, overlayProblem, readOverlay, withOverlay } from './overlay.js';
 
 export const OPTION_TABLE = 'cal_table';
@@ -262,10 +263,13 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
   }
 
   // Un réglage de la vue, écrit au seul geste de la personne (Grist le garde en attente de son propre « Enregistrer »).
+  // Rend true quand le réglage est gardé dans la vue sans le bouton de Grist (own-section.js) ; `kept` retient la dernière réponse, pour l'avis.
   async function saveOption(changes) {
     options = { ...(options ?? {}), ...changes };
-    await port.saveOptions(options);
+    kept = (await port.saveOptions(options)) === true;
+    return kept;
   }
+  let kept = false;
 
   const savedAttributes = () => cleanAttributes(options?.[OPTION_ATTRIBUTES]);
   const savedOverlays = () => cleanOverlays(options?.[OPTION_OVERLAYS]);
@@ -295,6 +299,19 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
       return check;
     },
     overlays: savedOverlays,
+    // Le dernier réglage écrit est-il gardé sans le bouton « Enregistrer » de Grist ?
+    keptInView: () => kept,
+    colors: () => cleanColors(options?.[OPTION_COLORS]),
+    // La couleur d'un agenda (`key` : « table:… » ou « feed:… » ; `color` : « #rrggbb », ou null pour la couleur par défaut) ; rend { undo, redo }, ou null quand rien ne change.
+    async setColor(key, color) {
+      if (state.status !== 'ready') throw new Error('écriture refusée : source pas prête');
+      const before = cleanColors(options?.[OPTION_COLORS]);
+      const after = withColor(before, key, color);
+      if (JSON.stringify(after) === JSON.stringify(before)) return null;
+      const put = colors => async () => { await saveOption({ [OPTION_COLORS]: colors }); changed(); };
+      await put(after)();
+      return { undo: put(before), redo: put(after) };
+    },
     feeds: () => cleanFeeds(options?.[OPTION_FEEDS]),
     // « Agendas en lien » : ajouter (`feed` : { url, name }) ou retirer (`url`) un lien ; rend { undo, redo }. Un lien refusé (pas https, déjà là, cinq déjà) lève sa clé.
     async setFeeds({ add = null, remove = null }) {

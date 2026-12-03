@@ -9,8 +9,8 @@ import { checkbox } from './views.js';
 // Les cases d'une rubrique, et ce qu'il faut pour son titre (nombre de cases cochées, nombre de valeurs).
 export function rubricRows({ column, data, filters, t, onFilters }) {
   const words = { yes: t('side.yes'), no: t('side.no'), blank: t('side.blank') };
-  const values = valuesOf(column, data.rows, { labels: data.labels.get(column.id), words });
   const picked = filters.picked[column.id] ?? [];
+  const values = valuesOf(column, data.rows, { labels: data.labels.get(column.id), words, keep: picked });
   const rows = values.length
     ? values.map(v => checkbox({ label: v.label, on: picked.includes(v.key), swatch: v.fill, ink: v.text, focus: `${column.id}|${v.key}`, onClick: () => onFilters(togglePick(filters, column.id, v.key)) }))
     : [h('p', { class: 'side-empty' }, t('side.noValue'))];
@@ -30,6 +30,12 @@ export function rubricMore({ column, t, onHide, onRemove }) {
     ],
   }));
   return button;
+}
+
+// « Vides pour l'instant : Catégorie » : les rubriques sans aucune valeur ne prennent pas de place, mais on sait qu'elles sont là (un attribut tout juste créé, par exemple).
+export function emptyLine({ columns, t }) {
+  if (!columns.length) return null;
+  return h('p', { class: 'side-hint side-empty-rubrics' }, t('side.emptyRubrics', { names: columns.map(c => c.label).join(', ') }));
 }
 
 // « Masquées : Public, Membres · Tout afficher ».

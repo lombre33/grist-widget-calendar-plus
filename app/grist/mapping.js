@@ -46,7 +46,9 @@ export function recognize(columns) {
   const candidates = role => columns.filter(c => accepts(role, c) && !taken.has(c.id));
   const place = (role, column) => { mapping[role] = column.id; taken.add(column.id); };
   for (const role of ROLES) {
-    const named = candidates(role).filter(c => byName(role, c));
+    let named = candidates(role).filter(c => byName(role, c));
+    // Plusieurs colonnes de couleur possibles (« Type » et « Category ») : celle qui a des choix l'emporte, une colonne Choix sans choix ne dit rien (retour du 03/12).
+    if (role === 'color' && named.length > 1 && named.filter(c => c.choices?.length).length === 1) named = named.filter(c => c.choices?.length);
     if (named.length === 1) place(role, named[0]);
     else if (named.length > 1) ambiguous[role] = named.map(c => c.id);
   }

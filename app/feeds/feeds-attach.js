@@ -16,7 +16,7 @@ export function attachFeeds({ I18n, source, getState, record, zone, today, onCha
   const feeds = createFeeds({ fetchText, zone, today, onChange: () => { onChange(); win.refresh(); } });
   const gesture = async (change, key, name) => {
     const steps = await source.setFeeds(change);
-    record({ key, vars: { name }, undo: steps.undo, redo: steps.redo });
+    record({ key, vars: { name }, undo: steps.undo, redo: steps.redo, hint: source.keptInView?.() ? null : 'done.keepHint' });
   };
   // Un fichier .ics choisi sur l'ordinateur, ajouté à la table lue d'un coup ; « Annuler » retire ses lignes tant qu'elles n'ont pas changé.
   async function importFile(file) {
@@ -37,6 +37,8 @@ export function attachFeeds({ I18n, source, getState, record, zone, today, onCha
   return {
     feeds,
     window: win,
+    // « Retirer de la liste » d'un agenda en lien, depuis la colonne de gauche : le même geste que dans la fenêtre.
+    remove: url => gesture({ remove: url }, 'done.feedRemove', source.feeds().find(f => f.url === url)?.name ?? url),
     menu: { problem: () => (getState()?.status === 'ready' ? null : 'menu.notReady'), open: () => win.open() },
     // Après chaque état neuf de la source : relire les liens si la liste enregistrée a changé (à l'ouverture, elle passe de rien à la liste).
     sync() { if (getState()?.status === 'ready') feeds.use(source.feeds()); },

@@ -1,6 +1,8 @@
 // L'hôte dans Grist : le module du kit sur la table choisie. La source (grist/source.js) lit et écrit ; ici, on branche les rappels du module, l'avis de l'état (accès, colonnes,
 // lignes écartées, refus d'écriture, attribut créé), la fenêtre des colonnes, le volet de gauche, les gestes sur les attributs, la coquille du lot C (barre, bulles, Annuler /
 // Rétablir) et la réponse à « fermer » de GFS (consignes 013 et 014 : rien ne part avant la fin des écritures en cours).
+import { createAgendaHost } from './agenda-host.js';
+import { createRecapWindow } from './recap/recap-window.js';
 import { createAttributeHost } from './attribute-host.js';
 import { browserZone } from './bar/zone.js';
 import { createIcsExport } from './export/export-host.js';
@@ -18,6 +20,16 @@ import { createShell } from './shell.js';
 import { attachSide } from './side/attach.js';
 
 const VIEW_KEY = 'cal_view';
+
+// L'heure du moment dans le fuseau des lignes (celui de la colonne Début), en « AAAA-MM-JJTHH:mm » : ce qui finit avant est passé.
+export function nowIn(zone, date = new Date()) {
+  try {
+    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(date).map(p => [p.type, p.value]));
+    return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
+  } catch (error) {
+    return date.toISOString().slice(0, 16);
+  }
+}
 
 // L'avis que la personne lit sous le calendrier, selon l'état : { key, vars, action } ou null.
 export function noticeFor(state) {
@@ -88,7 +100,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
 
   const source = createSource(createGristPort(grist), { onChange: next => { state = next; render(); } });
   // Grist garde les réglages posés par le widget en attente, avec son propre bouton « Enregistrer » sur la vue (mesuré dans Grist 1.7.19) : on le dit.
-  const columns = createColumnsWindow({ I18n, source, onSaved: () => flash('col.keep', { long: true }), onError: error => flash(refusalReason(error)) });
+  const columns = createColumnsWindow({ I18n, source, onSaved: () => { if (!source.keptInView()) flash('col.keep', { long: true }); }, onError: error => flash(refusalReason(error)) });
   // Seule une ligne de la table lue se sélectionne ; une ligne superposée (« Table:id ») n'est pas dans la vue de Grist.
   const select = id => { if (typeof id !== 'number') return; try { grist.setCursorPos?.({ rowId: id }); } catch (error) { /* une autre table que celle de la vue : rien à montrer */ } };
   const directory = directoryOf(GfsLink);
@@ -105,7 +117,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
 
   // Le volet de gauche : ses filtres passent sur les lignes avant le module ; son « … » ouvre la fenêtre des colonnes.
   const side = attachSide({ app: root, I18n, storage, goTo: day => shell.onState(calendar.aller(day)), onFilters: () => { drawCalendar(); shell.onState(); }, onOpenColumns: () => columns.open(),
-    actions: { addAttribute: attributes.addAttribute, removeAttribute: column => attributes.removeAttribute(column) } });
+    actions: { addAttribute: attributes.addAttribute, removeAttribute: column => attributes.removeAttribute(column), agendas: null } });
   // Les agendas en lien (liens .ics relus à l'ouverture) : par-dessus, en lecture seule, au fuseau de la colonne Début.
   const linked = attachFeeds({ I18n, source, getState: () => state, record: entry => shell.record(entry), zone: () => adapter.timeZone() ?? browserZone(), today: () => side.today(),
     onChange: () => render() });
@@ -115,18 +127,25 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   const exportIcs = createIcsExport({ lines: () => shownLines, zone: () => adapter.timeZone() ?? browserZone(), source: () => state?.tableId ?? '', flash,
     refusal: () => (state?.status === 'ready' ? null : 'create.notReady') });
   const lineOf = id => adapter.lineOf(id);
-  // « Superposer une table » : cocher une table est un geste de la pile Annuler / Rétablir ; Grist garde le réglage en attente de son « Enregistrer », comme les colonnes.
+  // « Temps passé… » (roue) : les heures par type des lignes montrées ; rien n'est écrit.
+  const recapWindow = createRecapWindow({ I18n, lines: () => shownLines, today: () => side.today() });
+  side.panel.setRecap({ open: () => recapWindow.open() });
+  // « Superposer une table » : cocher une table est un geste de la pile Annuler / Rétablir ; Grist garde le réglage en attente de son « Enregistrer », et l'avis le dit.
+  async function toggleOverlay(tableId, on) {
+    try {
+      const steps = await source.setOverlay(tableId, on);
+      if (steps) shell.record({ key: on ? 'done.overlay' : 'done.unoverlay', vars: { table: tableId }, undo: steps.undo, redo: steps.redo, hint: source.keptInView() ? null : 'done.keepHint' });
+    } catch (error) {
+      flash(refusalReason(error));
+    }
+  }
   const overlays = {
     problem: () => (state?.status === 'ready' ? null : 'menu.notReady'),
-    open: anchor => openOverlayMenu({ anchor, t, choices: () => overlayChoices(state.model, state.tableId, source.overlays()), toggle: async (tableId, on) => {
-      try {
-        const steps = await source.setOverlay(tableId, on);
-        if (steps) shell.record({ key: on ? 'done.overlay' : 'done.unoverlay', vars: { table: tableId }, undo: steps.undo, redo: steps.redo });
-      } catch (error) {
-        flash(refusalReason(error));
-      }
-    }, feeds: () => linked.menu.open() }),
+    open: (anchor, align = 'end') => openOverlayMenu({ anchor, align, t, choices: () => overlayChoices(state.model, state.tableId, source.overlays()), toggle: toggleOverlay, feeds: () => linked.menu.open() }),
   };
+  // Les agendas de la colonne de gauche : leur couleur, « Retirer », « Ajouter un agenda ».
+  const agendas = createAgendaHost({ t, getState: () => state, source, linked, toggleOverlay, openOverlays: anchor => overlays.open(anchor, 'start'), record: entry => shell.record(entry), flash, refusal: refusalReason });
+  side.panel.setAgendaActions(agendas.actions);
   const calendar = creerCalendrier({
     onOuvrir: (id, details) => { select(id); shell.openEvent(id, details?.ancre); },
     onDeplacer: guarded(async ({ id, debut, fin }) => { const line = lineOf(id); shell.recordMove(line, { debut, fin }, toSteps(await source.move(id, { debut, fin }))); }),
@@ -142,15 +161,14 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   slot.append(calendar.element);
   shell.attach(calendar);
 
-  // Les lignes superposées, passées par la recherche et « À venir » du volet (ses cases portent sur la table lue), d'une seule couleur : celle des jetons du kit, lue au thème du moment.
-  function overlayLines() {
-    const tint = overlayTint(root);
-    return side.shown([...(state.overlays ?? []).flatMap(o => o.lines), ...linked.feeds.lines()], { rows: [], columns: [] }).map(line => (tint ? { ...line, couleur: tint } : line));
-  }
-
+  // Les lignes montrées : celles de la table lue passées par les filtres du volet, puis les superposées et celles des agendas en lien (recherche et « Masquer ce qui est passé » seulement :
+  // les cases des rubriques portent sur la table lue) ; sans les agendas cachés, chacune de la couleur de son agenda quand elle n'a pas la sienne (gris de la charte par défaut).
   function drawCalendar() {
     const ready = state?.status === 'ready';
-    const lines = ready ? [...side.shown(state.lines, { rows: state.rows, columns: state.attributes }), ...overlayLines()] : [];
+    const lines = ready ? agendas.paint([
+      ...side.shown(state.lines, { rows: state.rows, columns: state.attributes }),
+      ...side.shown([...(state.overlays ?? []).flatMap(o => o.lines), ...linked.feeds.lines()], { rows: [], columns: [] }),
+    ], { hidden: side.panel.hiddenAgendas(), element: root, fallback: overlayTint(root), now: side.panel.filters.upcoming ? null : nowIn(adapter.timeZone() ?? browserZone()) }) : [];
     shownLines = lines;
     calendar.definir({ lignes: lines, options: { ...shell.options(), langue: I18n.language, lectureSeule: !(ready && state.abilities.move), vue: view } });
   }
@@ -158,7 +176,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   function render() {
     linked.sync();
     drawCalendar();
-    side.panel.update(sideDataOf(state, side.today()));
+    side.panel.update({ ...sideDataOf(state, side.today()), agendaSource: agendas.source() });
     notice.show(flasher.current ?? noticeFor(state) ?? (state?.status === 'ready' ? feedNotice(linked.feeds.results()) : null));
     shell.onState();
     if (state?.status === 'setup' && !setupShown && !columns.isOpen()) { setupShown = true; columns.open(); }
@@ -174,6 +192,6 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
     barEnd: shell.barEnd,
     // Le thème a changé : la couleur des tables superposées suit.
     redraw: () => drawCalendar(),
-    refresh() { render(); columns.retranslate(); side.retranslate(); attributes.window.retranslate(); linked.window.retranslate(); shell.refresh(); },
+    refresh() { render(); columns.retranslate(); side.retranslate(); attributes.window.retranslate(); linked.window.retranslate(); recapWindow.retranslate(); shell.refresh(); },
   };
 }
