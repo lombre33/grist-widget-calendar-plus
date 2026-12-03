@@ -53,21 +53,26 @@ export function setupPlan(draft, columns, rows) {
 }
 
 // Les gestes de la source. saveOption(objet) écrit des réglages de la vue ; currentOptions() les rend ; columnsOf(tableId).
-export function setupGestures({ state, port, pending, reload, saveOption, currentOptions, columnsOf, keys }) {
+// Dans un agenda (`state.scope`), la table est la sienne : seuls ses attributs s'enregistrent, dans ses réglages (saveAttributes ; retour du porteur du 03/12 : l'admin d'un agenda
+// né d'un modèle doit pouvoir le faire évoluer).
+export function setupGestures({ state, port, pending, reload, saveOption, saveAttributes = null, savedAttributes = () => undefined, currentOptions, columnsOf, keys }) {
   return {
     async saveSetup(draft) {
-      if (state.scope) throw new Error('écriture refusée : agenda.attributes');
+      const inAgenda = Boolean(state.scope);
+      if (inAgenda && (draft.tableId !== state.tableId || !saveAttributes)) throw new Error('écriture refusée : agenda.columns');
       const columns = columnsOf(draft.tableId);
       const check = verify(draft.mapping, columns);
       if (!check.ok) throw new Error(`écriture refusée : col.error.${check.errors[0].reason}`);
       const rows = rowsOf(await port.fetchTable(draft.tableId));
       const plan = setupPlan(draft, columns, rows);
       const before = currentOptions();
+      const beforeList = savedAttributes();
       // Écrit le lot puis les réglages ; rend les identifiants que Grist a donnés aux colonnes créées (ils peuvent changer d'un Rétablir à l'autre).
       const forward = async () => {
         const answers = plan.forward.length ? await pending.track(port.apply(plan.forward)) : [];
         const idOf = key => (plan.createdAt.has(key) ? answers?.[plan.createdAt.get(key)]?.colId ?? plan.forward[plan.createdAt.get(key)][2] : key);
-        await saveOption({ [keys.table]: draft.tableId, [keys.mapping]: cleanMapping(draft.mapping), [keys.attributes]: attributesToSave(draft, draft.attributes.map(idOf)) });
+        const list = attributesToSave(draft, draft.attributes.map(idOf));
+        if (inAgenda) await saveAttributes(list); else await saveOption({ [keys.table]: draft.tableId, [keys.mapping]: cleanMapping(draft.mapping), [keys.attributes]: list });
         await reload();
         return [...plan.createdAt.keys()].map(idOf);
       };
@@ -78,7 +83,7 @@ export function setupGestures({ state, port, pending, reload, saveOption, curren
           if (createdIds.some(colId => !isColumnEmpty(now, colId))) throw new Error('écriture refusée : attribut rempli');
           const back = [...createdIds.map(colId => ['RemoveColumn', draft.tableId, colId]), ...plan.backward];
           if (back.length) await pending.track(port.apply(back));
-          await saveOption(before);
+          if (inAgenda) await saveAttributes(beforeList); else await saveOption(before);
           await reload();
         },
         redo: async () => { createdIds = await forward(); },

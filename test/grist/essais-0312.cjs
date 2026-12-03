@@ -189,45 +189,40 @@ const taches = { id: 'Taches', colonnes: [{ id: 'Tache', type: 'Text' }, { id: '
     await page.keyboard.press('Escape');
   });
 
-  await essai('Action (choix du porteur du 03/12) : « Créer la colonne » crée Calendrier_Responses ; dans la fiche, « Présent·e » écrit une ligne dont Grist remplit l\'adresse ; le même choix la retire ; Annuler rend la réponse', async () => {
+  await essai('Action (choix du porteur du 03/12, 13 h 38) : « Créer la colonne » ajoute à la table lue une colonne par choix et la colonne d\'aide, sans table ; dans la fiche, « Présent·e » écrit mon adresse que Grist a dite ; changer, retirer ; Annuler rend la réponse', async () => {
+    const tablesAvant = (await doc.api.table(doc.id, '_grist_Tables')).length;
     await cadre.click('#app-settings');
     await cadre.click('#app-settings-menu [data-id="attribute"]');
     await cadre.locator('#app-attribute-window .attr-card[data-kind="act"]').click();
     await cadre.locator('#app-attribute-window .pp-modal-primary').click();
     await cadre.locator('#app-attribute-window .pp-modal-box').waitFor({ state: 'hidden' });
     await cadre.locator('.app-notice', { hasText: 'chacun répond' }).waitFor();
-    const cols = await doc.api.colonnes(doc.id, 'Calendrier_Responses');
-    assert.deepEqual(cols.map(c => [c.id, c.fields.type]), [['Event', 'Ref:Evenements'], ['Person', 'Text'], ['Reponse', 'Choice']]);
-    assert.equal(cols.find(c => c.id === 'Person').fields.formula, 'user.Email');
-    assert.ok(!(await doc.api.colonnes(doc.id, 'Evenements')).some(c => c.id === 'Reponse'), 'la table lue ne change pas');
-    // Règle d'Antoine du 03/12 (pages.js) : la page de la table créée est rangée sous celle du widget, avec un retrait.
-    const pages = (await doc.api.table(doc.id, '_grist_Pages')).map(r => r.fields).sort((a, b) => a.pagePos - b.pagePos);
-    const vues = (await doc.api.table(doc.id, '_grist_Views_section')).map(r => ({ id: r.id, ...r.fields }));
-    const tablesG = (await doc.api.table(doc.id, '_grist_Tables')).map(r => ({ id: r.id, ...r.fields }));
-    const vueReponses = vues.find(v => v.tableRef === tablesG.find(t => t.tableId === 'Calendrier_Responses').id && v.parentId).parentId;
-    const at = pages.findIndex(p => p.viewRef === doc.vue);
-    assert.equal(pages[at + 1]?.viewRef, vueReponses, JSON.stringify(pages));
-    assert.equal(pages[at + 1].indentation, pages[at].indentation + 1);
+    assert.equal((await doc.api.table(doc.id, '_grist_Tables')).length, tablesAvant, 'aucune table créée (plus de Calendrier_Responses)');
+    const cols = (await doc.api.colonnes(doc.id, 'Evenements')).filter(c => c.id.startsWith('Reponse_'));
+    assert.deepEqual(cols.map(c => [c.id, c.fields.type, c.fields.label]), [['Reponse_Present_e', 'Text', 'Réponse · Présent·e'], ['Reponse_Peut_etre', 'Text', 'Réponse · Peut-être'],
+      ['Reponse_Absent_e', 'Text', 'Réponse · Absent·e'], ['Reponse_By', 'Text', 'Réponse · par']]);
+    const aide = cols.find(c => c.id === 'Reponse_By').fields;
+    assert.deepEqual([aide.formula, aide.isFormula, aide.recalcWhen], ['user.Email', false, 2]);
+    assert.deepEqual(JSON.parse(cols[0].fields.widgetOptions), { calAction: 'Réponse', calChoice: 'Présent·e', wrap: true }, 'les options de cellule disent l\'Action et le choix');
+    const cellule = async colId => (await doc.api.table(doc.id, 'Evenements')).find(l => l.fields.Titre === 'Revue').fields[colId];
     await page.waitForTimeout(500);
     await cadre.locator('.cal-evt', { hasText: 'Revue' }).first().click();
     const fiche = cadre.locator('.app-bubble');
-    const present = fiche.locator('.app-answer[data-answer="Présent·e"]');
-    await present.click();
+    await fiche.locator('.app-answer[data-answer="Présent·e"]').click();
     await fiche.locator('.app-answer[data-answer="Présent·e"][aria-pressed="true"]').waitFor();
     assert.equal(await fiche.locator('.app-answer[data-answer="Présent·e"] .app-answer-count').innerText(), '1');
-    const lignes = await doc.api.table(doc.id, 'Calendrier_Responses');
-    assert.deepEqual(lignes.map(l => [l.fields.Person, l.fields.Reponse]), [['labo@example.test', 'Présent·e']]);
+    assert.equal(await cellule('Reponse_Present_e'), 'labo@example.test', 'mon adresse, apprise par la colonne d\'aide, sans la marque');
     await shot('fiche-reponse');
     await fiche.locator('.app-answer[data-answer="Peut-être"]').click();
     await fiche.locator('.app-answer[data-answer="Peut-être"][aria-pressed="true"]').waitFor();
-    assert.equal((await doc.api.table(doc.id, 'Calendrier_Responses')).length, 1, 'ma ligne change, pas de ligne en double (l\'app a appris mon adresse)');
+    assert.deepEqual([await cellule('Reponse_Present_e'), await cellule('Reponse_Peut_etre')], ['', 'labo@example.test'], 'mon adresse change de colonne');
     await fiche.locator('.app-answer[data-answer="Peut-être"]').click();
     await fiche.locator('.app-answer[aria-pressed="true"]').waitFor({ state: 'detached' });
-    assert.equal((await doc.api.table(doc.id, 'Calendrier_Responses'))[0].fields.Reponse, null, 'le même choix retire ma réponse');
+    assert.equal(await cellule('Reponse_Peut_etre'), '', 'le même choix retire ma réponse');
     await page.keyboard.press('Escape');
     await cadre.click('#app-undo');
-    for (let i = 0; i < 20 && (await doc.api.table(doc.id, 'Calendrier_Responses'))[0].fields.Reponse !== 'Peut-être'; i++) await page.waitForTimeout(250);
-    assert.equal((await doc.api.table(doc.id, 'Calendrier_Responses'))[0].fields.Reponse, 'Peut-être', 'Annuler rend la réponse');
+    for (let i = 0; i < 20 && (await cellule('Reponse_Peut_etre')) !== 'labo@example.test'; i++) await page.waitForTimeout(250);
+    assert.equal(await cellule('Reponse_Peut_etre'), 'labo@example.test', 'Annuler rend la réponse');
   });
 
   await essai('Tag (retours du 03/12) : « Nouvel attribut › Tag » pose ses valeurs en pastilles ; la fiche montre le Tag vide replié, « à remplir » ; deux clics écrivent deux valeurs dans Grist ; Annuler retire la dernière ; « Reporter » est replié', async () => {

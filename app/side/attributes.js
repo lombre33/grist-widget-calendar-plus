@@ -4,6 +4,7 @@
 import { baseType } from '../grist/dates.js';
 import { AGENDAS_TABLE } from '../grist/agenda-files.js';
 import { isRepeatColumn } from '../repeat/repeat-model.js';
+import { isActionColumn } from '../grist/responses.js';
 
 export const OPTION_ATTRIBUTES = 'cal_attributes';
 export const BLANK = '';
@@ -29,7 +30,8 @@ export function attributeColumns(columns, mapping, saved) {
 }
 
 // Les champs de la fiche (Indicateur, Lien, Date, Texte : retour du 03/12) : les colonnes de la liste enregistrée dont les valeurs sont libres, dans son ordre ; jamais reconnues
-// seules (une table a souvent bien des colonnes Texte), jamais une colonne qui tient déjà un rôle (titre, dates, lieu, description…), jamais une rubrique.
+// seules (une table a souvent bien des colonnes Texte), jamais une colonne qui tient déjà un rôle (titre, dates, lieu, description…), jamais une rubrique, jamais une colonne d'Action
+// (ses réponses se montrent dans la fiche autrement).
 const FIELD_KINDS = ['Text', 'Numeric', 'Int', 'Date', 'DateTime'];
 export const isFieldType = column => FIELD_KINDS.includes(baseType(column?.type));
 export function fieldColumns(columns, mapping, saved) {
@@ -37,7 +39,7 @@ export function fieldColumns(columns, mapping, saved) {
   const roles = new Set(Object.values(mapping ?? {}).filter(value => typeof value === 'string'));
   const seen = new Set();
   return saved.filter(id => typeof id === 'string' && !roles.has(id) && !seen.has(id) && seen.add(id))
-    .map(id => (columns ?? []).find(column => column.id === id && isFieldType(column))).filter(Boolean);
+    .map(id => (columns ?? []).find(column => column.id === id && isFieldType(column) && !isActionColumn(column))).filter(Boolean);
 }
 
 // Garde d'une liste enregistrée ce qui a un sens (une liste de textes), sinon rien : la reconnaissance reprend.

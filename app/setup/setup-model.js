@@ -6,6 +6,7 @@ import { ROLES, REQUIRED, verify } from '../grist/mapping.js';
 import { isAgendaLink, isAttributeType, isFieldType } from '../side/attributes.js';
 import { MACROS_TABLE } from '../grist/macros.js';
 import { attributeProblem, columnIdFor, isColumnEmpty, parseValues } from '../grist/attribute-actions.js';
+import { isActionColumn } from '../grist/responses.js';
 
 // La sorte d'une colonne, telle qu'une carte la montre (les sortes de « Nouvel attribut ») ; « ref » pour une Référence qui n'est ni un annuaire ni un macro-événement.
 export function kindOf(column) {
@@ -23,7 +24,7 @@ export function kindOf(column) {
 // Les valeurs d'une colonne se changent ici : Choix et Choix multiple seulement.
 export const editsValues = column => ['Choice', 'ChoiceList'].includes(baseType(column?.type));
 // Une colonne peut-elle être un attribut (une rubrique ou un champ de la fiche) ?
-export const canBeAttribute = column => Boolean(column) && !column.isFormula && !String(column.id).startsWith('GFS_') && !isAgendaLink(column) && (isAttributeType(column) || isFieldType(column));
+export const canBeAttribute = column => Boolean(column) && !column.isFormula && !String(column.id).startsWith('GFS_') && !isAgendaLink(column) && !isActionColumn(column) && (isAttributeType(column) || isFieldType(column));
 
 const roleColumns = mapping => new Set(ROLES.map(role => mapping?.[role]).filter(Boolean));
 

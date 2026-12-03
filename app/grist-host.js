@@ -238,7 +238,8 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   }
 
   // « Table et colonnes » choisit la table de la vue : un agenda ouvert a les siennes (celles de Calendrier+), la fenêtre est grisée avec sa raison.
-  const columnsProblem = () => (source.agenda() ? 'agenda.columns' : null);
+  // Dans un agenda, la fenêtre s'ouvre aussi : sa table est fixe, ses attributs s'enregistrent dans ses réglages (setup-source.js).
+  const columnsProblem = () => null;
   function openColumns() {
     const refused = columnsProblem();
     if (refused) flash(refused); else columns.open();

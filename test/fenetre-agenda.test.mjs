@@ -114,19 +114,22 @@ test('le plan ne supprime jamais une colonne remplie : elle quitte seulement la 
 });
 
 // Une source d'essai : port.apply garde les lots, saveOption garde les réglages.
-function banc({ scope = null, filled = false } = {}) {
+function banc({ scope = null, filled = false, agendaList = undefined, withAgenda = true } = {}) {
   const lots = [];
   let tour = 0;
   let options = { cal_table: 'Rdv', cal_attributes: ['Theme', 'Budget'] };
+  let fields = agendaList;
+  const agendaSaves = [];
   const port = {
     apply: async actions => { lots.push(actions); tour += 1; return actions.map(a => (a[0] === 'AddColumn' ? { colRef: 50, colId: `${a[2]}_${tour}` } : null)); },
     fetchTable: async () => ({ id: [1], Salle_1: [filled ? 'B12' : ''], Salle_3: [''], Budget: [3] }),
   };
   const gestes = setupGestures({
-    state: { scope }, port, pending: { track: p => p }, reload: async () => {}, columnsOf: () => columns,
+    state: { scope, tableId: 'Rdv' }, port, pending: { track: p => p }, reload: async () => {}, columnsOf: () => columns,
+    ...(scope && withAgenda ? { saveAttributes: async list => { agendaSaves.push(list); fields = list; }, savedAttributes: () => fields } : {}),
     saveOption: async changes => { options = { ...options, ...changes }; }, currentOptions: () => ({ ...options }), keys: { table: 'cal_table', mapping: 'cal_mapping', attributes: 'cal_attributes' },
   });
-  return { gestes, lots, options: () => options };
+  return { gestes, lots, options: () => options, fields: () => fields, agendaSaves };
 }
 
 test('Enregistrer : un lot de Grist, puis les réglages de la vue avec l\'identifiant que Grist a rendu ; Annuler revient, Rétablir refait', async () => {
@@ -146,11 +149,37 @@ test('Enregistrer : un lot de Grist, puis les réglages de la vue avec l\'identi
   assert.deepEqual(lots[3], [['RemoveColumn', 'Rdv', 'Salle_3']], 'Annuler après Rétablir retire la colonne recréée');
 });
 
-test('Annuler refuse quand la colonne créée a reçu une valeur ; un agenda de GFS refuse Enregistrer (ses colonnes sont à lui)', async () => {
+test('Annuler refuse quand la colonne créée a reçu une valeur ; un agenda refuse Enregistrer sur une autre table, ou sans ses réglages', async () => {
   const { gestes } = banc({ filled: true });
   const fait = await gestes.saveSetup(addCreated(depart(), templateOf('text'), { name: 'Salle' }));
   await assert.rejects(fait.undo(), /attribut rempli/);
-  await assert.rejects(banc({ scope: { agenda: 1 } }).gestes.saveSetup(depart()), /agenda\.attributes/);
+  await assert.rejects(banc({ scope: { agenda: 1 }, withAgenda: false }).gestes.saveSetup(depart()), /agenda\.columns/);
+  const autre = initialDraft({ tableId: 'Autre', mapping: { title: 'Titre', start: 'Debut' }, attributes: [] });
+  await assert.rejects(banc({ scope: { agenda: 1 } }).gestes.saveSetup(autre), /agenda\.columns/);
+});
+
+// Retour du porteur du 03/12 : l'admin d'un agenda né d'un modèle doit pouvoir changer ses attributs (l'ancien code refusait tout Enregistrer dans un agenda).
+test('dans un agenda, Enregistrer crée la colonne et écrit la liste dans les réglages de l\'agenda, jamais dans ceux de la vue ; Annuler et Rétablir', async () => {
+  const { gestes, lots, options, fields, agendaSaves } = banc({ scope: { agenda: 1 }, agendaList: ['Theme', 'Budget'] });
+  const avant = options();
+  const fait = await gestes.saveSetup(moveAttribute(addCreated(depart(), templateOf('text'), { name: 'Salle' }), 'Budget', 0));
+  assert.equal(lots.length, 1);
+  assert.deepEqual(fields(), ['Budget', 'Theme', 'Salle_1']);
+  assert.deepEqual(options(), avant, 'les réglages de la vue ne bougent pas');
+  await fait.undo();
+  assert.deepEqual(lots[1], [['RemoveColumn', 'Rdv', 'Salle_1']]);
+  assert.deepEqual(fields(), ['Theme', 'Budget']);
+  await fait.redo();
+  assert.deepEqual(fields(), ['Budget', 'Theme', 'Salle_3']);
+  assert.equal(agendaSaves.length, 3);
+});
+
+test('dans un agenda sans liste (rubriques reconnues), Annuler rend l\'agenda sans liste', async () => {
+  const { gestes, fields } = banc({ scope: { agenda: 1 } });
+  const fait = await gestes.saveSetup(addCreated(depart(), templateOf('text'), { name: 'Salle' }));
+  assert.deepEqual(fields(), ['Theme', 'Budget', 'Salle_1']);
+  await fait.undo();
+  assert.equal(fields(), undefined);
 });
 
 test('une liste reconnue que la personne ne touche pas ne s\'écrit pas (la reconnaissance reste vivante) ; déplacée, complétée ou enregistrée, elle s\'écrit', async () => {

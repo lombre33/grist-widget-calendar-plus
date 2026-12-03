@@ -81,8 +81,9 @@ export function detailsOf(state, id, words, me = null) {
     const column = role => (overlay?.mapping?.[role] ? columns.find(c => c.id === overlay.mapping[role]) ?? null : null);
     return eventDetails({ table: split.tableId, row: overlay?.rows.find(r => r.id === split.rowId) ?? null, colorColumn: column('color'), descriptionColumn: column('description'), words });
   }
-  return eventDetails({ table: state.tableId, row: state.rows.find(r => r.id === id) ?? null, attributes: state.attributes, fields: state.fields ?? [], labels: state.attributeLabels, colorColumn: columnFor(state, 'color'),
-    descriptionColumn: columnFor(state, 'description'), words, answers: answerBlocks(state.responses, id, me) });
+  // Dans un agenda ouvert, son nom plutôt que la table commune Calendrier_Events.
+  return eventDetails({ table: state.agenda?.name ?? state.tableId, row: state.rows.find(r => r.id === id) ?? null, attributes: state.attributes, fields: state.fields ?? [], labels: state.attributeLabels, colorColumn: columnFor(state, 'color'),
+    descriptionColumn: columnFor(state, 'description'), words, answers: answerBlocks(state.actions, state.rows.find(r => r.id === id) ?? null, me) });
 }
 
 // Pourquoi on ne peut pas répondre à une Action (une clé de texte), ou null : la lecture seule, une table des réponses illisible, une ligne d'ailleurs.
@@ -90,7 +91,7 @@ export function answerRefusal(state, line = null) {
   if (state?.status === 'access') return 'status.access';
   if (foreign(line)) return foreignReason(line);
   if (!ready(state)) return 'create.notReady';
-  return state.responses?.problem ?? null;
+  return null;
 }
 
 // Pourquoi on ne peut pas remplir un Tag dans la fiche (une clé de texte), ou null : la lecture seule, une ligne d'ailleurs.

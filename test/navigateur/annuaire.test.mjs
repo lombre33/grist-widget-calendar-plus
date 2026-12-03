@@ -244,11 +244,12 @@ test('cartes de sorte (retour du 03/12) : prête et choisie se distinguent ; tou
     await page.waitForFunction(() => document.querySelector('#app-attribute-window .attr-card[data-kind="person"]')?.getAttribute('aria-disabled') === null);
     const style = kind => fenetre.locator(`.attr-card[data-kind="${kind}"]`).evaluate(el => { const c = getComputedStyle(el); return { bord: c.borderTopStyle, fond: c.backgroundColor, couleur: c.color }; });
     assert.equal(await fenetre.locator('.attr-card[data-kind="tag"] .attr-card-badge').count(), 0);
-    // Retours du 03/12 : Indicateur, Lien, Date et Texte se créent (la fiche existe), Action aussi (sa table au clic) ; plus aucune sorte grisée ici.
+    // Retours du 03/12 : Indicateur, Lien, Date et Texte se créent (la fiche existe), Action aussi (ses colonnes dans la table lue) ; plus aucune sorte grisée ici.
     assert.deepEqual(await fenetre.locator('.attr-card[aria-disabled="true"]').evaluateAll(els => els.map(e => e.dataset.kind)), []);
     await fenetre.locator('.attr-card[data-kind="act"]').click();
     assert.deepEqual(await fenetre.locator('.attr-value').evaluateAll(els => els.map(e => e.dataset.value)), ['Présent·e', 'Peut-être', 'Absent·e'], 'une pastille par valeur');
-    assert.match(await fenetre.locator('.attr-summary').textContent(), /Calendrier_Responses/);
+    assert.match(await fenetre.locator('.attr-summary').textContent(), /une colonne Texte par choix \(Reponse_Present_e, Reponse_Peut_etre, Reponse_Absent_e\)/);
+    assert.doesNotMatch(await fenetre.locator('.attr-summary').textContent(), /Calendrier_Responses/, 'plus de table des réponses (choix du porteur du 03/12, 13 h 38)');
     await fenetre.locator('.attr-card[data-kind="link"]').click();
     assert.equal(await fenetre.locator('#attr-name').inputValue(), 'Inscription');
     assert.match(await fenetre.locator('.attr-summary').textContent(), /Texte montré en lien/);

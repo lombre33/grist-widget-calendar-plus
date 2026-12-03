@@ -2,7 +2,6 @@
 // personne ce qui s'est passé, par l'avis sous le calendrier (`flash`).
 import { createAttributeWindow } from './attribute-window.js';
 import { directoryChoices } from './grist/attribute-actions.js';
-import { responsesInfo } from './grist/responses.js';
 import { macrosInfo } from './grist/macros.js';
 import { refusalReason } from './grist/entries.js';
 
@@ -12,7 +11,7 @@ export const undoRefusal = error => (/attribut rempli/.test(String(error?.messag
 // getState() : l'état de la source ; flash(key, { vars, action, long }) : l'avis, avec un bouton (`action` : { key, run }) et une durée longue pour ce qui se garde ;
 // directories() : les annuaires que GFS dit (`GfsLink.directories()`), refusée hors de GFS.
 export function createAttributeHost({ I18n, source, getState, flash, directories = async () => { throw new Error('GFS absent'); } }) {
-  const context = () => ({ table: getState()?.tableId ?? '', columns: source.columnsOf(getState()?.tableId), responses: responsesInfo(source.docTables?.() ?? {}, getState()?.tableId),
+  const context = () => ({ table: getState()?.tableId ?? '', columns: source.columnsOf(getState()?.tableId), 
     macros: macrosInfo(source.docTables?.() ?? {}) });
 
   async function undo(made) {

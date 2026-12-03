@@ -3,9 +3,9 @@
 // l'hôte qui crée (onCreate). « Personne » (consigne 004 de GFS) demande à GFS ses annuaires à chaque ouverture : la liste peut changer d'une ouverture à l'autre.
 import { h } from '../kit/js/dom.js';
 import { ModalBase } from '../kit/js/modal-base.js';
-import { TEMPLATES, attributeProblem, badgeOf, columnIdFor, directoryRefusal } from './grist/attribute-actions.js';
+import { TEMPLATES, attributeProblem, badgeOf, columnIdFor, directoryRefusal, parseValues } from './grist/attribute-actions.js';
 import { refusalReason } from './grist/entries.js';
-import { RESPONSES_TABLE } from './grist/responses.js';
+import { actionColumnId } from './grist/responses.js';
 import { MACROS_TABLE } from './grist/macros.js';
 import { createValuesEditor } from './attribute-values.js';
 
@@ -24,21 +24,20 @@ function card(template, chosen, t, reason, onPick) {
 const failureKey = failure => /attr\.error\.\w+/.exec(String(failure?.message ?? ''))?.[0] ?? refusalReason(failure);
 
 // Pourquoi une sorte est grisée (une clé de texte), ou null. Personne attend la réponse de GFS à `directories()` (`dirs`).
-// Une Action attend une table des réponses qui serve la table lue (`responses`, responses.js).
 // Un Macro-événement attend une table Calendrier_Macros qui soit la nôtre, ou aucune (`macros`, macros.js).
 function reasonOf(template, dirs, responses = null, macros = null) {
-  if (template.responses) return responses?.refusal ?? null;
   if (template.macro) return macros?.refusal ?? null;
   if (!template.directory) return template.ready ? null : template.reason;
   return dirs.status === 'ready' ? null : dirs.reason ?? 'attr.reason.directoryWait';
 }
 
 // La phrase qui dit exactement ce qui sera créé.
-function summaryOf(t, { template, name: typed, directory }, table, responses = null, macros = null) {
+function summaryOf(t, { template, name: typed, directory, values = '' }, table, responses = null, macros = null) {
   if (!template) return '';
   const name = columnIdFor(typed) || '…';
   if (template.macro) return t(macros?.exists ? 'attr.summaryMacroMore' : 'attr.summaryMacro', { name, table, macros: MACROS_TABLE });
-  if (template.responses) return t(responses?.exists ? 'attr.summaryResponsesMore' : 'attr.summaryResponses', { name, responses: RESPONSES_TABLE });
+  // Une Action : une colonne par choix dans la table lue (responses.js).
+  if (template.responses) return t('attr.summaryResponses', { name, table, columns: (parseValues(values).length ? parseValues(values).map(v => actionColumnId(typed, v)) : ['…']).join(', ') });
   if (template.directory) return t('attr.summaryPerson', { name, table, target: directory?.table ?? '…', shown: directory?.column ?? '…' });
   return t('attr.summary', { name, type: t(`attr.type.${template.widget ?? template.type}`), table });
 }
@@ -95,7 +94,7 @@ async function readDirectories(directories) {
 
 const WAITING = Object.freeze({ status: 'wait', list: [] });
 
-// context() : { table, columns, responses, macros } de la table lue (responses : responsesInfo, la table des réponses aux Actions ; macros : macrosInfo) ; onCreate(template, draft) -> promesse (refusée : la fenêtre dit pourquoi et reste ouverte) ; directories() -> promesse des
+// context() : { table, columns, macros } de la table lue (macros : macrosInfo ; une Action ajoute ses colonnes à la table lue, responses.js) ; onCreate(template, draft) -> promesse (refusée : la fenêtre dit pourquoi et reste ouverte) ; directories() -> promesse des
 // annuaires que la fenêtre propose ([{ name, table, column, ref }], attribute-actions.js), refusée avec l'erreur de GFS.
 export function createAttributeWindow({ I18n, context, onCreate, directories = async () => { throw new Error('GFS absent'); } }) {
   const t = (key, vars) => I18n.t(key, vars);
@@ -142,7 +141,7 @@ export function createAttributeWindow({ I18n, context, onCreate, directories = a
 
   async function create() {
     if (busy) return;
-    const problem = attributeProblem(draft.template, draft, draft.template?.responses ? context().responses?.all ?? [] : context().columns);
+    const problem = attributeProblem(draft.template, draft, context().columns);
     if (problem) { say(problem); return; }
     busy = true;
     ok.setAttribute('aria-disabled', 'true');

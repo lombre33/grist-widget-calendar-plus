@@ -103,6 +103,8 @@ function fakeDoc(initial = {}) {
         if (kind === 'BulkAddRecord') return rowId.map((given, i) => { const id = given ?? nextId(); t.rows.push({ id, ...Object.fromEntries(Object.entries(values).map(([k, v]) => [k, v[i]])) }); return id; });
         if (kind === 'UpdateRecord') { Object.assign(t.rows.find(r => r.id === rowId), values); return null; }
         if (kind === 'RemoveRecord') { t.rows = t.rows.filter(r => r.id !== rowId); return null; }
+        if (kind === 'AddColumn') { t.columns.push([rowId, values.type]); return { colRef: t.columns.length, colId: rowId }; }
+        if (kind === 'RemoveColumn') { t.columns = t.columns.filter(([c]) => c !== rowId); t.rows.forEach(r => delete r[rowId]); return null; }
         throw new Error(`action inconnue ${kind}`);
       });
     },
@@ -142,7 +144,7 @@ test('la source : « Créer l\'agenda » crée les tables et la ligne, ouvre l\'
   assert.equal(source.agenda().name, 'Réunions');
 });
 
-test('la source : un agenda ouvert ne lit que ses événements ; un agenda absent ou caché le dit ; « Retirer l\'attribut » n\'écrit pas la liste de la vue ; fermer revient à la vue', async () => {
+test('la source : un agenda ouvert ne lit que ses événements ; un agenda absent ou caché le dit ; « Retirer l\'attribut » écrit la liste de l\'agenda, pas celle de la vue ; fermer revient à la vue', async () => {
   const port = fakeDoc({
     ...VUE,
     [AGENDAS_TABLE]: { columns: [['Name', 'Text'], ['Kind', 'Text'], ['GFS_Lecteurs', 'Text']], rows: [{ id: 1, Name: 'Équipe', Kind: 'agenda' }, { id: 2, Name: 'Congés', Kind: 'agenda' }] },
@@ -155,8 +157,9 @@ test('la source : un agenda ouvert ne lit que ses événements ; un agenda absen
   await source.start();
   assert.deepEqual(source.state.lines.map(l => l.titre), ['Vacances']);
   assert.ok(!source.state.attributes.some(c => c.id.startsWith('GFS_')), 'les colonnes de GFS ne sont jamais des rubriques');
-  await assert.rejects(source.removeAttribute('Category'), /agenda\.attributes/);
-  assert.deepEqual(port.options, options);
+  await source.removeAttribute('Category'); // retour du porteur du 03/12 : l'admin d'un agenda fait évoluer ses attributs (l'ancien code refusait)
+  assert.deepEqual(port.options, options, 'les réglages de la vue ne bougent pas');
+  assert.equal(source.agenda().settings?.fields?.includes('Category'), false, 'Category quitte la fiche de l\'agenda');
   assert.equal(await source.openAgenda(9), false);
   assert.deepEqual([source.state.status, source.state.agenda.problem], ['agenda', 'agenda.missing']);
   assert.deepEqual(noticeFor(source.state), { key: 'agenda.missing' });

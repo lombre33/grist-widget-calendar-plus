@@ -8,11 +8,11 @@ import { addAction, createAction, creationSteps, moveAction, replayConflict, tas
 import { baseType } from './dates.js';
 import { createPending } from './pending.js';
 import { OPTION_ATTRIBUTES, attributeColumns, cleanAttributes, fieldColumns } from '../side/attributes.js';
-import { addAttributeAction, attributeProblem, columnIdFor, displayAction, isColumnEmpty, withAttribute, withoutAttribute } from './attribute-actions.js';
+import { addAttributeAction, attributeProblem, columnIdFor, displayAction, isColumnEmpty, parseValues, withAttribute, withoutAttribute } from './attribute-actions.js';
 import { MACROS_TABLE, MACRO_COLUMNS, macroActions, macroItems, macroSpecs, macrosInfo } from './macros.js';
 import { personAction } from './people.js';
 import { newTableAction } from './new-table.js';
-import { RESPONSES_TABLE, PERSON, answerAction, responsesActions, responsesInfo, tally } from './responses.js';
+import { PROBE, actionColumns, actionsOf, answerCells, peopleIn } from './responses.js';
 import { importAction, importSteps } from '../feeds/import-action.js';
 import { OPTION_FEEDS, cleanFeeds, withFeed, withoutFeed } from '../feeds/feeds.js';
 import { OPTION_COLORS, cleanColors, withColor } from '../side/agendas.js';
@@ -100,7 +100,8 @@ async function readLines(state, port, savedAttributes) {
   state.attributes = attributes;
   state.fields = fieldColumns(columns, state.mapping, savedAttributes);
   state.attributeLabels = labels;
-  state.responses = await readResponses(state, port);
+  // Les Actions : des colonnes de la table lue (responses.js), lues avec ses lignes.
+  state.actions = actionsOf(columns);
   state.macros = await readMacros(state, port, columns, all);
 }
 
@@ -117,17 +118,6 @@ async function readMacros(state, port, columns, all) {
   // Une macro ajoutée dans une autre table doit se voir aussi (comme une table superposée).
   if (macros.length && macroSpecs(columns, state.model.tables, { tableId: state.tableId, mapping: state.mapping }).some(spec => spec.target !== state.tableId)) port.watchOtherTable?.(true);
   return macros;
-}
-
-// Les réponses aux Actions (responses.js) de la table lue : null sans table des réponses pour elle ; une table illisible (droits) donne ses colonnes sans ligne, et le dit.
-async function readResponses(state, port) {
-  const info = responsesInfo(state.model.tables, state.tableId);
-  if (!info.exists || !info.fits || !info.columns.length) return null;
-  try {
-    return { columns: info.columns, rows: rowsOf(await port.fetchTable(RESPONSES_TABLE)), problem: null };
-  } catch (error) {
-    return { columns: info.columns, rows: [], problem: 'answer.unreadable' };
-  }
 }
 
 // Les tables superposées (overlay.js) : chacune lue à part ; une table disparue, sans Titre ou Début reconnus, ou illisible donne une liste vide et sa raison, jamais une erreur
@@ -153,7 +143,7 @@ async function readOverlays(state, port, chosen) {
 }
 
 // Les gestes sur les attributs (lot A2) : créer la colonne, défaire cette création, retirer une rubrique. `ctx` : ce que la source leur prête (état, port, relecture, réglages).
-function attributeGestures({ state, port, pending, columns, reload, saveOption, savedAttributes, identity }) {
+function attributeGestures({ state, port, pending, columns, reload, saveAttributes, savedAttributes, identity }) {
   // Le second lot d'une Personne : la colonne d'aide, par le numéro que Grist a rendu. Refusée, la colonne neuve (encore vide) repart : jamais une colonne qui montre des numéros.
   async function showNames(tableId, colRef, colId, nameColumn) {
     try {
@@ -165,16 +155,19 @@ function attributeGestures({ state, port, pending, columns, reload, saveOption, 
       throw error;
     }
   }
-  // Une Action (responses.js) : la table des réponses la première fois, sinon une colonne de plus ; ni la table lue ni la liste des rubriques ne changent. « Annuler » retire la table
-  // qu'elle a créée tant qu'elle n'a aucune ligne, sinon la colonne tant qu'elle est vide.
-  async function addResponseColumn(tableId, template, draft) {
-    const info = responsesInfo(state.model.tables, tableId);
-    if (info.refusal) throw new Error(`écriture refusée : ${info.refusal}`);
-    const [, , colId, column] = addAttributeAction(RESPONSES_TABLE, template, draft, info.all);
-    const answers = await pending.track(port.apply(responsesActions(tableId, { id: colId, ...column }, { ...info, trigger: !identity.known() })));
-    await pending.track(nestCreatedPages(port, answers));
+  // Une Action (responses.js) : une colonne Texte par choix dans la table lue, et hors de GFS la colonne d'aide qui apprend à l'app qui répond ; ni la liste des rubriques ni
+  // les champs ne changent. « Annuler » retire ces colonnes tant qu'elles sont vides.
+  async function addActionColumns(tableId, template, draft) {
+    const problem = attributeProblem(template, draft, columns());
+    if (problem) throw new Error(`écriture refusée : ${problem}`);
+    const label = String(draft.name).trim();
+    const choices = parseValues(draft.values);
+    const actions = actionColumns(tableId, { label, choices, taken: columns().map(c => c.id), trigger: !identity.known(), byLabel: draft.lang === 'en' ? 'by' : 'par' });
+    const answers = await pending.track(port.apply(actions));
+    const colIds = actions.map((action, i) => (typeof answers?.[i]?.colId === 'string' ? answers[i].colId : action[2]));
     await reload();
-    return { tableId: RESPONSES_TABLE, colId, label: column.label, createdTable: !info.exists, responses: true };
+    // answerIds : les colonnes des choix (la colonne d'aide, quand il y en a une, vient après).
+    return { tableId, colId: colIds[0], colIds, answerIds: colIds.slice(0, choices.length), label, responses: true };
   }
   // Un Macro-événement (macros.js) : la table Calendrier_Macros la première fois, seule dans son lot (sa page va sous celle du widget, pages.js), puis, les tables relues, la Référence
   // dans la table lue, qui montre le nom dès son AddColumn, puis sa colonne d'aide. Refusé en route : ce qui vient d'être créé repart. « Annuler » retire la colonne vide, et la table
@@ -205,7 +198,7 @@ function attributeGestures({ state, port, pending, columns, reload, saveOption, 
       throw error;
     }
     const list = withAttribute(savedAttributes(), colId, { shown: state.attributes.map(c => c.id) });
-    if (list) await saveOption({ [OPTION_ATTRIBUTES]: list });
+    if (list) await saveAttributes(list);
     await reload();
     return { tableId, colId, label, macro: true, macrosTable: createdTable };
   }
@@ -214,20 +207,27 @@ function attributeGestures({ state, port, pending, columns, reload, saveOption, 
     async addAttribute(template, draft) {
       if (state.status !== 'ready') throw new Error('écriture refusée : source pas prête');
       const tableId = state.tableId;
-      if (template.responses) return addResponseColumn(tableId, template, draft);
+      if (template.responses) return addActionColumns(tableId, template, draft);
       if (template.macro) return addMacroColumn(tableId, template, draft);
       const action = addAttributeAction(tableId, template, draft, columns());
       const [answer] = await pending.track(port.apply([action]));
       const colId = typeof answer?.colId === 'string' ? answer.colId : action[2];
       if (template.directory) await showNames(tableId, answer?.colRef, colId, draft.directory.column);
       const list = withAttribute(savedAttributes(), colId, { field: Boolean(template.field), shown: state.attributes.map(c => c.id) });
-      if (list) await saveOption({ [OPTION_ATTRIBUTES]: list });
+      if (list) await saveAttributes(list);
       await reload();
       return { tableId, colId, label: action[3].label };
     },
     // « Annuler » juste après : la colonne repart, mais seulement si elle est restée vide.
-    async undoAttribute({ tableId, colId, createdTable = false, macro = false, macrosTable = false }) {
+    async undoAttribute({ tableId, colId, colIds = null, answerIds = colIds, createdTable = false, macro = false, macrosTable = false }) {
       const rows = rowsOf(await port.fetchTable(tableId));
+      // Une Action : toutes ses colonnes, tant qu'aucune n'a de réponse (la colonne d'aide se remplit seule, elle ne compte pas).
+      if (colIds) {
+        if (answerIds.some(id => !isColumnEmpty(rows, id))) throw new Error('écriture refusée : attribut rempli');
+        await pending.track(port.apply(colIds.map(id => ['RemoveColumn', tableId, id])));
+        await reload();
+        return;
+      }
       // Une Référence vide vaut 0 dans Grist.
       const empty = macro ? rows.every(row => !Number(row[colId])) : isColumnEmpty(rows, colId);
       if (createdTable ? rows.length : !empty) throw new Error('écriture refusée : attribut rempli');
@@ -235,13 +235,12 @@ function attributeGestures({ state, port, pending, columns, reload, saveOption, 
       const removeMacros = macrosTable ? [['RemoveTable', MACROS_TABLE]] : [];
       await pending.track(port.apply([createdTable ? ['RemoveTable', tableId] : ['RemoveColumn', tableId, colId], ...removeMacros]));
       const saved = savedAttributes();
-      if (saved?.includes(colId)) await saveOption({ [OPTION_ATTRIBUTES]: saved.filter(id => id !== colId) });
+      if (saved?.includes(colId)) await saveAttributes(saved.filter(id => id !== colId));
       await reload();
     },
-    // « Retirer l'attribut » : la colonne reste dans Grist ; seule la liste des rubriques de la vue change.
+    // « Retirer l'attribut » : la colonne reste dans Grist ; seule la liste des rubriques change (celle de la vue, ou celle de l'agenda ouvert).
     async removeAttribute(colId) {
-      if (state.scope) throw new Error('écriture refusée : agenda.attributes');
-      await saveOption({ [OPTION_ATTRIBUTES]: withoutAttribute(savedAttributes(), state.attributes.map(c => c.id), colId) });
+      await saveAttributes(withoutAttribute(savedAttributes(), state.attributes.map(c => c.id), colId));
       await reload();
     },
   };
@@ -268,24 +267,36 @@ function tableGestures({ state, port, pending, reload }) {
   };
 }
 
-// Répondre à une Action dans la fiche (responses.js) : la table relue juste avant ; ma ligne si l'app sait mon adresse (`identity.me()`), sinon une ligne neuve, dont Grist remplit
-// l'adresse : l'app l'apprend alors (`identity.learn`) pour les fois suivantes. Rend { undo, redo }.
-function responseGestures({ state, port, write, identity }) {
+// Répondre à une Action dans la fiche (responses.js) : la ligne relue juste avant, puis les cellules de ses choix. Mon adresse : celle de GFS, ou celle apprise ; sinon, à la
+// première réponse, l'app écrit une marque dans la cellule choisie, lit l'adresse que Grist a mise dans la colonne d'aide (formule déclenchée), puis écrit la vraie réponse.
+// Rend { undo, redo }.
+const looksLikeEmail = value => typeof value === 'string' && /^[^\s@]+@[^\s@]+$/.test(value);
+function responseGestures({ state, port, pending, write, identity }) {
+  async function learn(tableId, row, action, colId) {
+    if (!action.by) throw new Error('écriture refusée : answer.noIdentity');
+    await pending.track(port.apply([['UpdateRecord', tableId, row.id, { [colId]: [...peopleIn(row[colId]), PROBE].join('\n') }]]));
+    const me = rowsOf(await port.fetchTable(tableId)).find(r => r.id === row.id)?.[action.by];
+    if (!looksLikeEmail(me)) {
+      await pending.track(port.apply([['UpdateRecord', tableId, row.id, { [colId]: row[colId] ?? '' }]])).catch(() => {});
+      throw new Error('écriture refusée : answer.noIdentity');
+    }
+    identity.learn(me);
+    return me;
+  }
   return {
-    async respond(eventId, colId, value) {
-      const column = state.responses?.columns.find(c => c.id === colId);
-      if (!column) throw new Error('écriture refusée : action absente');
-      const rows = rowsOf(await port.fetchTable(RESPONSES_TABLE));
-      const me = identity.me();
-      const action = answerAction(eventId, column, value, tally(rows, eventId, column, me), identity.known() ? me : null);
-      if (action[0] === 'UpdateRecord') {
-        await write(action);
-        return { undo: undoOfUpdate(rows.find(r => r.id === action[2]), action), redo: action };
-      }
-      const [rowId] = await write(action);
-      const person = state.responses?.rows.find(r => r.id === rowId)?.[PERSON];
-      if (typeof person === 'string' && person) identity.learn(person);
-      return typeof rowId === 'number' ? creationSteps(action, rowId) : { undo: null, redo: null };
+    async respond(eventId, key, value) {
+      const action = (state.actions ?? []).find(a => a.key === key);
+      const choice = action?.choices.find(c => c.value === value);
+      if (!choice) throw new Error('écriture refusée : action absente');
+      const tableId = state.tableId;
+      const row = rowsOf(await port.fetchTable(tableId)).find(r => r.id === Number(eventId));
+      if (!row) throw new Error('écriture refusée : ligne changée');
+      const me = identity.me() ?? await learn(tableId, row, action, choice.colId);
+      // La marque d'apprentissage, s'il y en a une, part avec la vraie réponse (la cellule choisie est toujours écrite).
+      const cells = { [choice.colId]: peopleIn(row[choice.colId]).join('\n'), ...answerCells(action, row, value, me) };
+      const forward = ['UpdateRecord', tableId, row.id, cells];
+      await write(forward);
+      return { undo: ['UpdateRecord', tableId, row.id, Object.fromEntries(Object.keys(cells).map(id => [id, row[id] ?? '']))], redo: forward };
     },
   };
 }
@@ -424,6 +435,9 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
   const savedOverlays = () => cleanOverlays(options?.[OPTION_OVERLAYS]);
   const agendaFiles = agendaGestures({ state, port, pending, reload, identity, current: { get: agendaNow, set: id => { chosenAgenda = id ?? null; } },
     remember: keepAgenda ? async id => { await saveOption({ [OPTION_AGENDA]: id ?? null }); } : null });
+  // La liste des attributs, au geste de la personne : dans un agenda, ses réglages (`Settings.fields` : un admin fait évoluer l'agenda né d'un modèle, retour du porteur du 03/12),
+  // sinon le réglage `cal_attributes` de la vue.
+  const saveAttributes = list => (agendaNow() ? agendaFiles.setAgendaFields(list) : saveOption({ [OPTION_ATTRIBUTES]: list }));
 
   return {
     state,
@@ -499,7 +513,7 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
       await put(after)();
       return { undo: put(before), redo: put(after) };
     },
-    ...attributeGestures({ state, port, pending, columns, reload, saveOption, savedAttributes, identity }),
+    ...attributeGestures({ state, port, pending, columns, reload, saveAttributes, savedAttributes, identity }),
     // La fenêtre unique d'un agenda (app/setup/) : l'ordre des attributs sur la fiche, et son « Enregistrer ».
     // L'ordre des attributs d'une table pour la fenêtre unique : { ids, saved } ; la liste enregistrée pour la table lue, sinon la reconnaissance (avec la correspondance donnée).
     // Les lignes d'une table, pour l'aperçu de la fenêtre unique et pour savoir si une colonne est vide (lecture seule).
@@ -510,13 +524,13 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
       const shown = tableId === state.tableId && state.attributes?.length ? [...state.attributes, ...(state.fields ?? [])] : attributeColumns(state.model.tables[tableId]?.columns ?? [], mapping);
       return { ids: shown.map(c => c.id), saved: false };
     },
-    ...setupGestures({ state, port, pending, reload, saveOption, currentOptions: () => ({ [OPTION_TABLE]: options?.[OPTION_TABLE], [OPTION_MAPPING]: options?.[OPTION_MAPPING], [OPTION_ATTRIBUTES]: options?.[OPTION_ATTRIBUTES] }),
+    ...setupGestures({ state, port, pending, reload, saveOption, saveAttributes, savedAttributes, currentOptions: () => ({ [OPTION_TABLE]: options?.[OPTION_TABLE], [OPTION_MAPPING]: options?.[OPTION_MAPPING], [OPTION_ATTRIBUTES]: options?.[OPTION_ATTRIBUTES] }),
       columnsOf: tableId => state.model.tables[tableId]?.columns ?? [], keys: { table: OPTION_TABLE, mapping: OPTION_MAPPING, attributes: OPTION_ATTRIBUTES } }),
     ...tableGestures({ state, port, pending, reload }),
     ...calendarGestures({ state, port, columns, write }),
     ...trashGestures({ state, port, pending, write, reload }),
     ...repeatGestures({ state, port, pending, write, reload }),
-    ...responseGestures({ state, port, write, identity }),
+    ...responseGestures({ state, port, pending, write, identity }),
     ...agendaFiles,
   };
 }

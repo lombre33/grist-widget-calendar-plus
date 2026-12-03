@@ -2,7 +2,7 @@
 // Un attribut est une vraie colonne de la table lue ; celles à liste de valeurs deviennent une rubrique du volet de gauche. Pur : aucun Grist, aucun DOM.
 
 // Les sortes d'attributs de la maquette v4.1, dans son ordre. `ready` : créable aujourd'hui ; sinon `reason` dit pourquoi (clé de texte), et la carte reste visible, grisée.
-// `responses` : une Action, une colonne Choix de la table des réponses (responses.js), jamais de la table lue.
+// `responses` : une Action, une colonne Texte par choix dans la table lue, où vont les adresses de qui répond (responses.js).
 // `field` : une colonne de la fiche seulement (Indicateur, Lien, Date, Texte : leurs valeurs ne font pas des cases à cocher), rangée dans la liste enregistrée `cal_attributes` ;
 // `macro` : une Référence vers la table `Calendrier_Macros`, créée avec elle la première fois (macros.js).
 // `widget` : le widget de cellule de Grist (un Lien est un Texte montré en lien). `directory` : une Liste de références vers un annuaire de GFS (consigne 004 de GFS), prête seulement quand GFS a dit au moins un annuaire (la fenêtre le demande à l'ouverture).
