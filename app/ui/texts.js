@@ -28,6 +28,7 @@ export const UI_TEXTS = {
   'ui.el.create': { fr: 'Créer (et le clic dans une case vide)', en: 'Create (and clicking an empty cell)' },
   'ui.el.view-jour': { fr: 'Jour', en: 'Day' },
   'ui.el.view-semaine': { fr: 'Semaine', en: 'Week' },
+  'ui.el.view-personnalisee': { fr: 'Personnalisée', en: 'Custom' },
   'ui.el.view-mois': { fr: 'Mois', en: 'Month' },
   'ui.el.view-annee': { fr: 'Année', en: 'Year' },
   'ui.el.view-liste': { fr: 'Liste', en: 'List' },

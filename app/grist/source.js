@@ -26,6 +26,10 @@ import { emptyTrash, trashGestures } from '../trash/trash-source.js';
 import { moderationGestures } from '../moderation/moderation-source.js';
 import { moderationOf, proposedAction } from '../moderation/moderation-model.js';
 import { repeatColumnsOf, seriesOf, withRepeat } from '../repeat/repeat-model.js';
+
+// La demande de la bulle sans le statut de modération (`values` : les attributs remplis dans la bulle).
+const withoutStatus = (request, moderation) => (moderation && request?.values && moderation.column in request.values
+  ? { ...request, values: Object.fromEntries(Object.entries(request.values).filter(([colId]) => colId !== moderation.column)) } : request);
 import { repeatGestures } from '../repeat/repeat-source.js';
 
 export const OPTION_TABLE = 'cal_table';
@@ -365,7 +369,8 @@ function calendarGestures({ state, port, columns, write }) {
     },
     // Dans un agenda (consigne 007), toute ligne neuve porte sa Référence `Agenda` ; dans un agenda modéré, elle naît « Proposé » (app/moderation/).
     add: request => created(proposedAction(scopedAction(addAction(state.tableId, request, context()), state.scope), moderationOf(state))),
-    create: request => created(proposedAction(scopedAction(createAction(state.tableId, request, context()), state.scope), moderationOf(state))),
+    // Dans un agenda modéré, la bulle n'écrit jamais le statut : l'événement naît « Proposé ».
+    create: request => created(proposedAction(scopedAction(createAction(state.tableId, withoutStatus(request, moderationOf(state)), context()), state.scope), moderationOf(state))),
     // Annuler ou Rétablir : l'action gardée, seulement si la ligne est encore telle que le geste l'a laissée (`opposite`, relue dans Grist juste avant) ; sinon rien ne s'écrit et
     // l'hôte dit pourquoi. Grist refuse le reste (droits, colonne disparue), l'hôte le dit aussi.
     async replay(action, opposite = null) {

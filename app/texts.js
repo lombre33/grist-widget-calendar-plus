@@ -292,6 +292,10 @@ export const TEXTS = {
   'card.demoGrist': { fr: 'Dans Grist seulement : la démonstration n\'a pas de table.', en: 'In Grist only: the demonstration has no table.' },
   // La bulle de création (app/bubble/create-bubble.js), maquette v4.1, capture 29.
   'create.kind': { fr: 'Événement', en: 'Event' },
+  'create.yes': { fr: 'Oui', en: 'Yes' },
+  'create.fillInCard': { fr: 'Se remplit dans la fiche', en: 'Filled in on the card' },
+  'create.fillInCardTip': { fr: 'Cette colonne se remplit dans la fiche, une fois l\'événement créé (Plus d\'options).', en: 'This column is filled in on the card once the event exists (More options).' },
+  'create.numberUnreadable': { fr: '« {label} » attend un nombre.', en: '"{label}" expects a number.' },
   'create.title': { fr: 'Ajouter un titre', en: 'Add a title' },
   'create.titleLabel': { fr: 'Titre', en: 'Title' },
   'create.min30': { fr: '30 min', en: '30 min' },

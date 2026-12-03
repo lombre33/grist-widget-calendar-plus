@@ -1,6 +1,6 @@
 // Ce que l'hôte dans Grist prête à la coquille du lot C (app/shell.js) : la table lue, ses lignes, les détails d'une fiche, la bulle de création (l'heure, la fin, les pastilles
 // d'une colonne Choix, la personne de l'annuaire de GFS), et les écritures par la source, qui rendent de quoi Annuler et Rétablir. Sans DOM.
-import { eventDetails, creationChoices } from '../bubble/details.js';
+import { eventDetails } from '../bubble/details.js';
 import { baseType, timeZoneOf } from './dates.js';
 import { refusalReason } from './entries.js';
 import { personRefusalOf, personRefusalReason } from './people.js';
@@ -8,6 +8,8 @@ import { splitId } from './overlay.js';
 import { answerBlocks } from './responses.js';
 import { browserZone } from '../bar/zone.js';
 import { trashRefusal } from '../trash/trash-host.js';
+import { creationFields } from './create-cells.js';
+import { moderationOf } from '../moderation/moderation-model.js';
 import { occurrenceLine, occurrenceOfId, repeatColumnsOf, seriesIdOf } from '../repeat/repeat-model.js';
 import { repeatProblem } from '../repeat/repeat-source.js';
 
@@ -61,11 +63,16 @@ export function creationInfoOf(state, hosted = false, tables = []) {
   const start = columnFor(state, 'start');
   const end = columnFor(state, 'end');
   const attributes = (state.attributes ?? []).filter(column => column.id !== state.mapping?.person);
+  // Les attributs de la fiche, dans son ordre (fiche D) ; jamais la Personne (sa ligne à elle), la Description, ni le statut d'un agenda modéré (l'événement naît « Proposé »).
+  const color = (state.attributes ?? []).find(column => column.id === state.mapping?.color) ?? columnFor(state, 'color');
+  const fields = creationFields({ colorColumn: color, attributes, fields: state.fields ?? [],
+    skip: [state.mapping?.person, state.mapping?.description, moderationOf(state)?.column] });
   return {
     table: state.tableId,
+    agenda: state.agenda?.name ?? state.tableId,
+    fields,
     timed: baseType(start?.type) === 'DateTime',
     withEnd: Boolean(end && !end.isFormula),
-    choices: creationChoices({ colorColumn: columnFor(state, 'color'), attributes }),
     person: personRefusal(state, hosted, tables, { roleOnly: true }),
     demo: false,
   };

@@ -1,12 +1,11 @@
 // Ce que les bulles montrent d'une ligne de Grist (maquette v4.1) : dans la fiche, l'agenda (la table lue) et la valeur de la colonne des couleurs, puis une ligne par attribut
-// rempli ; dans la bulle de création, les pastilles d'une colonne Choix (la colonne des couleurs, sinon le premier attribut Choix). Pur : aucun DOM, aucun Grist.
+// rempli (la bulle de création : app/grist/create-cells.js). Pur : aucun DOM, aucun Grist.
 import { baseType } from '../grist/dates.js';
 import { readChecklist } from '../grist/checklist.js';
 import { BLANK, cellKeys } from '../side/attributes.js';
 import { fieldRows } from './fields.js';
 import { isTagColumn, tagBlock } from '../grist/tags.js';
 
-const MAX_CHIPS = 7;
 const isRef = column => ['Ref', 'RefList'].includes(baseType(column.type));
 
 // Le texte d'une cellule d'attribut : ses valeurs séparées par des virgules ; une référence par le texte de la ligne citée ; Oui / non par `words`.
@@ -37,13 +36,4 @@ export function eventDetails({ table, row, attributes = [], fields = [], labels 
   const raw = descriptionColumn && row ? row[descriptionColumn.id] : null;
   const notes = typeof raw === 'string' && raw.trim() ? readChecklist(raw) : null;
   return { agenda: table ?? '', kind, rows, notes, ...(tags.length ? { tags } : {}), ...(answers.length ? { answers } : {}), ...(items.length ? { items } : {}), ...(links.length ? { links } : {}) };
-}
-
-const choiceColumn = column => Boolean(column) && baseType(column.type) === 'Choice' && !column.isFormula && (column.choices ?? []).length > 0;
-
-// Les pastilles de la bulle de création : { colId, label, options: [{ value, fill, text }] } ou null.
-export function creationChoices({ colorColumn = null, attributes = [] }) {
-  const column = choiceColumn(colorColumn) ? colorColumn : attributes.find(choiceColumn);
-  if (!column) return null;
-  return { colId: column.id, label: column.label, options: column.choices.slice(0, MAX_CHIPS).map(c => ({ value: c.value, fill: c.fill ?? null, text: c.text ?? null })) };
 }

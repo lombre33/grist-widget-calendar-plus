@@ -408,6 +408,8 @@ test('la source, agenda modéré : un événement créé naît « Proposé » ; 
   const made = await source.create({ titre: 'Atelier des communicants', debut: '2026-12-10T10:00', fin: '2026-12-10T12:00' });
   const row = () => port.doc[EVENTS_TABLE].rows.find(r => r.id === made.id);
   assert.equal(row().Status, 'Proposé', 'proposé en attendant qu\'on le publie');
+  const forced = await source.create({ titre: 'Publié d\'office ?', debut: '2026-12-10T14:00', values: { Status: 'Publié' } });
+  assert.equal(port.doc[EVENTS_TABLE].rows.find(r => r.id === forced.id).Status, 'Proposé', 'la bulle n\'écrit jamais le statut d\'un agenda modéré (fiche D du 03/12)');
   const published = await source.moderate(made.id, 'published');
   assert.equal(row().Status, 'Publié');
   assert.deepEqual(published.undo, ['UpdateRecord', EVENTS_TABLE, made.id, { Status: 'Proposé' }]);

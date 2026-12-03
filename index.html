@@ -7,7 +7,7 @@
 <meta name="description" content="Calendrier+ : un widget Grist de calendrier (mois, semaine, jour) qui travaille avec vos tables. / A Grist calendar widget (month, week, day) that works with your own tables.">
 <!-- Politique de sécurité du contenu stricte : aucun style en ligne (le CSSOM suffit), aucun script en ligne hors la carte d'importation citée par son empreinte (outils/versionner.mjs la recalcule),
      aucune police, image ni feuille d'un autre site. 'unsafe-eval' reste pour le fichier d'API des widgets que Grist sert (docs.getgrist.com/grist-plugin-api.js). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' https://docs.getgrist.com/grist-plugin-api.js 'sha256-BYgNFZ7Ce+Zbv8Kouklh/+VOPyoyq3Ls1T8gozLIcbw='; style-src 'self'; img-src 'self' data:; connect-src 'self' https://calendar.google.com https://outlook.office365.com https://outlook.office.com https://outlook.live.com https://*.icloud.com https://calendar.proton.me; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' https://docs.getgrist.com/grist-plugin-api.js 'sha256-HX4qCKuaX6Ux5Yvb7FrQOLpuO3gfAaGc8k2Np79oLqM='; style-src 'self'; img-src 'self' data:; connect-src 'self' https://calendar.google.com https://outlook.office365.com https://outlook.office.com https://outlook.live.com https://*.icloud.com https://calendar.proton.me; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'">
 <!-- Consigne 009 de GFS : le script d'API de Grist écrit ses variables de thème dans #grist-theme ; sans lui, il crée une balise de style que la politique refuse. Un template n'applique rien. -->
 <template id="grist-theme"></template>
 <link rel="stylesheet" href="kit/css/tokens.css?v=0.44.0">
@@ -39,6 +39,7 @@
     "./app/bubble/card-panel.js": "./app/bubble/card-panel.js?v=0.44.0",
     "./app/bubble/card-parts.js": "./app/bubble/card-parts.js?v=0.44.0",
     "./app/bubble/create-bubble.js": "./app/bubble/create-bubble.js?v=0.44.0",
+    "./app/bubble/create-fields.js": "./app/bubble/create-fields.js?v=0.44.0",
     "./app/bubble/details.js": "./app/bubble/details.js?v=0.44.0",
     "./app/bubble/draft.js": "./app/bubble/draft.js?v=0.44.0",
     "./app/bubble/event-card.js": "./app/bubble/event-card.js?v=0.44.0",
@@ -68,6 +69,7 @@
     "./app/grist/attribute-actions.js": "./app/grist/attribute-actions.js?v=0.44.0",
     "./app/grist/checklist.js": "./app/grist/checklist.js?v=0.44.0",
     "./app/grist/column-labels.js": "./app/grist/column-labels.js?v=0.44.0",
+    "./app/grist/create-cells.js": "./app/grist/create-cells.js?v=0.44.0",
     "./app/grist/dates.js": "./app/grist/dates.js?v=0.44.0",
     "./app/grist/entries.js": "./app/grist/entries.js?v=0.44.0",
     "./app/grist/macros.js": "./app/grist/macros.js?v=0.44.0",

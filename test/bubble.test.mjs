@@ -121,15 +121,6 @@ test('details : une référence sans texte connu s\'écrit « #id »', async () 
   assert.equal(cellText(false, colD('Fait', 'Bool'), { words: { yes: 'Yes', no: 'No' } }), 'No');
 });
 
-test('details : les pastilles de création viennent de la colonne des couleurs, sinon du premier attribut Choix ; jamais d\'une formule', async () => {
-  const { creationChoices } = await import('../app/bubble/details.js');
-  assert.deepEqual(creationChoices({ colorColumn: typeCol, attributes: [] }), { colId: 'Type', label: 'Catégorie', options: [{ value: 'Réunion', fill: '#e3ecfd', text: '#2a5bd7' }, { value: 'Jalon', fill: null, text: null }] });
-  const niveau = colD('Niveau', 'Choice', { choices: [{ value: 'A' }] });
-  assert.equal(creationChoices({ colorColumn: { ...typeCol, isFormula: true }, attributes: [colD('Tags', 'ChoiceList', { choices: [{ value: 'x' }] }), niveau] }).colId, 'Niveau');
-  assert.equal(creationChoices({ colorColumn: null, attributes: [colD('Ref', 'Ref:Gens')] }), null);
-  const many = colD('Many', 'Choice', { choices: Array.from({ length: 12 }, (_, i) => ({ value: `v${i}` })) });
-  assert.equal(creationChoices({ attributes: [many] }).options.length, 7, 'sept pastilles au plus, comme la maquette');
-});
 
 test('draft : sans colonne Fin, la ligne ne montre que l\'heure de début (seule elle s\'écrit)', async () => {
   const { draftWhen } = await import('../app/bubble/draft.js');

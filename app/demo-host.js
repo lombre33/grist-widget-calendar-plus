@@ -1,7 +1,8 @@
 // L'hôte hors de Grist : le module sur des lignes de démonstration, qui bougent en mémoire seulement. Rien n'est écrit nulle part, et le bandeau le dit.
 // Le volet de gauche y marche comme dans Grist, sur une colonne « Catégorie » de démonstration ; la coquille du lot C aussi (barre, bulles, Annuler / Rétablir), en mémoire.
 import { h } from '../kit/js/dom.js';
-import { creationChoices, eventDetails } from './bubble/details.js';
+import { eventDetails } from './bubble/details.js';
+import { creationFields } from './grist/create-cells.js';
 import { withTask } from './grist/checklist.js';
 import { DEMO_ATTRIBUTES, DEMO_DESCRIPTION, DEMO_MACRO_COLUMN, demoColor, demoLine, demoMacros, demoRows } from './demo-rows.js';
 import { createMacroBanner } from './macro/banner.js';
@@ -42,11 +43,11 @@ export function createDemoRows(initial = demoRows()) {
       put(after);
       return { undo: async () => put(before), redo: async () => put(after) };
     },
-    create({ titre, debut, fin, choice = null }) {
+    create({ titre, debut, fin, values = {} }) {
       const name = String(titre ?? '').trim();
       if (!name) throw new Error('écriture refusée : titre vide');
       const row = { id: nextId++, titre: name, debut, fin: fin && fin !== debut ? fin : undefined };
-      if (choice?.value) Object.assign(row, { Categorie: choice.value, couleur: demoColor(choice.value) });
+      if (values.Categorie) Object.assign(row, { Categorie: values.Categorie, couleur: demoColor(values.Categorie) });
       put(row);
       return { id: row.id, undo: async () => drop(row.id), redo: async () => put(row) };
     },
@@ -95,7 +96,7 @@ export function startDemo({ root, main, slot, I18n, storage, creerCalendrier }) 
       moveRefusal: () => null,
       move: async (id, dates) => { const made = demo.move(id, dates); refresh(); return steps(made); },
       showInGrist: null,
-      creationInfo: () => ({ table: t('app.demoTable'), timed: true, withEnd: true, choices: creationChoices({ colorColumn: DEMO_ATTRIBUTES[0] }), person: 'person.notGfs', demo: true }),
+      creationInfo: () => ({ table: t('app.demoTable'), agenda: t('app.demoTable'), timed: true, withEnd: true, fields: creationFields({ colorColumn: DEMO_ATTRIBUTES[0] }), person: 'person.notGfs', demo: true }),
       // L'annuaire est celui de Grist Factory Suite : la démonstration (jamais hébergée par GFS) le montre grisé, avec sa raison.
       personRefusal: () => 'person.notGfs',
       create: async demand => { const made = demo.create(demand); refresh(); return steps(made); },

@@ -27,18 +27,20 @@ test('créer : refusé tant que la source n\'est pas prête, avec la raison qui 
   assert.equal(createRefusal(state()), null);
 });
 
-test('la bulle de création : l\'heure si Début garde l\'heure, la durée si Fin est reliée et saisie, les pastilles de la colonne Choix des couleurs', () => {
+test('la bulle de création : l\'heure si Début garde l\'heure, la durée si Fin est reliée et saisie, les attributs de la fiche, la colonne des couleurs en tête', () => {
   const info = creationInfoOf(state());
   assert.equal(info.table, 'Evenements');
   assert.equal(info.timed, true);
   assert.equal(info.withEnd, true);
   assert.equal(info.demo, false);
-  assert.equal(info.choices.colId, 'Type');
-  assert.deepEqual(info.choices.options.map(o => o.value), ['Réunion', 'Congé']);
+  assert.equal(info.agenda, 'Evenements', 'sans agenda ouvert, le nom de la table');
+  assert.deepEqual(info.fields.map(f => [f.colId, f.kind]), [['Type', 'choice']]);
+  assert.deepEqual(info.fields[0].choices.map(o => o.value), ['Réunion', 'Congé']);
   const parJour = creationInfoOf(state({ mapping: { title: 'Titre', start: 'Jour', end: null, color: null } }));
   assert.deepEqual([parJour.timed, parJour.withEnd], [false, false], 'Date seule, sans Fin');
-  assert.equal(parJour.choices.colId, 'Type', 'sans colonne des couleurs, la première colonne Choix du volet');
-  assert.equal(creationInfoOf({ ...state({ mapping: { title: 'Titre', start: 'Jour' } }), attributes: [] }).choices, null, 'aucune colonne Choix : aucune pastille');
+  assert.deepEqual(parJour.fields.map(f => f.colId), ['Type'], 'sans colonne des couleurs, les attributs dans leur ordre');
+  assert.deepEqual(creationInfoOf({ ...state({ mapping: { title: 'Titre', start: 'Jour' } }), attributes: [] }).fields, [], 'aucun attribut : aucun encadré');
+  assert.equal(creationInfoOf({ ...state(), agenda: { name: 'Agenda PUI' } }).agenda, 'Agenda PUI', 'dans un agenda, son nom');
   assert.equal(creationInfoOf(state({ mapping: { title: 'Titre', start: 'Jour', end: 'Calcul' } })).withEnd, false, 'une Fin à formule ne s\'écrit pas');
 });
 
@@ -91,11 +93,11 @@ test('l\'annuaire : grisé hors de GFS d\'abord, puis avant d\'être prêt, puis
   assert.equal(personRefusal(withPerson(mapping), true), null);
 });
 
-test('la bulle de création : la raison de l\'annuaire, et pas de pastilles pour la colonne Personne (elle se remplit par l\'annuaire)', () => {
+test('la bulle de création : la raison de l\'annuaire, et pas de champ pour la colonne Personne (elle se remplit par l\'annuaire)', () => {
   const info = creationInfoOf(withPerson({ title: 'Titre', start: 'Debut', person: 'Qui' }), true);
   assert.equal(info.person, null);
-  assert.equal(info.choices, null, 'la seule colonne Choix du volet est la colonne Personne');
-  assert.equal(creationInfoOf(withPerson({ title: 'Titre', start: 'Debut' }), true).choices.colId, 'Qui', 'non reliée à Personne, elle garde ses pastilles');
+  assert.deepEqual(info.fields, [], 'la seule colonne du volet est la colonne Personne');
+  assert.deepEqual(creationInfoOf(withPerson({ title: 'Titre', start: 'Debut' }), true).fields.map(f => f.colId), ['Qui'], 'non reliée à Personne, elle a son champ');
   assert.equal(creationInfoOf(withPerson({ title: 'Titre', start: 'Debut', person: 'Qui' })).person, 'person.notGfs', 'sans GFS, grisé');
 });
 

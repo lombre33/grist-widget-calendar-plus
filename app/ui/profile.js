@@ -11,7 +11,7 @@ export const MINE_KEY = 'cal_ui_me';
 // Les éléments qu'on peut masquer, rangés par endroit (l'ordre de la fenêtre).
 export const ELEMENTS = Object.freeze([
   { key: 'search', group: 'bar' }, { key: 'undo', group: 'bar' }, { key: 'mode', group: 'bar' }, { key: 'past', group: 'bar' }, { key: 'undated', group: 'bar' }, { key: 'create', group: 'bar' },
-  { key: 'view-jour', group: 'views' }, { key: 'view-semaine', group: 'views' }, { key: 'view-mois', group: 'views' }, { key: 'view-annee', group: 'views' }, { key: 'view-liste', group: 'views' },
+  { key: 'view-jour', group: 'views' }, { key: 'view-semaine', group: 'views' }, { key: 'view-personnalisee', group: 'views' }, { key: 'view-mois', group: 'views' }, { key: 'view-annee', group: 'views' }, { key: 'view-liste', group: 'views' },
   { key: 'view-gantt', group: 'views' },
   { key: 'side', group: 'side' }, { key: 'month', group: 'side' }, { key: 'agendas', group: 'side' }, { key: 'rubrics', group: 'side' }, { key: 'addAttribute', group: 'side' },
   { key: 'recap', group: 'side' },
@@ -23,7 +23,7 @@ const KEYS = ELEMENTS.map(element => element.key);
 const VIEW_KEYS = KEYS.filter(key => key.startsWith('view-'));
 
 // Le profil « agenda d'événements » (la maquette de l'agenda PUI) : les cartes et la liste, sans les outils de l'agenda de tous les jours.
-export const EVENTS_PROFILE = Object.freeze(['mode', 'undated', 'view-jour', 'view-gantt', 'agendas', 'addAttribute', 'recap', 'overlay', 'postpone', 'person']);
+export const EVENTS_PROFILE = Object.freeze(['mode', 'undated', 'view-jour', 'view-personnalisee', 'view-gantt', 'agendas', 'addAttribute', 'recap', 'overlay', 'postpone', 'person']);
 
 // Une liste lue (réglage de la vue, navigateur, d'une autre version) : les seules clés connues, sans doublon, dans l'ordre de la fenêtre. Toutes les vues masquées ne se peut pas :
 // les vues retombent toutes visibles.
