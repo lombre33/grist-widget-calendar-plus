@@ -2,11 +2,12 @@
 // Un attribut est une vraie colonne de la table lue ; celles à liste de valeurs deviennent une rubrique du volet de gauche. Pur : aucun Grist, aucun DOM.
 
 // Les sortes d'attributs de la maquette v4.1, dans son ordre. `ready` : créable aujourd'hui ; sinon `reason` dit pourquoi (clé de texte), et la carte reste visible, grisée.
+// `responses` : une Action, une colonne Choix de la table des réponses (responses.js), jamais de la table lue.
 // `field` : une colonne de la fiche seulement (Indicateur, Lien, Date, Texte : leurs valeurs ne font pas des cases à cocher), rangée dans la liste enregistrée `cal_attributes` ;
 // `widget` : le widget de cellule de Grist (un Lien est un Texte montré en lien). `directory` : une Liste de références vers un annuaire de GFS (consigne 004 de GFS), prête seulement quand GFS a dit au moins un annuaire (la fenêtre le demande à l'ouverture).
 export const TEMPLATES = [
   { id: 'tag', type: 'ChoiceList', ready: true, withValues: true },
-  { id: 'act', ready: false, reason: 'attr.reason.responses' },
+  { id: 'act', type: 'Choice', ready: true, withValues: true, responses: true },
   { id: 'ind', type: 'Numeric', ready: true, withValues: false, field: true },
   { id: 'link', type: 'Text', ready: true, withValues: false, field: true, widget: 'HyperLink' },
   { id: 'date', type: 'Date', ready: true, withValues: false, field: true },

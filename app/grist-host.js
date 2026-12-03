@@ -15,6 +15,7 @@ import { answerClose } from './grist/pending.js';
 import { createGristPort } from './grist/port.js';
 import { gristShellAdapter } from './grist/shell-adapter.js';
 import { createSource } from './grist/source.js';
+import { readStore, writeStore } from './side/store.js';
 import { createFlash, createNotice } from './notice.js';
 import { createShell } from './shell.js';
 import { attachSide } from './side/attach.js';
@@ -88,6 +89,15 @@ function readView(GfsLink) {
 }
 
 // root : le cadre de la page (#app) ; main : la place du calendrier et des avis (#main) ; slot : celle du module (#calendar).
+// Qui répond aux Actions : l'adresse que GFS donne à l'app qui l'a déclarée (`identite`), sinon celle que Grist a écrite sur la première réponse de la personne, gardée dans son
+// navigateur (`cal_me`, une clé de stockage : rien n'est écrit dans le document pour cela).
+const ME_KEY = 'cal_me';
+const isEmail = value => typeof value === 'string' && /^[^@\s]+@[^@\s]+$/.test(value);
+function identityOf(GfsLink, storage) {
+  const given = () => { try { return GfsLink.identity?.()?.email ?? null; } catch (error) { return null; } };
+  return { me: () => given() ?? readStore(storage, ME_KEY, isEmail, null), known: () => Boolean(given()), learn: email => { if (isEmail(email)) writeStore(storage, ME_KEY, email); } };
+}
+
 export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, creerCalendrier }) {
   const t = (key, vars) => I18n.t(key, vars);
   let state = null;
@@ -98,7 +108,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   const flasher = createFlash(() => render());
   const flash = flasher.flash;
 
-  const source = createSource(createGristPort(grist, { hosted: GfsLink.hosted === true || GfsLink.context?.() != null }), { onChange: next => { state = next; render(); } });
+  const source = createSource(createGristPort(grist, { hosted: GfsLink.hosted === true || GfsLink.context?.() != null }), { onChange: next => { state = next; render(); }, identity: identityOf(GfsLink, storage) });
   // Grist garde les réglages posés par le widget en attente, avec son propre bouton « Enregistrer » sur la vue (mesuré dans Grist 1.7.19) : on le dit.
   const columns = createColumnsWindow({ I18n, source, onSaved: () => { if (!source.keptInView()) flash('col.keep', { long: true }); }, onError: error => flash(refusalReason(error)) });
   // Seule une ligne de la table lue se sélectionne ; une ligne superposée (« Table:id ») n'est pas dans la vue de Grist.

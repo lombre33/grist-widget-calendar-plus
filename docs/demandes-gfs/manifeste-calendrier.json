@@ -2,7 +2,7 @@
   "contrat": 0,
   "id": "calendrier",
   "nom": { "fr": "Calendrier+", "en": "Calendar+" },
-  "version": "0.21.0",
+  "version": "0.23.0",
   "texte": {
     "fr": "Les lignes datées d'une table du document, en jour, semaine, mois, année et liste.",
     "en": "The dated rows of a table of the document, by day, week, month, year and list."
@@ -21,6 +21,12 @@
     "acces": "full",
     "lit": ["*"],
     "ecrit": ["*"],
+    "identite": {
+      "pourquoi": {
+        "fr": "Savoir qui répond aux événements (« Action » : Présent·e, Peut-être…) : sa ligne de la table Calendrier_Responses porte son adresse, et sa réponse s'y retrouve à la visite suivante.",
+        "en": "Know who answers events (\"Action\": Going, Maybe…): their row of the Calendrier_Responses table carries their address, and their answer is found there on the next visit."
+      }
+    },
     "gristInterne": [
       {
         "tables": ["_grist_Tables", "_grist_Tables_column"],
