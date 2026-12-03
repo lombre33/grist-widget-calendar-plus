@@ -58,7 +58,7 @@ export function createAgendaHost({ t, getState, source, linked, toggleOverlay, o
       add: { problem: () => (ready() ? null : 'menu.notReady'), table: anchor => openOverlays(anchor), feed: () => linked.menu.open() },
     },
     // Ce que la colonne de gauche montre des agendas, à côté de la table lue.
-    source: () => (ready() ? { overlays: getState().overlays ?? [], feeds: linked.feeds.results(), colors: source.colors() } : {}),
+    source: () => (ready() ? { overlays: getState().overlays ?? [], feeds: linked.feeds.results(), colors: source.colors(), label: getState().agenda?.name ?? null } : {}),
     // Les lignes données au module. `hidden` : les clés cachées par la personne ; `fallback` : la teinte des agendas superposés sans couleur choisie (le gris de la charte).
     // `now` : « AAAA-MM-JJTHH:mm » quand les événements passés s'estompent (« Masquer ce qui est passé » décochée), null sinon.
     paint(lines, { hidden, element, fallback, now = null }) {

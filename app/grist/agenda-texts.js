@@ -1,0 +1,20 @@
+// Les textes des agendas de GFS (consigne 007 : un agenda est un fichier de l'explorateur), en français et en anglais ensemble ; app/texts.js les reprend.
+export const AGENDA_TEXTS = {
+  'agenda.title': { fr: 'Nouvel agenda', en: 'New calendar' },
+  'agenda.intro': { fr: 'Un agenda est un fichier de l\'explorateur : il se range, se met en favori et se partage, et ses événements suivent son partage.', en: 'A calendar is a file of the explorer: it can be filed, starred and shared, and its events follow its sharing.' },
+  'agenda.name': { fr: 'Nom', en: 'Name' },
+  'agenda.namePlaceholder': { fr: 'Le nom de l\'agenda', en: 'The calendar\'s name' },
+  'agenda.defaultName': { fr: 'Agenda', en: 'Calendar' },
+  'agenda.create': { fr: 'Créer l\'agenda', en: 'Create the calendar' },
+  'agenda.summaryTables': { fr: 'Calendrier+ crée {tables}, puis l\'agenda « {name} » : ses événements iront dans Calendrier_Events, chacun avec son agenda.', en: 'Calendar+ creates {tables}, then the "{name}" calendar: its events will go into Calendrier_Events, each with its calendar.' },
+  'agenda.summaryRow': { fr: 'Calendrier+ ajoute l\'agenda « {name} » à la table {table} : ses événements iront dans Calendrier_Events, chacun avec son agenda.', en: 'Calendar+ adds the "{name}" calendar to the {table} table: its events will go into Calendrier_Events, each with its calendar.' },
+  'agenda.noName': { fr: 'Donnez un nom à l\'agenda.', en: 'Give the calendar a name.' },
+  'agenda.noId': { fr: 'Grist n\'a pas rendu le numéro du nouvel agenda : rechargez la page.', en: 'Grist did not return the new calendar\'s number: reload the page.' },
+  'agenda.missing': { fr: 'Cet agenda ne se lit pas : il a été supprimé, ou son partage ne vous l\'ouvre pas. Demandez-le à son propriétaire.', en: 'This calendar cannot be read: it was deleted, or its sharing does not open it to you. Ask its owner for it.' },
+  'agenda.badAgendas': { fr: 'La table Calendrier_Agendas de ce document n\'est pas celle de Calendrier+ (sa colonne Name manque) : Calendrier+ n\'y écrit rien.', en: 'The Calendrier_Agendas table of this document is not Calendar+\'s (its Name column is missing): Calendar+ writes nothing there.' },
+  'agenda.badEvents': { fr: 'La table Calendrier_Events de ce document n\'a pas les colonnes de Calendrier+ (Agenda, une Référence vers Calendrier_Agendas, Title et Start) : Calendrier+ n\'y écrit rien.', en: 'The Calendrier_Events table of this document does not have Calendar+\'s columns (Agenda, a Reference to Calendrier_Agendas, Title and Start): Calendar+ writes nothing there.' },
+  'agenda.filled': { fr: 'L\'agenda a déjà des événements : Calendrier+ le garde, pour ne rien effacer de ce qui y a été écrit.', en: 'The calendar already has events: Calendar+ keeps it, so that nothing written there is lost.' },
+  'agenda.columns': { fr: 'Un agenda a ses propres colonnes, celles de Calendrier+ : la table de la vue revient quand vous rouvrez Calendrier+ sans agenda.', en: 'A calendar has its own columns, Calendar+\'s: the view\'s table comes back when you reopen Calendar+ without a calendar.' },
+  'agenda.attributes': { fr: 'Un agenda montre toutes ses rubriques : retirez la colonne dans Grist si elle ne sert plus.', en: 'A calendar shows all its headings: remove the column in Grist if it is no longer needed.' },
+  'done.agenda': { fr: 'Agenda « {name} » créé', en: '"{name}" calendar created' },
+};

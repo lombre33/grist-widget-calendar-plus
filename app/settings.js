@@ -12,6 +12,12 @@ function credits(t) {
     h('a', { href: 'https://grist-factory.fr', target: '_blank', rel: 'noopener noreferrer', role: 'menuitem' }, 'grist-factory.fr'), ` · ${t('app.license')} GNU GPL v3.0`);
 }
 
+// « Table et colonnes » : grisé hors de Grist, et quand un agenda de GFS est ouvert (il a ses colonnes à lui).
+function columnsItem(host, t) {
+  const problem = host.openColumns ? host.columnsProblem?.() ?? null : 'menu.gristOnly';
+  return { id: 'columns', label: t('menu.columns'), sub: t('menu.columnsSub'), disabled: Boolean(problem), reason: problem ? t(problem) : '', onPick: () => host.openColumns() };
+}
+
 // « Exporter en .ics » : grisé avec sa raison quand il n'y a rien à exporter.
 function exportItem(host, t) {
   const problem = host.exportIcs ? host.exportIcs.problem() : 'menu.gristOnly';
@@ -38,7 +44,7 @@ export function createSettings({ I18n, Theme, hosted, host = {} }) {
     const gristOnly = t('menu.gristOnly');
     const attributeProblem = host.addAttribute ? host.addAttribute.problem() : 'menu.gristOnly';
     return [
-      { id: 'columns', label: t('menu.columns'), sub: t('menu.columnsSub'), disabled: !host.openColumns, reason: gristOnly, onPick: () => host.openColumns() },
+      columnsItem(host, t),
       { id: 'attribute', label: t('menu.addAttribute'), sub: t('menu.addAttributeSub'), disabled: Boolean(attributeProblem), reason: attributeProblem ? t(attributeProblem) : '', onPick: () => host.addAttribute.open() },
       overlayItem(host, t, () => anchor),
       exportItem(host, t),

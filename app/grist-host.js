@@ -2,6 +2,7 @@
 // lignes écartées, refus d'écriture, attribut créé), la fenêtre des colonnes, le volet de gauche, les gestes sur les attributs, la coquille du lot C (barre, bulles, Annuler /
 // Rétablir) et la réponse à « fermer » de GFS (consignes 013 et 014 : rien ne part avant la fin des écritures en cours).
 import { createAgendaHost } from './agenda-host.js';
+import { attachAgendaFiles } from './agenda-open.js';
 import { createRecapWindow } from './recap/recap-window.js';
 import { createAttributeHost } from './attribute-host.js';
 import { browserZone } from './bar/zone.js';
@@ -40,6 +41,7 @@ export function noticeFor(state) {
   if (!state || state.status === 'loading') return null;
   if (state.status === 'access') return { key: 'status.access' };
   if (state.status === 'setup') return { key: 'status.columns', action: 'col.open' };
+  if (state.status === 'agenda') return { key: state.agenda?.problem ?? 'agenda.missing' };
   if (state.status === 'error') return { key: 'status.error' };
   if (state.unreadable > 0) return { key: 'status.unreadable', vars: { n: state.unreadable } };
   const broken = (state.overlays ?? []).find(o => o.problem);
@@ -107,7 +109,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   let setupShown = false;
   let shownLines = [];
   const view = readView(GfsLink);
-  const notice = createNotice(main, t, () => columns.open());
+  const notice = createNotice(main, t, () => openColumns());
   const flasher = createFlash(() => render());
   const flash = flasher.flash;
 
@@ -129,7 +131,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   };
 
   // Le volet de gauche : ses filtres passent sur les lignes avant le module ; son « … » ouvre la fenêtre des colonnes.
-  const side = attachSide({ app: root, I18n, storage, goTo: day => shell.onState(calendar.aller(day)), onFilters: () => { drawCalendar(); shell.onState(); }, onOpenColumns: () => columns.open(),
+  const side = attachSide({ app: root, I18n, storage, goTo: day => shell.onState(calendar.aller(day)), onFilters: () => { drawCalendar(); shell.onState(); }, onOpenColumns: () => openColumns(),
     actions: { addAttribute: attributes.addAttribute, removeAttribute: column => attributes.removeAttribute(column), agendas: null } });
   // Les agendas en lien (liens .ics relus à l'ouverture) : par-dessus, en lecture seule, au fuseau de la colonne Début.
   const linked = attachFeeds({ I18n, source, getState: () => state, record: entry => shell.record(entry), zone: () => adapter.timeZone() ?? browserZone(), today: () => side.today(),
@@ -173,7 +175,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   const calendar = creerCalendrier({
     onOuvrir: (id, details) => { select(id); shell.openEvent(id, details?.ancre); },
     onDeplacer: guarded(async ({ id, debut, fin }) => { const line = lineOf(id); shell.recordMove(line, { debut, fin }, toSteps(await source.move(id, { debut, fin }))); }),
-    onAjouter: guarded(async request => { const made = await source.add(request); if (made.undo) shell.record({ key: 'done.create', vars: { title: request.titre.trim(), table: state.tableId }, ...toSteps(made) }); }),
+    onAjouter: guarded(async request => { const made = await source.add(request); if (made.undo) shell.record({ key: 'done.create', vars: { title: request.titre.trim(), table: adapter.tableName() ?? '' }, ...toSteps(made) }); }),
     onCreer: request => shell.create(request),
     onEtat: next => {
       try { GfsLink.storageSet(VIEW_KEY, next.vue); } catch (error) { /* le navigateur refuse : la vue ne sera pas retenue */ }
@@ -208,16 +210,24 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
     if (state?.status === 'setup' && !setupShown && !columns.isOpen()) { setupShown = true; columns.open(); }
   }
 
-  grist.ready({ requiredAccess: 'full', onEditOptions: () => columns.open() });
+  // « Table et colonnes » choisit la table de la vue : un agenda ouvert a les siennes (celles de Calendrier+), la fenêtre est grisée avec sa raison.
+  const columnsProblem = () => (source.agenda() ? 'agenda.columns' : null);
+  function openColumns() {
+    const refused = columnsProblem();
+    if (refused) flash(refused); else columns.open();
+  }
+  const agendaFiles = attachAgendaFiles({ I18n, source, record: entry => shell.record(entry), GfsLink });
+
+  grist.ready({ requiredAccess: 'full', onEditOptions: () => openColumns() });
   GfsLink.onClose?.(() => answerClose(source.pending));
   render();
-  source.start();
+  agendaFiles.start();
 
   return {
-    menu: { openColumns: () => columns.open(), addAttribute: attributes.addAttribute, overlays, exportIcs, simplify: { open: () => uiWindow.open() }, ui },
+    menu: { openColumns: () => openColumns(), columnsProblem, addAttribute: attributes.addAttribute, overlays, exportIcs, simplify: { open: () => uiWindow.open() }, ui },
     barEnd: shell.barEnd,
     // Le thème a changé : la couleur des tables superposées suit.
     redraw: () => drawCalendar(),
-    refresh() { render(); columns.retranslate(); side.retranslate(); attributes.window.retranslate(); linked.window.retranslate(); recapWindow.retranslate(); uiWindow.retranslate(); shell.refresh(); },
+    refresh() { render(); columns.retranslate(); side.retranslate(); attributes.window.retranslate(); linked.window.retranslate(); recapWindow.retranslate(); uiWindow.retranslate(); agendaFiles.window.retranslate(); shell.refresh(); },
   };
 }

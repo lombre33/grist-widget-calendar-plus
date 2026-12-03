@@ -1,0 +1,37 @@
+// Les agendas de GFS dans l'hôte (consigne 007) : l'ouverture que GFS donne au démarrage (`GfsLink.opening()`) et l'appel `ouvrir` quand l'app est déjà là (`GfsLink.onOpen`) ;
+// un agenda de l'explorateur s'ouvre, « Nouveau › Agenda » montre la fenêtre « Nouvel agenda », dont « Créer l'agenda » est le premier enregistrement, un geste d'Annuler et
+// Rétablir. Hors de GFS, rien ne change : la table de la vue.
+import { createAgendaWindow } from './agenda-window.js';
+import { browserZone } from './bar/zone.js';
+import { agendaOpening, agendaTablesProblem } from './grist/agenda-files.js';
+import { refusalReason } from './grist/entries.js';
+
+// source : la source de Grist (docTables, newAgenda, openAgenda, start) ; record(entrée) : la pile Annuler / Rétablir de la coquille.
+export function attachAgendaFiles({ I18n, source, record, GfsLink }) {
+  const window = createAgendaWindow({ I18n, refusal: refusalReason,
+    context: () => ({ tables: source.docTables(), problem: agendaTablesProblem(source.docTables()) }),
+    onCreate: async name => {
+      const made = await source.newAgenda({ name, zone: browserZone() });
+      record({ key: 'done.agenda', vars: { name }, undo: made.undo, redo: made.redo });
+    } });
+  // Rend vrai quand l'app a ouvert ce que GFS demandait, faux quand la personne annule ou que ce n'est pas un agenda.
+  async function answer(opening) {
+    const asked = agendaOpening(opening);
+    if (!asked) return false;
+    if (asked.kind === 'new') return window.open();
+    await source.openAgenda(asked.id);
+    return true;
+  }
+  return {
+    window,
+    // Le démarrage de la source, avec l'ouverture de GFS : l'agenda demandé est lu dès la première lecture ; « Nouveau » ouvre la fenêtre une fois les tables connues.
+    start() {
+      const first = agendaOpening(GfsLink.opening?.() ?? null);
+      if (first?.kind === 'open') source.openAgenda(first.id);
+      const started = source.start().then(() => { if (first?.kind === 'new') window.open(); });
+      GfsLink.onOpen?.(answer);
+      return started;
+    },
+    answer,
+  };
+}

@@ -15,6 +15,8 @@ import { OPTION_FEEDS, cleanFeeds, withFeed, withoutFeed } from '../feeds/feeds.
 import { OPTION_COLORS, cleanColors, withColor } from '../side/agendas.js';
 import { OPTION_UI, cleanHidden, sameList } from '../ui/profile.js';
 import { OPTION_OVERLAYS, cleanOverlays, overlayMapping, overlayProblem, readOverlay, withOverlay } from './overlay.js';
+import { agendaEvents, scopedAction } from './agenda-files.js';
+import { agendaGestures, chooseAgendaTable, readAgenda } from './agenda-source.js';
 
 export const OPTION_TABLE = 'cal_table';
 export const OPTION_MAPPING = 'cal_mapping';
@@ -43,6 +45,7 @@ const columnsOfState = state => state.model.tables[state.tableId]?.columns ?? []
 
 // La table lue : celle enregistrée si elle existe encore, sinon celle de la vue, sinon la première. La correspondance enregistrée ne vaut que pour sa table.
 function chooseTable(state, options, port) {
+  state.scope = null;
   const wanted = typeof options?.[OPTION_TABLE] === 'string' ? options[OPTION_TABLE] : null;
   state.tableId = (wanted && state.model.tables[wanted] ? wanted : null) ?? (state.model.tables[state.sectionTable] ? state.sectionTable : null) ?? Object.keys(state.model.tables)[0] ?? null;
   state.saved = Boolean(wanted && wanted === state.tableId && options?.[OPTION_MAPPING]);
@@ -68,7 +71,9 @@ async function refLabelsFor(state, port, columns) {
 
 async function readLines(state, port, savedAttributes) {
   const columns = columnsOfState(state);
-  const rows = rowsOf(await port.fetchTable(state.tableId));
+  const all = rowsOf(await port.fetchTable(state.tableId));
+  // Un agenda ouvert (consigne 007) : ses seuls événements, ceux dont la Référence `Agenda` le désigne.
+  const rows = state.scope ? agendaEvents(all, state.scope.id) : all;
   const [person, place] = ['person', 'place'].map(role => (state.mapping[role] ? columnOf(state.model, state.tableId, state.mapping[role]) : null));
   const attributes = attributeColumns(columns, state.mapping, savedAttributes);
   const labels = await refLabelsFor(state, port, [person, place, ...attributes]);
@@ -165,6 +170,7 @@ function attributeGestures({ state, port, pending, columns, reload, saveOption, 
     },
     // « Retirer l'attribut » : la colonne reste dans Grist ; seule la liste des rubriques de la vue change.
     async removeAttribute(colId) {
+      if (state.scope) throw new Error('écriture refusée : agenda.attributes');
       await saveOption({ [OPTION_ATTRIBUTES]: withoutAttribute(savedAttributes(), state.attributes.map(c => c.id), colId) });
       await reload();
     },
@@ -257,11 +263,13 @@ function calendarGestures({ state, port, columns, write }) {
     async importLines(lines) {
       const made = importAction(state.tableId, lines, { ...context(), existing: state.lines });
       if (!made.action) return { ...made, undo: null, redo: null };
+      made.action = scopedAction(made.action, state.scope);
       const [ids] = await write(made.action);
       return { ...made, ...(Array.isArray(ids) ? importSteps(made.action, ids) : { undo: null, redo: null }) };
     },
-    add: request => created(addAction(state.tableId, request, context())),
-    create: request => created(createAction(state.tableId, request, context())),
+    // Dans un agenda (consigne 007), toute ligne neuve porte sa Référence `Agenda`.
+    add: request => created(scopedAction(addAction(state.tableId, request, context()), state.scope)),
+    create: request => created(scopedAction(createAction(state.tableId, request, context()), state.scope)),
     // Annuler ou Rétablir : l'action gardée, seulement si la ligne est encore telle que le geste l'a laissée (`opposite`, relue dans Grist juste avant) ; sinon rien ne s'écrit et
     // l'hôte dit pourquoi. Grist refuse le reste (droits, colonne disparue), l'hôte le dit aussi.
     async replay(action, opposite = null) {
@@ -277,8 +285,10 @@ const NO_IDENTITY = Object.freeze({ me: () => null, known: () => false, learn: (
 export function createSource(port, { onChange = () => {}, wait = ms => new Promise(r => setTimeout(r, ms)), identity = NO_IDENTITY } = {}) {
   const pending = createPending();
   const state = { status: 'loading', model: { tables: {} }, sectionTable: null, tableId: null, mapping: cleanMapping(null), lines: [], unreadable: 0, error: null, saved: false, rows: [], attributes: [], attributeLabels: new Map(),
-    overlays: [] };
+    overlays: [], scope: null, agenda: null };
   let options = null;
+  // L'agenda de GFS ouvert (agenda-source.js), ou null : la table de la vue. Jamais écrit dans les réglages.
+  let agendaId = null;
   let gotOptions;
   const optionsReady = new Promise(resolve => { gotOptions = resolve; });
   port.onOptions(next => { options = next ?? {}; gotOptions(); if (state.status !== 'loading') reload(); });
@@ -294,10 +304,10 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
   async function reload() {
     try {
       await readMetadata();
-      chooseTable(state, options, port);
-      const ok = state.tableId && state.saved && verify(state.mapping, columns()).ok;
-      state.status = ok ? 'ready' : 'setup';
-      if (ok) await readLines(state, port, cleanAttributes(options?.[OPTION_ATTRIBUTES]));
+      if (agendaId) chooseAgendaTable(state, agendaId, port); else { chooseTable(state, options, port); state.agenda = null; }
+      const ok = agendaId ? await readAgenda(state, port, agendaId) : state.tableId && state.saved && verify(state.mapping, columns()).ok;
+      state.status = ok ? 'ready' : agendaId ? 'agenda' : 'setup';
+      if (ok) await readLines(state, port, savedAttributes());
       if (ok) await readOverlays(state, port, savedOverlays()); else state.overlays = [];
       state.error = null;
     } catch (error) {
@@ -322,7 +332,8 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
   }
   let kept = false;
 
-  const savedAttributes = () => cleanAttributes(options?.[OPTION_ATTRIBUTES]);
+  // Dans un agenda, les rubriques sont reconnues : la liste enregistrée est celle de la table de la vue.
+  const savedAttributes = () => (agendaId ? undefined : cleanAttributes(options?.[OPTION_ATTRIBUTES]));
   const savedOverlays = () => cleanOverlays(options?.[OPTION_OVERLAYS]);
 
   return {
@@ -402,5 +413,6 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
     ...tableGestures({ state, port, pending, reload }),
     ...calendarGestures({ state, port, columns, write }),
     ...responseGestures({ state, port, write, identity }),
+    ...agendaGestures({ state, port, pending, reload, identity, current: { get: () => agendaId, set: id => { agendaId = id; } } }),
   };
 }

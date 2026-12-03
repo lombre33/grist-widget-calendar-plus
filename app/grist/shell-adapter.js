@@ -113,7 +113,8 @@ export function gristShellAdapter({ getState, source, side, select, t, today, fe
   return {
     demo: false,
     readOnly: () => createRefusal(getState()),
-    tableName: () => (ready(getState()) ? getState().tableId : null),
+    // Un agenda de GFS ouvert se dit par son nom, pas par sa table.
+    tableName: () => (ready(getState()) ? getState().agenda?.name ?? getState().tableId : null),
     // Le fuseau de la colonne Début quand elle a des heures ; une colonne Date n'en a pas : celui du navigateur.
     timeZone: () => (ready(getState()) ? timeZoneOf(columnFor(getState(), 'start')?.type) : null),
     lineOf: id => (feeds?.isFeed(id) ? (ready(getState()) ? feeds.lineOf(id) : null) : lineOf(getState(), id)),

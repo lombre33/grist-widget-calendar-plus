@@ -32,12 +32,12 @@ export function withColor(colors, key, color) {
 
 // La liste de la colonne de gauche : la table lue d'abord, puis les tables superposées, puis les agendas en lien. `overlays` : [{ tableId, lines, problem }] ;
 // `feeds` : [{ url, name, lines, problem, loading }] (les résultats de lecture) ; `hidden` : les clés cachées.
-export function agendaList({ table, rowCount = 0, overlays = [], feeds = [], colors = {}, hidden = [] }) {
+export function agendaList({ table, label = null, rowCount = 0, overlays = [], feeds = [], colors = {}, hidden = [] }) {
   if (!table) return [];
   const clean = cleanColors(colors);
   const make = (kind, key, name, count, problem = null) => ({ kind, key, name, count, problem, color: clean[key] ?? null, shown: !hidden.includes(key) });
   return [
-    make('main', tableKey(table), table, rowCount),
+    make('main', tableKey(table), label || table, rowCount),
     ...overlays.map(o => make('table', tableKey(o.tableId), o.tableId, o.lines?.length ?? 0, o.problem ?? null)),
     ...feeds.map(f => make('feed', feedKey(f.url), f.name || f.url, f.lines?.length ?? 0, f.problem ?? null)),
   ];

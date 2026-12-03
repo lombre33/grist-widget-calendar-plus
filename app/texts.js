@@ -1,5 +1,6 @@
 // Les textes de l'app autonome (hors module), en français et en anglais ensemble.
 import { UI_TEXTS } from './ui/texts.js';
+import { AGENDA_TEXTS } from './grist/agenda-texts.js';
 
 export const TEXTS = {
   'app.settings': { fr: 'Réglages', en: 'Settings' },
@@ -403,4 +404,5 @@ export const TEXTS = {
   'done.undone': { fr: 'Annulé : {what}', en: 'Undone: {what}' },
   'done.redone': { fr: 'Rétabli : {what}', en: 'Redone: {what}' },
   ...UI_TEXTS,
+  ...AGENDA_TEXTS,
 };
