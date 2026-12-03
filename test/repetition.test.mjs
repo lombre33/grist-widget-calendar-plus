@@ -10,7 +10,7 @@ import {
 import { repeatProblem } from '../app/repeat/repeat-source.js';
 import { repeatSummary } from '../app/repeat/repeat-card.js';
 import { REPEAT_TEXTS } from '../app/repeat/repeat-texts.js';
-import { lineOf, moveRefusal, repeatRefusal } from '../app/grist/shell-adapter.js';
+import { gristShellAdapter, lineOf, moveRefusal, repeatRefusal } from '../app/grist/shell-adapter.js';
 import { trashRefusal } from '../app/trash/trash-host.js';
 import { filterLines } from '../app/side/filters.js';
 import { ruleLine, toIcs } from '../app/export/ics.js';
@@ -273,6 +273,22 @@ test('l\'hôte : une occurrence se refait depuis sa série ; « Reporter » s\'y
   assert.equal(repeatRefusal({ status: 'access' }, occurrence), 'status.access');
   assert.equal(trashRefusal(state, occurrence), null, 'Suppr sur une occurrence met la série à la corbeille (vu dans le labo : « lecture seule » avant)');
   assert.equal(trashRefusal(state, { id: 'Taches:3' }), 'overlay.readOnly');
+});
+
+test('l\'hôte : l\'heure changée dans la fiche d\'une occurrence change celle de toute la série (sa première date garde son jour) ; Annuler la rend', async () => {
+  const port = fakePort({ extra: [RULE] });
+  port.rows[0].Repetition = 'Chaque semaine';
+  const source = await startSource(port);
+  const adapter = gristShellAdapter({ getState: () => ({ ...source.state, abilities: { move: true, add: true } }), source, side: {}, select: () => {}, t: k => k, today: () => '2026-12-03' });
+  assert.equal(adapter.timeRefusal(lineOf(source.state, '1@2026-12-15')), null);
+  const at = (d, h, m = 0) => Date.UTC(2026, 11, d, h - 1, m) / 1000;
+  const steps = await adapter.move('1@2026-12-15', { debut: '2026-12-15T14:00', fin: '2026-12-15T15:30' });
+  assert.deepEqual(port.applied.at(-1), ['UpdateRecord', 'Evenements', 1, { Debut: at(1, 14), Fin: at(1, 15, 30) }], 'la ligne de la série, au 1er décembre');
+  await adapter.move(1, { debut: '2026-12-01T09:00', fin: '2026-12-01T10:00' });
+  assert.deepEqual(port.applied.at(-1), ['UpdateRecord', 'Evenements', 1, { Debut: at(1, 9), Fin: at(1, 10) }], 'la série elle-même : ses dates telles quelles');
+  await adapter.move('1@2026-12-15', { debut: '2026-12-15T14:00', fin: '2026-12-15T15:30' });
+  await steps.undo();
+  assert.deepEqual(port.applied.at(-1), ['UpdateRecord', 'Evenements', 1, { Debut: at(1, 9), Fin: at(1, 10) }]);
 });
 
 test('les filtres du volet : une occurrence suit les cases de sa série (sa ligne de Grist)', () => {

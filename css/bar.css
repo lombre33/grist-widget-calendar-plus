@@ -163,6 +163,8 @@
 .app-bubble-heading { min-width: 0; }
 .app-bubble-title { margin: 0; font-size: 20px; font-weight: 600; line-height: 25px; overflow-wrap: anywhere; }
 .app-bubble-when { margin: 4px 0 0; font-size: 13px; }
+/* Les heures de la fiche (card-times.js) : les deux champs suivent le jour sur la même ligne, et passent dessous quand la fiche est étroite. */
+.app-bubble-when .app-time-fields { vertical-align: middle; white-space: nowrap; }
 .app-bubble-rows { display: flex; flex-direction: column; gap: 9px; }
 .app-bubble-rows:empty { display: none; }
 .app-bubble-row { display: flex; align-items: center; gap: 12px; font-size: 13px; line-height: 18px; }

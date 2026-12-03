@@ -117,6 +117,8 @@ const CATALOGUE = JSON.parse(fs.readFileSync(path.join(root, 'modeles/modeles.js
     assert.ok(cible, 'un exemple avec une seule réponse');
     await cadre.locator('.cal-carte:visible', { hasText: cible.fields.Title }).first().click();
     const fiche = cadre.locator('.app-bubble');
+    // La fiche en mise en page D (autre fil, 0.44.0) : l'Action est un bouton du pied, ses choix s'ouvrent au clic.
+    await fiche.locator('.app-foot-action[data-action="Participation"]').click();
     await fiche.locator('.app-answer[data-answer="Je participe"]').waitFor();
     assert.equal(await fiche.locator('.app-answer[data-answer="Je participe"] .app-answer-count').innerText(), '1');
     await fiche.locator('.app-answer[data-answer="Je participe"]').click();

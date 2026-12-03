@@ -47,6 +47,7 @@ export const UI_TEXTS = {
   'ui.el.person': { fr: 'Ajouter une personne de l\'annuaire', en: 'Add a person from the directory' },
   'ui.el.trash': { fr: 'Mettre à la corbeille (et la touche Suppr)', en: 'Move to trash (and the Delete key)' },
   'ui.el.trashBin': { fr: 'Corbeille…', en: 'Trash…' },
+  'ui.el.times': { fr: 'Heures de début et de fin dans la fiche', en: 'Start and end times in the card' },
   'ui.el.repeat': { fr: 'Répéter (événements périodiques)', en: 'Repeat (recurring events)' },
   'done.ui': { fr: 'Affichage de la page changé pour tous', en: 'Page display changed for everyone' },
 };
