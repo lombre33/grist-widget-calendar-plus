@@ -11,6 +11,7 @@ import { displayAction } from './attribute-actions.js';
 import { AGENDA, EVENTS_TABLE, eventBaseColumns } from './agenda-files.js';
 import { columnLabel } from './column-labels.js';
 import { actionColumns } from './responses.js';
+import { parseModeration } from '../moderation/moderation-model.js';
 import { ajouterJours, aujourdhui, debutDeSemaine } from '../../kit/js/calendrier/noyau/dates.js';
 
 const VIEWS = ['jour', 'semaine', 'mois', 'annee', 'liste', 'gantt'];
@@ -18,7 +19,7 @@ const VIEWS = ['jour', 'semaine', 'mois', 'annee', 'liste', 'gantt'];
 const MODES = ['heures', 'evenements'];
 const strings = list => (Array.isArray(list) ? [...new Set(list.filter(item => typeof item === 'string' && item))] : undefined);
 
-// Les réglages d'un agenda lus dans sa cellule `Settings` (du JSON) : { fields?, side?, ui?, view?, mode?, template? }, les seules clés qui ont un sens ; null pour une cellule vide
+// Les réglages d'un agenda lus dans sa cellule `Settings` (du JSON) : { fields?, side?, ui?, view?, mode?, template?, moderation? }, les seules clés qui ont un sens ; null pour une cellule vide
 // ou illisible. `side` : les rubriques du volet, dans leur ordre (les autres champs restent dans la fiche) ; `mode` : l'affichage d'ouverture.
 export function parseSettings(raw) {
   let value = raw;
@@ -34,6 +35,7 @@ export function parseSettings(raw) {
   if (VIEWS.includes(value.view)) settings.view = value.view;
   if (MODES.includes(value.mode)) settings.mode = value.mode;
   if (typeof value.template === 'string' && value.template) settings.template = value.template;
+  if (parseModeration(value.moderation)) settings.moderation = parseModeration(value.moderation);
   return Object.keys(settings).length ? settings : null;
 }
 

@@ -129,6 +129,32 @@ const CATALOGUE = JSON.parse(fs.readFileSync(path.join(root, 'modeles/modeles.js
     await page.keyboard.press('Escape');
   });
 
+  await essai('« À modérer » (maquette cible) : les deux exemples proposés se disent sur leur carte et dans la barre ; « Publier » écrit Status ; Annuler le rend', async () => {
+    const bouton = cadre.locator('#app-moderate');
+    await bouton.waitFor();
+    assert.equal(await bouton.getAttribute('aria-label'), 'À modérer (2)');
+    const carte = cadre.locator('.cal-carte', { hasText: 'Fresque du numérique' }).first();
+    assert.match(await carte.locator('.cal-carte-type').textContent(), /^Proposé · /, 'le statut sur l\'étiquette de la carte');
+    await bouton.click();
+    const fenetre = cadre.locator('#app-moderation-window');
+    await fenetre.locator('.trash-item').first().waitFor();
+    assert.deepEqual(await fenetre.locator('.trash-title').allInnerTexts(), ['Fresque du numérique', 'Visite du FabLab Coh@bit']);
+    await shot('pui-moderer');
+    const statut = async titre => (await doc.api.table(doc.id, 'Calendrier_Events')).find(l => l.fields.Title === titre).fields.Status;
+    await fenetre.locator('.trash-item').first().locator('[data-moderate="publish"]').click();
+    assert.ok(await attendre(async () => (await statut('Fresque du numérique')) === 'Publié'), 'Publier écrit Status');
+    assert.ok(await attendre(async () => (await fenetre.locator('.trash-item').count()) === 1), 'la liste suit');
+    await fenetre.locator('.pp-modal-cancel, [data-role="cancel"]').first().click().catch(async () => page.keyboard.press('Escape'));
+    await fenetre.locator('.pp-modal-box').waitFor({ state: 'hidden' }).catch(() => page.keyboard.press('Escape'));
+    assert.equal(await bouton.getAttribute('aria-label'), 'À modérer (1)');
+    await cadre.click('#app-undo');
+    assert.ok(await attendre(async () => (await statut('Fresque du numérique')) === 'Proposé'), 'Annuler rend « Proposé »');
+    await bouton.click();
+    await fenetre.locator('.trash-item', { hasText: 'Visite du FabLab' }).locator('[data-moderate="view"]').click();
+    await cadre.locator('.app-bubble', { hasText: 'Visite du FabLab' }).waitFor({ timeout: 5000 });
+    await page.keyboard.press('Escape');
+  });
+
   await essai('la page retient l\'agenda sans le bouton « Enregistrer » de Grist : au rechargement, il se rouvre avec son profil ; « Tout réafficher pour tous » s\'écrit dans ses réglages', async () => {
     cadre = await ouvrir(labo, doc);
     assert.ok(await attendre(async () => (await cadre.locator('#app').getAttribute('data-hide'))?.includes('mode'), 15000), 'rouvert, avec son profil');

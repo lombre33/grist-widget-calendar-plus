@@ -92,6 +92,7 @@ function barModel(ctx) {
     query: adapter.query(),
     past: { hidden: Boolean(ctx.side?.panel?.filters?.upcoming) },
     undated: { count: state?.sansDate ?? 0, open: Boolean(state?.plateau) },
+    moderation: adapter.moderation?.() ?? { shown: false, count: 0 },
     undo: historyButton(ctx, 'undo'),
     redo: historyButton(ctx, 'redo'),
     create: readOnly ? { disabled: true, reason: t(readOnly) } : { title: t('bar.createTip') },
@@ -147,7 +148,9 @@ async function create(ctx, request, anchor, point = null) {
   const save = select => async demand => {
     try {
       const steps = await adapter.create(demand, { select });
-      if (steps?.undo) record(ctx, { key: 'done.create', vars: { title: demand.titre.trim(), table: adapter.tableName() ?? '' }, undo: steps.undo, redo: steps.redo });
+      // Dans un agenda modéré, l'événement naît « Proposé » : l'avis le dit (app/moderation/).
+      if (steps?.undo) record(ctx, { key: 'done.create', vars: { title: demand.titre.trim(), table: adapter.tableName() ?? '' }, undo: steps.undo, redo: steps.redo,
+        hint: adapter.moderation?.().shown ? 'mod.proposedHint' : null });
     } catch (error) {
       throw Object.assign(new Error('refusé'), { reasonText: t(adapter.refusal(error)) });
     }
@@ -250,6 +253,7 @@ const barActions = ctx => ({
   mode: hours => { if (hours !== ctx.display.hours) setDisplay(ctx, setHours(ctx.display, hours)); },
   past: () => { ctx.side.panel.setUpcoming(!ctx.side.panel.filters.upcoming); update(ctx); },
   undated: () => show(ctx, ctx.calendar.basculerPlateau()),
+  moderate: () => ctx.adapter.openModeration?.(),
   views: anchor => openViews(ctx, anchor),
   create: anchor => createFrom(ctx, anchor),
   explain: reason => ctx.flash(null, { text: reason }),
