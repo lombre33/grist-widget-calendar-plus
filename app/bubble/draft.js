@@ -1,5 +1,5 @@
 // La bulle de création (maquette v4.1, lot C) : ce que la personne est en train de créer, et ce qui part vers Grist. Le jour vient du geste (une case, un créneau, le bouton Créer),
-// la durée des pastilles 30 min, 1 h, 1 h 30, 2 h ou Journée. Pur : aucun DOM, aucun Grist.
+// la durée des pastilles 30 min, 1 h, 1 h 30, 2 h ou Journée, ou des heures tapées à la main (retour du 03/12). Pur : aucun DOM, aucun Grist.
 import { ajouterJours } from '../../kit/js/calendrier/noyau/dates.js';
 import { dayOf, hhmm, longDay, minutesOf, readableHour } from './when.js';
 
@@ -26,6 +26,22 @@ export function pickDuration(draft, minutes) {
   if (!minutes) return { ...draft, minute: null };
   return { ...draft, minute: draft.minute ?? draft.origin ?? DEFAULT_START, duration: minutes };
 }
+
+// L'heure de début tapée à la main : la durée reste, la fin suit (comme dans Google Agenda) ; null pour un champ vidé ou illisible (la bulle le dit et garde l'heure d'avant).
+export function setStart(draft, minutes) {
+  return minutes === null ? null : { ...draft, minute: minutes, origin: minutes };
+}
+
+// L'heure de fin tapée à la main : la durée devient l'écart avec le début (celui du geste, ou 10 h depuis « Journée ») ; null quand elle ne vient pas après lui le même jour (la
+// bulle le dit et garde l'heure d'avant).
+export function setEnd(draft, minutes) {
+  if (minutes === null) return null;
+  const start = draft.minute ?? draft.origin ?? DEFAULT_START;
+  return minutes > start ? { ...draft, minute: start, duration: minutes - start } : null;
+}
+
+// Les valeurs des deux champs d'heure (« HH:MM ») ; vides pour une journée.
+export const draftTimes = draft => (draft.minute === null ? { start: '', end: '' } : { start: hhmm(draft.minute), end: hhmm((draft.minute + draft.duration) % 1440) });
 
 export const isPicked = (draft, minutes) => (minutes ? draft.minute !== null && draft.duration === minutes : draft.minute === null);
 
