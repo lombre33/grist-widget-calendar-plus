@@ -24,6 +24,9 @@ import { agendaGestures, chooseAgendaTable, readAgenda } from './agenda-source.j
 
 export const OPTION_TABLE = 'cal_table';
 export const OPTION_MAPPING = 'cal_mapping';
+// L'agenda que la page rouvre, hors de GFS seulement (dans GFS, c'est l'ouverture de GFS qui le dit) : écrit au seul geste « Nouvel agenda » ou « Fermer l'agenda ».
+export const OPTION_AGENDA = 'cal_agenda';
+const agendaOption = value => (Number.isInteger(value) && value > 0 ? value : null);
 const OPTIONS_WAIT_MS = 3000;
 
 const isAccessError = error => /access|permission|denied/i.test(String(error?.message ?? error ?? ''));
@@ -174,6 +177,8 @@ function attributeGestures({ state, port, pending, columns, reload, saveOption, 
     if (problem) throw new Error(`écriture refusée : ${problem}`);
     const label = String(draft.name).trim();
     const answers = await pending.track(port.apply(macroActions(tableId, columnIdFor(draft.name), label, info)));
+    // La page de Calendrier_Macros, quand elle naît, va sous celle du widget (règle du 03/12, pages.js).
+    if (!info.exists) await pending.track(nestCreatedPages(port, answers));
     const answer = answers?.at?.(-1);
     const colId = typeof answer?.colId === 'string' ? answer.colId : columnIdFor(draft.name);
     try {
@@ -351,13 +356,16 @@ function calendarGestures({ state, port, columns, write }) {
 
 // identity : { me() → mon adresse ou null, known() → GFS l'a dite (l'app l'écrit), learn(adresse) } (les réponses aux Actions) ; sans elle, l'app ne sait jamais qui répond.
 const NO_IDENTITY = Object.freeze({ me: () => null, known: () => false, learn: () => {} });
-export function createSource(port, { onChange = () => {}, wait = ms => new Promise(r => setTimeout(r, ms)), identity = NO_IDENTITY } = {}) {
+// keepAgenda : la page retient son agenda dans ses réglages (`cal_agenda`), c'est-à-dire hors de GFS.
+export function createSource(port, { onChange = () => {}, wait = ms => new Promise(r => setTimeout(r, ms)), identity = NO_IDENTITY, keepAgenda = false } = {}) {
   const pending = createPending();
   const state = { status: 'loading', model: { tables: {} }, sectionTable: null, tableId: null, mapping: cleanMapping(null), lines: [], unreadable: 0, error: null, saved: false, rows: [], attributes: [], attributeLabels: new Map(),
     overlays: [], scope: null, agenda: null };
   let options = null;
   // L'agenda de GFS ouvert (agenda-source.js), ou null : la table de la vue. Jamais écrit dans les réglages.
-  let agendaId = null;
+  // undefined tant que rien ne l'a choisi : hors de GFS, celui que la page retient (`cal_agenda`) ; null : la table de la vue.
+  let chosenAgenda;
+  const agendaNow = () => (chosenAgenda !== undefined ? chosenAgenda : keepAgenda ? agendaOption(options?.[OPTION_AGENDA]) : null);
   let gotOptions;
   const optionsReady = new Promise(resolve => { gotOptions = resolve; });
   port.onOptions(next => { options = next ?? {}; gotOptions(); if (state.status !== 'loading') reload(); });
@@ -373,6 +381,7 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
   async function reload() {
     try {
       await readMetadata();
+      const agendaId = agendaNow();
       if (agendaId) chooseAgendaTable(state, agendaId, port); else { chooseTable(state, options, port); state.agenda = null; }
       const ok = agendaId ? await readAgenda(state, port, agendaId) : state.tableId && state.saved && verify(state.mapping, columns()).ok;
       state.status = ok ? 'ready' : agendaId ? 'agenda' : 'setup';
@@ -401,9 +410,11 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
   }
   let kept = false;
 
-  // Dans un agenda, les rubriques sont reconnues : la liste enregistrée est celle de la table de la vue.
-  const savedAttributes = () => (agendaId ? undefined : cleanAttributes(options?.[OPTION_ATTRIBUTES]));
+  // Dans un agenda, la liste est celle de ses réglages (`Settings.fields`), sinon les rubriques sont reconnues : la liste enregistrée est celle de la table de la vue.
+  const savedAttributes = () => (agendaNow() ? cleanAttributes(state.agenda?.settings?.fields) : cleanAttributes(options?.[OPTION_ATTRIBUTES]));
   const savedOverlays = () => cleanOverlays(options?.[OPTION_OVERLAYS]);
+  const agendaFiles = agendaGestures({ state, port, pending, reload, identity, current: { get: agendaNow, set: id => { chosenAgenda = id ?? null; } },
+    remember: keepAgenda ? async id => { await saveOption({ [OPTION_AGENDA]: id ?? null }); } : null });
 
   return {
     state,
@@ -445,11 +456,12 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
       await put(after)();
       return { undo: put(before), redo: put(after) };
     },
-    // Le profil d'interface « Pour tous » (`cal_ui`) : les éléments masqués sur cette vue.
-    ui: () => cleanHidden(options?.[OPTION_UI]),
-    // « Simplifier l'affichage › Pour tous » : rend { undo, redo }, ou null quand rien ne change. Rien ne s'écrit dans les tables.
+    // Le profil d'interface « Pour tous » : celui de l'agenda ouvert s'il en a un (`Settings.ui`, palier 2), sinon celui de cette vue (`cal_ui`).
+    ui: () => cleanHidden(agendaNow() && state.agenda?.settings?.ui ? state.agenda.settings.ui : options?.[OPTION_UI]),
+    // « Simplifier l'affichage › Pour tous » : rend { undo, redo }, ou null quand rien ne change. Dans un agenda ouvert, ses réglages ; sinon ceux de la vue.
     async setUi(list) {
       if (state.status !== 'ready') throw new Error('écriture refusée : source pas prête');
+      if (agendaNow()) return agendaFiles.setAgendaUi(cleanHidden(list));
       const before = cleanHidden(options?.[OPTION_UI]);
       const after = cleanHidden(list);
       if (sameList(before, after)) return null;
@@ -492,6 +504,6 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
     ...tableGestures({ state, port, pending, reload }),
     ...calendarGestures({ state, port, columns, write }),
     ...responseGestures({ state, port, write, identity }),
-    ...agendaGestures({ state, port, pending, reload, identity, current: { get: () => agendaId, set: id => { agendaId = id; } } }),
+    ...agendaFiles,
   };
 }

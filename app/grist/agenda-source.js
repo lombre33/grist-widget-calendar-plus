@@ -1,25 +1,35 @@
 // Ce que la source fait d'un agenda de GFS (agenda-files.js, consigne 007) : l'ouvrir (la table `Calendrier_Events`, ses seules lignes qui le désignent), le créer au premier
-// « Créer l'agenda » (les tables qui manquent et sa ligne, en un lot), défaire cette création tant qu'il n'a aucun événement, et revenir à la table de la vue. Elle ne connaît
-// Grist que par son port ; aucun réglage de la vue n'est écrit : l'agenda ouvert ne vit que dans la page.
+// « Créer l'agenda » (les tables qui manquent et sa ligne, en un lot), depuis un modèle s'il le faut (agenda-templates.js : ses colonnes, ses réglages, ses exemples), défaire
+// cette création tant qu'il n'a pas d'autre événement que ses exemples, et revenir à la table de la vue. Les réglages de l'agenda (champs, profil, vue d'ouverture) vivent dans sa
+// cellule `Settings`, écrite au seul geste de la personne. Elle ne connaît Grist que par son port ; aucun réglage de la vue n'est écrit.
 import { rowsOf } from './model.js';
 import { recognize, verify } from './mapping.js';
 import { nestCreatedPages } from './pages.js';
 import { AGENDAS_TABLE, AGENDA_COLUMNS, EVENTS_TABLE, agendaEvents, agendaRow, agendaTablesProblem, newAgendaActions } from './agenda-files.js';
+import { exampleEventsAction, exampleMacrosAction, parseSettings, settingsText, templateColumnActions, templateDisplayActions, templateSettings } from './agenda-templates.js';
+import { MACROS_TABLE } from './macros.js';
+
+const SETTINGS = AGENDA_COLUMNS.settings;
+const blank = value => value === null || value === undefined || value === '' || value === 0 || value === false || (Array.isArray(value) && value.length <= 1);
 
 // La table lue quand un agenda est ouvert : `Calendrier_Events`, reconnue par ses noms (Title, Start…), jamais un réglage de la vue. `state.scope` : { id } de l'agenda.
 export function chooseAgendaTable(state, id, port) {
   state.tableId = state.model.tables[EVENTS_TABLE] ? EVENTS_TABLE : null;
   state.saved = true;
-  state.mapping = recognize(state.model.tables[EVENTS_TABLE]?.columns ?? []).mapping;
+  const columns = state.model.tables[EVENTS_TABLE]?.columns ?? [];
+  state.mapping = recognize(columns).mapping;
+  // La couleur d'un événement est sa catégorie (Category, colonne de base) : un modèle peut ajouter un autre Choix au nom reconnu (Status), qui la rendait ambiguë (labo, 0.30.0).
+  if (columns.some(c => c.id === 'Category' && !c.isFormula)) state.mapping.color = 'Category';
   state.scope = { id };
   port.watchOtherTable?.(Boolean(state.tableId && state.tableId !== state.sectionTable));
 }
 
-// Lit la ligne de l'agenda ouvert : state.agenda = { id, name, problem }. `problem` (une clé de texte) : des tables qui ne sont pas celles de Calendrier+, ou un agenda que Grist
-// ne donne pas (supprimé, ou que son partage ne vous ouvre pas : la brique « refus », contrats 11.6). Rend vrai quand l'agenda se lit.
+// Lit la ligne de l'agenda ouvert : state.agenda = { id, name, problem, settings }. `problem` (une clé de texte) : des tables qui ne sont pas celles de Calendrier+, ou un agenda que
+// Grist ne donne pas (supprimé, ou que son partage ne vous ouvre pas : la brique « refus », contrats 11.6). `settings` : ses réglages (parseSettings), ou null. Rend vrai quand
+// l'agenda se lit.
 export async function readAgenda(state, port, id) {
   const tables = state.model.tables;
-  const fail = problem => { state.agenda = { id, name: '', problem }; return false; };
+  const fail = problem => { state.agenda = { id, name: '', problem, settings: null }; return false; };
   if (!id) return fail('agenda.missing');
   const problem = agendaTablesProblem(tables);
   if (problem) return fail(problem);
@@ -27,48 +37,129 @@ export async function readAgenda(state, port, id) {
   if (!verify(state.mapping, tables[EVENTS_TABLE].columns).ok) return fail('agenda.badEvents');
   const row = agendaRow(rowsOf(await port.fetchTable(AGENDAS_TABLE)), id);
   if (!row) return fail('agenda.missing');
-  state.agenda = { id, name: String(row[AGENDA_COLUMNS.name] ?? '').trim() || `#${id}`, problem: null };
+  state.agenda = { id, name: String(row[AGENDA_COLUMNS.name] ?? '').trim() || `#${id}`, problem: null, settings: parseSettings(row[SETTINGS]) };
   return true;
 }
 
-// current : { get() → l'id de l'agenda ouvert ou null, set(id) } ; identity : qui écrit (ModifiedBy).
-export function agendaGestures({ state, port, pending, reload, identity, current }) {
+// Les lots qui retirent un agenda créé ici (`made`) : ses exemples, sa ligne, puis ce qui est né avec lui et qui est resté vide (colonnes, table des macros, tables). Lève
+// « agenda.filled » quand l'agenda a un autre événement que ses exemples.
+async function removalActions(port, made) {
+  const events = rowsOf(await port.fetchTable(EVENTS_TABLE));
+  if (agendaEvents(events, made.id).some(row => !made.events.includes(row.id))) throw new Error('écriture refusée : agenda.filled');
+  const others = events.filter(row => !made.events.includes(row.id));
+  const agendas = rowsOf(await port.fetchTable(AGENDAS_TABLE)).filter(row => row.id !== made.id);
+  const macros = made.macros.length || made.createdMacros ? rowsOf(await port.fetchTable(MACROS_TABLE)) : [];
+  const cited = new Set(others.flatMap(row => made.createdColumns.concat('Macro').map(id => Number(row[id]))));
+  const freedMacros = made.macros.filter(id => !cited.has(id));
+  const gone = { [AGENDAS_TABLE]: made.createdTables.includes(AGENDAS_TABLE) && agendas.length === 0, [EVENTS_TABLE]: made.createdTables.includes(EVENTS_TABLE) && others.length === 0 };
+  const freedColumns = gone[EVENTS_TABLE] ? [] : made.createdColumns.filter(id => others.every(row => blank(row[id])));
+  const macrosGone = made.createdMacros && macros.every(row => freedMacros.includes(row.id)) && (gone[EVENTS_TABLE] || made.createdColumns.length === freedColumns.length);
+  return [
+    ...(made.events.length ? [['BulkRemoveRecord', EVENTS_TABLE, made.events]] : []),
+    ...(freedMacros.length && !macrosGone ? [['BulkRemoveRecord', MACROS_TABLE, freedMacros]] : []),
+    ['RemoveRecord', AGENDAS_TABLE, made.id],
+    ...freedColumns.map(id => ['RemoveColumn', EVENTS_TABLE, id]),
+    ...(made.restore.length && !gone[EVENTS_TABLE] ? made.restore : []),
+    ...(made.createdSettings && !gone[AGENDAS_TABLE] && agendas.every(row => blank(row[SETTINGS])) ? [['RemoveColumn', AGENDAS_TABLE, SETTINGS]] : []),
+    ...(macrosGone ? [['RemoveTable', MACROS_TABLE]] : []),
+    ...[EVENTS_TABLE, AGENDAS_TABLE].filter(id => gone[id]).map(id => ['RemoveTable', id]),
+  ];
+}
+
+// Les exemples d'un modèle (le troisième lot) : les macros d'abord, dont Grist rend les numéros, puis les événements qui les citent. Rend { macros, events } (numéros de lignes).
+async function addExamples({ state, port, pending }, template, agendaId, now) {
+  const examples = template.examples();
+  const macroAction = exampleMacrosAction(state.model.tables, examples, now);
+  const macros = macroAction ? (await pending.track(port.apply([macroAction])))?.[0] ?? [] : [];
+  const macroIds = Object.fromEntries((examples.macros ?? []).map((m, i) => [m.key, macros[i]]));
+  const eventAction = exampleEventsAction(state.model.tables, examples, { agendaId, now, macroIds });
+  const events = eventAction ? (await pending.track(port.apply([eventAction])))?.[0] ?? [] : [];
+  return { macros, events };
+}
+
+// current : { get() → l'id de l'agenda ouvert ou null, set(id) } ; identity : qui écrit (ModifiedBy) ; remember(id) : hors de GFS, la page retient l'agenda (`cal_agenda`),
+// au seul geste « Nouvel agenda » ou « Fermer l'agenda » ; null dans GFS.
+export function agendaGestures({ state, port, pending, reload, identity, current, remember = null }) {
   async function open(id) {
     current.set(id);
     if (state.status !== 'loading') await reload();
     return !state.agenda?.problem;
   }
-  async function create({ name, zone }) {
+  async function create({ name, zone, template = null, examples = false, now = new Date() }) {
     if (state.status === 'loading') throw new Error('écriture refusée : source pas prête');
-    const { actions, createdTables } = newAgendaActions(state.model.tables, { name, zone, me: identity.me() });
+    const columns = templateColumnActions(state.model.tables, template);
+    const { actions, createdTables, createdSettings } = newAgendaActions(state.model.tables, { name, zone, me: identity.me(), settings: settingsText(templateSettings(template)), before: columns.actions });
     const answers = await pending.track(port.apply(actions));
     // Les tables neuves vont sous la page du widget (règle du 03/12, pages.js).
     await pending.track(nestCreatedPages(port, answers));
     const id = answers?.[actions.length - 1];
     if (!Number.isInteger(id)) { await reload(); throw new Error('écriture refusée : agenda.noId'); }
-    await open(id);
-    return { id, createdTables };
+    const made = { id, createdTables, createdSettings, createdColumns: columns.createdColumns, createdMacros: columns.createdMacros, restore: columns.restore, macros: [], events: [] };
+    try {
+      await open(id);
+      const shows = templateDisplayActions(state.model.tables, made.createdColumns);
+      if (shows.length) await pending.track(port.apply(shows));
+      if (examples && template) Object.assign(made, await addExamples({ state, port, pending }, template, id, now));
+    } catch (error) {
+      await pending.track(port.apply(await removalActions(port, made))).catch(() => {});
+      await leave();
+      throw error;
+    }
+    await reload();
+    return made;
+  }
+  async function leave() { current.set(null); state.agenda = null; state.scope = null; await reload(); }
+  // Les réglages de l'agenda ouvert : `change` les modifie (une fonction des réglages d'avant) ; rend { undo, redo }, ou null quand rien ne change. La colonne `Settings` est
+  // ajoutée à une table d'avant les modèles qui ne l'a pas, et repart à l'Annuler tant que personne d'autre ne s'en sert.
+  async function writeSettings(change) {
+    if (state.status !== 'ready' || !state.agenda || !current.get()) throw new Error('écriture refusée : agenda.none');
+    const id = state.agenda.id;
+    const has = state.model.tables[AGENDAS_TABLE]?.columns.find(c => c.id === SETTINGS);
+    if (has?.isFormula) throw new Error('écriture refusée : agenda.badAgendas');
+    const before = state.agenda.settings;
+    const after = parseSettings(change(before ?? {}));
+    if (JSON.stringify(after) === JSON.stringify(before)) return null;
+    const put = (settings, adding) => async () => {
+      await pending.track(port.apply([...(adding ? [['AddColumn', AGENDAS_TABLE, SETTINGS, { type: 'Text', label: SETTINGS, isFormula: false }]] : []),
+        ['UpdateRecord', AGENDAS_TABLE, id, { [SETTINGS]: settingsText(settings) }]]));
+      await reload();
+    };
+    await put(after, !has)();
+    const undo = async () => {
+      const others = rowsOf(await port.fetchTable(AGENDAS_TABLE)).filter(row => row.id !== id);
+      if (!has && others.every(row => blank(row[SETTINGS]))) { await pending.track(port.apply([['RemoveColumn', AGENDAS_TABLE, SETTINGS]])); await reload(); } else await put(before, false)();
+    };
+    const redo = async () => put(after, !state.model.tables[AGENDAS_TABLE]?.columns.some(c => c.id === SETTINGS))();
+    return { undo, redo };
   }
   return {
     agenda: () => (current.get() ? state.agenda ?? null : null),
     openAgenda: open,
-    async closeAgenda() { current.set(null); state.agenda = null; state.scope = null; await reload(); },
-    // « Créer l'agenda » : rend { id, undo, redo } ; Annuler retire l'agenda (et les tables créées pour lui, si elles sont restées vides) tant qu'il n'a aucun événement, et
-    // revient à la table de la vue ; Rétablir le recrée sous le même nom.
-    async newAgenda({ name, zone }) {
-      let made = await create({ name, zone });
+    // « Fermer l'agenda » : la table de la vue revient ; rend { undo, redo } (Annuler le rouvre).
+    async closeAgenda() {
+      const id = current.get();
+      const close = async () => { await remember?.(null); await leave(); };
+      await close();
+      return { undo: async () => { await remember?.(id); await open(id); }, redo: close };
+    },
+    // La liste des champs de l'agenda ouvert (même forme que `cal_attributes`), ou undefined : hors agenda, ou un agenda sans liste (les rubriques sont alors reconnues).
+    agendaFields: () => (current.get() ? state.agenda?.settings?.fields : undefined),
+    setAgendaFields: list => writeSettings(settings => ({ ...settings, fields: list })),
+    // Le profil d'interface de l'agenda ouvert, ou undefined (celui de la page vaut alors) ; l'écrire : { undo, redo } ou null.
+    agendaUi: () => (current.get() ? state.agenda?.settings?.ui : undefined),
+    setAgendaUi: list => writeSettings(settings => ({ ...settings, ui: list })),
+    // « Créer l'agenda » : `template` (catalog.js, ou null) et `examples` (avec ses exemples) ; rend { id, undo, redo } ; Annuler retire l'agenda, ses exemples et ce qui est né
+    // pour lui (resté vide) tant qu'il n'a pas d'autre événement, et revient à la table de la vue ; Rétablir le recrée tel quel.
+    async newAgenda({ name, zone, template = null, examples = false }) {
+      const previous = current.get();
+      const make = async () => { const next = await create({ name, zone, template, examples }); await remember?.(next.id); return next; };
+      let made = await make();
       const undo = async () => {
-        if (agendaEvents(rowsOf(await port.fetchTable(EVENTS_TABLE)), made.id).length) throw new Error('écriture refusée : agenda.filled');
-        const after = rowsOf(await port.fetchTable(AGENDAS_TABLE)).filter(row => row.id !== made.id);
-        const events = rowsOf(await port.fetchTable(EVENTS_TABLE));
-        const empty = { [AGENDAS_TABLE]: after.length === 0, [EVENTS_TABLE]: events.length === 0 };
-        await pending.track(port.apply([['RemoveRecord', AGENDAS_TABLE, made.id], ...made.createdTables.filter(t => empty[t]).reverse().map(t => ['RemoveTable', t])]));
-        current.set(null);
-        state.agenda = null;
-        state.scope = null;
-        await reload();
+        await pending.track(port.apply(await removalActions(port, made)));
+        await remember?.(previous);
+        if (previous) await open(previous); else await leave();
       };
-      const redo = async () => { made = await create({ name, zone }); };
+      const redo = async () => { made = await make(); };
       return { id: made.id, undo, redo };
     },
   };

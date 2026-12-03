@@ -374,5 +374,7 @@ export function createShell({ root, I18n, storage, side, flash, adapter, redraw,
     create: ({ debut, fin, ancre }) => create(ctx, { debut, fin }, ancre),
     refresh() { closeBubble(); update(ctx); },
     goToMacro: item => macroJump(ctx, item),
+    // La vue d'ouverture d'un agenda (agenda-open.js) : seulement une vue que le module dessine ; le profil peut encore la remplacer (show).
+    openView(view) { if (ctx.calendar && readyViews(ctx.state).includes(view) && view !== ctx.state?.vue) show(ctx, ctx.calendar.changerVue(view)); },
   };
 }

@@ -1,0 +1,201 @@
+// Les modèles de calendrier (0.30.0) dans un VRAI Grist (labo.cjs) : « Ajouter un agenda › Nouvel agenda… » du volet, le modèle de la maquette avec ses exemples (les tables,
+// les colonnes partagées, la Référence Macro qui montre le nom, les 47 événements, la colonne Settings), le palier 2 (son profil, sa vue, ses rubriques), la page qui retient
+// l'agenda sans le bouton « Enregistrer » de Grist, Annuler qui retire tout, un second modèle qui complète les choix de Category, « Fermer l'agenda » avec Annuler ; puis les
+// vignettes du catalogue de GFS (modeles/*.webp, 240 × 320, 12 Ko au plus), prises dans ce Grist.
+// Lancer Grist (`sh test/grist/lancer-grist.sh`), puis `node test/grist/essais-modeles.cjs` (CAL_ESSAIS= filtre par nom ; CAL_VIGNETTES=0 saute les vignettes).
+const path = require('node:path');
+const fs = require('node:fs');
+const assert = require('node:assert/strict');
+const { demarrer, creerDocument, ouvrir } = require('./labo.cjs');
+
+const root = path.resolve(__dirname, '../..');
+const sortie = process.env.CAL_CAPTURES || path.join(__dirname, 'captures');
+const filtre = (process.env.CAL_ESSAIS || '').split(',').map(x => x.trim()).filter(Boolean);
+const resultats = [];
+async function essai(nom, fn) {
+  if (filtre.length && !filtre.some(m => nom.includes(m))) return;
+  try { await fn(); resultats.push(true); process.stdout.write(`ok   ${nom}\n`); } catch (e) { resultats.push(false); process.stdout.write(`FAIL ${nom}\n     ${String(e.message || e.stack).split('\n').slice(0, 14).join(' | ').slice(0, 1500)}\n`); }
+}
+
+const JOUR = 86400;
+const auj = new Date();
+const minuit = Date.UTC(auj.getFullYear(), auj.getMonth(), auj.getDate()) / 1000;
+const evenements = {
+  id: 'Evenements',
+  colonnes: [{ id: 'Titre', type: 'Text' }, { id: 'Debut', type: 'DateTime:Europe/Paris' }, { id: 'Fin', type: 'DateTime:Europe/Paris' }],
+  lignes: { Titre: ['Atelier'], Debut: [minuit + 9 * 3600], Fin: [minuit + 10 * 3600] },
+};
+const CATALOGUE = JSON.parse(fs.readFileSync(path.join(root, 'modeles/modeles.json'), 'utf8'));
+
+(async () => {
+  const labo = await demarrer({ largeur: 1100, hauteur: 760 });
+  const { page } = labo;
+  const shot = nom => page.screenshot({ path: path.join(sortie, `grist-modeles-${nom}.png`) });
+  const attendre = async (fn, ms = 10000) => { const fin = Date.now() + ms; let v; while (Date.now() < fin) { v = await fn().catch(() => null); if (v) return v; await page.waitForTimeout(250); } return v; };
+  const pret = async cadre => {
+    await cadre.waitForSelector('#app-columns-window .pp-modal-box', { state: 'visible' });
+    await cadre.click('#app-columns-window .pp-modal-primary');
+    await cadre.waitForSelector('#app-columns-window .pp-modal-box', { state: 'hidden' });
+    await cadre.locator('#calendar', { hasText: 'Atelier' }).waitFor({ state: 'attached' }).catch(async error => { await shot('pret'); throw error; });
+  };
+  const volet = async cadre => { if (!(await cadre.locator('#side').isVisible())) await cadre.click('#app-side-toggle'); await cadre.locator('#side').waitFor(); };
+  const nouvelAgenda = async (cadre, { modele, nom = null, exemples = true }) => {
+    await volet(cadre);
+    await cadre.click('.side-add-agenda');
+    await cadre.locator('#side-add-agenda-menu [data-id="new"]').click();
+    const win = cadre.locator('#app-agenda-window');
+    await win.locator('.pp-modal-box').waitFor();
+    await win.locator('#agenda-template').selectOption(modele);
+    if (nom) await win.locator('#agenda-name').fill(nom);
+    if (exemples) await win.locator('#agenda-examples').check();
+    await win.locator('.pp-modal-primary').click();
+    await win.locator('.pp-modal-box').waitFor({ state: 'hidden', timeout: 30000 });
+  };
+  const colonne = (cols, id) => cols.find(c => c.id === id);
+  let doc;
+  let cadre;
+  let agendaId;
+
+  await essai('« Ajouter › Nouvel agenda… », modèle de la maquette avec exemples : Calendrier_Agendas (Settings), Calendrier_Events et ses colonnes partagées, Calendrier_Macros, 47 événements', async () => {
+    doc = await creerDocument(labo, { tables: [evenements], tableWidget: 'Evenements' });
+    cadre = await ouvrir(labo, doc);
+    await pret(cadre);
+    await nouvelAgenda(cadre, { modele: 'evenements-innovation', nom: 'Événements PUI' });
+    const tables = await doc.api.tables(doc.id);
+    for (const t of ['Calendrier_Agendas', 'Calendrier_Events', 'Calendrier_Macros']) assert.ok(tables.includes(t), `${t} : ${tables}`);
+    const agendas = await doc.api.table(doc.id, 'Calendrier_Agendas');
+    assert.equal(agendas.length, 1);
+    agendaId = agendas[0].id;
+    const settings = JSON.parse(agendas[0].fields.Settings);
+    assert.equal(settings.template, 'evenements-innovation');
+    assert.equal(settings.view, 'mois');
+    assert.ok(settings.ui.includes('mode') && settings.fields.includes('Themes'), JSON.stringify(settings));
+    const cols = await doc.api.colonnes(doc.id, 'Calendrier_Events');
+    assert.equal(colonne(cols, 'Themes').fields.type, 'ChoiceList');
+    assert.equal(colonne(cols, 'Seats').fields.type, 'Numeric');
+    assert.match(colonne(cols, 'Registration').fields.widgetOptions, /HyperLink/);
+    assert.deepEqual(JSON.parse(colonne(cols, 'Category').fields.widgetOptions).choices.slice(0, 2), ['Atelier', 'Conférence']);
+    const macro = colonne(cols, 'Macro');
+    assert.equal(macro.fields.type, 'Ref:Calendrier_Macros');
+    assert.ok(macro.fields.visibleCol > 0 && macro.fields.displayCol > 0, 'la Référence montre le nom');
+    const lignes = await doc.api.table(doc.id, 'Calendrier_Events');
+    assert.equal(lignes.length, 47);
+    assert.ok(lignes.every(l => l.fields.Agenda === agendaId));
+    assert.ok(lignes.filter(l => l.fields.Macro === 1).length >= 5);
+    assert.deepEqual(lignes.find(l => Array.isArray(l.fields.Themes) && l.fields.Themes.length > 1).fields.Themes[0], 'L');
+    const macros = await doc.api.table(doc.id, 'Calendrier_Macros');
+    assert.equal(macros.length, 2);
+    const sdi = macros[0].fields.Start;
+    const lundi = minuit - ((auj.getDay() + 6) % 7) * JOUR;
+    assert.equal(sdi, lundi, 'la Semaine de l\'innovation commence le lundi de la semaine en cours');
+  });
+
+  await essai('palier 2 : la vue Mois, le profil « agenda d\'événements » (sans « Mode », sans Jour), les rubriques de l\'agenda dans son ordre, les événements dessinés', async () => {
+    assert.ok(await attendre(async () => (await cadre.locator('#app').getAttribute('data-hide'))?.includes('mode')), 'profil appliqué');
+    const masque = await cadre.locator('#app').getAttribute('data-hide');
+    assert.ok(masque.includes('view-jour') && masque.includes('addAttribute'), masque);
+    assert.ok(await attendre(async () => (await cadre.locator('#app-views .app-bar-view-label').innerText()) === 'Mois'), 'vue Mois');
+    await cadre.locator('.side-section[data-key="attr:Themes"]').waitFor({ state: 'attached' });
+    const rubriques = await cadre.locator('.side-section[data-key^="attr:"]').evaluateAll(els => els.map(e => e.dataset.key.slice(5)));
+    assert.deepEqual(rubriques.slice(0, 3), ['Category', 'Themes', 'Audience']);
+    await cadre.locator('.cal-evt, .cal-carte', { hasText: /./ }).first().waitFor();
+    await shot('pui');
+  });
+
+  await essai('la page retient l\'agenda sans le bouton « Enregistrer » de Grist : au rechargement, il se rouvre avec son profil ; « Tout réafficher pour tous » s\'écrit dans ses réglages', async () => {
+    cadre = await ouvrir(labo, doc);
+    assert.ok(await attendre(async () => (await cadre.locator('#app').getAttribute('data-hide'))?.includes('mode'), 15000), 'rouvert, avec son profil');
+    await cadre.click('#app-settings');
+    await cadre.locator('#app-settings-menu [data-id="simplify"]').click();
+    await cadre.locator('#app-ui-window [data-focus="all"]').click();
+    assert.ok(await attendre(async () => JSON.parse((await doc.api.table(doc.id, 'Calendrier_Agendas'))[0].fields.Settings).ui.length === 0), 'Settings.ui vide');
+    await page.keyboard.press('Escape');
+    await volet(cadre);
+    await cadre.locator('.side-agenda', { hasText: 'Événements PUI' }).waitFor({ timeout: 15000 });
+  });
+
+  await essai('« Fermer l\'agenda » : la table de la vue revient ; Annuler rouvre l\'agenda', async () => {
+    await volet(cadre);
+    await cadre.locator('.side-agenda-line', { hasText: 'Événements PUI' }).locator('.side-more').click();
+    await cadre.locator('#side-agenda-menu [data-id="close"]').click();
+    await cadre.locator('.cal-evt, .cal-bloc', { hasText: 'Atelier' }).first().waitFor({ state: 'attached', timeout: 15000 });
+    await cadre.click('#app-undo');
+    await cadre.locator('.app-notice', { hasText: 'fermé' }).waitFor();
+    await volet(cadre);
+    await cadre.locator('.side-agenda', { hasText: 'Événements PUI' }).waitFor({ timeout: 15000 });
+  });
+
+  await essai('un second modèle dans le même document : ses colonnes s\'ajoutent, Category garde ses choix et reçoit les siens ; Annuler les rend et retire ses colonnes vides', async () => {
+    const avant = JSON.parse(colonne(await doc.api.colonnes(doc.id, 'Calendrier_Events'), 'Category').fields.widgetOptions).choices;
+    await nouvelAgenda(cadre, { modele: 'conges-absences', nom: 'Congés' });
+    const cols = await doc.api.colonnes(doc.id, 'Calendrier_Events');
+    assert.ok(colonne(cols, 'Approval') && colonne(cols, 'HalfDay'));
+    const apres = JSON.parse(colonne(cols, 'Category').fields.widgetOptions).choices;
+    assert.deepEqual(apres.slice(0, avant.length), avant);
+    assert.ok(apres.includes('RTT'));
+    assert.equal((await doc.api.table(doc.id, 'Calendrier_Events')).length, 52);
+    await cadre.click('#app-undo');
+    assert.ok(await attendre(async () => !colonne(await doc.api.colonnes(doc.id, 'Calendrier_Events'), 'Approval')), 'Approval repart');
+    assert.deepEqual(JSON.parse(colonne(await doc.api.colonnes(doc.id, 'Calendrier_Events'), 'Category').fields.widgetOptions).choices, avant);
+    assert.equal((await doc.api.table(doc.id, 'Calendrier_Events')).length, 47);
+    assert.equal((await doc.api.table(doc.id, 'Calendrier_Agendas')).length, 1);
+    await volet(cadre);
+    await cadre.locator('.side-agenda', { hasText: 'Événements PUI' }).waitFor({ timeout: 15000 });
+  });
+
+  await essai('Annuler juste après la création du modèle de la maquette : les exemples, l\'agenda et les trois tables repartent', async () => {
+    const autre = await creerDocument(labo, { nom: 'Annuler', tables: [evenements], tableWidget: 'Evenements' });
+    const c = await ouvrir(labo, autre);
+    await pret(c);
+    const avant = (await autre.api.tables(autre.id)).join();
+    await nouvelAgenda(c, { modele: 'evenements-innovation' });
+    await c.locator('.cal-evt, .cal-carte', { hasText: /./ }).first().waitFor();
+    await c.click('#app-undo');
+    const ok = await attendre(async () => (await autre.api.tables(autre.id)).join() === avant, 20000);
+    if (!ok) throw new Error(`reste ${(await autre.api.tables(autre.id)).join()} ; avis : ${await c.locator('.app-notice').innerText().catch(() => '')}`);
+    await c.locator('.cal-evt, .cal-bloc', { hasText: 'Atelier' }).first().waitFor({ state: 'attached' });
+  });
+
+  if (process.env.CAL_VIGNETTES !== '0') await essai('les vignettes du catalogue : chaque modèle avec ses exemples, dans ce Grist, en WebP 240 × 320 de 12 Ko au plus', async () => {
+    await page.setViewportSize({ width: 880, height: 1000 });
+    for (const entree of CATALOGUE) {
+      if (fs.existsSync(path.join(root, 'modeles', entree.vignette)) && process.env.CAL_VIGNETTES !== 'toutes') continue;
+      const d = await creerDocument(labo, { nom: entree.id, tables: [evenements], tableWidget: 'Evenements' });
+      await page.goto('about:blank');
+      await page.goto(`${require('./labo.cjs').GRIST}/`);
+      const c = await ouvrir(labo, d);
+      await pret(c);
+      await nouvelAgenda(c, { modele: entree.id });
+      if (await c.locator('#side').isVisible()) await c.click('#app-side-toggle');
+      await c.locator('.cal-evt, .cal-carte, .cal-bloc, .cal-gantt-ligne', { hasText: /./ }).first().waitFor({ state: 'attached' });
+      await page.waitForTimeout(600);
+      await c.evaluate(() => document.querySelectorAll('.app-notice').forEach(n => { n.hidden = true; }));
+      const png = await page.locator(`iframe[src^="${new URL(labo.widget).origin}"]`).first().screenshot();
+      const webp = await page.evaluate(async ({ data }) => {
+        const img = new Image();
+        img.src = `data:image/png;base64,${data}`;
+        await img.decode();
+        const canvas = Object.assign(document.createElement('canvas'), { width: 240, height: 320 });
+        const g = canvas.getContext('2d');
+        const scale = Math.max(240 / img.width, 320 / img.height);
+        g.drawImage(img, 0, 0, 240 / scale, 320 / scale, 0, 0, 240, 320);
+        for (let q = 0.85; q > 0.2; q -= 0.05) {
+          const url = canvas.toDataURL('image/webp', q);
+          if ((url.length - url.indexOf(',') - 1) * 0.75 <= 12000) return url.slice(url.indexOf(',') + 1);
+        }
+        return null;
+      }, { data: png.toString('base64') });
+      assert.ok(webp, `${entree.id} : trop lourde`);
+      fs.writeFileSync(path.join(root, 'modeles', entree.vignette), Buffer.from(webp, 'base64'));
+    }
+  });
+
+  await essai('aucune violation de la politique de sécurité, aucune erreur de page', async () => {
+    assert.deepEqual(labo.violations, []);
+  });
+
+  await labo.fermer();
+  const echecs = resultats.filter(r => !r).length;
+  process.stdout.write(`\n${resultats.length - echecs}/${resultats.length} essais passés\n`);
+  process.exit(echecs ? 1 : 0);
+})();

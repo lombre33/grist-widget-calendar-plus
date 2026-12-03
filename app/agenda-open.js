@@ -5,28 +5,32 @@ import { createAgendaWindow } from './agenda-window.js';
 import { browserZone } from './bar/zone.js';
 import { agendaOpening, agendaTablesProblem } from './grist/agenda-files.js';
 import { refusalReason } from './grist/entries.js';
+import { templateById } from './templates/catalog.js';
+
+// Un modèle que l'app ne connaît pas ne s'ouvre pas (kit, « Un modèle de départ » : `{ ouvert: false }`, jamais un modèle vierge à la place).
+export const knownOpening = asked => (asked && (!asked.template || templateById(asked.template)) ? asked : null);
 
 // source : la source de Grist (docTables, newAgenda, openAgenda, start) ; record(entrée) : la pile Annuler / Rétablir de la coquille ; onOpened() : un agenda vient de s'ouvrir
 // (l'hôte referme « Colonnes et attributs », que GFS a pu laisser ouverte : mesuré dans sa copie).
 export function attachAgendaFiles({ I18n, source, record, GfsLink, onOpened = () => {} }) {
   const window = createAgendaWindow({ I18n, refusal: refusalReason,
     context: () => ({ tables: source.docTables(), problem: agendaTablesProblem(source.docTables()) }),
-    onCreate: async name => {
-      const made = await source.newAgenda({ name, zone: browserZone() });
+    onCreate: async ({ name, template, examples }) => {
+      const made = await source.newAgenda({ name, zone: browserZone(), template, examples });
       onOpened();
       record({ key: 'done.agenda', vars: { name }, undo: made.undo, redo: made.redo });
     } });
   // Rend vrai quand l'app a ouvert ce que GFS demandait, faux quand la personne annule ou que ce n'est pas un agenda.
   async function answer(opening) {
-    const asked = agendaOpening(opening);
+    const asked = knownOpening(agendaOpening(opening));
     if (!asked) return false;
-    if (asked.kind === 'new') return window.open();
+    if (asked.kind === 'new') return window.open(asked.template);
     await source.openAgenda(asked.id);
     onOpened();
     return true;
   }
   // L'ouverture que GFS donne au démarrage, lue une fois (GFS ne la rend qu'une fois).
-  const first = agendaOpening(GfsLink.opening?.() ?? null);
+  const first = knownOpening(agendaOpening(GfsLink.opening?.() ?? null));
   let starting = first?.kind === 'new';
   return {
     window,
@@ -36,10 +40,30 @@ export function attachAgendaFiles({ I18n, source, record, GfsLink, onOpened = ()
     // Le démarrage de la source, avec l'ouverture de GFS : l'agenda demandé est lu dès la première lecture ; « Nouveau » ouvre la fenêtre une fois les tables connues.
     start() {
       if (first?.kind === 'open') source.openAgenda(first.id);
-      const started = source.start().then(() => { if (first?.kind === 'new') { const asked = window.open(); starting = false; return asked; } return null; });
+      const started = source.start().then(() => { if (first?.kind === 'new') { const asked = window.open(first.template); starting = false; return asked; } return null; });
       GfsLink.onOpen?.(answer);
       return started;
     },
     answer,
+    // « Nouvel agenda… » du volet de gauche (« Ajouter un agenda ») : la même fenêtre, hors de GFS comme dedans.
+    create: () => window.open(),
+    // « Fermer l'agenda » (menu « … » de l'agenda) : la table de la vue revient, un geste d'Annuler et Rétablir.
+    async close() {
+      const name = source.agenda()?.name ?? '';
+      const steps = await source.closeAgenda();
+      record({ key: 'done.agendaClosed', vars: { name }, undo: steps.undo, redo: steps.redo });
+    },
+    // La vue d'ouverture d'un agenda (Settings.view), une fois, quand il vient de s'ouvrir ; null sinon (la personne garde la vue qu'elle a choisie ensuite).
+    openingView: state => openingView(state),
   };
+}
+
+let shownAgenda = null;
+// `state` : l'état de la source. Rend la vue à montrer quand un agenda prêt n'est pas celui de la dernière fois, sinon null.
+export function openingView(state, memory = { get: () => shownAgenda, set: id => { shownAgenda = id; } }) {
+  const agenda = state?.status === 'ready' ? state.agenda : null;
+  const id = agenda?.id ?? null;
+  if (id === memory.get()) return null;
+  memory.set(id);
+  return agenda?.settings?.view ?? null;
 }

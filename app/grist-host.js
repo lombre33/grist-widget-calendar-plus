@@ -114,7 +114,8 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   const flasher = createFlash(() => render());
   const flash = flasher.flash;
 
-  const source = createSource(createGristPort(grist, { hosted: GfsLink.hosted === true || GfsLink.context?.() != null }), { onChange: next => { state = next; render(); }, identity: identityOf(GfsLink, storage) });
+  const source = createSource(createGristPort(grist, { hosted: GfsLink.hosted === true || GfsLink.context?.() != null }), { onChange: next => { state = next; render(); }, identity: identityOf(GfsLink, storage),
+    keepAgenda: !(GfsLink.hosted === true || GfsLink.context?.() != null) });
   // Grist garde les réglages posés par le widget en attente, avec son propre bouton « Enregistrer » sur la vue (mesuré dans Grist 1.7.19) : on le dit.
   // La fenêtre unique de l'agenda (retours d'Antoine du 03/12) : elle remplace « Table et colonnes ».
   const columns = createSetupWindow({ I18n, source,
@@ -173,7 +174,8 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
     open: (anchor, align = 'end') => openOverlayMenu({ anchor, align, t, choices: () => overlayChoices(state.model, state.tableId, source.overlays()), toggle: toggleOverlay, feeds: () => linked.menu.open() }),
   };
   // Les agendas de la colonne de gauche : leur couleur, « Retirer », « Ajouter un agenda ».
-  const agendas = createAgendaHost({ t, getState: () => state, source, linked, toggleOverlay, openOverlays: anchor => overlays.open(anchor, 'start'), record: entry => shell.record(entry), flash, refusal: refusalReason });
+  const agendas = createAgendaHost({ t, getState: () => state, source, linked, toggleOverlay, openOverlays: anchor => overlays.open(anchor, 'start'), record: entry => shell.record(entry), flash, refusal: refusalReason,
+    files: { create: () => agendaFiles.window.open(), close: () => agendaFiles.close(), isOpen: () => Boolean(source.agenda()) } });
   side.panel.setAgendaActions(agendas.actions);
   const calendar = creerCalendrier({
     onOuvrir: (id, details) => { select(id); shell.openEvent(id, details?.ancre); },
@@ -218,6 +220,8 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
     side.panel.update({ ...sideDataOf(state, side.today()), agendaSource: agendas.source() });
     notice.show(flasher.current ?? noticeFor(state) ?? (state?.status === 'ready' ? feedNotice(linked.feeds.results()) : null));
     shell.onState();
+    const opening = agendaFiles.openingView(state);
+    if (opening) shell.openView(opening);
     if (state?.status === 'setup' && !setupShown && !columns.isOpen() && !agendaFiles.busy()) { setupShown = true; columns.open(); }
   }
 

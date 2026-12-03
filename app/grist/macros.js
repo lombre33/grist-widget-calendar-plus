@@ -4,6 +4,7 @@
 // qui a une date est un macro-événement (avec la donnée de Grist, jamais à sa place). La Référence est une rubrique comme une autre (ses cases filtrent) ; une seule macro cochée
 // donne le bandeau et le saut à sa semaine. Pur : aucun Grist, aucun DOM.
 import { baseType, fromGrist, isDateType } from './dates.js';
+import { AGENDAS_TABLE } from './agenda-files.js';
 
 const NAMES = {
   start: ['start', 'debut', 'début', 'date', 'startdate', 'datedebut'],
@@ -63,9 +64,10 @@ function rolesOf(column, cols, { tableId, mapping }) {
 }
 
 // Les Références de la table lue qui sont des macro-événements : vers une table qui a une date (la table lue comprise). { colId, label, target, name, start, end, place, types }
-// (des identifiants de colonnes ; `end`, `name` et `place` peuvent manquer). `columns` : celles de la table lue ; `tables` : model.js.
+// (des identifiants de colonnes ; `end`, `name` et `place` peuvent manquer). `columns` : celles de la table lue ; `tables` : model.js. La Référence d'un événement vers son agenda
+// (Calendrier_Agendas, consigne 007) n'en est jamais une, bien que la table ait une date (ModifiedAt).
 export function macroSpecs(columns, tables, { tableId = null, mapping = null } = {}) {
-  return (columns ?? []).filter(c => baseType(c.type) === 'Ref' && c.target).map(column => {
+  return (columns ?? []).filter(c => baseType(c.type) === 'Ref' && c.target && c.target !== AGENDAS_TABLE).map(column => {
     const { start, end, name, place } = rolesOf(column, tables?.[column.target]?.columns ?? [], { tableId, mapping });
     if (!start || !isDateType(start.type)) return null;
     return { colId: column.id, label: column.label ?? column.id, target: column.target, name: name?.id ?? null, start: start.id, end: end?.id ?? null, place: place?.id ?? null,

@@ -10,6 +10,7 @@ function agendaMenu({ agenda, t, actions, button }) {
   const gristOnly = t('menu.gristOnly');
   const items = [{ id: 'color', label: t('agenda.color'), sub: t('agenda.colorSub'), disabled: !actions.color, reason: gristOnly, onPick: () => actions.color(agenda, button) }];
   if (agenda.kind === 'main') items.push({ id: 'columns', label: t('side.columns'), disabled: !actions.columns, reason: gristOnly, onPick: () => actions.columns() });
+  if (agenda.kind === 'main' && actions.closeAgenda && actions.agendaOpen?.()) items.push({ id: 'close', label: t('agenda.close'), sub: t('agenda.closeSub'), onPick: () => actions.closeAgenda() });
   else items.push({ id: 'remove', label: t('agenda.remove'), sub: t(agenda.kind === 'feed' ? 'agenda.removeFeedSub' : 'agenda.removeTableSub'), disabled: !actions.remove, reason: gristOnly, onPick: () => actions.remove(agenda) });
   openMenu({ anchor: button, label: t('agenda.more', { name: agenda.name }), id: 'side-agenda-menu', items });
 }
@@ -27,7 +28,7 @@ export function agendaRow({ agenda, t, actions, onToggle }) {
   return h('div', { class: 'side-agenda-line' }, check, more);
 }
 
-// « + Ajouter un agenda » : une table du document par-dessus, ou un agenda en lien (.ics). Grisé avec sa raison hors de Grist ou avant que la table soit prête.
+// « + Ajouter un agenda » : un nouvel agenda (depuis un modèle : choix d'Antoine du 03/12, le volet plutôt que la roue), une table du document par-dessus, ou un agenda en lien (.ics). Grisé avec sa raison hors de Grist ou avant que la table soit prête.
 export function addAgendaLine({ t, actions }) {
   const problem = actions.add ? actions.add.problem() : 'menu.gristOnly';
   const why = h('p', { class: 'side-hint' });
@@ -37,6 +38,7 @@ export function addAgendaLine({ t, actions }) {
     on: { click: () => {
       if (problem) { why.textContent = t(problem); why.hidden = false; return; }
       openMenu({ anchor: button, label: t('agenda.add'), id: 'side-add-agenda-menu', items: [
+        { id: 'new', label: t('agenda.addNew'), sub: t('agenda.addNewSub'), disabled: !actions.add.create, reason: t('menu.gristOnly'), onPick: () => actions.add.create() },
         { id: 'table', label: t('agenda.addTable'), sub: t('agenda.addTableSub'), onPick: () => actions.add.table(button) },
         { id: 'feed', label: t('agenda.addFeed'), sub: t('menu.feedsSub'), onPick: () => actions.add.feed() },
       ] });

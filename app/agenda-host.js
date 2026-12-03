@@ -26,7 +26,8 @@ export function themeColors(element) {
 
 // getState() : l'état de la source ; source : la source de Grist (colors, setColor) ; linked : les agendas en lien (feeds-attach.js) ; toggleOverlay(tableId, on) ; openOverlays(ancre) ;
 // record(entrée) : la pile de la coquille ; flash, refusal : l'avis et la raison d'un refus.
-export function createAgendaHost({ t, getState, source, linked, toggleOverlay, openOverlays, record, flash, refusal }) {
+// files : les agendas-fichiers (agenda-open.js) : { create(), close(), isOpen() }, ou rien.
+export function createAgendaHost({ t, getState, source, linked, toggleOverlay, openOverlays, record, flash, refusal, files = null }) {
   const ready = () => getState()?.status === 'ready';
 
   async function setColor(agenda, color) {
@@ -55,7 +56,10 @@ export function createAgendaHost({ t, getState, source, linked, toggleOverlay, o
     actions: {
       color: colorMenu,
       remove,
-      add: { problem: () => (ready() ? null : 'menu.notReady'), table: anchor => openOverlays(anchor), feed: () => linked.menu.open() },
+      add: { problem: () => (ready() ? null : 'menu.notReady'), table: anchor => openOverlays(anchor), feed: () => linked.menu.open(), create: files ? () => files.create() : null },
+      // « Fermer l'agenda » : proposé seulement quand un agenda-fichier est ouvert (consigne 007, `agendaOpen`).
+      closeAgenda: files ? () => files.close().catch(error => flash(refusal(error))) : null,
+      agendaOpen: () => Boolean(files?.isOpen()),
     },
     // Ce que la colonne de gauche montre des agendas, à côté de la table lue.
     source: () => (ready() ? { overlays: getState().overlays ?? [], feeds: linked.feeds.results(), colors: source.colors(), label: getState().agenda?.name ?? null } : {}),
