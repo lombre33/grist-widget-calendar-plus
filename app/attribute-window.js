@@ -6,6 +6,7 @@ import { ModalBase } from '../kit/js/modal-base.js';
 import { TEMPLATES, attributeProblem, badgeOf, columnIdFor, directoryRefusal } from './grist/attribute-actions.js';
 import { refusalReason } from './grist/entries.js';
 import { RESPONSES_TABLE } from './grist/responses.js';
+import { createValuesEditor } from './attribute-values.js';
 
 const emptyDraft = () => ({ template: null, name: '', values: '', directory: null });
 
@@ -48,14 +49,16 @@ function directoryRow(t, list, chosen, onPick) {
 }
 
 // Les champs d'une sorte choisie, construits une fois : redessiner pendant la saisie ferait perdre le clavier. onEdit(clé, valeur) à la frappe, onEnter() à Entrée.
-function createFields({ onEdit, onEnter }) {
+function createFields({ t, onEdit, onEnter }) {
   const enter = event => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); onEnter(); } };
   const field = (id, key) => {
     const input = h('input', { type: 'text', id, class: 'attr-input', on: { keydown: enter } });
     input.addEventListener('input', () => onEdit(key, input.value));
     return input;
   };
-  return { name: field('attr-name', 'name'), values: field('attr-values', 'values'), summary: h('p', { class: 'attr-note attr-summary' }) };
+  // Les valeurs : une pastille chacune (attribute-values.js), pour qu'on voie qu'un Tag en a plusieurs.
+  const values = createValuesEditor({ t, onChange: text => onEdit('values', text), onEnter });
+  return { name: field('attr-name', 'name'), values, summary: h('p', { class: 'attr-note attr-summary' }) };
 }
 
 // Ce qui suit la grille. Avant le choix, ce qu'est un attribut ; après, la phrase de ce qui sera créé le redit. La grille reste en haut, à sa place (maquette v4.1) : elle ne
@@ -64,13 +67,13 @@ function formRows({ t, draft, fields, list, summary, onDirectory }) {
   const template = draft.template;
   if (!template) return [h('p', { class: 'attr-intro' }, t('attr.intro')), h('p', { class: 'attr-note' }, t('attr.pick'))];
   fields.name.value = draft.name;
-  fields.values.value = draft.values;
-  fields.values.placeholder = t('attr.valuesHint');
+  fields.values.set(draft.values);
   fields.summary.textContent = summary;
   return [
     h('p', { class: 'attr-desc' }, t(`attr.tpl.${template.id}.desc`)),
     h('label', { class: 'attr-row', for: 'attr-name' }, h('span', null, t('attr.name')), fields.name),
-    template.withValues ? h('label', { class: 'attr-row', for: 'attr-values' }, h('span', null, t('attr.values')), fields.values) : null,
+    template.withValues ? h('label', { class: 'attr-row attr-row-values', for: 'attr-values' }, h('span', null, t('attr.values')), fields.values.element) : null,
+    template.withValues ? h('p', { class: 'attr-note attr-values-hint' }, t('attr.valuesHint')) : null,
     template.directory ? directoryRow(t, list, draft.directory, onDirectory) : null,
     fields.summary,
   ];
@@ -105,7 +108,7 @@ export function createAttributeWindow({ I18n, context, onCreate, directories = a
   const say = key => { errorLine.textContent = key ? t(key) : ''; errorLine.hidden = !key; };
   const summary = () => summaryOf(t, draft, context().table, context().responses);
   const edited = () => { say(null); fields.summary.textContent = summary(); };
-  const fields = createFields({ onEdit: (key, value) => { draft[key] = value; edited(); }, onEnter: () => create() });
+  const fields = createFields({ t, onEdit: (key, value) => { draft[key] = value; edited(); }, onEnter: () => create() });
 
   function pick(template) {
     const refused = reasonOf(template, dirs, context().responses);

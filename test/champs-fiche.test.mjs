@@ -43,5 +43,6 @@ test('la fiche : les attributs, puis les champs remplis ; la colonne Description
   const [places, consignes] = [COLUMNS.find(c => c.id === 'Places'), COLUMNS.find(c => c.id === 'Consignes')];
   const row = { id: 1, Type: 'A', Places: 30, Consignes: 'Badge' };
   const details = eventDetails({ table: 'Ev', row, attributes: [type], fields: [places, consignes], descriptionColumn: consignes, words: { language: 'fr' } });
-  assert.deepEqual(details.rows.map(r => [r.id, r.kind, r.value]), [['Type', 'tag', 'A'], ['Places', 'num', '30']]);
+  assert.deepEqual(details.rows.map(r => [r.id, r.kind, r.value]), [['Places', 'num', '30']]);
+  assert.deepEqual(details.tags.map(tag => [tag.colId, tag.values]), [['Type', ['A']]], 'un attribut Choix se remplit dans la fiche (retour du 03/12) : il n\'est plus une ligne');
 });

@@ -16,6 +16,7 @@ import { OPTION_COLORS, cleanColors, withColor } from '../side/agendas.js';
 import { OPTION_UI, cleanHidden, sameList } from '../ui/profile.js';
 import { OPTION_OVERLAYS, cleanOverlays, overlayMapping, overlayProblem, readOverlay, withOverlay } from './overlay.js';
 import { agendaEvents, scopedAction } from './agenda-files.js';
+import { isTagColumn, tagAction } from './tags.js';
 import { agendaGestures, chooseAgendaTable, readAgenda } from './agenda-source.js';
 
 export const OPTION_TABLE = 'cal_table';
@@ -256,6 +257,17 @@ function calendarGestures({ state, port, columns, write }) {
       if (!previous) throw new Error('ligne introuvable');
       const action = taskAction(tableId, previous, task, context());
       if (!action) return null;
+      await write(action);
+      return { undo: undoOfUpdate(previous, action), redo: action };
+    },
+    // Un choix d'un Tag cliqué dans la fiche (tags.js) : la ligne relue juste avant, puis la valeur posée ou retirée. Rend { undo, redo }.
+    async setTag(id, colId, value) {
+      const column = (state.attributes ?? []).find(c => c.id === colId);
+      if (!isTagColumn(column)) throw new Error('écriture refusée : attribut absente');
+      const tableId = state.tableId;
+      const previous = rowsOf(await port.fetchTable(tableId)).find(r => r.id === id);
+      if (!previous) throw new Error('ligne introuvable');
+      const action = tagAction(tableId, previous, column, value);
       await write(action);
       return { undo: undoOfUpdate(previous, action), redo: action };
     },

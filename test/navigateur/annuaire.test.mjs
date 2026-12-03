@@ -247,7 +247,7 @@ test('cartes de sorte (retour du 03/12) : prête et choisie se distinguent ; tou
     // Retours du 03/12 : Indicateur, Lien, Date et Texte se créent (la fiche existe), Action aussi (sa table au clic) ; plus aucune sorte grisée ici.
     assert.deepEqual(await fenetre.locator('.attr-card[aria-disabled="true"]').evaluateAll(els => els.map(e => e.dataset.kind)), []);
     await fenetre.locator('.attr-card[data-kind="act"]').click();
-    assert.equal(await fenetre.locator('#attr-values').inputValue(), 'Présent·e, Peut-être, Absent·e');
+    assert.deepEqual(await fenetre.locator('.attr-value').evaluateAll(els => els.map(e => e.dataset.value)), ['Présent·e', 'Peut-être', 'Absent·e'], 'une pastille par valeur');
     assert.match(await fenetre.locator('.attr-summary').textContent(), /Calendrier_Responses/);
     await fenetre.locator('.attr-card[data-kind="link"]').click();
     assert.equal(await fenetre.locator('#attr-name').inputValue(), 'Inscription');

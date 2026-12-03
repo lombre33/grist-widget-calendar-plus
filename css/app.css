@@ -132,6 +132,16 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .attr-row { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 13px; font-weight: 600; }
 .attr-input { min-width: 0; padding: 5px 8px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm, 7px); background: var(--surface); color: var(--text); font: inherit; font-weight: 400; }
 .attr-input:focus { border-color: var(--accent); outline: 0; }
+.attr-row-values { align-items: start; }
+.attr-row-values > span:first-child { padding-top: 6px; }
+.attr-values { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 3px 4px; cursor: text; }
+.attr-values:focus-within { border-color: var(--accent); }
+.attr-values-chips { display: contents; }
+.attr-value { display: inline-flex; align-items: center; gap: 2px; height: 22px; padding: 0 2px 0 8px; border: 1px solid var(--border-strong); border-radius: 11px; background: var(--surface-sunken); font-size: 12px; font-weight: 400; }
+.attr-value-remove { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-muted); font: inherit; font-size: 14px; line-height: 1; cursor: pointer; }
+.attr-value-remove:hover, .attr-value-remove:focus-visible { background: var(--surface); color: var(--text); outline: 0; }
+.attr-values-input { flex: 1 1 90px; min-width: 90px; height: 22px; padding: 0 4px; border: 0; background: none; color: var(--text); font: inherit; font-weight: 400; outline: 0; }
+.attr-values-hint { margin: -2px 0 6px 72px; font-size: 12px; }
 .attr-error { margin: 6px 0 0; color: var(--danger-ink); font-size: 12px; }
 .attr-error[hidden] { display: none; }
 .attr-directory-name { min-width: 0; font-weight: 400; overflow-wrap: anywhere; }

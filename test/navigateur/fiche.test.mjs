@@ -50,6 +50,11 @@ test('« Reporter » : trois pastilles et un jour au choix ; « +1 semaine » d�
     let fiche = page.locator('.app-bubble[role="dialog"]');
     await page.locator('.cal-bloc:not(.cal-fantome)').filter({ hasText: 'Point d\'équipe' }).click();
     const ligne = fiche.locator('.app-bubble-postpone');
+    const ouvrir = ligne.locator('.app-fold-toggle');
+    assert.equal(await ouvrir.getAttribute('aria-expanded'), 'false', 'repliée par défaut (retour du 03/12 : elle prenait un tiers de la fiche)');
+    assert.equal(await ligne.locator('[data-postpone="week"]').isVisible(), false);
+    await ouvrir.click();
+    assert.equal(await ouvrir.getAttribute('aria-expanded'), 'true');
     assert.deepEqual(await ligne.locator('.app-chip').allInnerTexts(), ['Demain', 'Lundi prochain', '+1 semaine', 'OK']);
     await ligne.locator('[data-postpone="date"]').click();
     assert.equal(await fiche.locator('.app-bubble-reason').innerText(), 'Choisissez d\'abord un jour.', 'sans jour choisi, OK dit pourquoi');
@@ -82,10 +87,94 @@ test('700 × 400 : la fiche avec ses tâches et « Reporter » tient dans le cad
   await avecLaPage({ langue: 'en-GB' }, async page => {
     const fiche = await ouvrirFiche(page, 'Rédiger le cahier des charges');
     assert.equal(await fiche.locator('.app-bubble-tasks-count').innerText(), '1 of 3 tasks done');
-    assert.equal(await fiche.locator('.app-bubble-postpone-label').innerText(), 'Postpone');
+    assert.equal(await fiche.locator('.app-bubble-postpone .app-fold-label').innerText(), 'Postpone');
+    await fiche.locator('.app-bubble-postpone .app-fold-toggle').click();
     const b = await fiche.boundingBox();
     assert.ok(b.x >= 0 && b.x + b.width <= 700 && b.y >= 0 && b.y + b.height <= 400, JSON.stringify(b));
     await fiche.locator('[data-postpone="tomorrow"]').scrollIntoViewIfNeeded();
     assert.ok(await fiche.locator('[data-postpone="tomorrow"]').isVisible(), 'on atteint « Reporter » en faisant défiler la fiche');
+  });
+});
+
+const ficheDuBloc = async (page, titre) => {
+  await page.locator('.cal-bloc:not(.cal-fantome)').filter({ hasText: titre }).first().click();
+  return page.locator('.app-bubble[role="dialog"]');
+};
+
+test('l\'épingle garde « Reporter » ouvert sur la fiche suivante ; désépinglé, il revient replié ', async () => {
+  await avecLaPage({ largeur: 1440, hauteur: 850 }, async page => {
+    await page.keyboard.press('s');
+    let fiche = await ficheDuBloc(page, 'Point d\'équipe');
+    const epingle = fiche.locator('.app-bubble-postpone .app-fold-pin');
+    assert.equal(await epingle.getAttribute('aria-pressed'), 'false');
+    assert.equal(await epingle.getAttribute('aria-label'), 'Épingler « Reporter » : ouvert sur toutes les fiches');
+    await epingle.click();
+    assert.equal(await fiche.locator('.app-bubble-postpone .app-fold-toggle').getAttribute('aria-expanded'), 'true', 'épinglée, elle s\'ouvre');
+    await page.keyboard.press('Escape');
+    fiche = await ficheDuBloc(page, 'Point d\'équipe');
+    assert.equal(await fiche.locator('.app-bubble-postpone .app-fold-toggle').getAttribute('aria-expanded'), 'true', 'la fiche suivante l\'a ouverte');
+    await fiche.locator('.app-bubble-postpone .app-fold-pin').click();
+    await page.keyboard.press('Escape');
+    fiche = await ficheDuBloc(page, 'Point d\'équipe');
+    assert.equal(await fiche.locator('.app-bubble-postpone .app-fold-toggle').getAttribute('aria-expanded'), 'false');
+  });
+});
+
+// La fiche telle que Grist la donne avec un Tag « Niveau » (Choix multiple) : un hôte d'essai garde ce que la fiche écrit et rend la ligne relue.
+async function ficheAvecTag(page, { disabled = false } = {}) {
+  await page.evaluate(async disabled => {
+    const { eventCardContent } = await import('/app/bubble/event-card.js');
+    const { cardPins } = await import('/app/bubble/fold.js');
+    const { tagBlock } = await import('/app/grist/tags.js');
+    const { I18n } = await import('/kit/js/i18n.js');
+    const column = { id: 'Niveau', label: 'Niveau', type: 'ChoiceList', isFormula: false, choices: [{ value: 'Débutant' }, { value: 'Confirmé' }, { value: 'Expert' }] };
+    const row = { id: 3, Niveau: null };
+    globalThis.ecrits = [];
+    const tag = { disabled, reason: disabled ? 'Dans Grist seulement : la démonstration n\'a pas de table.' : '',
+      set: async (colId, value) => {
+        globalThis.ecrits.push([colId, value]);
+        const values = (row.Niveau ?? ['L']).slice(1);
+        const next = values.includes(value) ? values.filter(v => v !== value) : [...values, value];
+        row.Niveau = next.length ? ['L', ...next] : null;
+      },
+      latest: () => [tagBlock(row, column)] };
+    const boite = Object.assign(document.createElement('div'), { id: 'essai', className: 'app-bubble app-event-card' });
+    boite.style.cssText = 'position: fixed; left: 8px; top: 8px; z-index: 50; width: 380px; background: var(--surface);';
+    boite.append(...eventCardContent({ t: (k, v) => I18n.t(k, v), language: 'fr', line: { id: 3, titre: 'Atelier', debut: '2026-12-04T10:00', fin: '2026-12-04T11:00' },
+      details: { agenda: 'Evenements', kind: '', rows: [], notes: null, tags: [tagBlock(row, column)] }, showInGrist: null, tag, pins: cardPins(), close: () => {} }));
+    document.body.append(boite);
+  }, disabled);
+  return page.locator('#essai');
+}
+
+test('un Tag se remplit depuis la fiche : replié avec « à remplir », ouvert ses choix en pastilles ; un clic pose la valeur, un autre en ajoute une, le même la retire', async () => {
+  await avecLaPage({ largeur: 1440, hauteur: 850 }, async page => {
+    const fiche = await ficheAvecTag(page);
+    const partie = fiche.locator('.app-bubble-tag');
+    assert.equal(await partie.locator('.app-fold-label').innerText(), 'Niveau');
+    assert.equal(await partie.locator('.app-fold-summary').innerText(), 'à remplir');
+    assert.equal(await partie.locator('.app-fold-toggle').getAttribute('aria-expanded'), 'false');
+    await partie.locator('.app-fold-toggle').click();
+    assert.deepEqual(await partie.locator('.app-tag').allInnerTexts(), ['Débutant', 'Confirmé', 'Expert']);
+    await partie.locator('[data-tag="Confirmé"]').click();
+    await page.waitForFunction(() => globalThis.ecrits.length === 1);
+    assert.equal(await partie.locator('[data-tag="Confirmé"]').getAttribute('aria-pressed'), 'true');
+    await partie.locator('[data-tag="Expert"]').click();
+    await partie.locator('[data-tag="Confirmé"]').click();
+    await page.waitForFunction(() => globalThis.ecrits.length === 3);
+    assert.equal(await partie.locator('.app-fold-summary').innerText(), 'Expert');
+    assert.deepEqual(await page.evaluate(() => globalThis.ecrits), [['Niveau', 'Confirmé'], ['Niveau', 'Expert'], ['Niveau', 'Confirmé']]);
+  });
+});
+
+test('un Tag en lecture seule : ses pastilles sont grisées, jamais masquées, et un clic dit pourquoi sans rien écrire', async () => {
+  await avecLaPage({ largeur: 1440, hauteur: 850 }, async page => {
+    const fiche = await ficheAvecTag(page, { disabled: true });
+    await fiche.locator('.app-bubble-tag .app-fold-toggle').click();
+    const puce = fiche.locator('[data-tag="Expert"]');
+    assert.equal(await puce.getAttribute('aria-disabled'), 'true');
+    await puce.click({ force: true });
+    assert.equal(await fiche.locator('.app-bubble-reason').innerText(), 'Dans Grist seulement : la démonstration n\'a pas de table.');
+    assert.deepEqual(await page.evaluate(() => globalThis.ecrits), []);
   });
 });

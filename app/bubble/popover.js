@@ -41,16 +41,22 @@ export function openBubble({ anchor, host, label, className, content, minTop = M
   host.append(element);
   const frame = host.getBoundingClientRect();
   const box = anchor?.isConnected ? anchor.getBoundingClientRect() : { left: frame.left + frame.width / 2, right: frame.left + frame.width / 2, top: frame.top + minTop, width: 0, height: 0 };
-  const at = placeBubble({ anchor: box, frame, width: element.offsetWidth, height: element.offsetHeight, minTop, point });
-  element.style.setProperty('--bubble-left', `${at.left}px`);
-  element.style.setProperty('--bubble-top', `${at.top}px`);
+  const place = () => {
+    const at = placeBubble({ anchor: box, frame, width: element.offsetWidth, height: element.offsetHeight, minTop, point });
+    element.style.setProperty('--bubble-left', `${at.left}px`);
+    element.style.setProperty('--bubble-top', `${at.top}px`);
+  };
+  place();
   Layers.raise(element);
+  // Une partie de la fiche qui s'ouvre (fold.js) la grandit : elle se replace pour rester dans le cadre.
+  const resized = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (element.isConnected) place(); }) : null;
+  resized?.observe(element);
 
   const onKey = event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeBubble({ focusAnchor: true }); } };
   const onPointer = event => { if (!element.contains(event.target) && !(anchor && anchor.contains?.(event.target))) closeBubble(); };
   element.addEventListener('keydown', onKey);
   document.addEventListener('pointerdown', onPointer, true);
-  current = { element, anchor, onClose, cleanup: () => document.removeEventListener('pointerdown', onPointer, true) };
+  current = { element, anchor, onClose, cleanup: () => { document.removeEventListener('pointerdown', onPointer, true); resized?.disconnect(); } };
   (focus ?? element.querySelector('input, button:not([aria-disabled="true"])'))?.focus();
   return { element, close: closeBubble };
 }

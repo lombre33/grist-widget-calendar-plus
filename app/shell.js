@@ -2,6 +2,7 @@
 // la fiche en bulle, la bulle de création, Annuler / Rétablir et les raccourcis. Le module lui laisse sa barre et sa création (`barre: false`, `saisie: 'hote'`, kit 0.34.0 ou après) ;
 // elle ne propose que les vues qu'il dit savoir dessiner (`etat().vues`, correctif 0003). Elle ne lit ni n'écrit Grist : l'hôte lui prête ce qu'il sait faire (`adapter`).
 import { createBar } from './bar/bar.js';
+import { cardPins } from './bubble/fold.js';
 import { moduleOptions, readDisplay, setHours, writeDisplay } from './bar/display.js';
 import { fitHours } from './bar/fit-hours.js';
 import { periodTitle } from './bar/period-title.js';
@@ -257,6 +258,16 @@ export async function toggleTask(ctx, line, task) {
   }
 }
 
+// Un choix d'un Tag cliqué dans la fiche (retour du 03/12) : le geste entre dans la pile ; un refus de Grist le dit.
+export async function setTag(ctx, line, colId, value) {
+  try {
+    const steps = await ctx.adapter.setTag(line.id, colId, value);
+    if (steps?.undo) record(ctx, { key: 'done.tag', vars: { title: line.titre || ctx.t('card.untitled'), value }, undo: steps.undo, redo: steps.redo });
+  } catch (error) {
+    ctx.flash(ctx.adapter.refusal(error));
+  }
+}
+
 // Une réponse à une Action dans la fiche (Présent·e, Peut-être…) : le geste entre dans la pile, comme les autres ; un refus de Grist le dit.
 export async function respond(ctx, line, colId, value) {
   try {
@@ -286,7 +297,9 @@ export function cardGestures(ctx, line, details) {
   const taskRefused = details.notes?.total ? (adapter.taskRefusal ? adapter.taskRefusal(line) : 'card.demoGrist') : null;
   const moveRefused = adapter.moveRefusal?.(line) ?? null;
   const answerRefused = details.answers?.length ? (adapter.answerRefusal ? adapter.answerRefusal(line) : 'card.demoGrist') : null;
+  const tagRefused = details.tags?.length ? (adapter.tagRefusal ? adapter.tagRefusal(line) : 'card.demoGrist') : null;
   return {
+    tag: { disabled: Boolean(tagRefused), reason: tagRefused ? t(tagRefused) : '', set: (colId, value) => setTag(ctx, line, colId, value), latest: () => adapter.detailsOf(line.id)?.tags ?? null },
     answer: { disabled: Boolean(answerRefused), reason: answerRefused ? t(answerRefused) : '', respond: (colId, value) => respond(ctx, line, colId, value), latest: () => adapter.detailsOf(line.id)?.answers ?? null },
     tasks: { disabled: Boolean(taskRefused), reason: taskRefused ? t(taskRefused) : '', toggle: task => toggleTask(ctx, line, task) },
     postpone: hides(ctx, 'postpone') ? null : { disabled: Boolean(moveRefused), reason: moveRefused ? t(moveRefused) : '', today: adapter.today(), format: day => shortWhen(day, ctx.I18n.language), run: day => postponeTo(ctx, line, day) },
@@ -310,7 +323,7 @@ function openEvent(ctx, id, anchor) {
   const line = anchor ? adapter.lineOf(id) : null;
   if (!line) return;
   const details = adapter.detailsOf(id);
-  openEventCard({ host: ctx.root, anchor, minTop: minTop(ctx), t, language: ctx.I18n.language, line, details, ...cardTools(ctx, line), ...cardGestures(ctx, line, details) });
+  openEventCard({ host: ctx.root, anchor, minTop: minTop(ctx), pins: ctx.pins, t, language: ctx.I18n.language, line, details, ...cardTools(ctx, line), ...cardGestures(ctx, line, details) });
 }
 
 // Un déplacement ou un étirement écrit : « « Point équipe » déplacé au mer. 25 nov., 10 h », ou « … finit à … » quand seul le bas du bloc a bougé.
@@ -331,6 +344,8 @@ function recordMove(ctx, line, { debut, fin }, steps) {
 export function createShell({ root, I18n, storage, side, flash, adapter, redraw, ui = null }) {
   const ctx = { root, I18n, storage, side, flash, adapter, redraw, ui, t: (key, vars) => I18n.t(key, vars), calendar: null, bar: null, state: null, display: readDisplay(storage), sideCreate: '' };
   ctx.history = createHistory({ onChange: () => update(ctx) });
+  // Les parties épinglées ouvertes de la fiche (fold.js) : le temps de la page, en attendant les préférences dans Grist.
+  ctx.pins = cardPins();
   ui?.onChange(() => applyUi(ctx));
   document.addEventListener('keydown', event => onShortcut(ctx, event));
   return {

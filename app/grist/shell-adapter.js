@@ -84,6 +84,13 @@ export function answerRefusal(state, line = null) {
   return state.responses?.problem ?? null;
 }
 
+// Pourquoi on ne peut pas remplir un Tag dans la fiche (une clé de texte), ou null : la lecture seule, une ligne d'ailleurs.
+export function tagRefusal(state, line = null) {
+  if (state?.status === 'access') return 'status.access';
+  if (foreign(line)) return foreignReason(line);
+  return ready(state) ? null : 'create.notReady';
+}
+
 // Pourquoi on ne peut pas cocher une tâche de la description (une clé de texte), ou null.
 export function taskRefusal(state, line = null) {
   if (state?.status === 'access') return 'status.access';
@@ -129,6 +136,8 @@ export function gristShellAdapter({ getState, source, side, select, t, today, fe
     choosePerson: titre => directory.choose(titre),
     personReason: personRefusalReason,
     taskRefusal: line => taskRefusal(getState(), line),
+    tagRefusal: line => tagRefusal(getState(), line),
+    async setTag(id, colId, value) { return stepsOf(await source.setTag(id, colId, value)); },
     async toggleTask(id, task) { return stepsOf(await source.toggleTask(id, task)); },
     moveRefusal: line => moveRefusal(getState(), line),
     async move(id, dates) { return stepsOf(await source.move(id, dates)); },

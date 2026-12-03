@@ -4,6 +4,7 @@ import { baseType } from '../grist/dates.js';
 import { readChecklist } from '../grist/checklist.js';
 import { BLANK, cellKeys } from '../side/attributes.js';
 import { fieldRows } from './fields.js';
+import { isTagColumn, tagBlock } from '../grist/tags.js';
 
 const MAX_CHIPS = 7;
 const isRef = column => ['Ref', 'RefList'].includes(baseType(column.type));
@@ -18,15 +19,17 @@ export function cellText(value, column, { labels = null, words = {} } = {}) {
 // descriptionColumn : la colonne du rôle Description, dont le texte et les tâches (`notes`, checklist.js) se lisent dans la fiche ; null quand elle est vide ou pas reliée ;
 // fields : les champs de la fiche (Indicateur, Lien, Date, Texte, fields.js), après les attributs ; words.language : la langue des dates et des nombres.
 // answers : les Actions (responses.js, answerBlocks), rendues telles quelles à la fiche.
+// tags : les attributs Choix et Choix multiple de données (tags.js), remplis ou non : la fiche les fait remplir (retour du 03/12) ; les autres attributs restent des lignes, remplies seulement.
 export function eventDetails({ table, row, attributes = [], fields = [], labels = new Map(), colorColumn = null, descriptionColumn = null, words = {}, answers = [] }) {
   const text = column => cellText(row?.[column.id], column, { labels: labels.get(column.id) ?? null, words });
   const kind = colorColumn && row ? text(colorColumn) : '';
   const shown = column => column.id !== colorColumn?.id && column.id !== descriptionColumn?.id;
-  const rows = row ? attributes.filter(shown).map(column => ({ id: column.id, label: column.label, value: text(column), kind: 'tag', href: null })).filter(r => r.value) : [];
+  const tags = row ? attributes.filter(column => shown(column) && isTagColumn(column)).map(column => tagBlock(row, column)) : [];
+  const rows = row ? attributes.filter(column => shown(column) && !isTagColumn(column)).map(column => ({ id: column.id, label: column.label, value: text(column), kind: 'tag', href: null })).filter(r => r.value) : [];
   rows.push(...fieldRows(fields.filter(shown), row, words.language ?? 'fr'));
   const raw = descriptionColumn && row ? row[descriptionColumn.id] : null;
   const notes = typeof raw === 'string' && raw.trim() ? readChecklist(raw) : null;
-  return { agenda: table ?? '', kind, rows, notes, ...(answers.length ? { answers } : {}) };
+  return { agenda: table ?? '', kind, rows, notes, ...(tags.length ? { tags } : {}), ...(answers.length ? { answers } : {}) };
 }
 
 const choiceColumn = column => Boolean(column) && baseType(column.type) === 'Choice' && !column.isFormula && (column.choices ?? []).length > 0;

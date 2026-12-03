@@ -222,6 +222,42 @@ const taches = { id: 'Taches', colonnes: [{ id: 'Tache', type: 'Text' }, { id: '
     assert.equal((await doc.api.table(doc.id, 'Calendrier_Responses'))[0].fields.Reponse, 'Peut-être', 'Annuler rend la réponse');
   });
 
+  await essai('Tag (retours du 03/12) : « Nouvel attribut › Tag » pose ses valeurs en pastilles ; la fiche montre le Tag vide replié, « à remplir » ; deux clics écrivent deux valeurs dans Grist ; Annuler retire la dernière ; « Reporter » est replié', async () => {
+    await cadre.click('#app-settings');
+    await cadre.click('#app-settings-menu [data-id="attribute"]');
+    await cadre.locator('#app-attribute-window .attr-card[data-kind="tag"]').click();
+    const win = cadre.locator('#app-attribute-window');
+    assert.equal(await win.locator('.attr-value').count(), 3, 'les trois valeurs proposées, une pastille chacune');
+    await win.locator('#attr-values').fill('Maître');
+    await win.locator('#attr-values').press('Enter');
+    assert.equal(await win.locator('.attr-value').count(), 4);
+    await win.locator('.pp-modal-primary').click();
+    await win.locator('.pp-modal-box').waitFor({ state: 'hidden' });
+    const col = (await doc.api.colonnes(doc.id, 'Evenements')).find(c => c.id === 'Niveau');
+    assert.equal(col.fields.type, 'ChoiceList');
+    assert.deepEqual(JSON.parse(col.fields.widgetOptions).choices, ['Débutant', 'Confirmé', 'Expert', 'Maître']);
+    await page.waitForTimeout(500);
+    await cadre.locator('.cal-evt', { hasText: 'Atelier' }).first().click();
+    const fiche = cadre.locator('.app-bubble');
+    const partie = fiche.locator('.app-bubble-tag', { hasText: 'Niveau' });
+    assert.equal(await partie.locator('.app-fold-summary').innerText(), 'à remplir', 'le Tag vide est dans la fiche (il n\'y était pas)');
+    assert.equal(await fiche.locator('.app-bubble-postpone .app-fold-toggle').getAttribute('aria-expanded'), 'false', '« Reporter » replié');
+    await partie.locator('.app-fold-toggle').click();
+    await partie.locator('[data-tag="Confirmé"]').click();
+    await partie.locator('[data-tag="Confirmé"][aria-pressed="true"]').waitFor();
+    await partie.locator('[data-tag="Maître"]').click();
+    await partie.locator('[data-tag="Maître"][aria-pressed="true"]').waitFor();
+    const ligne = async () => (await doc.api.table(doc.id, 'Evenements')).find(l => l.fields.Titre === 'Atelier').fields.Niveau;
+    assert.deepEqual(await ligne(), ['L', 'Confirmé', 'Maître']);
+    assert.equal(await partie.locator('.app-fold-summary').innerText(), 'Confirmé, Maître');
+    await shot('fiche-tag');
+    await page.keyboard.press('Escape');
+    await cadre.click('#app-undo');
+    for (let i = 0; i < 20 && JSON.stringify(await ligne()) !== JSON.stringify(['L', 'Confirmé']); i++) await page.waitForTimeout(250);
+    assert.deepEqual(await ligne(), ['L', 'Confirmé'], 'Annuler retire la dernière valeur');
+    await cadre.locator('#side .side-section[data-key="attr:Niveau"]').waitFor({ state: 'attached', timeout: 5000 }); // rempli, le Tag a sa rubrique (le volet est replié dans ce cadre étroit)
+  });
+
   await essai('raccourcis : dans Grist, les fenêtres de l\'app existent cachées dès l\'ouverture et ne bloquent plus les touches (S donne la Semaine, M le Mois)', async () => {
     await cadre.locator('#app-period').click();
     await page.keyboard.press('s');

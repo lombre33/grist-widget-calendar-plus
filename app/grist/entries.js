@@ -159,7 +159,9 @@ export function creationSteps([, tableId, , values], rowId) {
 // déplacement, ses colonnes ont encore ces valeurs ; pour retirer une ligne créée, elle a encore ses valeurs et ses autres colonnes de données sont restées vides (les formules,
 // les formules déclenchées et les colonnes `GFS_` de GFS ne comptent pas). `rows` : la table relue juste avant. Rend null quand on peut rejouer, sinon 'changed'.
 const untouched = value => value === null || value === undefined || value === '' || value === false || value === 0 || (Array.isArray(value) && (value.length === 0 || (value[0] === 'L' && value.length === 1)));
-const same = (a, b) => a === b || (untouched(a) && untouched(b));
+// Une liste (Choix multiple, Liste de références) se compare par ses valeurs : Grist en rend une neuve à chaque lecture.
+const sameList = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => v === b[i]);
+const same = (a, b) => a === b || sameList(a, b) || (untouched(a) && untouched(b));
 export function replayConflict(action, opposite, rows, columns = []) {
   // Un import retiré d'un coup : chaque ligne passe la même garde qu'une création, avec ses propres valeurs.
   if (action[0] === 'BulkRemoveRecord') {
