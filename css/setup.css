@@ -1,0 +1,31 @@
+/* La fenêtre unique d'un agenda (app/setup/) : les cartes de « Nouvel attribut » (css/app.css, .attr-grid, .attr-card), le détail de la carte choisie, l'aperçu de la fiche. */
+.setup-table { margin: 0 0 4px; }
+.setup-heading { margin: 12px 0 6px; color: var(--text-muted); font-size: 11px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; }
+.setup-grid { margin: 0; }
+.setup-card { min-height: 58px; }
+.setup-card-name { font-weight: 600; }
+.setup-card-sub { max-width: 100%; overflow: hidden; color: var(--text-muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.setup-card[aria-pressed="true"] .setup-card-sub { color: inherit; }
+.setup-card-problem { border-color: var(--danger); }
+.setup-detail:not(:empty) { margin: 10px 0 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm, 7px); background: var(--surface-sunken); }
+.setup-detail .attr-desc, .setup-detail .attr-note { margin: 0 0 8px; }
+.setup-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.setup-tabs { display: flex; gap: 4px; margin: 0 0 8px; border-bottom: 1px solid var(--border); }
+.setup-tab { padding: 6px 10px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--text-muted); font: inherit; font-size: 13px; cursor: pointer; }
+.setup-tab[aria-selected="true"] { border-bottom-color: var(--accent); color: var(--text); font-weight: 650; }
+.setup-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.setup-type { margin: 6px 0; padding-left: 0; }
+.setup-remove { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin: 8px 0 0; }
+.setup-preview { padding: 10px 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow-float); }
+.setup-preview-title { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
+.setup-preview-list { margin: 0 0 6px; padding: 0; list-style: none; }
+.setup-preview-row { display: grid; grid-template-columns: 14px minmax(90px, 30%) 1fr; align-items: center; gap: 8px; padding: 5px 6px; border-top: 2px solid transparent; border-radius: var(--radius-sm, 7px); cursor: grab; }
+.setup-preview-row:hover, .setup-preview-row:focus-visible { background: var(--surface-sunken); outline: 0; }
+.setup-preview-row:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.setup-preview-row.is-dragged { opacity: .45; }
+.setup-preview-row.is-target { border-top-color: var(--accent); }
+.setup-preview-name { color: var(--text-muted); font-size: 12px; }
+.setup-preview-value { min-width: 0; overflow-wrap: anywhere; }
+.setup-grip { width: 14px; height: 14px; background-color: var(--text-muted); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01'/%3E%3C/svg%3E") center / contain no-repeat; }
+.attr-icon-plus .attr-card-icon { -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E") center / contain no-repeat; }
+@media (max-width: 760px) { .attr-grid.setup-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

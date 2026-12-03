@@ -22,9 +22,9 @@ const evenements = { id: 'Evenements', colonnes: [{ id: 'Titre', type: 'Text' },
   };
   const cadres = () => page.frames().filter(f => f.url().startsWith(new URL(labo.widget).origin));
   const enregistrerColonnes = async cadre => {
-    await cadre.waitForSelector('#app-columns-window .pp-modal-box', { state: 'visible' });
-    await cadre.click('#app-columns-window .pp-modal-primary');
-    await cadre.waitForSelector('#app-columns-window .pp-modal-box', { state: 'hidden' });
+    await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'visible' });
+    await cadre.click('#app-setup-window .pp-modal-primary');
+    await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'hidden' });
     await page.waitForTimeout(1500);
   };
 

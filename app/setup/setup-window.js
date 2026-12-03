@@ -1,0 +1,162 @@
+// La fenêtre unique d'un agenda (retours d'Antoine du 03/12) : la table lue, l'essentiel (Titre, Début…) et les attributs en cartes, comme « Nouvel attribut » ; le détail de la
+// carte choisie dessous ; puis l'aperçu de la fiche, où l'on fait glisser les attributs pour changer leur ordre. Rien n'est écrit avant « Enregistrer » (setup-source.js).
+import { h } from '../../kit/js/dom.js';
+import { ModalBase } from '../../kit/js/modal-base.js';
+import { openMenu } from '../menu.js';
+import { createValuesEditor } from '../attribute-values.js';
+import { refusalReason } from '../grist/entries.js';
+import { verify } from '../grist/mapping.js';
+import { parseValues } from '../grist/attribute-actions.js';
+import { addCreated, attributeCards, draftProblem, editAttribute, freeColumns, initialDraft, kindOf, moveAttribute, removeAttribute, roleCards, selectCard, setRole, useColumns } from './setup-model.js';
+import { attributeCard, attributeDetail, newCard, newDetail, roleCard, roleDetail } from './setup-parts.js';
+import { previewBlock, sampleRow } from './setup-preview.js';
+import { newTableBlock } from './setup-new-table.js';
+import { browserZone } from '../bar/zone.js';
+
+const failureKey = failure => /(attr|col)\.error\.\w+/.exec(String(failure?.message ?? ''))?.[0] ?? refusalReason(failure);
+
+// source : la source de Grist (state, tables(), columnsOf(), propose(), attributeOrder(), saveSetup(brouillon), createTable(), undoTable()) ; onSaved(fait) : { undo, redo } pour la
+// pile de la coquille.
+export function createSetupWindow({ I18n, source, onSaved = () => {} }) {
+  const t = (key, vars) => I18n.t(key, vars);
+  const win = ModalBase.create({ id: 'app-setup-window', titleId: 'app-setup-title', size: 'lg' });
+  const { cancel, ok } = win.addButtons();
+  cancel.addEventListener('click', () => win.hide());
+  let draft = null;
+  let tab = 'create';
+  let picked = [];
+  let busy = false;
+  const errorLine = h('p', { class: 'attr-error', role: 'alert' });
+  const say = key => { errorLine.textContent = key ? t(key) : ''; errorLine.hidden = !key; };
+  const values = createValuesEditor({ t, onChange: text => change({ values: parseValues(text) }), onEnter: () => {} });
+
+  const columns = () => source.columnsOf(draft.tableId);
+  const rows = () => (draft.tableId === source.state.tableId ? source.state.rows ?? [] : []);
+  const update = next => { draft = next; say(null); fill(); };
+  const change = edit => { draft = editAttribute(draft, draft.selected, edit); say(null); refreshOk(); };
+
+  function chooseTable(anchor) {
+    if (source.state.scope) { say('setup.tableAgenda'); return; }
+    openMenu({ anchor, id: 'app-setup-tables', label: t('col.table'), items: source.tables().map(id => ({ id, label: id === source.state.sectionTable ? `${id} (${t('col.viewTable')})` : id, current: id === draft.tableId, onPick: () => update(fresh(id)) })) });
+  }
+
+  // « Créer la table Événements » (setup-new-table.js) : la création, puis « Annuler la création », qui revient à la table d'avant.
+  let created = null;
+  let note = null;
+  const fresh = tableId => {
+    const mapping = source.propose(tableId).mapping;
+    const order = source.attributeOrder(tableId, mapping);
+    return initialDraft({ tableId, mapping, attributes: order.ids, saved: order.saved });
+  };
+  async function createTable() {
+    try {
+      const made = await source.createTable(I18n.language, browserZone());
+      created = { tableId: made.tableId, before: draft.tableId };
+      note = null;
+      update(fresh(made.tableId));
+    } catch (failure) {
+      note = { key: refusalReason(failure) };
+      fill();
+    }
+  }
+  async function undoTable() {
+    const vars = { table: created.tableId };
+    try {
+      await source.undoTable(created.tableId);
+      const back = source.tables().includes(created.before) ? created.before : source.tables()[0] ?? null;
+      created = null;
+      note = { key: 'col.new.undone', vars };
+      update(fresh(back));
+    } catch (failure) {
+      note = { key: /table remplie/.test(String(failure?.message)) ? 'col.new.filled' : refusalReason(failure), vars };
+      fill();
+    }
+  }
+  const newTable = () => (source.state.scope ? '' : newTableBlock({ source, t, language: I18n.language, created, note, onCreate: createTable, onUndo: undoTable }));
+
+  function detail(cardsByKey) {
+    const key = draft.selected;
+    if (!key) return [];
+    if (key === 'new') {
+      const free = freeColumns(draft, columns()).map(c => ({ ...c, kind: kindOf(c) }));
+      return newDetail({ t, tab, free, picked, onTab: next => { tab = next; fill(); }, onKind: tpl => update(addCreated(draft, tpl, { name: t(`attr.tpl.${tpl.id}.name`), values: tpl.withValues ? t(`attr.tpl.${tpl.id}.values`) : '' })),
+        onPickFree: id => { picked = picked.includes(id) ? picked.filter(x => x !== id) : [...picked, id]; fill(); }, onUse: () => { const next = useColumns(draft, picked); picked = []; update({ ...next, selected: null }); } });
+    }
+    const info = cardsByKey.get(key);
+    if (!info) return [];
+    if (info.role) {
+      const readOnly = verify(draft.mapping, columns()).readOnly.some(r => r.role === info.role);
+      return roleDetail(info, { t, columns: columns(), mapping: draft.mapping, readOnly, onRole: (role, colId) => update(setRole(draft, role, colId)), onRefused: text => { errorLine.textContent = text; errorLine.hidden = false; } });
+    }
+    if (info.values) values.set(info.values.join(', '));
+    return attributeDetail(info, { t, table: draft.tableId, rows: rows(), isType: Boolean(info.colId) && draft.mapping.color === info.colId, values: info.values ? values : null,
+      onRename: name => { change({ label: name }); fill(); }, onType: on => update(setRole(draft, 'color', on ? info.colId : null)), onRemove: () => update(removeAttribute(draft, key)) });
+  }
+
+  function refreshOk() {
+    const problem = draftProblem(draft, columns());
+    ok.setAttribute('aria-disabled', String(Boolean(problem) || busy));
+    ok.title = problem ? t(problem) : '';
+  }
+
+  function fill() {
+    const name = source.state.agenda?.name ?? draft.tableId;
+    win.title.textContent = name ? t('setup.title', { name }) : t('setup.titleNone');
+    cancel.textContent = t('app.cancel');
+    ok.textContent = t('setup.save');
+    const roles = roleCards(draft, columns());
+    const attributes = attributeCards(draft, columns(), rows());
+    const byKey = new Map([...roles, ...attributes].map(info => [info.key, info]));
+    const pick = key => update(selectCard(draft, key));
+    const table = h('button', { type: 'button', class: 'app-chip setup-table', id: 'setup-table', dataset: { table: draft.tableId ?? '' }, 'aria-haspopup': 'menu', title: t('setup.tableTip'), 'aria-disabled': source.state.scope ? 'true' : undefined },
+      draft.tableId ? t('setup.table', { table: draft.tableId }) : t('setup.tableNone'));
+    table.addEventListener('click', () => chooseTable(table));
+    const row = sampleRow(rows(), draft.mapping.title, attributes.map(a => a.colId).filter(Boolean));
+    win.body.replaceChildren(
+      h('p', { class: 'attr-intro' }, t('setup.intro')), table, newTable(),
+      h('h3', { class: 'setup-heading' }, t('setup.essentials')),
+      h('div', { class: 'attr-grid setup-grid', role: 'group', 'aria-label': t('setup.essentials') }, roles.map(info => roleCard(info, { t, selected: draft.selected, onPick: pick }))),
+      h('h3', { class: 'setup-heading' }, t('setup.attributes')),
+      h('div', { class: 'attr-grid setup-grid', role: 'group', 'aria-label': t('setup.attributes') }, attributes.map(info => attributeCard(info, { t, selected: draft.selected, onPick: pick, typeId: draft.mapping.color })), newCard({ t, selected: draft.selected, onPick: pick })),
+      h('div', { class: 'setup-detail' }, ...detail(byKey)),
+      h('h3', { class: 'setup-heading' }, t('setup.preview')),
+      previewBlock({ t, cards: attributes, row, titleId: draft.mapping.title, onMove: (key, to, keyboard) => { update(moveAttribute(draft, key, to)); if (keyboard) win.body.querySelector(`.setup-preview-row[data-key="${key}"]`)?.focus(); } }),
+      errorLine);
+    refreshOk();
+  }
+
+  async function save() {
+    if (busy) return;
+    const problem = draftProblem(draft, columns());
+    if (problem) { say(problem); return; }
+    busy = true;
+    refreshOk();
+    try {
+      const made = await source.saveSetup(draft);
+      win.hide();
+      onSaved(made);
+    } catch (failure) {
+      say(failureKey(failure));
+    } finally {
+      busy = false;
+      if (win.isOpen()) refreshOk();
+    }
+  }
+  ok.addEventListener('click', save);
+
+  return {
+    open() {
+      draft = fresh(source.state.tableId ?? source.tables()[0] ?? null);
+      tab = 'create';
+      picked = [];
+      created = null;
+      note = null;
+      say(null);
+      fill();
+      win.show();
+    },
+    isOpen: () => win.isOpen(),
+    close: () => win.hide(),
+    retranslate() { if (win.isOpen()) fill(); },
+  };
+}

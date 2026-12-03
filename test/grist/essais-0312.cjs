@@ -52,16 +52,16 @@ const taches = { id: 'Taches', colonnes: [{ id: 'Tache', type: 'Text' }, { id: '
   await essai('colonnes enregistrées : gardées dans la vue sans le bouton « Enregistrer » de Grist, et relues au rechargement', async () => {
     doc = await creerDocument(labo, { tables: [evenements, taches], tableWidget: 'Evenements' });
     cadre = await ouvrir(labo, doc);
-    await cadre.waitForSelector('#app-columns-window .pp-modal-box', { state: 'visible' });
-    await cadre.click('#app-columns-window .pp-modal-primary');
-    await cadre.waitForSelector('#app-columns-window .pp-modal-box', { state: 'hidden' });
+    await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'visible' });
+    await cadre.click('#app-setup-window .pp-modal-primary');
+    await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'hidden' });
     await cadre.locator('.cal-evt, .cal-bloc', { hasText: 'Atelier' }).first().waitFor();
     assert.equal((await options(doc))?.cal_table, 'Evenements', 'écrit dans la ligne de la vue');
     assert.equal(await boutonSave(), 0, 'pas de bouton « Enregistrer » dans Grist');
     assert.equal(await cadre.locator('.app-notice', { hasText: 'Enregistrer' }).count(), 0, 'pas d\'avis « cliquez sur Enregistrer »');
     cadre = await ouvrir(labo, doc);
     await cadre.locator('.cal-evt, .cal-bloc', { hasText: 'Atelier' }).first().waitFor();
-    assert.equal(await cadre.locator('#app-columns-window .pp-modal-box').isVisible(), false, 'rechargé : plus de fenêtre des colonnes');
+    assert.equal(await cadre.locator('#app-setup-window .pp-modal-box').isVisible(), false, 'rechargé : plus de fenêtre des colonnes');
   });
 
   // Le cadre du widget fait moins de 900 px dans la page de Grist : le volet commence fermé ; on l'ouvre.

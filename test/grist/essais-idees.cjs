@@ -56,10 +56,10 @@ const taches = {
   const ouvrirRdv = async () => {
     const doc = await creerDocument(labo, { tables: [rdv], tableWidget: 'Rdv' });
     const cadre = await ouvrir(labo, doc);
-    await cadre.waitForSelector('#app-columns-window .pp-modal-box', { state: 'visible' });
-    assert.equal(await cadre.locator('#col-description').inputValue(), 'Description', 'la colonne Description est reconnue par son nom');
-    await cadre.click('#app-columns-window .pp-modal-primary');
-    await cadre.waitForSelector('#app-columns-window .pp-modal-box', { state: 'hidden' });
+    await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'visible' });
+    assert.equal(await cadre.locator('[data-card="role:description"]').getAttribute('data-col'), 'Description', 'la colonne Description est reconnue par son nom');
+    await cadre.click('#app-setup-window .pp-modal-primary');
+    await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'hidden' });
     await cadre.click('#app-views');
     await cadre.locator('#app-views-menu [role="menuitem"]', { hasText: 'Semaine' }).click();
     await cadre.locator('.cal-bloc', { hasText: 'Point' }).waitFor();
@@ -159,9 +159,9 @@ const taches = {
   await essai('« Superposer une table » : les tâches (Échéance seule) s\'ajoutent par-dessus, grises et en lecture seule ; rien ne s\'écrit dans les tables ; Annuler les retire', async () => {
     const doc = await creerDocument(labo, { tables: [rdv, gens, taches], tableWidget: 'Rdv' });
     const cadre = await ouvrir(labo, doc);
-    await cadre.waitForSelector('#app-columns-window .pp-modal-box', { state: 'visible' });
-    await cadre.click('#app-columns-window .pp-modal-primary');
-    await cadre.waitForSelector('#app-columns-window .pp-modal-box', { state: 'hidden' });
+    await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'visible' });
+    await cadre.click('#app-setup-window .pp-modal-primary');
+    await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'hidden' });
     await cadre.click('#app-views');
     await cadre.locator('#app-views-menu [role="menuitem"]', { hasText: 'Semaine' }).click();
     await cadre.locator('.cal-bloc', { hasText: 'Point' }).waitFor();

@@ -10,7 +10,7 @@ import { createIcsExport } from './export/export-host.js';
 import { overlayChoices } from './grist/overlay.js';
 import { openOverlayMenu } from './overlay-menu.js';
 import { attachFeeds, feedNotice } from './feeds/feeds-attach.js';
-import { createColumnsWindow } from './columns-window.js';
+import { createSetupWindow } from './setup/setup-window.js';
 import { refusalReason } from './grist/entries.js';
 import { answerClose } from './grist/pending.js';
 import { createGristPort } from './grist/port.js';
@@ -116,7 +116,9 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
 
   const source = createSource(createGristPort(grist, { hosted: GfsLink.hosted === true || GfsLink.context?.() != null }), { onChange: next => { state = next; render(); }, identity: identityOf(GfsLink, storage) });
   // Grist garde les réglages posés par le widget en attente, avec son propre bouton « Enregistrer » sur la vue (mesuré dans Grist 1.7.19) : on le dit.
-  const columns = createColumnsWindow({ I18n, source, onSaved: () => { if (!source.keptInView()) flash('col.keep', { long: true }); }, onError: error => flash(refusalReason(error)) });
+  // La fenêtre unique de l'agenda (retours d'Antoine du 03/12) : elle remplace « Table et colonnes ».
+  const columns = createSetupWindow({ I18n, source,
+    onSaved: made => shell.record({ key: 'setup.saved', vars: {}, undo: made.undo, redo: made.redo, hint: source.keptInView() ? null : 'done.keepHint' }) });
   // Seule une ligne de la table lue se sélectionne ; une ligne superposée (« Table:id ») n'est pas dans la vue de Grist.
   const select = id => { if (typeof id !== 'number') return; try { grist.setCursorPos?.({ rowId: id }); } catch (error) { /* une autre table que celle de la vue : rien à montrer */ } };
   const directory = directoryOf(GfsLink);

@@ -1,0 +1,87 @@
+// Les morceaux de la fenêtre unique d'un agenda, en DOM : les cartes (l'essentiel, les attributs, « Nouvel attribut »), comme la grille de « Nouvel attribut » (retour d'Antoine
+// du 03/12 : « une bonne base »), et le détail de la carte choisie. Sans état : setup-window.js les redessine à chaque geste.
+import { h } from '../../kit/js/dom.js';
+import { TEMPLATES } from '../grist/attribute-actions.js';
+import { choicesFor } from '../grist/mapping.js';
+import { editsValues, usedValue } from './setup-model.js';
+
+const ROLE_ICONS = { title: 'text', start: 'date', end: 'date', color: 'tag', place: 'text', person: 'person', description: 'text' };
+
+// Une carte : son icône, son badge (requis, nouveau, à choisir), son nom et ce qu'elle tient. `pressed` : choisie ; `problem` : bordure d'alerte et raison en infobulle.
+export function card({ key, icon, name, sub = '', badge = null, pressed = false, problem = null, colId = null, t, onPick }) {
+  return h('button', {
+    type: 'button', class: `attr-card setup-card attr-icon-${icon}${problem ? ' setup-card-problem' : ''}`, 'aria-pressed': String(pressed), dataset: { card: key, col: colId ?? '' },
+    title: problem ? t(problem) : sub, on: { click: () => onPick(key) },
+  }, h('span', { class: 'attr-card-top' }, h('span', { class: 'attr-card-icon', 'aria-hidden': 'true' }), badge ? h('span', { class: 'attr-card-badge' }, badge) : null),
+  h('span', { class: 'setup-card-name' }, name), sub ? h('small', { class: 'setup-card-sub' }, sub) : null);
+}
+
+export function roleCard(info, { t, selected, onPick }) {
+  const badge = info.required ? t('setup.required') : null;
+  return card({ key: info.key, icon: ROLE_ICONS[info.role], name: t(`col.role.${info.role}`), sub: info.label ?? t('setup.unset'), badge, pressed: selected === info.key, problem: info.problem, colId: info.colId, t, onPick });
+}
+
+export function attributeCard(info, { t, selected, onPick, typeId }) {
+  const badge = info.isNew ? t('setup.newBadge') : info.colId && info.colId === typeId ? t('setup.typeBadge') : null;
+  return card({ key: info.key, icon: info.kind === 'ref' ? 'macro' : info.kind, name: info.label || '…', sub: t(`attr.tpl.${info.kind === 'ref' ? 'macro' : info.kind}`), badge, pressed: selected === info.key, t, onPick });
+}
+
+export const newCard = ({ t, selected, onPick }) => card({ key: 'new', icon: 'plus', name: t('setup.new'), pressed: selected === 'new', t, onPick });
+
+// Une rangée de pastilles qu'on presse (une colonne pour un rôle ; plusieurs colonnes à utiliser). Une pastille qui ne convient pas reste visible, grisée (charte : grisé, jamais
+// masqué) : son infobulle dit pourquoi, et son clic aussi (onRefused).
+export function chips({ items, pressed, onPick, onRefused = () => {}, label }) {
+  return h('div', { class: 'setup-chips', role: 'group', 'aria-label': label },
+    items.map(item => h('button', { type: 'button', class: 'app-chip setup-chip', 'aria-pressed': String(pressed.includes(item.value)), 'aria-disabled': item.disabled ? 'true' : undefined, dataset: { value: item.value }, title: item.title ?? '',
+      on: { click: () => (item.disabled ? onRefused(item.title) : onPick(item.value)) } }, item.label)));
+}
+
+function reasonText(reason, t) {
+  const [kind, other] = String(reason).split('.');
+  return t(`col.reason.${kind}`, other ? { role: t(`col.role.${other}`) } : {});
+}
+
+// Le détail d'un rôle : la phrase de ce qu'il fait, puis toutes les colonnes de la table en pastilles, celles qui ne conviennent pas grisées avec leur raison (type, déjà prise),
+// et « Aucune » quand il n'est pas requis. `readOnly` : une colonne à formule se lit sans s'écrire, on le dit.
+export function roleDetail(info, { t, columns, mapping, readOnly, onRole, onRefused }) {
+  const all = choicesFor(info.role, columns, mapping).filter(choice => choice.value !== '');
+  const items = all.map(c => ({ value: c.value, label: c.label, disabled: c.disabled, title: c.reason ? `${c.type} · ${reasonText(c.reason, t)}` : c.type }));
+  if (!info.required) items.push({ value: '', label: t('setup.roleNone') });
+  return [
+    h('p', { class: 'attr-desc' }, t(`col.consequence.${info.role}`)),
+    all.length ? chips({ items, pressed: [info.colId ?? ''], label: t('setup.roleColumns'), onPick: value => onRole(info.role, value), onRefused }) : h('p', { class: 'attr-note' }, t('setup.roleNoChoice')),
+    readOnly ? h('p', { class: 'attr-note', role: 'status' }, t('col.formula', { roles: t(`col.role.${info.role}`) })) : null,
+  ];
+}
+
+// Le détail d'un attribut : son nom, ses valeurs pour un Tag (une valeur portée par un événement ne se retire pas), « sert de type », et Supprimer ou Retirer.
+export function attributeDetail(info, { t, table, rows, isType, values, onRename, onType, onRemove }) {
+  const name = h('input', { type: 'text', id: 'setup-name', class: 'attr-input', value: info.label ?? '' });
+  name.addEventListener('change', () => onRename(name.value));
+  const lost = info.column && info.values ? usedValue(info.column, info.values, rows) : null;
+  const canType = info.column ? info.column.type === 'Choice' : info.created?.template.type === 'Choice';
+  const remove = info.isNew ? ['setup.dropNew', null] : info.empty ? ['setup.delete', 'setup.deleteSub'] : ['setup.detach', 'setup.detachSub'];
+  return [
+    h('p', { class: 'attr-note' }, info.isNew ? t('setup.columnNew', { table }) : t('setup.column', { column: info.colId, table })),
+    h('label', { class: 'attr-row', for: 'setup-name' }, h('span', null, t('attr.name')), name),
+    values && (info.isNew ? info.created.template.withValues : editsValues(info.column)) ? h('div', { class: 'attr-row attr-row-values' }, h('span', null, t('attr.values')), values.element) : null,
+    lost ? h('p', { class: 'attr-error', role: 'status' }, t('setup.valueUsed', { value: lost })) : null,
+    h('button', { type: 'button', class: 'app-menu-check setup-type', role: 'checkbox', 'aria-checked': String(isType), 'aria-disabled': canType ? undefined : 'true', title: canType ? t('setup.typeSub') : t('setup.typeOnlyChoice'),
+      on: { click: () => { if (canType) onType(!isType); } } }, h('span', { class: 'app-menu-box', 'aria-hidden': 'true' }), h('span', { class: 'app-menu-text' }, h('span', { class: 'app-menu-label' }, t('setup.type')), h('small', { class: 'app-menu-sub' }, t('setup.typeSub')))),
+    h('div', { class: 'setup-remove' }, h('button', { type: 'button', class: 'app-link-button', id: 'setup-remove', on: { click: onRemove } }, t(remove[0])), remove[1] ? h('small', { class: 'attr-note' }, t(remove[1])) : null),
+  ];
+}
+
+// « Nouvel attribut » : deux onglets, « Créer une colonne » (les sortes de « Nouvel attribut ») et « Utiliser des colonnes existantes » (une ou plusieurs, en pastilles).
+export function newDetail({ t, tab, free, picked, kind, onTab, onKind, onPickFree, onUse }) {
+  const tabs = h('div', { class: 'setup-tabs', role: 'tablist' }, ['create', 'use'].map(id => h('button', { type: 'button', role: 'tab', class: 'setup-tab', 'aria-selected': String(tab === id), dataset: { tab: id }, on: { click: () => onTab(id) } }, t(id === 'create' ? 'setup.createTab' : 'setup.useTab'))));
+  if (tab === 'use') {
+    if (!free.length) return [tabs, h('p', { class: 'attr-note' }, t('setup.useNone'))];
+    return [tabs, h('p', { class: 'attr-note' }, t('setup.useHint')), chips({ items: free.map(c => ({ value: c.id, label: c.label, title: t(`attr.tpl.${c.kind}`) })), pressed: picked, label: t('setup.useTab'), onPick: onPickFree }),
+      h('button', { type: 'button', class: 'app-link-button', id: 'setup-use', 'aria-disabled': picked.length ? undefined : 'true', on: { click: () => { if (picked.length) onUse(); } } }, t('setup.useAdd', { n: picked.length }))];
+  }
+  const grid = h('div', { class: 'attr-grid', role: 'group', 'aria-label': t('attr.kinds') }, TEMPLATES.filter(tpl => !tpl.responses && !tpl.macro && !tpl.directory).map(tpl =>
+    h('button', { type: 'button', class: `attr-card attr-icon-${tpl.id}`, 'aria-pressed': String(kind === tpl.id), dataset: { kind: tpl.id }, title: t(`attr.tpl.${tpl.id}.desc`), on: { click: () => onKind(tpl) } },
+      h('span', { class: 'attr-card-top' }, h('span', { class: 'attr-card-icon', 'aria-hidden': 'true' })), t(`attr.tpl.${tpl.id}`))));
+  return [tabs, grid];
+}

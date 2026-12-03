@@ -1,4 +1,4 @@
-// La roue des Réglages : un petit menu (lot A2, maquette v4.1), plus de fenêtre. Ce que lit le calendrier (Table et colonnes), « Ajouter un attribut », la langue, le thème et les
+// La roue des Réglages : un petit menu (lot A2, maquette v4.1), plus de fenêtre. Ce que lit le calendrier (Colonnes et attributs), « Ajouter un attribut », la langue, le thème et les
 // crédits. Dans GFS, la langue se choisit chez GFS : le choix est grisé avec sa raison, jamais masqué (guide des apps, 1.2 point 8 ; consigne 019). Hors de Grist (démonstration),
 // les trois premières lignes sont grisées avec la leur.
 // host : { openColumns(), addAttribute: { open(), problem() -> clé de texte | null }, exportIcs: { run(), problem() }, simplify: { open() },
@@ -12,7 +12,7 @@ function credits(t) {
     h('a', { href: 'https://grist-factory.fr', target: '_blank', rel: 'noopener noreferrer', role: 'menuitem' }, 'grist-factory.fr'), ` · ${t('app.license')} GNU GPL v3.0`);
 }
 
-// « Table et colonnes » : grisé hors de Grist, et quand un agenda de GFS est ouvert (il a ses colonnes à lui).
+// « Colonnes et attributs » : grisé hors de Grist, et quand un agenda de GFS est ouvert (il a ses colonnes à lui).
 function columnsItem(host, t) {
   const problem = host.openColumns ? host.columnsProblem?.() ?? null : 'menu.gristOnly';
   return { id: 'columns', label: t('menu.columns'), sub: t('menu.columnsSub'), disabled: Boolean(problem), reason: problem ? t(problem) : '', onPick: () => host.openColumns() };

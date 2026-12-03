@@ -2,6 +2,7 @@
 // colonne de gauche, dont les cases sont ses valeurs (maquette v4.1, docs/maquette-unifiee/README.md). Calendrier+ les reconnaît seul ; la liste enregistrée dans les réglages de la vue
 // (`cal_attributes`, au seul geste de la personne) les remplace, dans son ordre. Pur : aucun Grist, aucun DOM.
 import { baseType } from '../grist/dates.js';
+import { AGENDAS_TABLE } from '../grist/agenda-files.js';
 
 export const OPTION_ATTRIBUTES = 'cal_attributes';
 export const BLANK = '';
@@ -10,13 +11,16 @@ const KINDS = ['Choice', 'ChoiceList', 'Ref', 'RefList', 'Bool'];
 const CORE = ['title', 'start', 'end'];
 
 export const isAttributeType = column => KINDS.includes(baseType(column?.type));
+// La Référence d'un événement vers son agenda (`Calendrier_Events.Agenda`, consigne 007 de GFS) : la liste des Agendas la montre déjà, elle n'est jamais un attribut (retour
+// d'Antoine du 03/12 : « Agenda apparaît en double »).
+export const isAgendaLink = column => column?.target === AGENDAS_TABLE || String(column?.type ?? '').endsWith(`:${AGENDAS_TABLE}`);
 const isRef = column => ['Ref', 'RefList'].includes(baseType(column.type));
 const empty = value => value === null || value === undefined || value === '';
 
 // Les colonnes qui font une rubrique. `saved` : la liste enregistrée (identifiants de colonnes), ou rien pour la reconnaissance seule.
 export function attributeColumns(columns, mapping, saved) {
   const core = new Set(CORE.map(role => mapping?.[role]).filter(Boolean));
-  const usable = (columns ?? []).filter(column => isAttributeType(column) && !core.has(column.id));
+  const usable = (columns ?? []).filter(column => isAttributeType(column) && !isAgendaLink(column) && !core.has(column.id));
   if (!Array.isArray(saved)) return usable;
   const seen = new Set();
   return saved.filter(id => typeof id === 'string' && !seen.has(id) && seen.add(id)).map(id => usable.find(column => column.id === id)).filter(Boolean);

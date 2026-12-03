@@ -66,7 +66,7 @@ test('un clic sur la roue ouvre son menu ; Échap le ferme et rend le focus à l
   assert.equal(await menu.isVisible(), true);
   assert.equal(await roue.getAttribute('aria-expanded'), 'true');
   const texte = await menu.innerText();
-  for (const attendu of [/Table et colonnes…/, /Ajouter un attribut…/, /Langue/, /Thème/, /grist-factory\.fr/, /GNU GPL v3\.0/]) assert.match(texte, attendu);
+  for (const attendu of [/Colonnes et attributs…/, /Ajouter un attribut…/, /Langue/, /Thème/, /grist-factory\.fr/, /GNU GPL v3\.0/]) assert.match(texte, attendu);
   assert.doesNotMatch(texte, /lombre33/);
   await page.keyboard.press('Escape');
   assert.equal(await menu.count(), 0);
@@ -107,7 +107,7 @@ test('le menu de la roue tient dans 700 × 400, sous la roue, calé à droite ; 
   await page.contexte.close();
 });
 
-test('hors de Grist, « Table et colonnes » et « Ajouter un attribut » restent visibles, grisés, et disent pourquoi au clic', async () => {
+test('hors de Grist, « Colonnes et attributs » et « Ajouter un attribut » restent visibles, grisés, et disent pourquoi au clic', async () => {
   const page = await ouvrir();
   await page.locator('#app-settings').click();
   const ligne = page.locator('#app-settings-menu [data-id="attribute"]');
@@ -126,7 +126,7 @@ test('choisir l\'anglais retraduit le calendrier, la roue et le menu sans rechar
   await page.locator('#app-settings-menu .app-menu-radio', { hasText: 'English' }).click();
   assert.equal(await aujourdhui(page).innerText(), 'Today');
   assert.equal(await page.locator('#app-settings').getAttribute('aria-label'), 'Settings');
-  assert.match(await page.locator('#app-settings-menu').innerText(), /Table and columns…/);
+  assert.match(await page.locator('#app-settings-menu').innerText(), /Columns and attributes…/);
   assert.equal(await page.locator('#app-settings-menu .app-menu-radio', { hasText: 'English' }).getAttribute('aria-checked'), 'true');
   assert.equal(await page.evaluate(() => document.activeElement.textContent), 'English', 'le clavier reste sur le choix');
   assert.equal(await page.locator('html').getAttribute('lang'), 'en');

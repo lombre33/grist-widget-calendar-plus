@@ -29,9 +29,9 @@ const evenements = {
   const { page } = labo;
   const shot = nom => page.screenshot({ path: path.join(sortie, `grist-macros-${nom}.png`) });
   const pret = async cadre => {
-    await cadre.waitForSelector('#app-columns-window .pp-modal-box', { state: 'visible' });
-    await cadre.click('#app-columns-window .pp-modal-primary');
-    await cadre.waitForSelector('#app-columns-window .pp-modal-box', { state: 'hidden' });
+    await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'visible' });
+    await cadre.click('#app-setup-window .pp-modal-primary');
+    await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'hidden' });
     await cadre.locator('.cal-evt, .cal-bloc', { hasText: 'Atelier' }).first().waitFor();
   };
   const creerMacro = async cadre => {

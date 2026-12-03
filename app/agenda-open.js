@@ -7,7 +7,7 @@ import { agendaOpening, agendaTablesProblem } from './grist/agenda-files.js';
 import { refusalReason } from './grist/entries.js';
 
 // source : la source de Grist (docTables, newAgenda, openAgenda, start) ; record(entrée) : la pile Annuler / Rétablir de la coquille ; onOpened() : un agenda vient de s'ouvrir
-// (l'hôte referme « Table et colonnes », que GFS a pu laisser ouverte : mesuré dans sa copie).
+// (l'hôte referme « Colonnes et attributs », que GFS a pu laisser ouverte : mesuré dans sa copie).
 export function attachAgendaFiles({ I18n, source, record, GfsLink, onOpened = () => {} }) {
   const window = createAgendaWindow({ I18n, refusal: refusalReason,
     context: () => ({ tables: source.docTables(), problem: agendaTablesProblem(source.docTables()) }),
@@ -30,7 +30,7 @@ export function attachAgendaFiles({ I18n, source, record, GfsLink, onOpened = ()
   let starting = first?.kind === 'new';
   return {
     window,
-    // Un agenda est ouvert, ou va l'être (« Nouveau » au démarrage, fenêtre ouverte) : la fenêtre « Table et colonnes » ne s'ouvre pas d'elle-même (mesuré dans la copie de GFS :
+    // Un agenda est ouvert, ou va l'être (« Nouveau » au démarrage, fenêtre ouverte) : la fenêtre « Colonnes et attributs » ne s'ouvre pas d'elle-même (mesuré dans la copie de GFS :
     // sur un document sans table datée, elle passait par-dessus « Nouvel agenda » puis par-dessus l'agenda créé).
     busy: () => starting || window.isOpen() || Boolean(source.agenda()),
     // Le démarrage de la source, avec l'ouverture de GFS : l'agenda demandé est lu dès la première lecture ; « Nouveau » ouvre la fenêtre une fois les tables connues.

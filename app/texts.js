@@ -2,6 +2,7 @@
 import { UI_TEXTS } from './ui/texts.js';
 import { MACRO_TEXTS } from './macro/texts.js';
 import { AGENDA_TEXTS } from './grist/agenda-texts.js';
+import { SETUP_TEXTS } from './setup/setup-texts.js';
 
 export const TEXTS = {
   'app.settings': { fr: 'Réglages', en: 'Settings' },
@@ -17,8 +18,8 @@ export const TEXTS = {
   'app.cancel': { fr: 'Annuler', en: 'Cancel' },
   'app.close': { fr: 'Fermer', en: 'Close' },
   // La roue : un petit menu (app/settings.js, lot A2).
-  'menu.columns': { fr: 'Table et colonnes…', en: 'Table and columns…' },
-  'menu.columnsSub': { fr: 'Ce que lit le calendrier', en: 'What the calendar reads' },
+  'menu.columns': { fr: 'Colonnes et attributs…', en: 'Columns and attributes…' },
+  'menu.columnsSub': { fr: 'La table, l\'essentiel, les attributs et la fiche', en: 'The table, essentials, attributes and the card' },
   'menu.addAttribute': { fr: 'Ajouter un attribut…', en: 'Add an attribute…' },
   'menu.addAttributeSub': { fr: 'Une colonne de Grist, créée sur votre geste', en: 'A Grist column, created when you ask' },
   'menu.recap': { fr: 'Temps passé…', en: 'Time spent…' },
@@ -124,10 +125,8 @@ export const TEXTS = {
   'attr.filled': { fr: 'La colonne « {name} » a déjà des valeurs : Calendrier+ ne la supprime pas. Vous pouvez le faire dans Grist.', en: 'The column "{name}" already has values: Calendar+ does not delete it. You can do it in Grist.' },
   'attr.removedKept': { fr: 'Rubrique « {name} » retirée de la vue ; la colonne reste dans Grist.', en: 'Section "{name}" removed from the view; the column stays in Grist.' },
   'attr.removed': { fr: 'Rubrique « {name} » retirée de la vue ; la colonne reste dans Grist. Pour garder ce choix, cliquez aussi sur « Enregistrer » en haut de la vue.', en: 'Section "{name}" removed from the view; the column stays in Grist. To keep this choice, also click "Save" at the top of the view.' },
-  // La fenêtre « Table et colonnes » (app/columns-window.js).
-  'col.title': { fr: 'Table et colonnes', en: 'Table and columns' },
+  // Les textes repris de l'ancienne fenêtre « Table et colonnes », servis par la fenêtre unique (app/setup/).
   'col.open': { fr: 'Choisir la table et les colonnes…', en: 'Choose the table and columns…' },
-  'col.intro': { fr: 'Dites au calendrier où lire vos événements. Rien n\'est enregistré avant « Enregistrer ».', en: 'Tell the calendar where to read your events. Nothing is saved until you click "Save".' },
   'col.table': { fr: 'Table', en: 'Table' },
   'col.viewTable': { fr: 'table de cette vue', en: 'this view\'s table' },
   'col.consequence.table': { fr: 'Le calendrier montre une ligne de cette table par événement.', en: 'The calendar shows one row of this table per event.' },
@@ -153,19 +152,13 @@ export const TEXTS = {
   'col.new.undo': { fr: 'Annuler la création', en: 'Undo the creation' },
   'col.new.undone': { fr: 'Table {table} retirée du document.', en: 'Table {table} removed from the document.' },
   'col.new.filled': { fr: 'La table {table} a reçu des lignes : Calendrier+ ne la retire pas.', en: 'The {table} table has received rows: Calendar+ does not remove it.' },
-  'col.none': { fr: '— Aucune —', en: '— None —' },
-  'col.required': { fr: 'Obligatoire', en: 'Required' },
   'col.reason.type': { fr: 'type qui ne convient pas', en: 'type not suitable' },
   'col.reason.used': { fr: 'déjà prise pour {role}', en: 'already used for {role}' },
-  'col.reason.required': { fr: 'obligatoire', en: 'required' },
   'col.error.missing': { fr: 'Choisissez une colonne pour {role}.', en: 'Choose a column for {role}.' },
   'col.error.absent': { fr: 'La colonne de {role} n\'existe plus.', en: 'The {role} column no longer exists.' },
   'col.error.type': { fr: 'La colonne de {role} n\'a pas le bon type.', en: 'The {role} column has the wrong type.' },
   'col.error.same': { fr: 'Début et Fin doivent être deux colonnes différentes.', en: 'Start and End must be two different columns.' },
   'col.formula': { fr: 'Colonne à formule pour {roles} : le calendrier la lit, mais ne peut pas l\'écrire.', en: 'Formula column for {roles}: the calendar reads it but cannot write it.' },
-  'col.save': { fr: 'Enregistrer', en: 'Save' },
-  'col.keep': { fr: 'Choix appliqué. Pour le garder, cliquez aussi sur « Enregistrer » en haut de la vue, dans Grist.', en: 'Choice applied. To keep it, also click "Save" at the top of the view, in Grist.' },
-  'col.saveReason': { fr: 'Choisissez d\'abord le Titre et le Début.', en: 'First choose the Title and the Start.' },
   // L'avis sous le calendrier, dans Grist (app/grist-host.js).
   'status.access': { fr: 'Calendrier+ a besoin de l\'accès complet au document : dans le panneau de droite de Grist, choisissez « Accès complet ».', en: 'Calendar+ needs full access to the document: in Grist\'s right-hand panel, choose "Full document access".' },
   'status.columns': { fr: 'Choisissez la table et les colonnes que le calendrier doit lire.', en: 'Choose the table and the columns the calendar should read.' },
@@ -208,7 +201,7 @@ export const TEXTS = {
   'agenda.addFeed': { fr: 'Un agenda en lien (.ics)…', en: 'A linked calendar (.ics)…' },
   'done.color': { fr: 'Agenda « {name} » en couleur', en: '"{name}" calendar coloured' },
   'done.uncolor': { fr: 'Agenda « {name} » remis à sa couleur par défaut', en: '"{name}" calendar back to its default colour' },
-  'side.columns': { fr: 'Table et colonnes…', en: 'Table and columns…' },
+  'side.columns': { fr: 'Colonnes et attributs…', en: 'Columns and attributes…' },
   'side.upcoming': { fr: 'Masquer ce qui est passé', en: 'Hide past events' },
   'bar.pastHide': { fr: 'Masquer ce qui est passé (sinon, il est estompé)', en: 'Hide past events (otherwise they are faded)' },
   'bar.pastShow': { fr: 'Afficher de nouveau ce qui est passé, estompé', en: 'Show past events again, faded' },
@@ -321,7 +314,7 @@ export const TEXTS = {
   'person.pickTitle': { fr: 'Personne de « {title} »', en: 'Person for "{title}"' },
   'person.pickTitleNew': { fr: 'Personne du nouvel événement', en: 'Person for the new event' },
   'person.notGfs': { fr: 'Dans Grist Factory Suite seulement : l\'annuaire est celui de GFS.', en: 'In Grist Factory Suite only: the directory belongs to GFS.' },
-  'person.noColumn': { fr: 'Reliez d\'abord une colonne Personne, dans « Table et colonnes ».', en: 'First link a Person column, in "Table and columns".' },
+  'person.noColumn': { fr: 'Reliez d\'abord une colonne Personne, dans « Colonnes et attributs ».', en: 'First link a Person column, in "Columns and attributes".' },
   'person.formula': { fr: 'La colonne Personne est calculée par une formule : rien ne s\'y écrit.', en: 'The Person column is computed by a formula: nothing is written to it.' },
   'person.ref': { fr: 'La colonne Personne est une Référence vers une table que GFS ne dit pas être un annuaire : choisissez la personne dans Grist.', en: 'The Person column is a Reference to a table that GFS does not report as a directory: choose the person in Grist.' },
   'person.noLine': { fr: '{name} vient d\'un sous-annuaire, une copie sans ligne dans ce document : rien n\'est écrit.', en: '{name} comes from a sub-directory, a copy with no row in this document: nothing is written.' },
@@ -338,7 +331,7 @@ export const TEXTS = {
   // Les tâches de la description et « Reporter », dans la fiche (app/bubble/card-parts.js).
   'tasks.label': { fr: 'Description et tâches', en: 'Description and tasks' },
   'tasks.count': { fr: '{done} sur {total} tâches faites', en: '{done} of {total} tasks done' },
-  'tasks.noColumn': { fr: 'Reliez une colonne Description dans Table et colonnes pour cocher ces tâches.', en: 'Link a Description column in Table and columns to tick these tasks.' },
+  'tasks.noColumn': { fr: 'Reliez une colonne Description dans « Colonnes et attributs » pour cocher ces tâches.', en: 'Link a Description column in "Columns and attributes" to tick these tasks.' },
   'tasks.formula': { fr: 'La colonne Description est une formule : cochez les tâches dans Grist.', en: 'The Description column is a formula: tick the tasks in Grist.' },
   'postpone.label': { fr: 'Reporter', en: 'Postpone' },
   'fold.pin': { fr: 'Épingler « {name} » : ouvert sur toutes les fiches', en: 'Pin "{name}": open on every card' },
@@ -415,4 +408,5 @@ export const TEXTS = {
   ...UI_TEXTS,
   ...MACRO_TEXTS,
   ...AGENDA_TEXTS,
+  ...SETUP_TEXTS,
 };

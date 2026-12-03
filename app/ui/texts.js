@@ -38,7 +38,7 @@ export const UI_TEXTS = {
   'ui.el.rubrics': { fr: 'Rubriques des attributs', en: 'Attribute sections' },
   'ui.el.addAttribute': { fr: 'Ajouter un attribut', en: 'Add an attribute' },
   'ui.el.recap': { fr: 'Temps passé', en: 'Time spent' },
-  'ui.el.columns': { fr: 'Table et colonnes', en: 'Table and columns' },
+  'ui.el.columns': { fr: 'Colonnes et attributs', en: 'Columns and attributes' },
   'ui.el.overlay': { fr: 'Superposer', en: 'Overlay' },
   'ui.el.export': { fr: 'Exporter en .ics', en: 'Export as .ics' },
   'ui.el.postpone': { fr: 'Reporter', en: 'Postpone' },

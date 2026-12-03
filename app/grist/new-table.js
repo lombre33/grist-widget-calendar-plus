@@ -1,4 +1,4 @@
-// « Créer la table Événements » (choix du porteur du 01/12 : sans table qui convienne, la fenêtre Table et colonnes la propose, au seul clic, avec Annuler) : la table, ses sept
+// « Créer la table Événements » (choix du porteur du 01/12 : sans table qui convienne, la fenêtre « Colonnes et attributs » la propose, au seul clic, avec Annuler) : la table, ses sept
 // colonnes de données (Titre, Début, Fin, Catégorie, Lieu, Personne, Description : celle-ci depuis le 02/12, pour les tâches à cocher), nommées dans la langue de l'interface pour que la reconnaissance les relie seule. Aucune formule, aucune ligne,
 // aucune valeur inventée (la Catégorie n'a pas de choix : la personne les pose dans Grist). Pur : aucun Grist, aucun DOM.
 import { accepts } from './mapping.js';

@@ -1,5 +1,6 @@
-// La fenêtre « Table et colonnes » et « Créer la table Événements » (choix du porteur du 01/12), sur une source d'essai : la proposition, le bouton grisé avec sa raison quand la
-// table existe déjà, la création puis « Annuler la création ». Ce que Grist en fait (la table, ses colonnes, sa page) est mesuré dans le labo (test/grist/essais.cjs).
+// La fenêtre unique « Colonnes et attributs » (retours d'Antoine du 03/12) sur une source d'essai : « Créer la table Événements » (choix du porteur du 01/12), le bouton grisé avec
+// sa raison quand la table existe déjà, la création puis « Annuler la création » ; les cartes, le détail, l'aperçu qu'on réordonne, Enregistrer. Ce que Grist en fait (la table,
+// ses colonnes, sa page) est mesuré dans le labo (test/grist/essais.cjs).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { demarrer } from './banc.mjs';
@@ -9,15 +10,17 @@ before(async () => { banc = await demarrer(); });
 after(async () => { await banc?.arreter(); });
 
 // Une source d'essai : `tables` au départ ; createTable ajoute « Evenements », undoTable la retire. Les appels sont gardés dans globalThis.appels.
-async function fenetre(page, tables) {
-  await page.evaluate(async depart => {
-    const { createColumnsWindow } = await import('/app/columns-window.js');
+async function fenetre(page, tables, { attributs = [], lignes = [] } = {}) {
+  await page.evaluate(async ([depart, attributs, lignes]) => {
+    const { createSetupWindow } = await import('/app/setup/setup-window.js');
     const { I18n } = await import('/kit/js/i18n.js');
     const { recognize } = await import('/app/grist/mapping.js');
     const modele = { tables: depart };
     globalThis.appels = [];
     const source = {
-      state: { status: 'setup', model: modele, sectionTable: 'Notes', tableId: 'Notes' },
+      state: { status: 'setup', model: modele, sectionTable: 'Notes', tableId: 'Notes', rows: lignes },
+      attributeOrder: () => ({ ids: attributs, saved: true }),
+      async saveSetup(brouillon) { globalThis.appels.push(['saveSetup', JSON.parse(JSON.stringify(brouillon))]); return { undo: async () => {}, redo: async () => {} }; },
       tables: () => Object.keys(modele.tables),
       columnsOf: id => modele.tables[id]?.columns ?? [],
       propose: id => recognize(modele.tables[id]?.columns ?? []),
@@ -29,9 +32,9 @@ async function fenetre(page, tables) {
       },
       async undoTable(id) { globalThis.appels.push(['undoTable', id]); delete modele.tables[id]; },
     };
-    createColumnsWindow({ I18n, source }).open();
-  }, tables);
-  return page.locator('#app-columns-window');
+    createSetupWindow({ I18n, source, onSaved: fait => globalThis.appels.push(['onSaved', typeof fait.undo]) }).open();
+  }, [tables, attributs, lignes]);
+  return page.locator('#app-setup-window');
 }
 
 const colonne = (id, type) => ({ id, label: id, type, isFormula: false, choices: [] });
@@ -46,10 +49,11 @@ test('sans table qui convienne : la fenêtre le dit ; « Créer la table Événe
     await creer.click();
     await win.locator('#col-new-undo').waitFor();
     assert.equal(await win.locator('#col-new-undo').innerText(), 'Annuler la création');
-    assert.deepEqual([await win.locator('#col-table').inputValue(), await win.locator('#col-title').inputValue(), await win.locator('#col-start').inputValue()], ['Evenements', 'Titre', 'Debut']);
+    const carte = role => win.locator(`[data-card="role:${role}"]`).getAttribute('data-col');
+    assert.deepEqual([await win.locator('#setup-table').getAttribute('data-table'), await carte('title'), await carte('start')], ['Evenements', 'Titre', 'Debut']);
     await win.locator('#col-new-undo').click();
     await win.locator('.columns-new', { hasText: 'Table Evenements retirée du document.' }).waitFor();
-    assert.equal(await win.locator('#col-table').inputValue(), 'Notes');
+    assert.equal(await win.locator('#setup-table').getAttribute('data-table'), 'Notes');
     assert.deepEqual(await page.evaluate(() => globalThis.appels), [['createTable', 'fr', 'string'], ['undoTable', 'Evenements']]);
     assert.deepEqual(page.erreurs, []);
   } finally {
@@ -64,13 +68,67 @@ test('une table qui convient : pas de phrase, le bouton reste ; une table Evenem
     assert.doesNotMatch(await win.locator('.columns-new').innerText(), /Aucune table/);
     assert.equal(await win.locator('#col-new').getAttribute('aria-disabled'), 'false');
     await page.keyboard.press('Escape');
-    await page.evaluate(() => document.getElementById('app-columns-window')?.remove()); // une fenêtre d'essai à la fois
+    await page.evaluate(() => document.getElementById('app-setup-window')?.remove()); // une fenêtre d'essai à la fois
     win = await fenetre(page, { Notes: { columns: [colonne('Texte', 'Text')] }, Evenements: { columns: [colonne('A', 'Any')] } });
     const creer = win.locator('#col-new');
     assert.equal(await creer.getAttribute('aria-disabled'), 'true');
     await creer.click({ force: true });
     assert.equal(await win.locator('.columns-new .columns-notice[role="status"]:not([hidden])').last().innerText(), 'La table Evenements existe déjà dans ce document : choisissez-la ci-dessus.');
     assert.deepEqual(await page.evaluate(() => globalThis.appels), []);
+  } finally {
+    await page.contexte.close();
+  }
+});
+
+const rdv = { Notes: { columns: [colonne('Titre', 'Text'), colonne('Debut', 'DateTime:UTC'), colonne('Note', 'Text'), { ...colonne('Theme', 'ChoiceList'), label: 'Thème', choices: [{ value: 'Soins' }, { value: 'Achats' }] }, colonne('Budget', 'Numeric'), colonne('Rang', 'Int')] } };
+const lignesRdv = [{ id: 1, Titre: 'Comité', Debut: 1, Theme: ['L', 'Soins'], Budget: 4 }];
+
+test('à 700 × 400 : l\'essentiel et les attributs en cartes, sans défilement horizontal ; une colonne qui ne convient pas reste grisée et dit pourquoi au clic', async () => {
+  const page = await banc.ouvrir({ largeur: 700, hauteur: 400 });
+  try {
+    const win = await fenetre(page, rdv, { attributs: ['Theme', 'Budget'], lignes: lignesRdv });
+    await win.locator('.pp-modal-box').waitFor();
+    assert.match(await win.locator('#app-setup-title').innerText(), /Agenda « Notes »/);
+    assert.deepEqual(await win.locator('.setup-grid').first().locator('.setup-card-name').allInnerTexts(), ['Titre', 'Début', 'Fin', 'Catégorie', 'Lieu', 'Personne', 'Description']);
+    assert.deepEqual(await win.locator('.setup-grid').nth(1).locator('.setup-card-name').allInnerTexts(), ['Thème', 'Budget', 'Nouvel attribut']);
+    const corps = win.locator('.pp-modal-body');
+    assert.equal(await corps.evaluate(el => el.scrollWidth <= el.clientWidth), true, 'pas de défilement horizontal');
+    await win.locator('[data-card="role:start"]').click();
+    const note = win.locator('.setup-chip[data-value="Note"]');
+    assert.equal(await note.getAttribute('aria-disabled'), 'true', 'grisée, jamais masquée');
+    await note.click({ force: true });
+    assert.match(await win.locator('.attr-error').innerText(), /type qui ne convient pas/);
+    assert.deepEqual(page.erreurs, []);
+  } finally {
+    await page.contexte.close();
+  }
+});
+
+test('l\'aperçu de la fiche : Alt + flèche haut déplace un attribut ; renommer, ajouter une colonne existante, puis Enregistrer remet le brouillon à la source', async () => {
+  const page = await banc.ouvrir({ largeur: 1100, hauteur: 700 });
+  try {
+    const win = await fenetre(page, rdv, { attributs: ['Theme', 'Budget'], lignes: lignesRdv });
+    assert.match(await win.locator('.setup-preview-title').innerText(), /Exemple : Comité/);
+    assert.deepEqual(await win.locator('.setup-preview-value').allInnerTexts(), ['Soins', '4']);
+    await win.locator('.setup-preview-row[data-key="col:Budget"]').focus();
+    await page.keyboard.press('Alt+ArrowUp');
+    assert.deepEqual(await win.locator('.setup-preview-name').allInnerTexts(), ['Budget', 'Thème']);
+    assert.equal(await page.evaluate(() => document.activeElement?.dataset.key), 'col:Budget', 'le focus suit la ligne déplacée');
+    await win.locator('[data-card="col:Theme"]').click();
+    await win.locator('#setup-name').fill('Thèmes');
+    await win.locator('#setup-name').press('Tab');
+    await win.locator('[data-card="new"]').click();
+    await win.locator('.setup-tab[data-tab="use"]').click();
+    await win.locator('.setup-chip[data-value="Rang"]').click();
+    await win.locator('#setup-use').click();
+    assert.deepEqual(await win.locator('.setup-preview-name').allInnerTexts(), ['Budget', 'Thèmes', 'Rang']);
+    await win.locator('.pp-modal-primary').click();
+    await win.locator('.pp-modal-box').waitFor({ state: 'hidden' });
+    const [[nom, brouillon], [dit, undo]] = await page.evaluate(() => globalThis.appels);
+    assert.equal(nom, 'saveSetup');
+    assert.deepEqual([brouillon.tableId, brouillon.attributes, brouillon.edits], ['Notes', ['Budget', 'Theme', 'Rang'], { Theme: { label: 'Thèmes' } }]);
+    assert.deepEqual([dit, undo], ['onSaved', 'function'], 'Annuler et Rétablir passent à la pile');
+    assert.deepEqual(page.erreurs, []);
   } finally {
     await page.contexte.close();
   }

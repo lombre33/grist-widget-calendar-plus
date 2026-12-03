@@ -3,6 +3,7 @@
 import { columnOf, docModel, rowsOf } from './model.js';
 import { abilities, cleanMapping, recognize, verify } from './mapping.js';
 import { nestCreatedPages } from './pages.js';
+import { setupGestures } from './setup-source.js';
 import { addAction, createAction, creationSteps, moveAction, replayConflict, taskAction, toLines, undoOfUpdate } from './entries.js';
 import { baseType } from './dates.js';
 import { createPending } from './pending.js';
@@ -232,7 +233,7 @@ function attributeGestures({ state, port, pending, columns, reload, saveOption, 
   };
 }
 
-// « Créer la table Événements » (choix du porteur du 01/12) : la table et sa page, au seul clic dans la fenêtre Table et colonnes ; les réglages de la vue ne s'écrivent qu'à son
+// « Créer la table Événements » (choix du porteur du 01/12) : la table et sa page, au seul clic dans la fenêtre « Colonnes et attributs » ; les réglages de la vue ne s'écrivent qu'à son
 // « Enregistrer ». « Annuler » la retire, mais seulement tant qu'elle n'a aucune ligne (Calendrier+ n'efface jamais ce qu'on y a écrit).
 function tableGestures({ state, port, pending, reload }) {
   return {
@@ -478,6 +479,16 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
       return { undo: put(before), redo: put(after) };
     },
     ...attributeGestures({ state, port, pending, columns, reload, saveOption, savedAttributes, identity }),
+    // La fenêtre unique d'un agenda (app/setup/) : l'ordre des attributs sur la fiche, et son « Enregistrer ».
+    // L'ordre des attributs d'une table pour la fenêtre unique : { ids, saved } ; la liste enregistrée pour la table lue, sinon la reconnaissance (avec la correspondance donnée).
+    attributeOrder(tableId = state.tableId, mapping = state.mapping) {
+      const saved = tableId === state.tableId ? savedAttributes() : undefined;
+      if (saved) return { ids: saved, saved: true };
+      const shown = tableId === state.tableId && state.attributes?.length ? [...state.attributes, ...(state.fields ?? [])] : attributeColumns(state.model.tables[tableId]?.columns ?? [], mapping);
+      return { ids: shown.map(c => c.id), saved: false };
+    },
+    ...setupGestures({ state, port, pending, reload, saveOption, currentOptions: () => ({ [OPTION_TABLE]: options?.[OPTION_TABLE], [OPTION_MAPPING]: options?.[OPTION_MAPPING], [OPTION_ATTRIBUTES]: options?.[OPTION_ATTRIBUTES] }),
+      columnsOf: tableId => state.model.tables[tableId]?.columns ?? [], keys: { table: OPTION_TABLE, mapping: OPTION_MAPPING, attributes: OPTION_ATTRIBUTES } }),
     ...tableGestures({ state, port, pending, reload }),
     ...calendarGestures({ state, port, columns, write }),
     ...responseGestures({ state, port, write, identity }),

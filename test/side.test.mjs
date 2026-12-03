@@ -31,6 +31,13 @@ test('attributs : la couleur reste une rubrique ; une colonne de titre ou de dat
   assert.deepEqual(attributeColumns(undefined, MAPPING), []);
 });
 
+test('attributs : la Référence d\'un événement vers son agenda (Calendrier_Agendas) n\'est jamais une rubrique, ni reconnue ni enregistrée (retour d\'Antoine du 03/12)', () => {
+  const columns = [{ id: 'Agenda', type: 'Ref:Calendrier_Agendas', target: 'Calendrier_Agendas' }, { id: 'Category', type: 'Choice' }, { id: 'Salle', type: 'Ref:Salles', target: 'Salles' }];
+  assert.deepEqual(attributeColumns(columns, {}).map(c => c.id), ['Category', 'Salle']);
+  assert.deepEqual(attributeColumns(columns, {}, ['Agenda', 'Category']).map(c => c.id), ['Category']);
+  assert.deepEqual(attributeColumns([{ id: 'Agenda', type: 'Ref:Calendrier_Agendas' }], {}), [], 'même sans `target` lu');
+});
+
 test('attributs : la liste enregistrée remplace la reconnaissance, dans son ordre, sans doublon ni colonne disparue ou devenue texte', () => {
   assert.deepEqual(attributeColumns(COLUMNS, MAPPING, ['Gratuit', 'Categorie']).map(c => c.id), ['Gratuit', 'Categorie']);
   assert.deepEqual(attributeColumns(COLUMNS, MAPPING, ['Gratuit', 'Gratuit', 'Absente', 'Lieu', 3, null]).map(c => c.id), ['Gratuit']);

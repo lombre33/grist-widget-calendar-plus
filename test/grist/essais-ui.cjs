@@ -32,9 +32,9 @@ const evenements = {
   // Document neuf : la fenêtre des colonnes s'ouvre seule, on l'enregistre ; ensuite le calendrier se dessine.
   const pret = async (cadre, neuf = false) => {
     if (neuf) {
-      await cadre.waitForSelector('#app-columns-window .pp-modal-box', { state: 'visible' });
-      await cadre.click('#app-columns-window .pp-modal-primary');
-      await cadre.waitForSelector('#app-columns-window .pp-modal-box', { state: 'hidden' });
+      await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'visible' });
+      await cadre.click('#app-setup-window .pp-modal-primary');
+      await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'hidden' });
     }
     await cadre.locator('.cal-evt, .cal-bloc', { hasText: 'Atelier' }).first().waitFor();
   };
