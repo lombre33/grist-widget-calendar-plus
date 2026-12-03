@@ -31,7 +31,7 @@ const periode = page => page.locator('#app-period').innerText();
 const net = texte => texte.replace(/\s+/g, ' ').trim();
 const choixGardes = page => page.evaluate(() => JSON.parse(Object.entries(localStorage).find(([key]) => key.endsWith('cal_display'))?.[1] ?? 'null'));
 
-test('Heures | Événements : les cartes à la place de la grille, la même case que « Grille des heures », gardée à la visite suivante ; caché hors de Jour et Semaine', async () => {
+test('Heures | Événements : les cartes à la place de la grille, la même case que « Grille des heures », gardée à la visite suivante ; au Mois aussi (kit 0.41.0), caché en Liste', async () => {
   await essai({}, async (page, contexte) => {
     await page.keyboard.press('s');
     const titre = await periode(page);
@@ -56,7 +56,9 @@ test('Heures | Événements : les cartes à la place de la grille, la même case
     assert.equal(await encore.locator('#app-mode-hours').getAttribute('aria-pressed'), 'true');
     await encore.keyboard.press('Escape');
     await encore.keyboard.press('m');
-    assert.equal(await encore.locator('.app-bar-mode').isVisible(), false, 'en Mois, comme la maquette');
+    assert.equal(await encore.locator('.app-bar-mode').isVisible(), true, 'en Mois : le mode « Événements » en cases du kit 0.41.0 (correctif 0008)');
+    await encore.keyboard.press('l');
+    assert.equal(await encore.locator('.app-bar-mode').isVisible(), false, 'en Liste, aucun mode');
     assert.deepEqual(encore.erreurs, []);
   });
 });
