@@ -262,6 +262,28 @@ const taches = { id: 'Taches', colonnes: [{ id: 'Tache', type: 'Text' }, { id: '
     await cadre.locator('#side .side-section[data-key="attr:Niveau"]').waitFor({ state: 'attached', timeout: 5000 }); // rempli, le Tag a sa rubrique (le volet est replié dans ce cadre étroit)
   });
 
+  await essai('bulle de création (fiche D du 03/12) : l\'encadré reprend les attributs de la fiche, Type puis Niveau ; un Type et deux Niveaux partent dans la ligne neuve ; Annuler la retire', async () => {
+    await cadre.click('#app-create');
+    const bulle = cadre.locator('.app-create');
+    await bulle.waitFor();
+    const etiquettes = await bulle.locator('.app-panel-label').allTextContents();
+    assert.equal(etiquettes[0], 'Type', 'la colonne des couleurs en tête');
+    assert.ok(etiquettes.includes('Niveau'), JSON.stringify(etiquettes));
+    await bulle.locator('.app-create-title').fill('Créé avec ses attributs');
+    await bulle.locator('[data-col="Type"] [data-choice="Projet"]').click();
+    await bulle.locator('[data-col="Niveau"] [data-choice="Expert"]').click();
+    await bulle.locator('[data-col="Niveau"] [data-choice="Maître"]').click();
+    await shot('bulle-creation');
+    await bulle.locator('.app-primary').click();
+    const ligne = async () => (await doc.api.table(doc.id, 'Evenements')).find(l => l.fields.Titre === 'Créé avec ses attributs')?.fields ?? null;
+    for (let i = 0; i < 20 && !(await ligne()); i++) await page.waitForTimeout(250);
+    const faite = await ligne();
+    assert.deepEqual([faite.Type, faite.Niveau], ['Projet', ['L', 'Expert', 'Maître']]);
+    await cadre.click('#app-undo');
+    for (let i = 0; i < 20 && (await ligne()); i++) await page.waitForTimeout(250);
+    assert.equal(await ligne(), null, 'Annuler retire la ligne');
+  });
+
   await essai('raccourcis : dans Grist, les fenêtres de l\'app existent cachées dès l\'ouverture et ne bloquent plus les touches (S donne la Semaine, M le Mois)', async () => {
     await cadre.locator('#app-period').click();
     await page.keyboard.press('s');
