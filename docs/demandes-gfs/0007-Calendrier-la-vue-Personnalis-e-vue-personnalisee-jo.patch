@@ -1,0 +1,287 @@
+From 86446f864247a32a66c03b8dada48e956aa9cd38 Mon Sep 17 00:00:00 2001
+From: Calendar+ <noreply@anthropic.com>
+Date: Thu, 3 Dec 2026 12:49:04 +0000
+Subject: [PATCH] =?UTF-8?q?Calendrier=20:=20la=20vue=20=C2=AB=20Personnali?=
+ =?UTF-8?q?s=C3=A9e=20=C2=BB=20(vue:=20'personnalisee',=20joursVisibles)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Demande de Calendar+ du 03/12 (consigne 006 de GFS). Tout est additif.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ CHANGELOG.md                               |  8 ++++++
+ js/calendrier/index.js                     | 31 ++++++++++++++--------
+ js/calendrier/noyau/dates.js               | 12 +++++++--
+ js/calendrier/noyau/format.js              |  4 +--
+ js/calendrier/noyau/navigation.js          | 11 ++++----
+ navigateur/scenarios-calendrier-gestes.mjs | 19 ++++++++++++-
+ test/calendrier-navigation.test.mjs        | 19 ++++++++++++-
+ 7 files changed, 82 insertions(+), 22 deletions(-)
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index ccca960..ee782c7 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -2,6 +2,14 @@
+ 
+ Une version = une étiquette Git (`v0.1.0`). Une app avance sa référence au kit quand elle le décide ; chaque ligne ci-dessous dit ce qui change pour elle.
+ 
++## Prochaine version : la vue « Personnalisée » du calendrier (demande de Calendar+, 03/12/2026)
++
++Septième correctif de Calendar+ (`docs/demandes-gfs/0007-*.patch` de son dépôt, à appliquer sur la 0.39.0), demandé par son porteur le 03/12 (« une vue de plus, genre personnalisée », pour qui travaille le week-end) et accordé par GFS (consigne 006). Tout est additif : un hôte qui ne demande pas `vue: 'personnalisee'` ne voit rien changer ; le numéro de version est à choisir par GFS.
++
++- **Options** : `vue: 'personnalisee'` et `joursVisibles` (les jours de la semaine montrés, 1 = lundi … 7 = dimanche ; tous sans elle ou avec une liste vide). La vue se dessine comme la Semaine (heures ou cartes), seulement sur ces jours, dans l'ordre de la semaine ; elle avance et recule d'une semaine ; son titre et sa période vont du premier au dernier jour montré. `weekEnds: false` ne la touche pas (il reste celui de la Semaine). **`etat().vues`** porte `personnalisee`, et `etat().vue` la dit. La barre du module garde ses trois vues.
++- **Noyau** : `joursVisiblesValides` et l'option `jours` de `joursDeSemaine` (`noyau/dates.js`), passée par `lignesDeLaVue`, `periodeDe` et `titreDeLaPeriode` ; `VUES` à sept (`noyau/navigation.js`).
++- **Essais** : sous Node, un essai de plus dans `test/calendrier-navigation.test.mjs` (sous les trois fuseaux) ; dans le navigateur, un de plus dans `navigateur/scenarios-calendrier-gestes.mjs`. Les essais qui lisaient `VUES` à six ont changé exprès.
++
+ ## 0.39.0 : la vue Gantt du calendrier (demande de Calendar+, 02/12/2026)
+ 
+ Sixième correctif de Calendar+ (`docs/demandes-gfs/0006-*.patch` de son dépôt, à appliquer sur la 0.37.0), d'après une idée de son porteur du 02/12. Tout est additif : un hôte qui ne demande pas `vue: 'gantt'` ne voit rien changer ; le numéro de version est à choisir par GFS.
+diff --git a/js/calendrier/index.js b/js/calendrier/index.js
+index dcf1ef2..1ec490d 100644
+--- a/js/calendrier/index.js
++++ b/js/calendrier/index.js
+@@ -7,13 +7,14 @@
+ // section 3). `categorie` et `lieu` (des textes, facultatifs) s'écrivent sur les cartes et dans la Liste.
+ //   onOuvrir(id, { ancre }) · onDeplacer({ id, debut, fin }) -> promesse (refusée ou `false` : l'événement revient) · onAjouter({ debut, titre }) -> promesse
+ //   onCreer({ debut, fin, ancre }) -> promesse (options.saisie : 'hote') · onEtat({ vue, jourCourant, titre, debut, fin, sansDate, plateau, vues })
+-// options : debutSemaine (1 = lundi), vue ('mois' | 'semaine' | 'jour' | 'annee' | 'liste' | 'gantt'), jourCourant, langue ('fr' | 'en'), maintenant (horloge injectée), lectureSeule, maxPistes,
++// options : debutSemaine (1 = lundi), vue ('mois' | 'semaine' | 'jour' | 'annee' | 'liste' | 'gantt' | 'personnalisee'), jourCourant, langue ('fr' | 'en'), maintenant (horloge injectée), lectureSeule, maxPistes,
+ //   barre (false : l'hôte dessine la barre), saisie ('hote' : l'hôte ouvre sa propre bulle de création, par onCreer), plageHoraire ({ debut: 8, fin: 20 }), weekEnds (false : la
+ //   Semaine du lundi au vendredi), formatHeure ('lisible' : « 9 h 30 »), numerosSemaine (false), heureDansLeMois (false), modeSemaine ('evenements' : les vues Semaine et Jour en
+-//   cartes, une colonne par jour), fuseau (un texte court, « UTC+1 », dans le coin de l'en-tête des jours). `etat().vues` dit les vues que ce module dessine.
++//   cartes, une colonne par jour), fuseau (un texte court, « UTC+1 », dans le coin de l'en-tête des jours), joursVisibles (la vue « personnalisee » : les jours de la semaine montrés,
++//   1 = lundi … 7 = dimanche ; tous sans elle). `etat().vues` dit les vues que ce module dessine.
+ import { h } from './lien-kit.js';
+ import { creerTraduction } from './textes.js';
+-import { aujourdhui as aujourdhuiDe, estJour } from './noyau/dates.js';
++import { aujourdhui as aujourdhuiDe, estJour, joursVisiblesValides } from './noyau/dates.js';
+ import { deplacer } from './noyau/deplacement.js';
+ import { deplacerHoraire, etirerHoraire, plageValide } from './noyau/horaire.js';
+ import { normaliser } from './noyau/evenements.js';
+@@ -34,7 +35,15 @@ import { construireGrille } from './vue/semaines.js';
+ const HAUTEUR_NUMERO = 27;
+ const HAUTEUR_BARRE = 20;
+ const premierJourValide = valeur => (Number.isInteger(valeur) && valeur >= 0 && valeur <= 6 ? valeur : 1);
+-const AVEC_LES_WEEK_ENDS = options => ({ weekEnds: options.weekEnds !== false });
++// Les jours d'une semaine montrée : sans les week-ends si l'hôte le demande ; dans la vue « Personnalisée », seulement ceux de `joursVisibles`.
++const JOURS_DE_LA_SEMAINE = (options, etat) => ({ weekEnds: options.weekEnds !== false, jours: etat.personnalisee ? joursVisiblesValides(options.joursVisibles) : null });
++// La vue « Personnalisée » se dessine et se navigue comme la Semaine (`etat.vue` vaut 'semaine') ; `etat.personnalisee` la distingue, et l'état rendu à l'hôte dit 'personnalisee'.
++function poserVue(etat, vue) {
++  const valide = vueValide(vue);
++  etat.personnalisee = valide === 'personnalisee';
++  etat.vue = etat.personnalisee ? 'semaine' : valide;
++}
++const vueVisible = etat => (etat.personnalisee ? 'personnalisee' : etat.vue);
+ const REGARD_DE_L_HEURE = 30000;   // la ligne de l'heure avance toutes les 30 secondes
+ 
+ // La couleur que Grist donne à un événement (une donnée de la personne) : posée par le CSSOM, lue par la feuille (--cal-fond, --cal-texte).
+@@ -48,7 +57,7 @@ function appliquerCouleur(cible, evenement) {
+ // Sans jour demandé, le calendrier s'ouvre sur aujourd'hui. Rend la demande à retenir pour la fois suivante.
+ function appliquerDemande(etat, demande, nouvelles) {
+   const premiere = !demande.vu;
+-  if (nouvelles.vue !== demande.vue && nouvelles.vue !== undefined) etat.vue = vueValide(nouvelles.vue);
++  if (nouvelles.vue !== demande.vue && nouvelles.vue !== undefined) poserVue(etat, nouvelles.vue);
+   if (nouvelles.jourCourant !== demande.jourCourant && estJour(nouvelles.jourCourant)) etat.jour = nouvelles.jourCourant;
+   else if (premiere) etat.jour = jourInitial(nouvelles.jourCourant, nouvelles.maintenant);
+   return { vu: true, vue: nouvelles.vue, jourCourant: nouvelles.jourCourant };
+@@ -103,7 +112,7 @@ function construirePrincipal(ctx) {
+   if (vue === 'annee') return construireAnnee(ctx);
+   if (vue === 'liste') return construireListe(ctx);
+   if (vue === 'gantt') return construireGantt(ctx);
+-  const lignes = lignesDeLaVue(vue, jour, ctx.premierJour(), AVEC_LES_WEEK_ENDS(ctx.options));
++  const lignes = lignesDeLaVue(vue, jour, ctx.premierJour(), JOURS_DE_LA_SEMAINE(ctx.options, ctx.etat));
+   if (vue === 'mois') return construireGrille(ctx, lignes);
+   if (ctx.options.modeSemaine === 'evenements') return construireCartes(ctx, lignes[0].map(cellule => cellule.jour));
+   return construireVueHoraire(ctx, lignes[0]);
+@@ -195,10 +204,10 @@ function creerRendu(element, ctx) {
+ function etatDe({ etat, options, modele, traduction }) {
+   const premier = premierJourValide(options.debutSemaine);
+   const sansDate = modele.sansDate.length;
+-  const semaine = AVEC_LES_WEEK_ENDS(options);
++  const semaine = JOURS_DE_LA_SEMAINE(options, etat);
+   const aPartirDu = jour => traduction.t('cal.aPartirDu', { jour });
+   return {
+-    vue: etat.vue, jourCourant: etat.jour, titre: titreDeLaPeriode(etat.vue, etat.jour, traduction.language, premier, { ...semaine, aPartirDu }), ...periodeDe(etat.vue, etat.jour, premier, semaine),
++    vue: vueVisible(etat), jourCourant: etat.jour, titre: titreDeLaPeriode(etat.vue, etat.jour, traduction.language, premier, { ...semaine, aPartirDu }), ...periodeDe(etat.vue, etat.jour, premier, semaine),
+     sansDate, plateau: Boolean(etat.plateau && sansDate), vues: [...VUES],
+   };
+ }
+@@ -217,7 +226,7 @@ function porteDeLaBarre(ctx, lire) {
+ 
+ export function creerCalendrier(rappels = {}) {
+   let options = {};
+-  const etat = { vue: 'mois', jour: jourInitial(undefined, undefined), plateau: false, groupe: 'date', listeMax: PAR_PAGE };
++  const etat = { vue: 'mois', personnalisee: false, jour: jourInitial(undefined, undefined), plateau: false, groupe: 'date', listeMax: PAR_PAGE };
+   const glisse = { courant: null };
+   let lignes = [];
+   let modele = { evenements: [], sansDate: [], invalides: [] };
+@@ -269,9 +278,9 @@ export function creerCalendrier(rappels = {}) {
+     appliquerCouleur,
+     naviguer(sens) { ctx.aller(voisin(etat.vue, etat.jour, sens)); },
+     aller(jour) { if (estJour(jour)) { etat.jour = jour; etat.listeMax = PAR_PAGE; notifier(); rendu.rendre(); } },
+-    changerVue(vue) { etat.vue = vueValide(vue); etat.listeMax = PAR_PAGE; notifier(); rendu.rendre(); },
++    changerVue(vue) { poserVue(etat, vue); etat.listeMax = PAR_PAGE; notifier(); rendu.rendre(); },
+     // Ouvrir un jour en vue Jour, un mois en vue Mois (en-têtes des cartes et de l'Année) : un seul rappel onEtat.
+-    allerVers(vue, jour) { if (!estJour(jour)) return; etat.vue = vueValide(vue); etat.jour = jour; etat.listeMax = PAR_PAGE; notifier(); rendu.rendre(); },
++    allerVers(vue, jour) { if (!estJour(jour)) return; poserVue(etat, vue); etat.jour = jour; etat.listeMax = PAR_PAGE; notifier(); rendu.rendre(); },
+     grouper(groupe) { etat.groupe = groupe === 'categorie' ? 'categorie' : 'date'; etat.listeMax = PAR_PAGE; rendu.rendre(); },
+     voirPlus() { etat.listeMax += PAR_PAGE; rendu.rendre(); },
+     basculerPlateau(ouvert) { etat.plateau = typeof ouvert === 'boolean' ? ouvert : !etat.plateau; rendu.rendre(); },
+diff --git a/js/calendrier/noyau/dates.js b/js/calendrier/noyau/dates.js
+index f7ea063..f379827 100644
+--- a/js/calendrier/noyau/dates.js
++++ b/js/calendrier/noyau/dates.js
+@@ -73,10 +73,18 @@ export const debutDeSemaine = (jour, premier = LUNDI) => ajouterJours(jour, -ran
+ // Samedi ou dimanche : les jours que l'option weekEnds: false retire de la vue Semaine.
+ export const estWeekEnd = jour => rangDansLaSemaine(jour, LUNDI) >= 5;
+ 
+-// Les jours de la semaine de `jour` ; sans les week-ends (`weekEnds: false`), du lundi au vendredi, quel que soit le premier jour (ils se suivent toujours).
+-export function joursDeSemaine(jour, premier = LUNDI, { weekEnds = true } = {}) {
++// Les jours choisis de la vue « Personnalisée » (`joursVisibles`) : des numéros de 1 (lundi) à 7 (dimanche), sans doublon ; une liste vide ou fausse les donne tous.
++export function joursVisiblesValides(liste) {
++  const jours = Array.isArray(liste) ? [...new Set(liste.filter(n => Number.isInteger(n) && n >= 1 && n <= 7))] : [];
++  return jours.length ? jours : [1, 2, 3, 4, 5, 6, 7];
++}
++
++// Les jours de la semaine de `jour` ; sans les week-ends (`weekEnds: false`), du lundi au vendredi, quel que soit le premier jour (ils se suivent toujours). `jours` (la vue
++// « Personnalisée ») : seulement ces jours de la semaine (1 = lundi … 7 = dimanche), dans l'ordre de la semaine ; il passe avant `weekEnds`.
++export function joursDeSemaine(jour, premier = LUNDI, { weekEnds = true, jours: choisis = null } = {}) {
+   const debut = debutDeSemaine(jour, premier);
+   const jours = Array.from({ length: 7 }, (_, i) => ajouterJours(debut, i));
++  if (Array.isArray(choisis)) { const gardes = joursVisiblesValides(choisis); return jours.filter(j => gardes.includes(rangDansLaSemaine(j, LUNDI) + 1)); }
+   return weekEnds === false ? jours.filter(j => !estWeekEnd(j)) : jours;
+ }
+ 
+diff --git a/js/calendrier/noyau/format.js b/js/calendrier/noyau/format.js
+index 3ecaae0..992204f 100644
+--- a/js/calendrier/noyau/format.js
++++ b/js/calendrier/noyau/format.js
+@@ -39,10 +39,10 @@ export const jourEtMois = (jour, langue) => formateur(langue, { day: 'numeric',
+ 
+ // Le titre de la période, celui de la barre : « Novembre 2026 », « 2 – 8 nov. 2026 », « Mercredi 4 novembre 2026 », « 2026 » ; pour la Liste, `aPartirDu` reçoit le jour d'où elle part
+ // (« 23 novembre 2026 ») et rend la phrase de la langue. L'hôte qui dessine sa barre le reçoit tel quel (onEtat, etat()).
+-export function titreDeLaPeriode(vue, jour, langue, premier = 1, { weekEnds = true, aPartirDu = texte => texte } = {}) {
++export function titreDeLaPeriode(vue, jour, langue, premier = 1, { weekEnds = true, jours = null, aPartirDu = texte => texte } = {}) {
+   if (vue === 'jour') return majuscule(libelleJour(jour, langue));
+   if (vue === 'annee') return jour.slice(0, 4);
+   if (vue === 'liste') return aPartirDu(jourEtMois(debutDeSemaine(jour, premier), langue));
+-  if (vue === 'semaine') return titreDeSemaine(joursDeSemaine(jour, premier, { weekEnds }), langue);
++  if (vue === 'semaine') return titreDeSemaine(joursDeSemaine(jour, premier, { weekEnds, jours }), langue);
+   return titreDuMois(jour, langue);
+ }
+diff --git a/js/calendrier/noyau/navigation.js b/js/calendrier/noyau/navigation.js
+index 458b169..5f945f5 100644
+--- a/js/calendrier/noyau/navigation.js
++++ b/js/calendrier/noyau/navigation.js
+@@ -2,7 +2,8 @@
+ // ou d'une année. La Liste part du premier jour de la semaine du jour courant et avance d'une semaine. Le Gantt montre le mois, comme le Mois.
+ import { ajouterJours, ajouterMois, aujourdhui, debutDeSemaine, dernierDuMois, estJour, grilleDuMois, joursDeSemaine, premierDuMois } from './dates.js';
+ 
+-export const VUES = Object.freeze(['mois', 'semaine', 'jour', 'annee', 'liste', 'gantt']);
++// « personnalisee » : la Semaine, réduite aux jours que l'hôte choisit (`joursVisibles`) ; le module la dessine et la navigue comme la Semaine.
++export const VUES = Object.freeze(['mois', 'semaine', 'jour', 'annee', 'liste', 'gantt', 'personnalisee']);
+ 
+ export const vueValide = vue => (VUES.includes(vue) ? vue : 'mois');
+ 
+@@ -17,20 +18,20 @@ export function voisin(vue, jour, sens) {
+ }
+ 
+ // Les lignes à dessiner : un mois en 4 à 6 lignes de sept jours, une semaine en une (cinq jours sans les week-ends), un jour en une ligne d'un seul jour.
+-export function lignesDeLaVue(vue, jour, premier = 1, { weekEnds = true } = {}) {
++export function lignesDeLaVue(vue, jour, premier = 1, { weekEnds = true, jours = null } = {}) {
+   if (vue === 'jour') return [[{ jour, dansLeMois: true }]];
+-  if (vue === 'semaine') return [joursDeSemaine(jour, premier, { weekEnds }).map(j => ({ jour: j, dansLeMois: true }))];
++  if (vue === 'semaine') return [joursDeSemaine(jour, premier, { weekEnds, jours }).map(j => ({ jour: j, dansLeMois: true }))];
+   return grilleDuMois(jour, premier);
+ }
+ 
+ // La période montrée, du premier au dernier jour : le mois entier (sans les jours des mois voisins que la grille complète), la semaine, le jour, l'année ; la Liste, qui défile sans fin,
+ // dit le jour d'où elle part. Rend { debut, fin } (AAAA-MM-JJ).
+-export function periodeDe(vue, jour, premier = 1, { weekEnds = true } = {}) {
++export function periodeDe(vue, jour, premier = 1, { weekEnds = true, jours: choisis = null } = {}) {
+   if (vue === 'jour') return { debut: jour, fin: jour };
+   if (vue === 'annee') return { debut: `${jour.slice(0, 4)}-01-01`, fin: `${jour.slice(0, 4)}-12-31` };
+   if (vue === 'liste') { const debut = debutDeSemaine(jour, premier); return { debut, fin: debut }; }
+   if (vue === 'semaine') {
+-    const jours = joursDeSemaine(jour, premier, { weekEnds });
++    const jours = joursDeSemaine(jour, premier, { weekEnds, jours: choisis });
+     return { debut: jours[0], fin: jours[jours.length - 1] };
+   }
+   return { debut: premierDuMois(jour), fin: dernierDuMois(jour) };
+diff --git a/navigateur/scenarios-calendrier-gestes.mjs b/navigateur/scenarios-calendrier-gestes.mjs
+index 48d7de2..9e18547 100644
+--- a/navigateur/scenarios-calendrier-gestes.mjs
++++ b/navigateur/scenarios-calendrier-gestes.mjs
+@@ -20,7 +20,7 @@ export const LIGNES = [
+   { id: 9, titre: 'Date cassée', debut: 'demain' },
+ ];
+ // Les vues que le module dessine (etat().vues, correctif 0003).
+-export const VUES = ['mois', 'semaine', 'jour', 'annee', 'liste', 'gantt'];
++export const VUES = ['mois', 'semaine', 'jour', 'annee', 'liste', 'gantt', 'personnalisee'];
+ export const HEURES = [
+   { id: 20, titre: 'Point équipe', debut: '2026-11-03T09:30', fin: '2026-11-03T10:30' },
+   { id: 21, titre: 'Atelier', debut: '2026-11-03T10:00', fin: '2026-11-03T12:00' },
+@@ -217,6 +217,23 @@ const ESSAIS = [
+     await page.getByRole('button', { name: 'Suivant' }).click();
+     assert.equal(await page.locator('.cal-fond').first().getAttribute('data-jour'), '2026-11-09');
+   }],
++  ['la vue « Personnalisée » (demande de Calendar+ du 03/12) : seulement les jours choisis, en heures ou en cartes ; l\'état dit « personnalisee » ; la Semaine revient entière ; « sans les week-ends » ne la touche pas', async ({ ouvrir }) => {
++    const porte = (p, nom, ...args) => p.evaluate(([n, a]) => kit.calendrier[n](...a), [nom, args]);
++    const page = await ouvrir({ options: { barre: false, vue: 'personnalisee', joursVisibles: [1, 3, 6], weekEnds: false } });
++    assert.deepEqual(await page.locator('.cal-colonne').evaluateAll(els => els.map(e => e.dataset.jour)), ['2026-11-02', '2026-11-04', '2026-11-07']);
++    const etat = await porte(page, 'etat');
++    assert.deepEqual([etat.vue, etat.debut, etat.fin], ['personnalisee', '2026-11-02', '2026-11-07']);
++    assert.ok(etat.vues.includes('personnalisee'));
++    assert.equal((await porte(page, 'naviguer', 1)).debut, '2026-11-09', 'elle avance d\'une semaine');
++    assert.equal((await porte(page, 'changerVue', 'semaine')).vue, 'semaine');
++    assert.equal(await page.locator('.cal-colonne').count(), 5, 'la Semaine garde « sans les week-ends »');
++    assert.equal((await porte(page, 'changerVue', 'personnalisee')).vue, 'personnalisee');
++    assert.equal(await page.locator('.cal-colonne').count(), 3);
++    await page.evaluate(() => kit.calendrier.definir({ lignes: [], options: { barre: false, vue: 'personnalisee', joursVisibles: [2, 4], modeSemaine: 'evenements', maintenant: () => new Date(2026, 10, 3, 10) } }));
++    assert.equal(await page.locator('.cal-onglet').count(), 2, 'en cartes, un onglet par jour choisi (cadre de 700 px)');
++    assert.equal((await porte(page, 'etat')).fin, '2026-11-12', 'les jours choisis suivent l\'hôte');
++    assert.deepEqual(page.erreurs, []);
++  }],
+   ['la vue Jour : une colonne, le jour en toutes lettres, précédent et suivant avancent d\'un jour', async ({ ouvrir }) => {
+     const page = await ouvrir();
+     await page.getByRole('button', { name: 'Jour', exact: true }).click();
+diff --git a/test/calendrier-navigation.test.mjs b/test/calendrier-navigation.test.mjs
+index 04120ef..1247047 100644
+--- a/test/calendrier-navigation.test.mjs
++++ b/test/calendrier-navigation.test.mjs
+@@ -14,7 +14,7 @@ test('un jour demandé par l\'hôte est respecté', () => {
+ });
+ 
+ test('vueValide : mois par défaut ; Année et Liste viennent avec le correctif 0003, le Gantt avec le 0006', () => {
+-  assert.deepEqual([...VUES], ['mois', 'semaine', 'jour', 'annee', 'liste', 'gantt']);
++  assert.deepEqual([...VUES], ['mois', 'semaine', 'jour', 'annee', 'liste', 'gantt', 'personnalisee']);
+   for (const vue of VUES) assert.equal(vueValide(vue), vue);
+   for (const faux of ['year', 'Annee', '', null, undefined, 3]) assert.equal(vueValide(faux), 'mois');
+ });
+@@ -106,3 +106,20 @@ test('formatHeure : « 09:30 » par défaut, « 9 h 30 » ou « 9:30 AM » en li
+   assert.equal(formatHeure(720, 'en', 'lisible'), '12\u00a0PM');
+   assert.equal(formatHeure(13 * 60 + 5, 'en', 'lisible'), '1:05\u00a0PM');
+ });
++
++test('vue « Personnalisée » (demande de Calendar+ du 03/12) : seulement les jours choisis de la semaine, dans son ordre ; titre et période les suivent ; elle avance d\'une semaine', async () => {
++  const { joursDeSemaine, joursVisiblesValides } = await import('../js/calendrier/noyau/dates.js');
++  // Semaine du lundi 2 au dimanche 8 novembre 2026.
++  assert.deepEqual(joursDeSemaine('2026-11-04', 1, { jours: [1, 3, 6] }), ['2026-11-02', '2026-11-04', '2026-11-07']);
++  assert.deepEqual(joursDeSemaine('2026-11-04', 1, { weekEnds: false, jours: [6, 7] }), ['2026-11-07', '2026-11-08'], 'les jours choisis passent avant « sans les week-ends »');
++  assert.deepEqual(joursDeSemaine('2026-11-04', 0, { jours: [7, 1] }), ['2026-11-01', '2026-11-02'], 'semaine du dimanche : dans l\'ordre de la semaine');
++  assert.deepEqual(joursVisiblesValides([3, 3, 0, 8, 2.5, 'x', 1]), [3, 1]);
++  assert.deepEqual(joursVisiblesValides([]), [1, 2, 3, 4, 5, 6, 7], 'aucun jour : tous');
++  assert.deepEqual(joursVisiblesValides(null), [1, 2, 3, 4, 5, 6, 7]);
++  assert.equal(joursDeSemaine('2026-11-04', 1, { jours: [] }).length, 7);
++  assert.deepEqual(lignesDeLaVue('semaine', '2026-11-04', 1, { jours: [2, 4] })[0].map(c => c.jour), ['2026-11-03', '2026-11-05']);
++  assert.deepEqual(periodeDe('semaine', '2026-11-04', 1, { jours: [2, 4] }), { debut: '2026-11-03', fin: '2026-11-05' });
++  assert.equal(titreDeLaPeriode('semaine', '2026-11-04', 'fr', 1, { jours: [2, 4] }), '3–5 nov. 2026', 'le titre va du premier au dernier jour montré');
++  assert.equal(voisin('semaine', '2026-11-04', 1), '2026-11-11');
++  assert.equal(vueValide('personnalisee'), 'personnalisee');
++});
+-- 
+2.43.0
+
