@@ -23,6 +23,8 @@ import { isTagColumn, tagAction } from './tags.js';
 import { agendaGestures, chooseAgendaTable, readAgenda } from './agenda-source.js';
 import { splitTrash, trashColumnOf } from '../trash/trash-model.js';
 import { emptyTrash, trashGestures } from '../trash/trash-source.js';
+import { repeatColumnsOf, seriesOf, withRepeat } from '../repeat/repeat-model.js';
+import { repeatGestures } from '../repeat/repeat-source.js';
 
 export const OPTION_TABLE = 'cal_table';
 export const OPTION_MAPPING = 'cal_mapping';
@@ -91,7 +93,8 @@ async function readLines(state, port, savedAttributes) {
   const labelsOfRole = column => (column ? labels.get(column.id) ?? null : null);
   const result = toLines(rows, { mapping: state.mapping, columns, refLabels: labelsOfRole(person), placeLabels: labelsOfRole(place), canMove: abilities(state.mapping, columns).move });
   state.rows = rows;
-  state.lines = result.lines;
+  // Les événements périodiques (app/repeat/) : chaque ligne garde sa répétition ; l'hôte déplie les occurrences sur la fenêtre montrée.
+  state.lines = withRepeat(result.lines, seriesOf(rows, repeatColumnsOf(columns)));
   state.trash = { ...trash, rows: trashed, lines: trashed.length ? toLines(trashed, { mapping: state.mapping, columns, refLabels: labelsOfRole(person), placeLabels: labelsOfRole(place) }).lines : [] };
   state.unreadable = result.unreadable;
   state.attributes = attributes;
@@ -512,6 +515,7 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
     ...tableGestures({ state, port, pending, reload }),
     ...calendarGestures({ state, port, columns, write }),
     ...trashGestures({ state, port, pending, write, reload }),
+    ...repeatGestures({ state, port, pending, write, reload }),
     ...responseGestures({ state, port, write, identity }),
     ...agendaFiles,
   };

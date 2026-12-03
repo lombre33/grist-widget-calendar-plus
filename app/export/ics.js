@@ -52,16 +52,38 @@ export function whenLines(line, zone) {
 // L'identifiant stable d'un événement : la même ligne garde le même, pour qu'un nouvel import la mette à jour au lieu de la doubler.
 export const uidOf = (source, id) => `${String(source || 'calendrier').replace(/[^A-Za-z0-9_-]/g, '_')}-${id}@calendrier-plus.grist-factory.fr`;
 
+// La règle de répétition d'une ligne périodique (app/repeat/) : la fin de la répétition devient UNTIL, une date pour une journée, le dernier instant du jour en UTC pour une heure.
+export function ruleLine(line) {
+  const repeat = line.repetition;
+  if (!repeat?.rrule) return null;
+  if (!repeat.until || /(^|;)(UNTIL|COUNT)=/.test(repeat.rrule)) return `RRULE:${repeat.rrule}`;
+  return `RRULE:${repeat.rrule};UNTIL=${compactDay(repeat.until)}${timed(line.debut) ? 'T235959Z' : ''}`;
+}
+
 function eventLines(line, { zone, stamp, source }) {
   const when = whenLines(line, zone);
   if (!when) return null;
-  const out = ['BEGIN:VEVENT', `UID:${uidOf(source, line.id)}`, `DTSTAMP:${stamp}`, ...when, `SUMMARY:${escapeText(line.titre)}`];
+  const rule = ruleLine(line);
+  const out = ['BEGIN:VEVENT', `UID:${uidOf(source, line.id)}`, `DTSTAMP:${stamp}`, ...when, ...(rule ? [rule] : []), `SUMMARY:${escapeText(line.titre)}`];
   if (line.lieu) out.push(`LOCATION:${escapeText(line.lieu)}`);
   if (line.categorie) out.push(`CATEGORIES:${escapeText(line.categorie)}`);
   const people = (line.responsables ?? []).join(', ');
   const description = [line.description, people ? `${people}` : ''].filter(Boolean).join('\n\n');
   if (description) out.push(`DESCRIPTION:${escapeText(description)}`);
   out.push('END:VEVENT');
+  return out;
+}
+
+// Un événement périodique s'exporte une fois, avec sa règle : ses occurrences dépliées (app/repeat/) se ramènent à leur série, sa première date reprise.
+function seriesOnce(lines) {
+  const seen = new Set();
+  const out = [];
+  for (const line of lines) {
+    const id = line.serie?.id ?? line.id;
+    if (line.repetition?.rrule && seen.has(id)) continue;
+    if (line.repetition?.rrule) seen.add(id);
+    out.push(line.occurrence ? { ...line, id, debut: line.serie.debut, fin: line.serie.fin, occurrence: null, serie: null } : line);
+  }
   return out;
 }
 
@@ -74,7 +96,7 @@ export function toIcs(lines, { zone = 'UTC', source = '', now = new Date() } = {
   if (zone) out.push(`X-WR-TIMEZONE:${zone}`);
   let count = 0;
   let skipped = 0;
-  for (const line of lines ?? []) {
+  for (const line of seriesOnce(lines ?? [])) {
     const event = eventLines(line, { zone, stamp, source });
     if (event) { out.push(...event); count += 1; } else skipped += 1;
   }

@@ -1,5 +1,6 @@
 // La corbeille dans l'hôte de Grist : la raison de griser « Mettre à la corbeille » (la fiche, Suppr), et la fenêtre « Corbeille » de la roue, dont « Restaurer »,
 // « Supprimer définitivement » et « Vider la corbeille » entrent dans la pile Annuler / Rétablir comme les autres gestes. La source (grist/source.js) écrit.
+import { seriesIdOf } from '../repeat/repeat-model.js';
 import { timeZoneOf } from '../grist/dates.js';
 import { emptyTrash } from './trash-source.js';
 import { trashColumnPlan, trashItems } from './trash-model.js';
@@ -10,7 +11,8 @@ import { createTrashWindow } from './trash-window.js';
 export function trashRefusal(state, line = null) {
   if (state?.status === 'access') return 'status.access';
   if (state?.status !== 'ready') return 'create.notReady';
-  if (line && typeof line.id !== 'number') return String(line.id).startsWith('ics:') ? 'feeds.readOnly' : 'overlay.readOnly';
+  // Une occurrence d'un événement périodique (« 12@2026-12-10 ») part avec sa série (app/repeat/) : c'est une ligne de la table lue.
+  if (line && typeof seriesIdOf(line.id) !== 'number') return String(line.id).startsWith('ics:') ? 'feeds.readOnly' : 'overlay.readOnly';
   return state.trash?.problem ?? null;
 }
 

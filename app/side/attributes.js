@@ -3,6 +3,7 @@
 // (`cal_attributes`, au seul geste de la personne) les remplace, dans son ordre. Pur : aucun Grist, aucun DOM.
 import { baseType } from '../grist/dates.js';
 import { AGENDAS_TABLE } from '../grist/agenda-files.js';
+import { isRepeatColumn } from '../repeat/repeat-model.js';
 
 export const OPTION_ATTRIBUTES = 'cal_attributes';
 export const BLANK = '';
@@ -20,7 +21,8 @@ const empty = value => value === null || value === undefined || value === '';
 // Les colonnes qui font une rubrique. `saved` : la liste enregistrée (identifiants de colonnes), ou rien pour la reconnaissance seule.
 export function attributeColumns(columns, mapping, saved) {
   const core = new Set(CORE.map(role => mapping?.[role]).filter(Boolean));
-  const usable = (columns ?? []).filter(column => isAttributeType(column) && !isAgendaLink(column) && !core.has(column.id));
+  // La colonne « Répétition » (app/repeat/) a sa partie dans la fiche : jamais en double comme rubrique ou Tag (vu dans le labo le 03/12).
+  const usable = (columns ?? []).filter(column => isAttributeType(column) && !isAgendaLink(column) && !isRepeatColumn(column) && !core.has(column.id));
   if (!Array.isArray(saved)) return usable;
   const seen = new Set();
   return saved.filter(id => typeof id === 'string' && !seen.has(id) && seen.add(id)).map(id => usable.find(column => column.id === id)).filter(Boolean);

@@ -37,10 +37,10 @@ export function isUpcoming(line, today) {
   return !last || String(last).slice(0, 10) >= today;
 }
 
-// lines : celles du module ; rows : celles de Grist (même identifiant) ; columns : les colonnes des rubriques.
+// lines : celles du module ; rows : celles de Grist (même identifiant ; une occurrence d'un événement périodique prend la ligne de sa série) ; columns : les colonnes des rubriques.
 export function filterLines(lines, rows, filters, { columns = [], today }) {
   const byId = new Map((rows ?? []).map(row => [row.id, row]));
-  return lines.filter(line => matchesPicks(byId.get(line.id), filters.picked, columns)
+  return lines.filter(line => matchesPicks(byId.get(line.serie?.id ?? line.id), filters.picked, columns)
     && matchesQuery(line, filters.query)
     && (!filters.upcoming || isUpcoming(line, today)));
 }

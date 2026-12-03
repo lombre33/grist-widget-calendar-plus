@@ -25,6 +25,7 @@ import { createMacroBanner } from './macro/banner.js';
 import { createUiProfile } from './ui/apply.js';
 import { createUiWindow } from './ui/window.js';
 import { createTrashHost } from './trash/trash-host.js';
+import { expandAll, needsRecenter, repeatWindow, seriesIdOf, seriesMove } from './repeat/repeat-model.js';
 
 const VIEW_KEY = 'cal_view';
 
@@ -110,6 +111,8 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   let state = null;
   let setupShown = false;
   let shownLines = [];
+  // Les événements périodiques se déplient autour du jour montré (app/repeat/) ; la fenêtre se recentre quand le calendrier s'en éloigne.
+  let repeatCenter = null;
   const view = readView(GfsLink);
   const notice = createNotice(main, t, () => openColumns());
   const flasher = createFlash(() => render());
@@ -122,7 +125,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   const columns = createSetupWindow({ I18n, source,
     onSaved: made => shell.record({ key: 'setup.saved', vars: {}, undo: made.undo, redo: made.redo, hint: source.keptInView() ? null : 'done.keepHint' }) });
   // Seule une ligne de la table lue se sélectionne ; une ligne superposée (« Table:id ») n'est pas dans la vue de Grist.
-  const select = id => { if (typeof id !== 'number') return; try { grist.setCursorPos?.({ rowId: id }); } catch (error) { /* une autre table que celle de la vue : rien à montrer */ } };
+  const select = id => { const rowId = seriesIdOf(id); if (typeof rowId !== 'number') return; try { grist.setCursorPos?.({ rowId }); } catch (error) { /* une autre table que celle de la vue : rien à montrer */ } };
   const directory = directoryOf(GfsLink);
   const attributes = createAttributeHost({ I18n, source, getState: () => state, flash, directories: () => directory.list() });
 
@@ -182,13 +185,15 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   side.panel.setAgendaActions(agendas.actions);
   const calendar = creerCalendrier({
     onOuvrir: (id, details) => { select(id); shell.openEvent(id, details?.ancre); },
-    onDeplacer: guarded(async ({ id, debut, fin }) => { const line = lineOf(id); shell.recordMove(line, { debut, fin }, toSteps(await source.move(id, { debut, fin }))); }),
+    // Une occurrence glissée déplace toute sa série du même écart (repeat-model.js).
+    onDeplacer: guarded(async ({ id, debut, fin }) => { const line = lineOf(id); shell.recordMove(line, { debut, fin }, toSteps(await source.move(seriesIdOf(id), seriesMove(line, { debut, fin })))); }),
     onAjouter: guarded(async request => { const made = await source.add(request); if (made.undo) shell.record({ key: 'done.create', vars: { title: request.titre.trim(), table: adapter.tableName() ?? '' }, ...toSteps(made) }); }),
     onCreer: request => shell.create(request),
     onEtat: next => {
       try { GfsLink.storageSet(VIEW_KEY, next.vue); } catch (error) { /* le navigateur refuse : la vue ne sera pas retenue */ }
       side.panel.update({ view: next.vue, current: next.jourCourant });
       shell.onState(next);
+      if (needsRecenter(repeatCenter, next.jourCourant)) { repeatCenter = next.jourCourant; Promise.resolve().then(drawCalendar); }
     },
   });
   const toSteps = steps => ({ undo: () => source.replay(steps.undo, steps.redo), redo: () => source.replay(steps.redo, steps.undo) });
@@ -207,7 +212,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   function drawCalendar() {
     const ready = state?.status === 'ready';
     const lines = ready ? agendas.paint([
-      ...side.shown(state.lines, { rows: state.rows, columns: state.attributes }),
+      ...side.shown(expandAll(state.lines, repeatWindow(repeatCenter ??= side.today())), { rows: state.rows, columns: state.attributes }),
       ...side.shown([...(state.overlays ?? []).flatMap(o => o.lines), ...linked.feeds.lines()], { rows: [], columns: [] }),
     ], { hidden: side.panel.hiddenAgendas(), element: root, fallback: overlayTint(root), now: side.panel.filters.upcoming ? null : nowIn(adapter.timeZone() ?? browserZone()) }) : [];
     shownLines = lines;

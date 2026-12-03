@@ -21,6 +21,16 @@ Trié le 02/12 à la demande d'Antoine (« lancer les idées en attente »). Sa 
 | 16/11-2 Agendas Google et Outlook | **Calendar+ seul** | Même voie : leur lien .ics dans « Agendas en lien ». | **Fait** (0.14.0), sous réserve du CORS de chaque agenda |
 | 16/11-3 SSO | Rien à construire | Le widget hérite déjà de la session Grist ; les liens .ics se lisent sans connexion. | **Clos** (`docs/etudes-idees.md`) |
 
+## 03/12/2026, après-midi : ce qui manque face aux agendas du marché
+
+Liste faite à la demande d'Antoine (« lister le reste des features qui pourraient manquer »), comparée à Google Agenda, Outlook, Apple, Notion Calendar et Cal.com. Sa réponse du même jour : la corbeille et les raccourcis sont faits (0.33.0) ; **les événements périodiques, oui** ; le reste attend.
+
+11. **Événements périodiques.** → Lancé (0.35.0) : colonnes « Répétition » et « Fin de la répétition », ajoutées au premier geste.
+12. **Aller à une date** (un clic sur le titre de la période ouvre un petit calendrier ; touche G chez Google). → Expliqué à Antoine, en attente de sa réponse.
+13. **Créer en tirant sur la grille** (de 9 h à 11 h, ou sur plusieurs jours dans le Mois). → Expliqué à Antoine, en attente ; correctif du kit, donc demande à GFS.
+14. **En attente** : modifier dans la fiche ; dupliquer (Ctrl+D) ; copier-coller un événement ; imprimer ou PDF ; pièces jointes dans la fiche ; chevauchements signalés ; ajout rapide en phrase ; vue à 3 ou 4 jours (kit) ; vue par personne ou par salle (kit) ; trouver un créneau libre ; second fuseau horaire (kit).
+15. **Ailleurs, à noter pour la suite** : rappels automatiques et invitations aux participants (Automation+, Form+) ; page de réservation (Form+) ; synchronisation Google ou Outlook dans les deux sens (impossible sans relais) ; vider la corbeille seule après 30 jours (Automation+, si un jour) ; hors ligne et appli mobile (Grist ne les offre pas).
+
 ## 03/12/2026
 
 1. **Curseur** : pas fan de la croix. → Carte : « Flèche normale » (fait, 0.16.0).

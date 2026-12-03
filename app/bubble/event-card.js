@@ -6,6 +6,7 @@ import { reasonLine } from '../reason.js';
 import { answersBlock, notesBlock, postponeRow, tagsBlock } from './card-parts.js';
 import { cardPins } from './fold.js';
 import { openBubble } from './popover.js';
+import { repeatFold } from '../repeat/repeat-card.js';
 import { eventWhen } from './when.js';
 
 function row(name, main, small) {
@@ -30,7 +31,8 @@ function tool({ name, label, disabled, reason, run, showReason }) {
 // tasks (cocher une tâche de la description) : { disabled, reason, toggle({ line, done }) } ; postpone (« Reporter ») : { disabled, reason, today, format, run(jour) } ; close : fermer la bulle. La fiche se ferme avant la fenêtre de l'annuaire : l'avis sous le calendrier dit ensuite ce qui est écrit, avec « Annuler ».
 // answer (répondre aux Actions) : { disabled, reason, respond(colId, valeur), latest() } (card-parts.js).
 // tag (remplir un Tag) : { disabled, reason, set(colId, valeur), latest() } ; pins : les parties épinglées ouvertes (fold.js).
-export function eventCardContent({ t, language, line, details, showInGrist, person = null, trash = null, tasks = null, postpone = null, answer = null, tag = null, pins = cardPins(), close }) {
+// repeat (« Répéter », app/repeat/) : { disabled, reason, untilDisabled, untilReason, format(jour), set(change) }, ou null quand le profil d'interface le masque.
+export function eventCardContent({ t, language, line, details, showInGrist, person = null, trash = null, tasks = null, postpone = null, repeat = null, answer = null, tag = null, pins = cardPins(), close }) {
   const { element: reason, show: showReason } = reasonLine('app-bubble-reason');
   const square = h('span', { class: 'app-bubble-square', 'aria-hidden': 'true' });
   if (line.couleur?.texte || line.couleur?.fond) square.style.setProperty('--event-ink', line.couleur.texte || line.couleur.fond);
@@ -50,13 +52,14 @@ export function eventCardContent({ t, language, line, details, showInGrist, pers
   const answers = answer ? answersBlock(details.answers, { t, answer, showReason }) : null;
   const tags = tag ? tagsBlock(details.tags, { t, tag, showReason, pins }) : null;
   const later = postpone ? postponeRow(line, { t, postpone, showReason, pins }) : null;
-  return [tools, head, rows, tags, answers, notes, later, reason].filter(Boolean);
+  const again = repeat ? repeatFold(line, { t, repeat, showReason, pins }) : null;
+  return [tools, head, rows, tags, answers, notes, later, again, reason].filter(Boolean);
 }
 
-export function openEventCard({ host, anchor, minTop, t, language, line, details, showInGrist, person = null, trash = null, tasks = null, postpone = null, answer = null, tag = null, pins = cardPins() }) {
+export function openEventCard({ host, anchor, minTop, t, language, line, details, showInGrist, person = null, trash = null, tasks = null, postpone = null, repeat = null, answer = null, tag = null, pins = cardPins() }) {
   let bubble = null;
   const close = options => bubble?.close(options);
-  const content = eventCardContent({ t, language, line, details, showInGrist, person, trash, tasks, postpone, answer, tag, pins, close });
+  const content = eventCardContent({ t, language, line, details, showInGrist, person, trash, tasks, postpone, repeat, answer, tag, pins, close });
   bubble = openBubble({ host, anchor, minTop, label: line.titre || t('card.untitled'), className: 'app-event-card', content });
   return bubble;
 }

@@ -23,6 +23,7 @@
 .app-icon-pin { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z'/%3E%3Ccircle cx='12' cy='9.5' r='2.5'/%3E%3C/svg%3E"); }
 .app-icon-keep { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 4h6l-1 6 3 3v2H7v-2l3-3z'/%3E%3Cpath d='M12 15v6'/%3E%3C/svg%3E"); }
 .app-icon-trash { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3'/%3E%3C/svg%3E"); }
+.app-icon-repeat { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17 2l4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3'/%3E%3C/svg%3E"); }
 .app-icon-person-plus { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='8' r='4'/%3E%3Cpath d='M2 20c0-4 3-6 7-6s7 2 7 6M19 8v6M16 11h6'/%3E%3C/svg%3E"); }
 /* La page : la barre en haut sur toute la largeur, le volet et le calendrier dessous. */
 #app[data-bar="on"] { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); --app-bar-h: 52px; }
@@ -150,6 +151,11 @@
 /* La description et ses tâches, puis « Reporter » (idées d'Antoine du 02/12/2026). */
 .app-bubble-notes { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: var(--radius-sm, 7px); background: var(--surface-sunken); font-size: 13px; line-height: 18px; }
 .app-bubble-note { margin: 0; overflow-wrap: anywhere; }
+/* « Répéter » (app/repeat/) : les répétitions en pastilles, puis la fin de la répétition. */
+.app-repeat-body { display: flex; flex-direction: column; gap: 6px; }
+.app-repeat-series { color: var(--text-muted); font-size: 12px; }
+.app-repeat-until { align-items: center; }
+.app-repeat-until-label { color: var(--text-muted); font-size: 12px; }
 .app-bubble-tasks-count { margin: 0; color: var(--text-muted); font-size: 12px; }
 .app-bubble-task { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; overflow-wrap: anywhere; }
 .app-bubble-task input { flex: 0 0 auto; margin: 2px 0 0; accent-color: var(--accent); }

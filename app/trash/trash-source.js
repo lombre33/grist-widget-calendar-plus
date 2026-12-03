@@ -3,6 +3,7 @@
 // changée », dit à la personne). La source (grist/source.js) prête son état, son port et sa relecture ; ici, aucun DOM.
 import { rowsOf } from '../grist/model.js';
 import { replayConflict, undoOfUpdate } from '../grist/entries.js';
+import { gestureWithNewColumn } from '../grist/new-column.js';
 import { addTrashColumnAction, freeColumnId, purgeSteps, restoreAction, trashAction, trashColumnOf, trashColumnPlan } from './trash-model.js';
 
 const refused = reason => new Error(`écriture refusée : ${reason}`);
@@ -25,28 +26,14 @@ export function trashGestures({ state, port, pending, write, reload }) {
   const steps = (undo, redo) => ({ undo: () => checked(undo, redo), redo: () => checked(redo, undo) });
   const ready = () => { if (state.status !== 'ready') throw refused('source pas prête'); };
 
-  // La première fois : la colonne et la date dans le même lot. Annuler vide la date et retire la colonne si plus rien ne l'utilise ; Rétablir la recrée au besoin.
+  // La première fois : la colonne et la date dans le même lot (grist/new-column.js). Annuler vide la date et retire la colonne si plus rien ne l'utilise ; Rétablir la recrée au besoin.
   async function trashWithNewColumn(tableId, id, { language, zone, now }) {
     const plan = trashColumnPlan(tableId, language);
     const column = { id: freeColumnId(plan.id, columns(tableId)), label: plan.label, type: 'DateTime' };
-    const add = addTrashColumnAction(tableId, column, zone);
-    const put = trashAction(tableId, id, column, now);
-    const create = async () => { await pending.track(port.apply([add, put])); await reload(); };
-    await create();
-    return {
-      createdColumn: column.label,
-      async undo() {
-        const rows = await fresh(tableId);
-        if (replayConflict(restoreAction(tableId, id, column.id), put, rows, columns(tableId))) throw refused('ligne changée');
-        const alone = rows.every(row => row.id === id || !row[column.id]);
-        await pending.track(port.apply([alone ? ['RemoveColumn', tableId, column.id] : restoreAction(tableId, id, column.id)]));
-        await reload();
-      },
-      async redo() {
-        if (!columns(tableId).some(c => c.id === column.id)) return create();
-        return checked(put, restoreAction(tableId, id, column.id));
-      },
-    };
+    const made = await gestureWithNewColumn({ port, pending, reload, fresh, columns, checked, refused }, {
+      tableId, rowId: id, colId: column.id, add: addTrashColumnAction(tableId, column, zone), put: trashAction(tableId, id, column, now), clear: restoreAction(tableId, id, column.id),
+    });
+    return { createdColumn: column.label, ...made };
   }
 
   return {

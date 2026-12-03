@@ -8,6 +8,8 @@ import { splitId } from './overlay.js';
 import { answerBlocks } from './responses.js';
 import { browserZone } from '../bar/zone.js';
 import { trashRefusal } from '../trash/trash-host.js';
+import { occurrenceLine, occurrenceOfId, repeatColumnsOf, seriesIdOf } from '../repeat/repeat-model.js';
+import { repeatProblem } from '../repeat/repeat-source.js';
 
 const ready = state => state?.status === 'ready';
 const columnFor = (state, role) => {
@@ -21,9 +23,14 @@ const foreign = line => Boolean(line && splitId(line.id));
 const foreignReason = line => (String(line.id).startsWith('ics:') ? 'feeds.readOnly' : 'overlay.readOnly');
 const overlayOf = (state, tableId) => (state.overlays ?? []).find(o => o.tableId === tableId) ?? null;
 
-// La ligne du module, dans la table lue ou dans une table superposée.
+// La ligne du module, dans la table lue ou dans une table superposée ; une occurrence d'un événement périodique (« 12@2026-12-10 ») se refait depuis sa série.
 export function lineOf(state, id) {
   if (!ready(state)) return null;
+  const occurrence = occurrenceOfId(id);
+  if (occurrence) {
+    const base = state.lines.find(line => line.id === occurrence.rowId);
+    return base?.repetition?.rrule ? occurrenceLine(base, occurrence.day) : null;
+  }
   const split = splitId(id);
   const lines = split ? overlayOf(state, split.tableId)?.lines ?? [] : state.lines;
   return lines.find(line => line.id === id) ?? null;
@@ -109,7 +116,18 @@ export function moveRefusal(state, line) {
   if (!ready(state)) return 'create.notReady';
   if (foreign(line)) return foreignReason(line);
   if (!state.abilities?.move || line?.modifiable === false) return 'postpone.readOnly';
-  return null;
+  return line?.occurrence ? 'repeat.postpone' : null;
+}
+
+// Pourquoi on ne peut pas changer la répétition (`which` : 'rule' ou 'until') d'un événement (une clé de texte), ou null (app/repeat/).
+export function repeatRefusal(state, line, which = 'rule') {
+  if (state?.status === 'access') return 'status.access';
+  if (!ready(state)) return 'create.notReady';
+  if (foreign(line) || String(line?.id ?? '').startsWith('ics:')) return foreignReason(line);
+  if (!line?.debut) return 'repeat.noDate';
+  const columns = repeatColumnsOf(state.model.tables[state.tableId]?.columns ?? []);
+  if (which === 'until' && !line.repetition?.rrule) return 'repeat.needRule';
+  return repeatProblem(columns, which === 'until' ? { until: null } : { key: null });
 }
 
 // getState() : l'état de la source ; side : le volet (sa recherche) ; select(id) : sélectionner une ligne dans Grist ; directory : { hosted() : GFS héberge l'app,
@@ -127,10 +145,10 @@ export function gristShellAdapter({ getState, source, side, select, t, today, fe
     // Le fuseau de la colonne Début quand elle a des heures ; une colonne Date n'en a pas : celui du navigateur.
     timeZone: () => (ready(getState()) ? timeZoneOf(columnFor(getState(), 'start')?.type) : null),
     lineOf: id => (feeds?.isFeed(id) ? (ready(getState()) ? feeds.lineOf(id) : null) : lineOf(getState(), id)),
-    detailsOf: id => (feeds?.isFeed(id) ? feeds.detailsOf(id) : detailsOf(getState(), id, words(), source.me?.() ?? null)),
+    detailsOf: id => (feeds?.isFeed(id) ? feeds.detailsOf(id) : detailsOf(getState(), seriesIdOf(id), words(), source.me?.() ?? null)),
     answerRefusal: line => answerRefusal(getState(), line),
-    async respond(id, colId, value) { return stepsOf(await source.respond(id, colId, value)); },
-    showInGrist: id => select(id),
+    async respond(id, colId, value) { return stepsOf(await source.respond(seriesIdOf(id), colId, value)); },
+    showInGrist: id => select(seriesIdOf(id)),
     // Grist ne place le curseur que dans la table de la vue : une ligne superposée ne s'y montre pas.
     showRefusal: line => (foreign(line) ? 'overlay.noShow' : null),
     creationInfo: () => creationInfoOf(getState(), directory.hosted(), directoryTables()),
@@ -139,14 +157,17 @@ export function gristShellAdapter({ getState, source, side, select, t, today, fe
     personReason: personRefusalReason,
     taskRefusal: line => taskRefusal(getState(), line),
     tagRefusal: line => tagRefusal(getState(), line),
-    async setTag(id, colId, value) { return stepsOf(await source.setTag(id, colId, value)); },
-    async toggleTask(id, task) { return stepsOf(await source.toggleTask(id, task)); },
+    async setTag(id, colId, value) { return stepsOf(await source.setTag(seriesIdOf(id), colId, value)); },
+    async toggleTask(id, task) { return stepsOf(await source.toggleTask(seriesIdOf(id), task)); },
     moveRefusal: line => moveRefusal(getState(), line),
     // « Mettre à la corbeille » (app/trash/) : la colonne neuve, s'il faut la créer, prend le fuseau de la colonne Début (celui du navigateur pour une colonne Date).
     trashRefusal: line => trashRefusal(getState(), line),
-    trash: id => source.trash(id, { language: language(), zone: (ready(getState()) ? timeZoneOf(columnFor(getState(), 'start')?.type) : null) ?? browserZone() }),
-    async move(id, dates) { return stepsOf(await source.move(id, dates)); },
-    async addPerson(id, person) { return stepsOf(await source.addPerson(id, person)); },
+    trash: id => source.trash(seriesIdOf(id), { language: language(), zone: (ready(getState()) ? timeZoneOf(columnFor(getState(), 'start')?.type) : null) ?? browserZone() }),
+    async move(id, dates) { return stepsOf(await source.move(seriesIdOf(id), dates)); },
+    async addPerson(id, person) { return stepsOf(await source.addPerson(seriesIdOf(id), person)); },
+    // « Répéter » (app/repeat/) : la série, même ouverte depuis une de ses occurrences ; rend { undo, redo, createdColumn? }, ou null quand rien ne change.
+    repeatRefusal: (line, which) => repeatRefusal(getState(), line, which),
+    setRepeat: (id, change) => source.setRepeat(seriesIdOf(id), change, { language: language() }),
     // « Plus d'options » (`select`) : la ligne est créée puis sélectionnée dans Grist, où le reste de la fiche se remplit.
     async create(demand, { select: andSelect = false } = {}) {
       const made = await source.create(demand);

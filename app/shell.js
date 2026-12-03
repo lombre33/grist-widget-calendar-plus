@@ -345,13 +345,41 @@ export async function trashLine(ctx, line) {
   try {
     const made = await ctx.adapter.trash(line.id);
     const vars = { title: line.titre || ctx.t('card.untitled'), column: made.createdColumn ?? '', table: ctx.adapter.tableName() ?? '' };
-    record(ctx, { key: made.createdColumn ? 'trash.movedNew' : 'trash.moved', vars, undo: made.undo, redo: made.redo });
+    // Une ligne périodique part avec toutes ses occurrences : l'avis le dit (app/repeat/).
+    const key = made.createdColumn ? 'trash.movedNew' : line.repetition?.rrule ? 'repeat.trashed' : 'trash.moved';
+    record(ctx, { key, vars, undo: made.undo, redo: made.redo });
   } catch (error) {
     ctx.flash(ctx.adapter.refusal(error));
   }
 }
 
-// Ce que la fiche prête aux tâches et à « Reporter » : grisés avec leur raison quand l'hôte ne peut pas les écrire.
+// « Répéter » (app/repeat/) : la fiche se ferme, la série change, et l'avis le dit avec « Annuler » (la première fois, il dit aussi la colonne ajoutée à la table).
+export async function setRepeat(ctx, line, change) {
+  closeBubble();
+  const language = ctx.I18n.language;
+  try {
+    const made = await ctx.adapter.setRepeat(line.id, change);
+    if (!made) return;
+    const until = 'until' in change;
+    const key = until ? (change.until ? 'repeat.untilSet' : 'repeat.untilCleared') : (change.key ? 'repeat.set' : 'repeat.cleared');
+    const vars = { title: line.titre || ctx.t('card.untitled'), rule: change.key ? ctx.t(`repeat.${change.key}`) : '', date: change.until ? shortWhen(change.until, language) : '',
+      column: made.createdColumn ?? '', table: ctx.adapter.tableName() ?? '' };
+    record(ctx, { key: made.createdColumn ? `${key}New` : key, vars, undo: made.undo, redo: made.redo });
+  } catch (error) {
+    ctx.flash(ctx.adapter.refusal(error));
+  }
+}
+
+// La partie « Répéter » de la fiche : grisée avec sa raison hors de Grist, sur une ligne d'ailleurs, sans date ou devant une colonne à formule.
+function repeatGesture(ctx, line) {
+  if (hides(ctx, 'repeat')) return null;
+  const { adapter, t } = ctx;
+  const [refused, untilRefused] = adapter.repeatRefusal ? ['rule', 'until'].map(which => adapter.repeatRefusal(line, which)) : ['card.demoGrist', 'card.demoGrist'];
+  return { disabled: Boolean(refused), reason: refused ? t(refused) : '', untilDisabled: Boolean(untilRefused), untilReason: untilRefused ? t(untilRefused) : '',
+    format: day => shortWhen(day, ctx.I18n.language), set: change => setRepeat(ctx, line, change) };
+}
+
+// Ce que la fiche prête aux tâches, à « Reporter » et à « Répéter » : grisés avec leur raison quand l'hôte ne peut pas les écrire.
 export function cardGestures(ctx, line, details) {
   const { adapter, t } = ctx;
   const taskRefused = details.notes?.total ? (adapter.taskRefusal ? adapter.taskRefusal(line) : 'card.demoGrist') : null;
@@ -363,6 +391,7 @@ export function cardGestures(ctx, line, details) {
     answer: { disabled: Boolean(answerRefused), reason: answerRefused ? t(answerRefused) : '', respond: (colId, value) => respond(ctx, line, colId, value), latest: () => adapter.detailsOf(line.id)?.answers ?? null },
     tasks: { disabled: Boolean(taskRefused), reason: taskRefused ? t(taskRefused) : '', toggle: task => toggleTask(ctx, line, task) },
     postpone: hides(ctx, 'postpone') ? null : { disabled: Boolean(moveRefused), reason: moveRefused ? t(moveRefused) : '', today: adapter.today(), format: day => shortWhen(day, ctx.I18n.language), run: day => postponeTo(ctx, line, day) },
+    repeat: repeatGesture(ctx, line),
   };
 }
 
