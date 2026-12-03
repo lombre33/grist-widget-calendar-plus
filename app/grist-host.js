@@ -121,7 +121,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   // Les agendas en lien (liens .ics relus à l'ouverture) : par-dessus, en lecture seule, au fuseau de la colonne Début.
   const linked = attachFeeds({ I18n, source, getState: () => state, record: entry => shell.record(entry), zone: () => adapter.timeZone() ?? browserZone(), today: () => side.today(),
     onChange: () => render() });
-  const adapter = gristShellAdapter({ getState: () => state, source, side, select, t, today: () => side.today(), directory, feeds: linked.feeds });
+  const adapter = gristShellAdapter({ getState: () => state, source, side, select, t, today: () => side.today(), language: () => I18n.language, directory, feeds: linked.feeds });
   const shell = createShell({ root, I18n, storage, side, flash, redraw: () => drawCalendar(), adapter });
   // « Exporter en .ics » (roue) : les lignes que montrent les filtres, au fuseau de la colonne Début.
   const exportIcs = createIcsExport({ lines: () => shownLines, zone: () => adapter.timeZone() ?? browserZone(), source: () => state?.tableId ?? '', flash,

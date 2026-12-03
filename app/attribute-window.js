@@ -31,7 +31,7 @@ function summaryOf(t, { template, name: typed, directory }, table) {
   if (!template) return '';
   const name = columnIdFor(typed) || '…';
   if (template.directory) return t('attr.summaryPerson', { name, table, target: directory?.table ?? '…', shown: directory?.column ?? '…' });
-  return t('attr.summary', { name, type: t(`attr.type.${template.type}`), table });
+  return t('attr.summary', { name, type: t(`attr.type.${template.widget ?? template.type}`), table });
 }
 
 // L'annuaire d'une Personne : dit quand il n'y en a qu'un, choisi dans la liste quand GFS en dit plusieurs (onPick(annuaire)).

@@ -233,6 +233,11 @@ test('cartes de sorte (retour du 03/12) : prête, « Bientôt » et choisie se d
     const style = kind => fenetre.locator(`.attr-card[data-kind="${kind}"]`).evaluate(el => { const c = getComputedStyle(el); return { bord: c.borderTopStyle, fond: c.backgroundColor, couleur: c.color }; });
     assert.equal(await fenetre.locator('.attr-card[data-kind="act"] .attr-card-badge').textContent(), 'Bientôt');
     assert.equal(await fenetre.locator('.attr-card[data-kind="tag"] .attr-card-badge').count(), 0);
+    // Retour du 03/12 : la fiche existe, Indicateur, Lien, Date et Texte se créent ; seule Action attend (sa table de réponses).
+    assert.deepEqual(await fenetre.locator('.attr-card[aria-disabled="true"]').evaluateAll(els => els.map(e => e.dataset.kind)), ['act']);
+    await fenetre.locator('.attr-card[data-kind="link"]').click();
+    assert.equal(await fenetre.locator('#attr-name').inputValue(), 'Inscription');
+    assert.match(await fenetre.locator('.attr-summary').textContent(), /Texte montré en lien/);
     const [pret, bientot] = [await style('tag'), await style('act')];
     assert.equal(pret.bord, 'solid');
     assert.equal(bientot.bord, 'dashed');

@@ -39,6 +39,8 @@ function columnFrom(meta, byId) {
     id: meta.colId, ref: meta.id, label: meta.label || meta.colId, type: meta.type || 'Any', isFormula: Boolean(meta.isFormula) && Boolean(meta.formula), trigger: !meta.isFormula && Boolean(meta.formula),
     choices: ['Choice', 'ChoiceList'].includes(baseType(meta.type)) ? choicesOf(parseOptions(meta.widgetOptions)) : [],
     target: targetTable(meta.type), visible: visible ? visible.colId : null, position: meta.parentPos ?? 0,
+    // widget : le widget de cellule (« HyperLink » pour un Lien), ou null.
+    widget: typeof parseOptions(meta.widgetOptions).widget === 'string' ? parseOptions(meta.widgetOptions).widget : null,
   };
 }
 

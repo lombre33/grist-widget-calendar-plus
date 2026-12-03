@@ -5,9 +5,11 @@ import { TEMPLATES, addAttributeAction, attributeProblem, columnIdFor, isColumnE
 
 const COLUMNS = [{ id: 'Titre', label: 'Titre' }, { id: 'Debut', label: 'Début' }, { id: 'Niveau_requis', label: 'Niveau requis' }];
 
-test('les sortes d\'attributs : celles de la maquette, dans son ordre ; Tag, Oui / non et Personne (dans GFS) se créent, les autres restent visibles avec leur raison', () => {
+test('les sortes d\'attributs : celles de la maquette, dans son ordre ; toutes se créent sauf Action (retour du 03/12 : la fiche existe), qui reste visible avec sa raison', () => {
   assert.deepEqual(TEMPLATES.map(t => t.id), ['tag', 'act', 'ind', 'link', 'date', 'bool', 'text', 'person']);
-  assert.deepEqual(TEMPLATES.filter(t => t.ready).map(t => [t.id, t.type]), [['tag', 'ChoiceList'], ['bool', 'Bool'], ['person', 'RefList']]);
+  assert.deepEqual(TEMPLATES.filter(t => t.ready).map(t => [t.id, t.type]), [['tag', 'ChoiceList'], ['ind', 'Numeric'], ['link', 'Text'], ['date', 'Date'], ['bool', 'Bool'], ['text', 'Text'], ['person', 'RefList']]);
+  assert.deepEqual(TEMPLATES.filter(t => !t.ready).map(t => [t.id, t.reason]), [['act', 'attr.reason.responses']]);
+  assert.deepEqual(TEMPLATES.filter(t => t.field).map(t => t.id), ['ind', 'link', 'date', 'text'], 'les champs de la fiche');
   assert.deepEqual(TEMPLATES.filter(t => t.directory).map(t => t.id), ['person'], 'seule Personne attend les annuaires de GFS');
   for (const t of TEMPLATES.filter(x => !x.ready)) assert.match(t.reason, /^attr\.reason\./, t.id);
   assert.equal(templateOf('bool').type, 'Bool');
@@ -33,7 +35,8 @@ test('les valeurs : virgules ou retours à la ligne, sans vide ni doublon, dans 
 
 test('ce qui empêche de créer : une sorte pas encore prête, un nom vide, une colonne qui existe déjà (par son identifiant ou son nom), un Tag sans valeur', () => {
   const tag = templateOf('tag');
-  assert.equal(attributeProblem(templateOf('date'), { name: 'Date limite' }, COLUMNS), 'attr.error.kind');
+  assert.equal(attributeProblem(templateOf('act'), { name: 'Réponse' }, COLUMNS), 'attr.error.kind');
+  assert.equal(attributeProblem(templateOf('date'), { name: 'Date limite' }, COLUMNS), null);
   assert.equal(attributeProblem(null, { name: 'X' }, COLUMNS), 'attr.error.kind');
   assert.equal(attributeProblem(tag, { name: '  ', values: 'a' }, COLUMNS), 'attr.error.name');
   assert.equal(attributeProblem(tag, { name: '!!', values: 'a' }, COLUMNS), 'attr.error.name');
@@ -51,7 +54,12 @@ test('l\'action : une colonne de données à son nom, avec ses choix pour un Tag
   assert.deepEqual(addAttributeAction('Agenda', templateOf('bool'), { name: 'Accessible', values: 'ignoré' }, COLUMNS),
     ['AddColumn', 'Agenda', 'Accessible', { type: 'Bool', label: 'Accessible', isFormula: false }]);
   assert.throws(() => addAttributeAction('Agenda', templateOf('tag'), { name: 'Titre', values: 'a' }, COLUMNS), /attr\.error\.exists/);
-  assert.throws(() => addAttributeAction('Agenda', templateOf('text'), { name: 'Consignes' }, COLUMNS), /attr\.error\.kind/);
+  assert.throws(() => addAttributeAction('Agenda', templateOf('act'), { name: 'Réponse' }, COLUMNS), /attr\.error\.kind/);
+  assert.deepEqual(addAttributeAction('Agenda', templateOf('text'), { name: 'Consignes' }, COLUMNS), ['AddColumn', 'Agenda', 'Consignes', { type: 'Text', label: 'Consignes', isFormula: false }]);
+  assert.deepEqual(addAttributeAction('Agenda', templateOf('ind'), { name: 'Places' }, COLUMNS), ['AddColumn', 'Agenda', 'Places', { type: 'Numeric', label: 'Places', isFormula: false }]);
+  assert.deepEqual(addAttributeAction('Agenda', templateOf('date'), { name: 'Date limite' }, COLUMNS), ['AddColumn', 'Agenda', 'Date_limite', { type: 'Date', label: 'Date limite', isFormula: false }]);
+  assert.deepEqual(addAttributeAction('Agenda', templateOf('link'), { name: 'Inscription' }, COLUMNS),
+    ['AddColumn', 'Agenda', 'Inscription', { type: 'Text', label: 'Inscription', isFormula: false, widgetOptions: '{"widget":"HyperLink"}' }], 'un Lien : un Texte montré en lien par Grist');
 });
 
 test('défaire une création : seulement tant que la colonne est vide partout', () => {
@@ -67,6 +75,8 @@ test('la liste enregistrée des rubriques : complétée après un ajout si elle 
   assert.equal(withAttribute(undefined, 'Niveau'), undefined, 'rien à écrire : la reconnaissance seule montre la nouvelle colonne');
   assert.deepEqual(withAttribute(['Type'], 'Niveau'), ['Type', 'Niveau']);
   assert.deepEqual(withAttribute(['Type', 'Niveau'], 'Niveau'), ['Type', 'Niveau']);
+  assert.deepEqual(withAttribute(undefined, 'Places', { field: true, shown: ['Type', 'Public'] }), ['Type', 'Public', 'Places'], 'un champ de la fiche n\'est jamais reconnu seul : la liste naît des rubriques montrées');
+  assert.deepEqual(withAttribute(['Type'], 'Places', { field: true, shown: ['Type', 'Public'] }), ['Type', 'Places'], 'une liste enregistrée reste la référence');
   assert.deepEqual(withoutAttribute(['Type', 'Public'], ['Type', 'Public', 'Qui'], 'Public'), ['Type']);
   assert.deepEqual(withoutAttribute(undefined, ['Type', 'Public', 'Qui'], 'Public'), ['Type', 'Qui']);
   assert.deepEqual(withoutAttribute(undefined, undefined, 'Public'), []);

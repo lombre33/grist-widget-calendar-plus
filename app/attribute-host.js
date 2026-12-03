@@ -27,7 +27,7 @@ export function createAttributeHost({ I18n, source, getState, flash, directories
     directories: async () => directoryChoices(await directories(), source.docTables?.() ?? {}),
     onCreate: async (template, draft) => {
       const made = await source.addAttribute(template, draft);
-      flash('attr.created', { vars: { name: made.label, table: made.tableId }, action: { key: 'app.cancel', run: () => undo(made) }, long: true });
+      flash(template.field ? 'attr.createdField' : 'attr.created', { vars: { name: made.label, table: made.tableId }, action: { key: 'app.cancel', run: () => undo(made) }, long: true });
     },
   });
 

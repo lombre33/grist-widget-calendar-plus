@@ -104,7 +104,8 @@ test('details : la fiche montre la table, la valeur de la couleur, puis chaque a
   const row = { id: 3, Type: 'Réunion', Tags: ['L', 'budget', 'arbitrage'], Lieu: 4, Visio: true, Vide: null };
   const details = eventDetails({ table: 'Evenements', row, attributes, labels: new Map([['Lieu', new Map([[4, 'Salle Turing']])]]), colorColumn: typeCol, words: { yes: 'Oui', no: 'Non' } });
   assert.deepEqual(details, { agenda: 'Evenements', kind: 'Réunion', rows: [
-    { id: 'Tags', label: 'Mots-clés', value: 'budget, arbitrage' }, { id: 'Lieu', label: 'Salle', value: 'Salle Turing' }, { id: 'Visio', label: 'Visio', value: 'Oui' }], notes: null });
+    { id: 'Tags', label: 'Mots-clés', value: 'budget, arbitrage', kind: 'tag', href: null }, { id: 'Lieu', label: 'Salle', value: 'Salle Turing', kind: 'tag', href: null },
+    { id: 'Visio', label: 'Visio', value: 'Oui', kind: 'tag', href: null }], notes: null });
 });
 
 test('details : une ligne introuvable (relue entre-temps) ne montre que la table', async () => {

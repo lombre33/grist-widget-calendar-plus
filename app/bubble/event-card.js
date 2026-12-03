@@ -11,6 +11,11 @@ function row(name, main, small) {
   return h('div', { class: 'app-bubble-row' }, icon(name), h('span', { class: 'app-bubble-row-text' }, main, small ? h('small', null, ` · ${small}`) : null));
 }
 
+// L'icône d'une ligne d'attribut ou de champ (details.js, fields.js).
+const ROW_ICONS = { tag: 'tag', num: 'hash', link: 'link', date: 'calendar', text: 'text' };
+// Un lien s'ouvre dans un nouvel onglet, sans rien dire à la page ouverte.
+const rowMain = r => (r.href ? h('a', { class: 'app-bubble-link', href: r.href, target: '_blank', rel: 'noopener noreferrer' }, r.value) : r.value);
+
 // Un outil de la fiche (en haut à droite) : grisé avec sa raison quand il ne peut pas servir.
 function tool({ name, label, disabled, reason, run, showReason }) {
   return h('button', {
@@ -35,7 +40,7 @@ export function eventCardContent({ t, language, line, details, showInGrist, pers
   const head = h('div', { class: 'app-bubble-head' }, square, h('div', { class: 'app-bubble-heading' },
     h('h2', { class: 'app-bubble-title' }, line.titre || t('card.untitled')),
     h('p', { class: 'app-bubble-when' }, eventWhen(line, language, { allDay: t('card.allDay'), noDate: t('card.noDate') }))));
-  const rows = h('div', { class: 'app-bubble-rows' }, place, people, agenda, ...details.rows.map(r => row('tag', r.value, r.label)));
+  const rows = h('div', { class: 'app-bubble-rows' }, place, people, agenda, ...details.rows.map(r => row(ROW_ICONS[r.kind] ?? 'tag', rowMain(r), r.label)));
   const notes = tasks ? notesBlock(details.notes, { t, tasks, showReason }) : null;
   const later = postpone ? postponeRow(line, { t, postpone, showReason }) : null;
   return [tools, head, rows, notes, later, reason].filter(Boolean);

@@ -5,7 +5,7 @@ import { abilities, cleanMapping, recognize, verify } from './mapping.js';
 import { addAction, createAction, creationSteps, moveAction, replayConflict, taskAction, toLines, undoOfUpdate } from './entries.js';
 import { baseType } from './dates.js';
 import { createPending } from './pending.js';
-import { OPTION_ATTRIBUTES, attributeColumns, cleanAttributes } from '../side/attributes.js';
+import { OPTION_ATTRIBUTES, attributeColumns, cleanAttributes, fieldColumns } from '../side/attributes.js';
 import { addAttributeAction, displayAction, isColumnEmpty, withAttribute, withoutAttribute } from './attribute-actions.js';
 import { personAction } from './people.js';
 import { newTableAction } from './new-table.js';
@@ -76,6 +76,7 @@ async function readLines(state, port, savedAttributes) {
   state.lines = result.lines;
   state.unreadable = result.unreadable;
   state.attributes = attributes;
+  state.fields = fieldColumns(columns, state.mapping, savedAttributes);
   state.attributeLabels = labels;
 }
 
@@ -123,7 +124,7 @@ function attributeGestures({ state, port, pending, columns, reload, saveOption, 
       const [answer] = await pending.track(port.apply([action]));
       const colId = typeof answer?.colId === 'string' ? answer.colId : action[2];
       if (template.directory) await showNames(tableId, answer?.colRef, colId, draft.directory.column);
-      const list = withAttribute(savedAttributes(), colId);
+      const list = withAttribute(savedAttributes(), colId, { field: Boolean(template.field), shown: state.attributes.map(c => c.id) });
       if (list) await saveOption({ [OPTION_ATTRIBUTES]: list });
       await reload();
       return { tableId, colId, label: action[3].label };

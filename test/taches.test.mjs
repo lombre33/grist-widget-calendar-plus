@@ -84,7 +84,7 @@ test('taskAction : la cellule Description réécrite pour la seule ligne ; rien 
 test('details : la description et ses tâches dans `notes`, la colonne Description jamais en double parmi les attributs', () => {
   const notes = col('Notes', 'Text');
   const details = eventDetails({ table: 'Ev', row: { id: 1, Notes: '- [x] Fait\nÀ suivre', Tag: 'a' }, attributes: [notes, col('Tag', 'Text')], descriptionColumn: notes });
-  assert.deepEqual(details.rows, [{ id: 'Tag', label: 'Tag', value: 'a' }]);
+  assert.deepEqual(details.rows, [{ id: 'Tag', label: 'Tag', value: 'a', kind: 'tag', href: null }]);
   assert.deepEqual(details.notes, { items: [{ kind: 'task', line: 0, done: true, text: 'Fait' }, { kind: 'text', line: 1, text: 'À suivre' }], total: 1, done: 1 });
   assert.equal(eventDetails({ table: 'Ev', row: { id: 1, Notes: '   ' }, descriptionColumn: notes }).notes, null, 'une description vide ne montre rien');
   assert.equal(eventDetails({ table: 'Ev', row: { id: 1, Notes: 'x' } }).notes, null, 'sans rôle Description, rien');

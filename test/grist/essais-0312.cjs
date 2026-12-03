@@ -157,6 +157,38 @@ const taches = { id: 'Taches', colonnes: [{ id: 'Tache', type: 'Text' }, { id: '
     await cadre.click('#app-recap-window .pp-modal-actions button');
   });
 
+  await essai('champs de la fiche (retour du 03/12) : « Lien » et « Indicateur » se créent (Texte en lien, Nombre), entrent dans la liste de la vue sans « Enregistrer » ; remplis, la fiche les montre, le lien cliquable', async () => {
+    const creer = async kind => {
+      await cadre.click('#app-settings');
+      await cadre.click('#app-settings-menu [data-id="attribute"]');
+      await cadre.locator(`#app-attribute-window .attr-card[data-kind="${kind}"]`).click();
+      await cadre.locator('#app-attribute-window .pp-modal-primary').click();
+      await cadre.locator('#app-attribute-window .pp-modal-box').waitFor({ state: 'hidden' });
+      await cadre.locator('.app-notice', { hasText: 'se lit dans la fiche' }).waitFor();
+    };
+    await creer('link');
+    await creer('ind');
+    const cols = await doc.api.colonnes(doc.id, 'Evenements');
+    const lien = cols.find(c => c.id === 'Inscription');
+    assert.equal(lien?.fields.type, 'Text');
+    assert.equal(JSON.parse(lien.fields.widgetOptions || '{}').widget, 'HyperLink');
+    assert.equal(cols.find(c => c.id === 'Places')?.fields.type, 'Numeric');
+    const gardees = (await options(doc))?.cal_attributes ?? [];
+    assert.ok(gardees.includes('Inscription') && gardees.includes('Places') && gardees.includes('Type'), JSON.stringify(gardees));
+    assert.equal(await boutonSave(), 0, 'pas de bouton « Enregistrer » dans Grist');
+    const revue = (await doc.api.table(doc.id, 'Evenements')).find(r => r.fields.Titre === 'Revue').id;
+    await doc.api.actions(doc.id, [['UpdateRecord', 'Evenements', revue, { Inscription: 'Formulaire https://exemple.fr/inscrire', Places: 1250 }]]);
+    await page.waitForTimeout(800);
+    await cadre.locator('.cal-evt', { hasText: 'Revue' }).first().click();
+    const fiche = cadre.locator('.app-bubble');
+    await fiche.locator('.app-bubble-link').waitFor();
+    assert.equal(await fiche.locator('.app-bubble-link').getAttribute('href'), 'https://exemple.fr/inscrire');
+    assert.equal(await fiche.locator('.app-bubble-link').innerText(), 'Formulaire');
+    assert.match(await fiche.innerText(), /1\s250/);
+    await shot('fiche-champs');
+    await page.keyboard.press('Escape');
+  });
+
   await essai('raccourcis : dans Grist, les fenêtres de l\'app existent cachées dès l\'ouverture et ne bloquent plus les touches (S donne la Semaine, M le Mois)', async () => {
     await cadre.locator('#app-period').click();
     await page.keyboard.press('s');

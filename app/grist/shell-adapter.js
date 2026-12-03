@@ -70,7 +70,7 @@ export function detailsOf(state, id, words) {
     const column = role => (overlay?.mapping?.[role] ? columns.find(c => c.id === overlay.mapping[role]) ?? null : null);
     return eventDetails({ table: split.tableId, row: overlay?.rows.find(r => r.id === split.rowId) ?? null, colorColumn: column('color'), descriptionColumn: column('description'), words });
   }
-  return eventDetails({ table: state.tableId, row: state.rows.find(r => r.id === id) ?? null, attributes: state.attributes, labels: state.attributeLabels, colorColumn: columnFor(state, 'color'),
+  return eventDetails({ table: state.tableId, row: state.rows.find(r => r.id === id) ?? null, attributes: state.attributes, fields: state.fields ?? [], labels: state.attributeLabels, colorColumn: columnFor(state, 'color'),
     descriptionColumn: columnFor(state, 'description'), words });
 }
 
@@ -95,9 +95,9 @@ export function moveRefusal(state, line) {
 
 // getState() : l'état de la source ; side : le volet (sa recherche) ; select(id) : sélectionner une ligne dans Grist ; directory : { hosted() : GFS héberge l'app,
 // choose(titre) : la fenêtre de l'annuaire de GFS, qui rend la personne ou null ; tables() : les tables des annuaires que GFS a dites, [] tant qu'il n'a rien dit }.
-export function gristShellAdapter({ getState, source, side, select, t, today, feeds = null, directory = { hosted: () => false, choose: null, tables: () => [] } }) {
+export function gristShellAdapter({ getState, source, side, select, t, today, feeds = null, language = () => 'fr', directory = { hosted: () => false, choose: null, tables: () => [] } }) {
   const directoryTables = () => directory.tables?.() ?? [];
-  const words = () => ({ yes: t('side.yes'), no: t('side.no') });
+  const words = () => ({ yes: t('side.yes'), no: t('side.no'), language: language() });
   // Un geste écrit par la source ({ undo, redo } : des actions de Grist) en de quoi Annuler et Rétablir ; null quand rien n'a été écrit.
   const stepsOf = made => (made ? { undo: () => source.replay(made.undo, made.redo), redo: () => source.replay(made.redo, made.undo) } : null);
   return {

@@ -22,6 +22,18 @@ export function attributeColumns(columns, mapping, saved) {
   return saved.filter(id => typeof id === 'string' && !seen.has(id) && seen.add(id)).map(id => usable.find(column => column.id === id)).filter(Boolean);
 }
 
+// Les champs de la fiche (Indicateur, Lien, Date, Texte : retour du 03/12) : les colonnes de la liste enregistrée dont les valeurs sont libres, dans son ordre ; jamais reconnues
+// seules (une table a souvent bien des colonnes Texte), jamais une colonne qui tient déjà un rôle (titre, dates, lieu, description…), jamais une rubrique.
+const FIELD_KINDS = ['Text', 'Numeric', 'Int', 'Date', 'DateTime'];
+export const isFieldType = column => FIELD_KINDS.includes(baseType(column?.type));
+export function fieldColumns(columns, mapping, saved) {
+  if (!Array.isArray(saved)) return [];
+  const roles = new Set(Object.values(mapping ?? {}).filter(value => typeof value === 'string'));
+  const seen = new Set();
+  return saved.filter(id => typeof id === 'string' && !roles.has(id) && !seen.has(id) && seen.add(id))
+    .map(id => (columns ?? []).find(column => column.id === id && isFieldType(column))).filter(Boolean);
+}
+
 // Garde d'une liste enregistrée ce qui a un sens (une liste de textes), sinon rien : la reconnaissance reprend.
 export const cleanAttributes = raw => (Array.isArray(raw) ? raw.filter(id => typeof id === 'string' && id) : undefined);
 

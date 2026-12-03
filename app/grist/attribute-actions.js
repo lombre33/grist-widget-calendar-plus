@@ -2,15 +2,16 @@
 // Un attribut est une vraie colonne de la table lue ; celles à liste de valeurs deviennent une rubrique du volet de gauche. Pur : aucun Grist, aucun DOM.
 
 // Les sortes d'attributs de la maquette v4.1, dans son ordre. `ready` : créable aujourd'hui ; sinon `reason` dit pourquoi (clé de texte), et la carte reste visible, grisée.
-// `directory` : une Liste de références vers un annuaire de GFS (consigne 004 de GFS), prête seulement quand GFS a dit au moins un annuaire (la fenêtre le demande à l'ouverture).
+// `field` : une colonne de la fiche seulement (Indicateur, Lien, Date, Texte : leurs valeurs ne font pas des cases à cocher), rangée dans la liste enregistrée `cal_attributes` ;
+// `widget` : le widget de cellule de Grist (un Lien est un Texte montré en lien). `directory` : une Liste de références vers un annuaire de GFS (consigne 004 de GFS), prête seulement quand GFS a dit au moins un annuaire (la fenêtre le demande à l'ouverture).
 export const TEMPLATES = [
   { id: 'tag', type: 'ChoiceList', ready: true, withValues: true },
   { id: 'act', ready: false, reason: 'attr.reason.responses' },
-  { id: 'ind', ready: false, reason: 'attr.reason.card' },
-  { id: 'link', ready: false, reason: 'attr.reason.card' },
-  { id: 'date', ready: false, reason: 'attr.reason.card' },
+  { id: 'ind', type: 'Numeric', ready: true, withValues: false, field: true },
+  { id: 'link', type: 'Text', ready: true, withValues: false, field: true, widget: 'HyperLink' },
+  { id: 'date', type: 'Date', ready: true, withValues: false, field: true },
   { id: 'bool', type: 'Bool', ready: true, withValues: false },
-  { id: 'text', ready: false, reason: 'attr.reason.card' },
+  { id: 'text', type: 'Text', ready: true, withValues: false, field: true },
   { id: 'person', type: 'RefList', ready: true, withValues: false, directory: true },
 ];
 
@@ -57,6 +58,7 @@ export function addAttributeAction(tableId, template, draft, columns = []) {
   if (problem) throw new Error(`écriture refusée : ${problem}`);
   const info = { type: template.directory ? `RefList:${draft.directory.table}` : template.type, label: String(draft.name).trim(), isFormula: false };
   if (template.withValues) info.widgetOptions = JSON.stringify({ choices: parseValues(draft.values) });
+  if (template.widget) info.widgetOptions = JSON.stringify({ widget: template.widget });
   if (template.directory) info.visibleCol = draft.directory.ref;
   return ['AddColumn', tableId, columnIdFor(draft.name), info];
 }
@@ -91,8 +93,9 @@ const blank = value => value === null || value === undefined || value === '' || 
 export const isColumnEmpty = (rows, colId) => (rows ?? []).every(row => blank(row?.[colId]));
 
 // La liste enregistrée des rubriques (`cal_attributes`) après un ajout : rien à écrire tant que la reconnaissance seule s'applique.
-export function withAttribute(saved, colId) {
-  if (!Array.isArray(saved)) return undefined;
+// Un champ de la fiche (`field`) n'est jamais reconnu seul : sans liste enregistrée, il en crée une, à partir des rubriques reconnues (`shown`), pour y entrer.
+export function withAttribute(saved, colId, { field = false, shown = [] } = {}) {
+  if (!Array.isArray(saved)) return field ? [...shown.filter(id => id !== colId), colId] : undefined;
   return saved.includes(colId) ? saved : [...saved, colId];
 }
 
