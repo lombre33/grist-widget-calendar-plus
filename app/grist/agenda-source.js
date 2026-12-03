@@ -4,6 +4,7 @@
 // cellule `Settings`, écrite au seul geste de la personne. Elle ne connaît Grist que par son port ; aucun réglage de la vue n'est écrit.
 import { rowsOf } from './model.js';
 import { recognize, verify } from './mapping.js';
+import { nestCreatedPages } from './pages.js';
 import { AGENDAS_TABLE, AGENDA_COLUMNS, EVENTS_TABLE, agendaEvents, agendaRow, agendaTablesProblem, newAgendaActions } from './agenda-files.js';
 import { exampleEventsAction, exampleMacrosAction, parseSettings, settingsText, templateColumnActions, templateDisplayActions, templateSettings } from './agenda-templates.js';
 import { MACROS_TABLE } from './macros.js';
@@ -86,6 +87,8 @@ export function agendaGestures({ state, port, pending, reload, identity, current
     const columns = templateColumnActions(state.model.tables, template);
     const { actions, createdTables, createdSettings } = newAgendaActions(state.model.tables, { name, zone, me: identity.me(), settings: settingsText(templateSettings(template)), before: columns.actions });
     const answers = await pending.track(port.apply(actions));
+    // Les tables neuves vont sous la page du widget (règle du 03/12, pages.js).
+    await pending.track(nestCreatedPages(port, answers));
     const id = answers?.[actions.length - 1];
     if (!Number.isInteger(id)) { await reload(); throw new Error('écriture refusée : agenda.noId'); }
     const made = { id, createdTables, createdSettings, createdColumns: columns.createdColumns, createdMacros: columns.createdMacros, restore: columns.restore, macros: [], events: [] };

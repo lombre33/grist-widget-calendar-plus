@@ -152,3 +152,44 @@ test('en anglais : « From November 23 », les vues et Heures | Événements par
     assert.equal(await page.locator('#app-mode-events').getAttribute('title'), 'Only the events, as cards');
   });
 });
+
+// Retour d'Antoine du 03/12 (capture) : le menu des vues défilait en largeur et coupait les raccourcis ; la largeur allait à la liste, plus large que son cadre.
+for (const barres of [false, true]) {
+  test(`le menu des vues ne défile pas en largeur, raccourcis entiers, à 700 × 400${barres ? ' (avec une barre de défilement verticale qui prend sa place)' : ''}`, async () => {
+    const page = await banc.ouvrir({ largeur: 700, hauteur: 400 });
+    try {
+      await page.locator('#app-views').click();
+      const vu = await page.evaluate(barres => {
+        const cadre = document.querySelector('#app-views-menu').closest('.app-menu');
+        // Une barre classique (Windows, Firefox) : on la simule en retirant sa largeur au cadre.
+        if (barres) cadre.style.setProperty('padding-right', '21px');
+        const droite = cadre.getBoundingClientRect().right;
+        const touches = [...cadre.querySelectorAll('.app-menu-key')].map(k => k.getBoundingClientRect().right);
+        return { large: cadre.scrollWidth - cadre.clientWidth, coupees: touches.filter(r => r > droite - 1).length, n: touches.length };
+      }, barres);
+      assert.equal(vu.large, 0, JSON.stringify(vu));
+      assert.equal(vu.coupees, 0, JSON.stringify(vu));
+      assert.ok(vu.n >= 5);
+    } finally {
+      await page.contexte.close();
+    }
+  });
+}
+
+// Retour d'Antoine du 03/12 : choisir le premier jour de la semaine.
+test('« La semaine commence le » Dimanche : le Mois et le mini-mois partent du dimanche', async () => {
+  const page = await banc.ouvrir({ largeur: 1100, hauteur: 700 });
+  try {
+    await page.locator('#app-views').click();
+    await page.locator('#app-views-menu [role="menuitemradio"]', { hasText: 'Dimanche' }).click();
+    await page.keyboard.press('Escape');
+    const entete = await page.locator('#calendar').evaluate(el => el.textContent);
+    assert.match(entete, /DIM\.?\s*LUN|dim\.?\s*lun/i, entete.slice(0, 200));
+    if (!await page.locator('#side').isVisible()) await page.locator('#app-side-toggle').click();
+    const initiales = await page.locator('.side-month-names span').allInnerTexts();
+    assert.deepEqual(initiales.slice(1), ['D', 'L', 'M', 'M', 'J', 'V', 'S']);
+    assert.deepEqual(page.erreurs, []);
+  } finally {
+    await page.contexte.close();
+  }
+});

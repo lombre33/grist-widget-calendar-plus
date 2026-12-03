@@ -122,6 +122,7 @@ function show(ctx, next) {
 function setDisplay(ctx, next) {
   ctx.display = next;
   writeDisplay(ctx.storage, next);
+  ctx.side?.panel?.update?.({ firstDay: next.firstDay });
   ctx.redraw();
   update(ctx);
 }
@@ -352,6 +353,8 @@ function recordMove(ctx, line, { debut, fin }, steps) {
 export function createShell({ root, I18n, storage, side, flash, adapter, redraw, ui = null }) {
   const ctx = { root, I18n, storage, side, flash, adapter, redraw, ui, t: (key, vars) => I18n.t(key, vars), calendar: null, bar: null, state: null, display: readDisplay(storage), sideCreate: '' };
   ctx.history = createHistory({ onChange: () => update(ctx) });
+  // Le mini-mois du volet commence la semaine au même jour que le calendrier.
+  side?.panel?.update?.({ firstDay: ctx.display.firstDay });
   // Les parties épinglées ouvertes de la fiche (fold.js) : le temps de la page, en attendant les préférences dans Grist.
   ctx.pins = cardPins();
   ui?.onChange(() => applyUi(ctx));

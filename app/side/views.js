@@ -2,7 +2,9 @@
 import { h } from '../../kit/js/dom.js';
 import { miniMonth } from './month.js';
 
-const WEEKDAYS = { fr: ['L', 'M', 'M', 'J', 'V', 'S', 'D'], en: ['M', 'T', 'W', 'T', 'F', 'S', 'S'] };
+// Les initiales des jours, du dimanche (0) au samedi (6) ; le mini-mois les lit à partir du premier jour de la semaine.
+const WEEKDAYS = { fr: ['D', 'L', 'M', 'M', 'J', 'V', 'S'], en: ['S', 'M', 'T', 'W', 'T', 'F', 'S'] };
+export const weekdayLetters = (language, first = 1) => Array.from({ length: 7 }, (_, i) => (WEEKDAYS[language] ?? WEEKDAYS.fr)[(first + i) % 7]);
 
 // Une case à cocher (un bouton au rôle de case, pour garder le focus et le clavier) ; `swatch` et `ink` : la couleur du choix dans Grist, quand il en a une.
 export function checkbox({ label, sub, on, swatch, ink, focus, onClick }) {
@@ -13,10 +15,10 @@ export function checkbox({ label, sub, on, swatch, ink, focus, onClick }) {
 
 // Le mini-mois qui contient `shown` : flèches, noms des jours, numéros de semaine, et un bouton par jour (data : today, view, current).
 export function monthView({ t, language, shown, data, onShift, onPick }) {
-  const m = miniMonth(shown, { today: data.today, view: data.view, current: data.current, language });
+  const m = miniMonth(shown, { today: data.today, view: data.view, current: data.current, language, firstDay: data.firstDay ?? 1 });
   const arrow = (n, key) => h('button', { type: 'button', class: `side-arrow side-arrow-${n < 0 ? 'prev' : 'next'}`, 'aria-label': t(key), title: t(key), dataset: { focus: key }, on: { click: () => onShift(n) } });
   const head = h('div', { class: 'side-month-head' }, h('span', { class: 'side-month-title' }, m.title), arrow(-1, 'side.prevMonth'), arrow(1, 'side.nextMonth'));
-  const names = h('div', { class: 'side-month-grid side-month-names', 'aria-hidden': 'true' }, h('span', { class: 'side-week' }, t('side.weekShort')), (WEEKDAYS[language] ?? WEEKDAYS.fr).map(d => h('span', null, d)));
+  const names = h('div', { class: 'side-month-grid side-month-names', 'aria-hidden': 'true' }, h('span', { class: 'side-week' }, t('side.weekShort')), weekdayLetters(language, data.firstDay ?? 1).map(d => h('span', null, d)));
   const rows = m.weeks.map(week => h('div', { class: 'side-month-grid' },
     h('span', { class: 'side-week', title: t('side.week', { n: week.number }) }, String(week.number)),
     week.days.map(d => h('button', {

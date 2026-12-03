@@ -120,7 +120,8 @@
 .app-menu-step-button[aria-disabled="true"] { opacity: .4; cursor: default; }
 .app-menu-step-value { min-width: 38px; font-size: 12.5px; font-weight: 650; text-align: center; }
 .app-menu-step-join { color: var(--text-muted); font-size: 12px; }
-#app-views-menu { width: 290px; }
+/* Le menu des vues est plus large que les autres (les raccourcis, la journée) : la largeur va au cadre du menu, jamais à sa liste, sans quoi elle déborde et défile en largeur (retour du 03/12). */
+.app-menu[data-menu="app-views-menu"] { width: 304px; }
 /* Les bulles : la fiche d'un événement et la bulle de création, près de ce qu'on a touché. */
 .app-bubble { position: absolute; z-index: var(--z-menu); left: var(--bubble-left, 50%); top: var(--bubble-top, 50%); box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; width: 400px; max-width: calc(100% - 16px); max-height: calc(100% - 16px); overflow: auto; padding: 6px 16px 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow-float); color: var(--text); }
 .app-bubble-tools { display: flex; justify-content: flex-end; margin-right: -10px; }

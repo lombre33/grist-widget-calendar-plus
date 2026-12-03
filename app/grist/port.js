@@ -96,5 +96,17 @@ export function createGristPort(grist, { doc = globalThis.document, hosted = fal
       return () => { listeners.delete(fn); if (!listeners.size) poll(false); };
     },
     watchOtherTable: on => poll(on),
+    // Le numéro de la ligne de la vue du widget dans `_grist_Views_section`, sans rien y écrire (pages.js range les tables créées sous sa page) ; null quand elle ne se reconnaît
+    // pas sans sonde, ou dans GFS, qui ne l'ouvre pas.
+    async ownSection() {
+      if (ownId || hosted) return ownId;
+      try {
+        const [sections, tables] = await Promise.all([grist.docApi.fetchTable('_grist_Views_section'), grist.docApi.fetchTable('_grist_Tables')]);
+        ownId = findOwnSection({ sections: rowsOf(sections), tables: rowsOf(tables), sectionTable, href: globalThis.location?.href, saved: firstOptions });
+        return ownId;
+      } catch (error) {
+        return null;
+      }
+    },
   };
 }
