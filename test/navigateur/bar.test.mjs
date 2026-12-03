@@ -153,7 +153,7 @@ test('le menu des vues : la vue courante en tête du clavier, les cinq vues ouve
     await page.keyboard.press('Escape');
     assert.equal(await page.evaluate(() => document.activeElement.id), 'app-views');
     const garde = await page.evaluate(() => Object.entries(localStorage).find(([key]) => key.endsWith('cal_display'))?.[1]);
-    assert.deepEqual(JSON.parse(garde), { hours: true, weekEnds: false, weekNumbers: true, hourInMonth: true, dayStart: 9, dayEnd: 20 });
+    assert.deepEqual(JSON.parse(garde), { hours: true, weekEnds: false, weekNumbers: true, hourInMonth: true, dayStart: 9, dayEnd: 20, firstDay: 1 });
     await page.close();
     const encore = await banc.ouvrir({ contexte });
     await encore.keyboard.press('s');
