@@ -254,6 +254,7 @@ export const TEXTS = {
   // Le menu des vues (app/bar/view-menu.js), maquette v4.1, capture 48.
   'views.jour': { fr: 'Jour', en: 'Day' },
   'views.semaine': { fr: 'Semaine', en: 'Week' },
+  'views.personnalisee': { fr: 'Personnalisée', en: 'Custom' },
   'views.mois': { fr: 'Mois', en: 'Month' },
   'views.annee': { fr: 'Année', en: 'Year' },
   'views.liste': { fr: 'Liste', en: 'List' },
@@ -263,6 +264,7 @@ export const TEXTS = {
   'views.gridSub': { fr: 'Les heures ou les jours ; sinon les événements seuls, en cartes', en: 'Hours or days; otherwise only the events, as cards' },
   'views.weekEnds': { fr: 'Week-ends', en: 'Weekends' },
   'views.firstDay': { fr: 'La semaine commence le', en: 'Week starts on' },
+  'views.customDays': { fr: 'Jours montrés', en: 'Days shown' },
   'views.firstDay1': { fr: 'Lundi', en: 'Monday' },
   'views.firstDay0': { fr: 'Dimanche', en: 'Sunday' },
   'views.firstDay6': { fr: 'Samedi', en: 'Saturday' },
