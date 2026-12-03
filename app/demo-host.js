@@ -3,7 +3,8 @@
 import { h } from '../kit/js/dom.js';
 import { creationChoices, eventDetails } from './bubble/details.js';
 import { withTask } from './grist/checklist.js';
-import { DEMO_ATTRIBUTES, DEMO_DESCRIPTION, demoColor, demoLine, demoRows } from './demo-rows.js';
+import { DEMO_ATTRIBUTES, DEMO_DESCRIPTION, DEMO_MACRO_COLUMN, demoColor, demoLine, demoMacros, demoRows } from './demo-rows.js';
+import { createMacroBanner } from './macro/banner.js';
 import { createFlash, createNotice } from './notice.js';
 import { browserZone } from './bar/zone.js';
 import { createIcsExport } from './export/export-host.js';
@@ -59,8 +60,12 @@ export function startDemo({ root, main, slot, I18n, storage, creerCalendrier }) 
   const notice = createNotice(main, t);
   const flasher = createFlash(() => showNotice());
   const banner = h('div', { class: 'demo-banner', role: 'status' }, t('app.demo'));
-  const side = attachSide({ app: root, I18n, storage, goTo: day => shell.onState(calendar.aller(day)), onFilters: () => { draw(); shell.onState(); } });
-  const shownLines = () => side.shown(demo.rows, { columns: DEMO_ATTRIBUTES }).map(demoLine);
+  const side = attachSide({ app: root, I18n, storage, goTo: day => shell.onState(calendar.aller(day)), onFilters: () => afterFilters() });
+  // Le volet a aussi la rubrique « Temps fort » (un macro-événement) ; la fiche garde la seule Catégorie.
+  const sideColumns = [...DEMO_ATTRIBUTES, DEMO_MACRO_COLUMN];
+  const macros = demoMacros();
+  const labels = new Map([[DEMO_MACRO_COLUMN.id, new Map(macros[0].items.map(item => [item.id, item.name]))]]);
+  const shownLines = () => side.shown(demo.rows, { columns: sideColumns }).map(demoLine);
   const draw = () => calendar.definir({ lignes: vividLines(shownLines(), themeColors(root)), options: { ...shell.options(), langue: I18n.language } });
   // « Exporter en .ics » marche aussi sur la démonstration : un vrai fichier, de ses lignes en mémoire.
   const exportIcs = createIcsExport({ lines: shownLines, zone: browserZone, source: () => t('app.demoTable'), flash: flasher.flash });
@@ -68,7 +73,7 @@ export function startDemo({ root, main, slot, I18n, storage, creerCalendrier }) 
   side.panel.setRecap({ open: () => recapWindow.open() });
   const refresh = () => {
     draw();
-    side.panel.update({ table: t('app.demoTable'), rowCount: demo.rows.length, attributes: DEMO_ATTRIBUTES, rows: demo.rows, today: side.today() });
+    side.panel.update({ table: t('app.demoTable'), rowCount: demo.rows.length, attributes: sideColumns, rows: demo.rows, labels, today: side.today() });
     shell.onState();
   };
   // Chaque retour (Annuler, Rétablir) redessine aussi.
@@ -119,6 +124,12 @@ export function startDemo({ root, main, slot, I18n, storage, creerCalendrier }) 
   } });
   slot.append(calendar.element);
   shell.attach(calendar);
+  const macroBanner = createMacroBanner({ I18n, main, onClear: colId => side.panel.unpick(colId) });
+  function afterFilters() {
+    const jump = macroBanner.follow(macros, side.panel.filters.picked);
+    draw();
+    if (jump) shell.goToMacro(jump); else shell.onState();
+  }
   refresh();
   main.append(banner);
   // Un avis passager (un geste fait, Annuler) prend la place du bandeau le temps de sa lecture.

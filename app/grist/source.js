@@ -6,7 +6,8 @@ import { addAction, createAction, creationSteps, moveAction, replayConflict, tas
 import { baseType } from './dates.js';
 import { createPending } from './pending.js';
 import { OPTION_ATTRIBUTES, attributeColumns, cleanAttributes, fieldColumns } from '../side/attributes.js';
-import { addAttributeAction, displayAction, isColumnEmpty, withAttribute, withoutAttribute } from './attribute-actions.js';
+import { addAttributeAction, attributeProblem, columnIdFor, displayAction, isColumnEmpty, withAttribute, withoutAttribute } from './attribute-actions.js';
+import { MACROS_TABLE, MACRO_COLUMNS, macroActions, macroItems, macroShowAction, macroSpecs, macrosInfo } from './macros.js';
 import { personAction } from './people.js';
 import { newTableAction } from './new-table.js';
 import { RESPONSES_TABLE, PERSON, answerAction, responsesActions, responsesInfo, tally } from './responses.js';
@@ -87,6 +88,22 @@ async function readLines(state, port, savedAttributes) {
   state.fields = fieldColumns(columns, state.mapping, savedAttributes);
   state.attributeLabels = labels;
   state.responses = await readResponses(state, port);
+  state.macros = await readMacros(state, port, columns, all);
+}
+
+// Les macro-événements (macros.js) : pour chaque Référence vers une table datée, ses macros ; la table lue se relit sans lecture de plus. Une table illisible n'en donne aucune.
+async function readMacros(state, port, columns, all) {
+  const macros = [];
+  for (const spec of macroSpecs(columns, state.model.tables, { tableId: state.tableId, mapping: state.mapping })) {
+    let rows = all;
+    if (spec.target !== state.tableId) {
+      try { rows = rowsOf(await port.fetchTable(spec.target)); } catch (error) { rows = []; }
+    }
+    macros.push({ colId: spec.colId, label: spec.label, items: macroItems(rows, spec) });
+  }
+  // Une macro ajoutée dans une autre table doit se voir aussi (comme une table superposée).
+  if (macros.length && macroSpecs(columns, state.model.tables, { tableId: state.tableId, mapping: state.mapping }).some(spec => spec.target !== state.tableId)) port.watchOtherTable?.(true);
+  return macros;
 }
 
 // Les réponses aux Actions (responses.js) de la table lue : null sans table des réponses pour elle ; une table illisible (droits) donne ses colonnes sans ligne, et le dit.
@@ -145,12 +162,43 @@ function attributeGestures({ state, port, pending, columns, reload, saveOption, 
     await reload();
     return { tableId: RESPONSES_TABLE, colId, label: column.label, createdTable: !info.exists, responses: true };
   }
+  // Un Macro-événement (macros.js) : la table Calendrier_Macros la première fois, puis la Référence dans la table lue, qui montre le nom (un second lot quand la table vient de naître,
+  // car le numéro de Name n'est connu qu'après). Refusé au second lot : ce qui vient d'être créé repart. « Annuler » retire la colonne vide, et la table si elle est née ici et vide.
+  async function addMacroColumn(tableId, template, draft) {
+    const info = macrosInfo(state.model.tables);
+    if (info.refusal) throw new Error(`écriture refusée : ${info.refusal}`);
+    const problem = attributeProblem(template, draft, columns());
+    if (problem) throw new Error(`écriture refusée : ${problem}`);
+    const label = String(draft.name).trim();
+    const answers = await pending.track(port.apply(macroActions(tableId, columnIdFor(draft.name), label, info)));
+    const answer = answers?.at?.(-1);
+    const colId = typeof answer?.colId === 'string' ? answer.colId : columnIdFor(draft.name);
+    try {
+      if (!info.exists) {
+        await reload();
+        const { nameRef } = macrosInfo(state.model.tables);
+        if (!Number.isInteger(nameRef)) throw new Error('écriture refusée : numéro de colonne absent');
+        await pending.track(port.apply([macroShowAction(tableId, colId, nameRef)]));
+      }
+      if (!Number.isInteger(answer?.colRef)) throw new Error('écriture refusée : numéro de colonne absent');
+      await pending.track(port.apply([displayAction(tableId, answer.colRef, colId, MACRO_COLUMNS.name)]));
+    } catch (error) {
+      await pending.track(port.apply(info.exists ? [['RemoveColumn', tableId, colId]] : [['RemoveColumn', tableId, colId], ['RemoveTable', MACROS_TABLE]])).catch(() => {});
+      await reload();
+      throw error;
+    }
+    const list = withAttribute(savedAttributes(), colId, { shown: state.attributes.map(c => c.id) });
+    if (list) await saveOption({ [OPTION_ATTRIBUTES]: list });
+    await reload();
+    return { tableId, colId, label, macro: true, macrosTable: !info.exists };
+  }
   return {
     // « Créer la colonne » (lot A2) : la colonne de données dans la table lue ; la liste des rubriques, si elle est enregistrée, la reçoit aussi.
     async addAttribute(template, draft) {
       if (state.status !== 'ready') throw new Error('écriture refusée : source pas prête');
       const tableId = state.tableId;
       if (template.responses) return addResponseColumn(tableId, template, draft);
+      if (template.macro) return addMacroColumn(tableId, template, draft);
       const action = addAttributeAction(tableId, template, draft, columns());
       const [answer] = await pending.track(port.apply([action]));
       const colId = typeof answer?.colId === 'string' ? answer.colId : action[2];
@@ -161,10 +209,14 @@ function attributeGestures({ state, port, pending, columns, reload, saveOption, 
       return { tableId, colId, label: action[3].label };
     },
     // « Annuler » juste après : la colonne repart, mais seulement si elle est restée vide.
-    async undoAttribute({ tableId, colId, createdTable = false }) {
+    async undoAttribute({ tableId, colId, createdTable = false, macro = false, macrosTable = false }) {
       const rows = rowsOf(await port.fetchTable(tableId));
-      if (createdTable ? rows.length : !isColumnEmpty(rows, colId)) throw new Error('écriture refusée : attribut rempli');
-      await pending.track(port.apply([createdTable ? ['RemoveTable', tableId] : ['RemoveColumn', tableId, colId]]));
+      // Une Référence vide vaut 0 dans Grist.
+      const empty = macro ? rows.every(row => !Number(row[colId])) : isColumnEmpty(rows, colId);
+      if (createdTable ? rows.length : !empty) throw new Error('écriture refusée : attribut rempli');
+      if (macrosTable && rowsOf(await port.fetchTable(MACROS_TABLE)).length) throw new Error('écriture refusée : attribut rempli');
+      const removeMacros = macrosTable ? [['RemoveTable', MACROS_TABLE]] : [];
+      await pending.track(port.apply([createdTable ? ['RemoveTable', tableId] : ['RemoveColumn', tableId, colId], ...removeMacros]));
       const saved = savedAttributes();
       if (saved?.includes(colId)) await saveOption({ [OPTION_ATTRIBUTES]: saved.filter(id => id !== colId) });
       await reload();

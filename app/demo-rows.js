@@ -15,6 +15,13 @@ export const DEMO_DESCRIPTION = { id: 'description', label: 'Description', type:
 
 export const DEMO_ATTRIBUTES = [{ id: 'Categorie', label: 'Catégorie', type: 'Choice', choices: Object.entries(CHOICES).map(([value, style]) => ({ value, ...style })) }];
 
+// Un macro-événement de démonstration (macros.js) : la colonne « Temps fort », une Référence vers une table datée, et sa seule macro, la Semaine de l'innovation.
+export const DEMO_MACRO_COLUMN = { id: 'TempsFort', label: 'Temps fort', type: 'Ref:TempsForts', target: 'TempsForts' };
+export function demoMacros(now) {
+  const monday = debutDeSemaine(aujourdhui(now));
+  return [{ colId: DEMO_MACRO_COLUMN.id, label: DEMO_MACRO_COLUMN.label, items: [{ id: 1, name: 'Semaine de l\'innovation', start: ajouterJours(monday, 14), end: ajouterJours(monday, 18), place: 'Bordeaux' }] }];
+}
+
 export const demoColor = choice => (CHOICES[choice] ? { fond: CHOICES[choice].fill, texte: CHOICES[choice].text } : undefined);
 
 export function demoRows(now) {
@@ -30,6 +37,8 @@ export function demoRows(now) {
     { id: 7, titre: 'Tests utilisateurs', debut: day(16) },
     { id: 8, titre: 'À planifier : revue de contenu', Categorie: 'Projet' },
     { id: 9, titre: 'À planifier : sauvegarde' },
+    { id: 10, titre: 'Conférence d\'ouverture', debut: `${day(14)}T09:00`, fin: `${day(14)}T10:30`, Categorie: 'Réunion', lieu: 'Amphithéâtre', TempsFort: 1 },
+    { id: 11, titre: 'Hackathon', debut: day(16), fin: day(17), Categorie: 'Projet', TempsFort: 1 },
   ];
   return rows.map(row => (CHOICES[row.Categorie] ? { ...row, couleur: demoColor(row.Categorie) } : row));
 }

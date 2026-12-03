@@ -77,9 +77,9 @@ test('« Exporter en .ics » (roue) : un vrai fichier téléchargé, avec les é
     assert.match(telechargement.suggestedFilename(), /\.ics$/);
     const texte = await readFile(await telechargement.path(), 'utf8');
     assert.ok(texte.startsWith('BEGIN:VCALENDAR\r\n'));
-    assert.equal((texte.match(/BEGIN:VEVENT/g) ?? []).length, 7, 'sept événements datés, les deux « Sans date » laissés');
+    assert.equal((texte.match(/BEGIN:VEVENT/g) ?? []).length, 9, 'neuf événements datés (dont les deux de la Semaine de l\'innovation), les deux « Sans date » laissés');
     assert.ok(texte.includes('SUMMARY:Point d\'équipe'));
-    await page.getByText('7 événement(s) exporté(s) ; 2 sans date laissé(s) de côté').waitFor();
+    await page.getByText('9 événement(s) exporté(s) ; 2 sans date laissé(s) de côté').waitFor();
   });
 });
 

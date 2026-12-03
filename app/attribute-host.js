@@ -3,6 +3,7 @@
 import { createAttributeWindow } from './attribute-window.js';
 import { directoryChoices } from './grist/attribute-actions.js';
 import { responsesInfo } from './grist/responses.js';
+import { macrosInfo } from './grist/macros.js';
 import { refusalReason } from './grist/entries.js';
 
 // La raison d'un « Annuler » refusé : la colonne a reçu des valeurs depuis (Calendrier+ ne les efface jamais), ou Grist refuse.
@@ -11,7 +12,8 @@ export const undoRefusal = error => (/attribut rempli/.test(String(error?.messag
 // getState() : l'état de la source ; flash(key, { vars, action, long }) : l'avis, avec un bouton (`action` : { key, run }) et une durée longue pour ce qui se garde ;
 // directories() : les annuaires que GFS dit (`GfsLink.directories()`), refusée hors de GFS.
 export function createAttributeHost({ I18n, source, getState, flash, directories = async () => { throw new Error('GFS absent'); } }) {
-  const context = () => ({ table: getState()?.tableId ?? '', columns: source.columnsOf(getState()?.tableId), responses: responsesInfo(source.docTables?.() ?? {}, getState()?.tableId) });
+  const context = () => ({ table: getState()?.tableId ?? '', columns: source.columnsOf(getState()?.tableId), responses: responsesInfo(source.docTables?.() ?? {}, getState()?.tableId),
+    macros: macrosInfo(source.docTables?.() ?? {}) });
 
   async function undo(made) {
     const vars = { name: made.label, table: made.tableId };
@@ -28,7 +30,7 @@ export function createAttributeHost({ I18n, source, getState, flash, directories
     directories: async () => directoryChoices(await directories(), source.docTables?.() ?? {}),
     onCreate: async (template, draft) => {
       const made = await source.addAttribute(template, draft);
-      flash(template.responses ? 'attr.createdResponses' : template.field ? 'attr.createdField' : 'attr.created', { vars: { name: made.label, table: made.tableId }, action: { key: 'app.cancel', run: () => undo(made) }, long: true });
+      flash(template.responses ? 'attr.createdResponses' : template.macro ? 'attr.createdMacro' : template.field ? 'attr.createdField' : 'attr.created', { vars: { name: made.label, table: made.tableId }, action: { key: 'app.cancel', run: () => undo(made) }, long: true });
     },
   });
 

@@ -211,5 +211,5 @@ test('la démonstration : chaque catégorie écrite est un choix de la colonne, 
   }
   assert.deepEqual(valuesOf(categorie, rows).map(v => v.label), ['Projet', 'Réunion', 'Jalon', 'Décision', 'Sans valeur']);
   const projets = filterLines(rows, rows, togglePick(emptyFilters(), 'Categorie', 'Projet'), { columns: DEMO_ATTRIBUTES, today: '2026-12-01' });
-  assert.deepEqual(projets.map(r => r.id), [1, 6, 8]);
+  assert.deepEqual(projets.map(r => r.id), [1, 6, 8, 11]);
 });

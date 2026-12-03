@@ -21,6 +21,7 @@ import { createFlash, createNotice } from './notice.js';
 import { createShell } from './shell.js';
 import { attachSide } from './side/attach.js';
 import { pageProblem } from './ui/profile.js';
+import { createMacroBanner } from './macro/banner.js';
 import { createUiProfile } from './ui/apply.js';
 import { createUiWindow } from './ui/window.js';
 
@@ -131,7 +132,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   };
 
   // Le volet de gauche : ses filtres passent sur les lignes avant le module ; son « … » ouvre la fenêtre des colonnes.
-  const side = attachSide({ app: root, I18n, storage, goTo: day => shell.onState(calendar.aller(day)), onFilters: () => { drawCalendar(); shell.onState(); }, onOpenColumns: () => openColumns(),
+  const side = attachSide({ app: root, I18n, storage, goTo: day => shell.onState(calendar.aller(day)), onFilters: () => afterFilters(), onOpenColumns: () => openColumns(),
     actions: { addAttribute: attributes.addAttribute, removeAttribute: column => attributes.removeAttribute(column), agendas: null } });
   // Les agendas en lien (liens .ics relus à l'ouverture) : par-dessus, en lecture seule, au fuseau de la colonne Début.
   const linked = attachFeeds({ I18n, source, getState: () => state, record: entry => shell.record(entry), zone: () => adapter.timeZone() ?? browserZone(), today: () => side.today(),
@@ -186,6 +187,13 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   const toSteps = steps => ({ undo: () => source.replay(steps.undo, steps.redo), redo: () => source.replay(steps.redo, steps.undo) });
   slot.append(calendar.element);
   shell.attach(calendar);
+  // Le bandeau d'un macro-événement coché seul, et le saut à ses dates quand il vient d'être coché (macros.js).
+  const banner = createMacroBanner({ I18n, main, onClear: colId => side.panel.unpick(colId) });
+  function afterFilters() {
+    const jump = banner.follow(state?.macros, side.panel.filters.picked);
+    drawCalendar();
+    if (jump) shell.goToMacro(jump); else shell.onState();
+  }
 
   // Les lignes montrées : celles de la table lue passées par les filtres du volet, puis les superposées et celles des agendas en lien (recherche et « Masquer ce qui est passé » seulement :
   // les cases des rubriques portent sur la table lue) ; sans les agendas cachés, chacune de la couleur de son agenda quand elle n'a pas la sienne (gris de la charte par défaut).
@@ -203,6 +211,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
     ui.setScope(state?.tableId ?? null);
     ui.setPage(source.ui());
     linked.sync();
+    banner.follow(state?.macros, side.panel.filters.picked);
     drawCalendar();
     side.panel.update({ ...sideDataOf(state, side.today()), agendaSource: agendas.source() });
     notice.show(flasher.current ?? noticeFor(state) ?? (state?.status === 'ready' ? feedNotice(linked.feeds.results()) : null));

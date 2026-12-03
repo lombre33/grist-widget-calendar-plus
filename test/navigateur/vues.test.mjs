@@ -113,7 +113,7 @@ test('la Liste : par Date, les cartes avec leur affiche ; par Catégorie, une se
     assert.equal(await point.locator('.cal-agenda-lieu').innerText(), 'Salle 2');
     await page.locator('.cal-agenda-choix[data-groupe="categorie"]').click();
     const titres = await page.locator('.cal-agenda-groupe-titre').allTextContents();
-    assert.ok(titres.some(t => /^Réunion · 2$/.test(t)), titres.join(' | '));
+    assert.ok(titres.some(t => /^Réunion · 3$/.test(t)), titres.join(' | '));
     assert.ok(titres.at(-1).startsWith('Sans catégorie'), 'les lignes sans catégorie en dernier');
     await page.locator('.cal-agenda-ligne', { hasText: 'Atelier maquettes' }).click();
     assert.equal(await page.locator('.app-bubble-title').innerText(), 'Atelier maquettes');

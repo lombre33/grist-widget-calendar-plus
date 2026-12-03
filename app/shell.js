@@ -18,6 +18,7 @@ import { createHistory } from './history.js';
 import { isMenuOpen, openMenu } from './menu.js';
 import { WIDE_PX } from './side/frame.js';
 import { browserZone, utcLabel } from './bar/zone.js';
+import { jumpOf } from './grist/macros.js';
 import { allowedView, viewKey } from './ui/profile.js';
 
 const isTyping = target => Boolean(target?.closest?.('input, textarea, select, [contenteditable="true"]'));
@@ -218,6 +219,13 @@ const barActions = ctx => ({
 });
 
 // Le profil a changé : la vue, la recherche, « Masquer ce qui est passé » et les cases des rubriques qu'il masque ne doivent plus agir sans se voir.
+// Une macro vient d'être cochée seule : le calendrier va à son premier jour, en Semaine ou en Mois selon sa durée et les vues que le profil laisse (macros.js).
+export function macroJump(ctx, item) {
+  const { day, view } = jumpOf(item, readyViews(ctx.state), ctx.ui?.hidden() ?? new Set());
+  if (view && view !== ctx.state?.vue) ctx.state = ctx.calendar.changerVue(view);
+  show(ctx, ctx.calendar.aller(day));
+}
+
 export function applyUi(ctx) {
   const hidden = ctx.ui.hidden();
   if (hidden.has('search') && ctx.adapter.query()) ctx.adapter.setQuery('');
@@ -362,5 +370,6 @@ export function createShell({ root, I18n, storage, side, flash, adapter, redraw,
     // onCreer du module : la promesse tient tant que la bulle est ouverte (le module garde la case marquée ou le bloc fantôme).
     create: ({ debut, fin, ancre }) => create(ctx, { debut, fin }, ancre),
     refresh() { closeBubble(); update(ctx); },
+    goToMacro: item => macroJump(ctx, item),
   };
 }

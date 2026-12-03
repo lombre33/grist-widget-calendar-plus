@@ -4,6 +4,7 @@
 // Les sortes d'attributs de la maquette v4.1, dans son ordre. `ready` : créable aujourd'hui ; sinon `reason` dit pourquoi (clé de texte), et la carte reste visible, grisée.
 // `responses` : une Action, une colonne Choix de la table des réponses (responses.js), jamais de la table lue.
 // `field` : une colonne de la fiche seulement (Indicateur, Lien, Date, Texte : leurs valeurs ne font pas des cases à cocher), rangée dans la liste enregistrée `cal_attributes` ;
+// `macro` : une Référence vers la table `Calendrier_Macros`, créée avec elle la première fois (macros.js).
 // `widget` : le widget de cellule de Grist (un Lien est un Texte montré en lien). `directory` : une Liste de références vers un annuaire de GFS (consigne 004 de GFS), prête seulement quand GFS a dit au moins un annuaire (la fenêtre le demande à l'ouverture).
 export const TEMPLATES = [
   { id: 'tag', type: 'ChoiceList', ready: true, withValues: true },
@@ -14,6 +15,7 @@ export const TEMPLATES = [
   { id: 'bool', type: 'Bool', ready: true, withValues: false },
   { id: 'text', type: 'Text', ready: true, withValues: false, field: true },
   { id: 'person', type: 'RefList', ready: true, withValues: false, directory: true },
+  { id: 'macro', type: 'Ref', ready: true, withValues: false, macro: true },
 ];
 
 export const templateOf = id => TEMPLATES.find(template => template.id === id) ?? null;

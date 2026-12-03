@@ -222,7 +222,7 @@ test('700 × 400 en anglais : la Personne et ses deux annuaires tiennent dans la
     const boite = await fenetre.locator('.pp-modal-box').boundingBox();
     assert.ok(boite.y >= 0 && boite.y + boite.height <= 400 && boite.x + boite.width <= 700, JSON.stringify(boite));
     const corps = fenetre.locator('.pp-modal-body');
-    assert.ok(await corps.evaluate(el => el.scrollHeight <= el.clientHeight + 1), 'sans défiler');
+    assert.ok(await corps.evaluate(el => el.scrollHeight <= el.clientHeight + 1), 'sans défiler (neuf sortes sur deux rangées de cinq)');
   });
 });
 

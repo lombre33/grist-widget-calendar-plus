@@ -153,6 +153,12 @@ export function createSidePanel({ I18n, storage, onFilters = () => {}, onGoTo = 
     setUpcoming(on) { panel.changeFilters({ ...panel.filters, upcoming: Boolean(on) }); },
     // Le profil d'interface masque les rubriques : leurs cases cochées tombent (un filtre qu'on ne voit plus ne reste pas).
     clearPicked() { if (Object.keys(panel.filters.picked).length) panel.changeFilters({ ...panel.filters, picked: {} }); },
+    // « Voir tous les événements » du bandeau d'un macro-événement : les cases de cette seule rubrique tombent.
+    unpick(colId) {
+      if (!(colId in panel.filters.picked)) return;
+      const { [colId]: dropped, ...picked } = panel.filters.picked;
+      panel.changeFilters({ ...panel.filters, picked });
+    },
     // L'hôte donne ce qu'il sait ; les cases d'une colonne qui n'est plus une rubrique tombent (et l'hôte en est prévenu).
     update(next) {
       panel.known = { ...panel.known, ...next };
