@@ -275,7 +275,7 @@ test('la recherche de la barre et celle du volet sont la même : ce qui est tap�
   });
 });
 
-test('« Sans date » : le nombre de lignes sans date ; un clic ouvre le plateau, un autre le ferme ; grisé quand il n\'y en a aucune', async () => {
+test('« Sans date » : le nombre de lignes sans date ; un clic ouvre le plateau, un autre le ferme ; caché quand il n\'y en a aucune (décision du 03/12), de retour dès qu\'il y en a', async () => {
   await avecLaBarre(GRAND, async page => {
     const bouton = page.locator('#app-undated');
     assert.equal(await bouton.locator('.app-bar-count').innerText(), '2');
@@ -288,8 +288,15 @@ test('« Sans date » : le nombre de lignes sans date ; un clic ouvre le plateau
     assert.equal(await bouton.getAttribute('aria-pressed'), 'false');
     assert.equal(await page.locator('.cal-plateau').count(), 0);
     await page.locator('#app-search').fill('hebergeur');
-    assert.equal(await bouton.getAttribute('aria-disabled'), 'true');
-    assert.equal(await bouton.getAttribute('title'), 'Aucune ligne sans date');
+    assert.equal(await bouton.isVisible(), false, 'à 0, le bouton part');
+    await page.locator('#app-search').fill('');
+    assert.equal(await bouton.isVisible(), true, 'il revient');
+    await bouton.click();
+    await page.locator('#app-search').fill('hebergeur');
+    assert.equal(await bouton.isVisible(), false, 'plateau ouvert : le module ne montre pas un plateau vide, le bouton part aussi');
+    assert.equal(await page.locator('.cal-plateau').count(), 0);
+    await page.locator('#app-search').fill('');
+    assert.equal(await bouton.isVisible(), true);
   });
 });
 

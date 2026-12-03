@@ -1,6 +1,7 @@
 // La barre unique de l'hôte (maquette v4.1, lot C), quand le module la lui laisse (`barre: false`) : ☰, la table, Aujourd'hui, ‹ ›, la période, la recherche, Annuler et Rétablir,
 // Heures | Événements, « Sans date », le menu des vues, Créer, puis la roue et le logo (posés par main.js dans `end`). Elle ne décide rien : l'hôte lui donne de quoi s'afficher (`update`) et
-// reçoit les gestes (`actions`). Un bouton indisponible reste visible, grisé, avec sa raison en infobulle et au clic (charte : grisé jamais masqué).
+// reçoit les gestes (`actions`). Un bouton indisponible reste visible, grisé, avec sa raison en infobulle et au clic (charte : grisé jamais masqué), sauf « Sans date » à 0 (décision
+// d'Antoine du 03/12 : il ne sert alors à rien et prend de la place ; il revient dès qu'une ligne n'a pas de date).
 import { h } from '../../kit/js/dom.js';
 
 export const icon = name => h('span', { class: `app-icon app-icon-${name}`, 'aria-hidden': 'true' });
@@ -69,6 +70,8 @@ export function createBar({ t, actions }) {
     past.set({ title: t(model.past?.hidden ? 'bar.pastShow' : 'bar.pastHide') }, t('side.upcoming'));
     undatedCount.textContent = String(model.undated.count);
     undated.button.setAttribute('aria-pressed', String(model.undated.open));
+    // Caché à 0 : le module ne montre pas non plus de plateau vide.
+    undated.button.hidden = !model.undated.count;
     undated.set(model.undated.count ? { title: t('bar.undatedTip', { count: model.undated.count }) } : { disabled: true, reason: t('bar.undatedNone') }, `${t('bar.undated')} (${model.undated.count})`);
     today.button.textContent = t('bar.today');
     today.set({ title: t('bar.todayTip') });

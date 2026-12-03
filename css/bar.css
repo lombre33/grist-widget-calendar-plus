@@ -59,6 +59,7 @@
 .app-bar-create:hover:not([aria-disabled="true"]) { background: var(--accent-solid-hover, var(--accent-hover)); }
 .app-bar-create .app-icon { width: 17px; height: 17px; }
 .app-bar-past[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-ink); }
+.app-bar-undated[hidden] { display: none; }
 .app-bar-undated { gap: 6px; padding: 0 12px; margin-right: 4px; }
 .app-bar-undated[aria-pressed="true"] { border-color: var(--accent-soft-border); background: var(--accent-soft); color: var(--accent-ink); }
 .app-bar-count { min-width: 16px; padding: 0 5px; border-radius: 8px; background: var(--surface-sunken); color: var(--text-muted); font-size: 11px; font-weight: 650; text-align: center; }
