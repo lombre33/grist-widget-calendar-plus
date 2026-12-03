@@ -1,11 +1,13 @@
 // Les choix d'affichage du menu des vues (maquette v4.1, « Affichage ») : la grille des heures (ou les cartes « Événements »), les week-ends dans la Semaine, les numéros de semaine,
-// l'heure dans le Mois, le début et la fin de la journée.
+// l'heure dans le Mois, le début et la fin de la journée, le premier jour de la semaine (retour d'Antoine du 03/12 : 1 = lundi, 0 = dimanche, 6 = samedi).
 // Ils restent dans le navigateur de la personne (`cal_display`, par le stockage du kit, chez GFS quand il est là), jamais dans la vue de Grist. Pur, sauf la lecture et l'écriture.
 import { isPlainObject, readStore, writeStore } from '../side/store.js';
 
 export const DISPLAY_KEY = 'cal_display';
 // La journée de la maquette : de 8 h à 20 h ; ce qui tombe avant ou après reste marqué en haut ou en bas de la grille (module, `plageHoraire`).
-export const DEFAULT_DISPLAY = Object.freeze({ hours: true, weekEnds: true, weekNumbers: true, hourInMonth: true, dayStart: 8, dayEnd: 20 });
+export const DEFAULT_DISPLAY = Object.freeze({ hours: true, weekEnds: true, weekNumbers: true, hourInMonth: true, dayStart: 8, dayEnd: 20, firstDay: 1 });
+// Les premiers jours proposés (ceux d'usage : lundi en France, dimanche aux États-Unis, samedi ailleurs) ; le module en accepte de 0 à 6.
+export const FIRST_DAYS = Object.freeze([1, 0, 6]);
 const MIN_SPAN = 2;
 const FLAGS = ['hours', 'weekEnds', 'weekNumbers', 'hourInMonth'];
 
@@ -20,6 +22,7 @@ export function cleanDisplay(raw) {
     display.dayStart = value.dayStart;
     display.dayEnd = value.dayEnd;
   }
+  if (FIRST_DAYS.includes(value.firstDay)) display.firstDay = value.firstDay;
   return display;
 }
 
@@ -42,6 +45,9 @@ export const canStep = (display, which, step) => {
 // Heures | Événements dans la barre, et « Grille des heures » dans le menu des vues : un seul choix, deux places.
 export const setHours = (display, hours) => ({ ...display, hours: Boolean(hours) });
 
+// « Premier jour » : un des jours proposés, sinon rien ne change.
+export const setFirstDay = (display, day) => (FIRST_DAYS.includes(day) ? { ...display, firstDay: day } : display);
+
 // Les options du module (correctifs 0002 et 0003) qui suivent ces choix ; les heures s'écrivent comme dans la maquette (« 9 h 30 », « 9:30 AM »). Un module d'avant le 0003 ignore
 // `modeSemaine` : il garde la grille des heures, et l'hôte grise alors Événements.
 export const moduleOptions = display => ({
@@ -51,4 +57,5 @@ export const moduleOptions = display => ({
   heureDansLeMois: display.hourInMonth,
   plageHoraire: { debut: display.dayStart, fin: display.dayEnd },
   formatHeure: 'lisible',
+  debutSemaine: display.firstDay,
 });

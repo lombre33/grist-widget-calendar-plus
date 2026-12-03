@@ -13,7 +13,7 @@ const memory = (initial = {}) => {
 };
 
 test('display : par défaut, la grille des heures, week-ends, numéros de semaine, heure dans le Mois et la journée de 8 h à 20 h (maquette)', () => {
-  assert.deepEqual(readDisplay(memory()), { hours: true, weekEnds: true, weekNumbers: true, hourInMonth: true, dayStart: 8, dayEnd: 20 });
+  assert.deepEqual(readDisplay(memory()), { hours: true, weekEnds: true, weekNumbers: true, hourInMonth: true, dayStart: 8, dayEnd: 20, firstDay: 1 });
   assert.equal(DISPLAY_KEY, 'cal_display');
 });
 
@@ -55,8 +55,8 @@ test('display : « Journée » − et + gardent au moins deux heures, de 0 h à 
 });
 
 test('display : les options du module suivent les choix, et les heures sont écrites « 9 h 30 »', () => {
-  assert.deepEqual(moduleOptions({ hours: true, weekEnds: false, weekNumbers: false, hourInMonth: true, dayStart: 7, dayEnd: 19 }),
-    { modeSemaine: 'heures', weekEnds: false, numerosSemaine: false, heureDansLeMois: true, plageHoraire: { debut: 7, fin: 19 }, formatHeure: 'lisible' });
+  assert.deepEqual(moduleOptions({ hours: true, weekEnds: false, weekNumbers: false, hourInMonth: true, dayStart: 7, dayEnd: 19, firstDay: 1 }),
+    { modeSemaine: 'heures', weekEnds: false, numerosSemaine: false, heureDansLeMois: true, plageHoraire: { debut: 7, fin: 19 }, formatHeure: 'lisible', debutSemaine: 1 });
   assert.equal(moduleOptions({ ...DEFAULT_DISPLAY, hours: false }).modeSemaine, 'evenements');
 });
 
