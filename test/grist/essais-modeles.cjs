@@ -137,7 +137,7 @@ const CATALOGUE = JSON.parse(fs.readFileSync(path.join(root, 'modeles/modeles.js
     const apres = JSON.parse(colonne(cols, 'Category').fields.widgetOptions).choices;
     assert.deepEqual(apres.slice(0, avant.length), avant);
     assert.ok(apres.includes('RTT'));
-    assert.equal((await doc.api.table(doc.id, 'Calendrier_Events')).length, 52);
+    assert.equal((await doc.api.table(doc.id, 'Calendrier_Events')).length, 47 + 29, '47 de la maquette et 29 congés');
     await cadre.click('#app-undo');
     assert.ok(await attendre(async () => !colonne(await doc.api.colonnes(doc.id, 'Calendrier_Events'), 'Approval')), 'Approval repart');
     assert.deepEqual(JSON.parse(colonne(await doc.api.colonnes(doc.id, 'Calendrier_Events'), 'Category').fields.widgetOptions).choices, avant);

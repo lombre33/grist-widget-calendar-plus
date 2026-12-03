@@ -142,7 +142,7 @@ test('« Nouvel agenda » : une galerie de modèles comme celle de GFS (vierge d
     assert.equal(await win.locator('.agenda-detail-title').innerText(), await win.locator('[data-template="conges-absences"] .agenda-card-name').innerText());
     assert.equal(await win.locator('#agenda-name').inputValue(), await win.locator('.agenda-detail-title').innerText(), 'le nom qu\'on n\'a pas changé suit le modèle');
     assert.equal(await exemples.isChecked(), true, 'un modèle qui a des exemples les coche');
-    assert.match(await win.locator('.attr-summary').innerText(), /ajoute à Calendrier_Events, pour tous les agendas : Approval, HalfDay\..*Puis 5 événements d'exemple\./s);
+    assert.match(await win.locator('.attr-summary').innerText(), /ajoute à Calendrier_Events, pour tous les agendas : Approval, HalfDay\..*Puis \d+ événements d'exemple\./s);
     await exemples.uncheck();
     assert.doesNotMatch(await win.locator('.attr-summary').innerText(), /exemple/);
     await exemples.check();

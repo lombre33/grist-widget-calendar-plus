@@ -87,6 +87,9 @@ test('les exemples : des jours et des heures lisibles, une fin après le début,
     }
   }
   assert.equal(PUI_EVENTS.length, 47);
+  // Retour du porteur du 03/12 : « pour les autres templates, la donnée est vide ? » (4 à 6 exemples) : chaque vue doit avoir de quoi se lire.
+  for (const t of CALENDAR_TEMPLATES.filter(x => x.settings)) assert.ok(t.examples().events.length >= 15, `${t.id} : ${t.examples().events.length} exemples`);
+  for (const t of CALENDAR_TEMPLATES.filter(x => x.settings)) assert.ok(t.examples().events.some(e => e.day >= 0 && e.day <= 4), `${t.id} : la semaine en cours a des exemples`);
   assert.deepEqual(PUI_MACROS.map(m => m.key), ['sdi', 'fis']);
   assert.ok(PUI_EVENTS.filter(e => e.macro === 'sdi').length >= 5, 'la Semaine de l\'innovation regroupe des événements');
 });
@@ -348,10 +351,12 @@ test('la source : un deuxième agenda d\'un autre modèle partage la table ; Ann
   const made = await source.newAgenda({ name: 'Congés', zone: 'UTC', template: templateById('conges-absences'), examples: true });
   assert.deepEqual(port.doc[EVENTS_TABLE].columns.map(c => c.id).slice(-2), ['Approval', 'HalfDay']);
   assert.deepEqual(JSON.parse(port.doc[EVENTS_TABLE].columns.find(c => c.id === 'Category').widgetOptions).choices, ['Réunion', 'Projet', 'Jalon', 'Congé', 'RTT', 'Maladie', 'Formation', 'Télétravail']);
-  assert.equal(source.state.lines.length, 5, 'seulement ses événements');
+  const leaves = templateById('conges-absences').examples().events.length;
+  const simple = templateById('agenda-simple').examples().events.length;
+  assert.equal(source.state.lines.length, leaves, 'seulement ses événements');
   await made.undo();
   assert.deepEqual(port.doc[EVENTS_TABLE].columns.map(c => [c.id, c.widgetOptions ?? '']), before.map(c => [c.id, c.widgetOptions ?? '']), 'les colonnes d\'avant, avec leurs choix');
-  assert.equal(port.doc[EVENTS_TABLE].rows.length, 6, 'les exemples du premier agenda restent');
+  assert.equal(port.doc[EVENTS_TABLE].rows.length, simple, 'les exemples du premier agenda restent');
   await made.redo();
   await source.create({ titre: 'Congé de printemps', debut: '2027-04-12T09:00', fin: '2027-04-16T18:00' });
   await assert.rejects(made.undo(), /agenda\.filled/);
@@ -369,7 +374,7 @@ test('dans GFS, dont le courtier refuse un ModifyColumn : le deuxième agenda na
   assert.equal(source.agenda().name, 'Congés');
   assert.deepEqual(port.doc[EVENTS_TABLE].columns.map(c => c.id).slice(-2), ['Approval', 'HalfDay']);
   assert.equal(JSON.parse(port.doc[EVENTS_TABLE].columns.find(c => c.id === 'Category').widgetOptions).choices.includes('RTT'), false, 'le refus laisse Category telle quelle');
-  assert.equal(port.doc[EVENTS_TABLE].rows.length, 52);
+  assert.equal(port.doc[EVENTS_TABLE].rows.length, 47 + templateById('conges-absences').examples().events.length);
   await made.undo();
   assert.equal(port.doc[EVENTS_TABLE].rows.length, 47);
   assert.ok(!port.doc[EVENTS_TABLE].columns.some(c => c.id === 'HalfDay'));
