@@ -8,7 +8,7 @@ import { splitId } from './overlay.js';
 import { answerBlocks } from './responses.js';
 import { browserZone } from '../bar/zone.js';
 import { trashRefusal } from '../trash/trash-host.js';
-import { occurrenceLine, occurrenceOfId, repeatColumnsOf, seriesIdOf } from '../repeat/repeat-model.js';
+import { occurrenceLine, occurrenceOfId, repeatColumnsOf, seriesIdOf, seriesMove } from '../repeat/repeat-model.js';
 import { repeatProblem } from '../repeat/repeat-source.js';
 
 const ready = state => state?.status === 'ready';
@@ -120,6 +120,12 @@ export function moveRefusal(state, line) {
   return line?.occurrence ? 'repeat.postpone' : null;
 }
 
+// Pourquoi on ne peut pas changer l'heure d'un événement dans la fiche (une clé de texte), ou null : comme « Reporter », mais une occurrence le peut (toute sa série change d'heure).
+export function timeRefusal(state, line) {
+  const refused = moveRefusal(state, line);
+  return refused === 'repeat.postpone' ? null : refused;
+}
+
 // Pourquoi on ne peut pas changer la répétition (`which` : 'rule' ou 'until') d'un événement (une clé de texte), ou null (app/repeat/).
 export function repeatRefusal(state, line, which = 'rule') {
   if (state?.status === 'access') return 'status.access';
@@ -164,7 +170,9 @@ export function gristShellAdapter({ getState, source, side, select, t, today, fe
     // « Mettre à la corbeille » (app/trash/) : la colonne neuve, s'il faut la créer, prend le fuseau de la colonne Début (celui du navigateur pour une colonne Date).
     trashRefusal: line => trashRefusal(getState(), line),
     trash: id => source.trash(seriesIdOf(id), { language: language(), zone: (ready(getState()) ? timeZoneOf(columnFor(getState(), 'start')?.type) : null) ?? browserZone() }),
-    async move(id, dates) { return stepsOf(await source.move(seriesIdOf(id), dates)); },
+    // Une occurrence déplace sa série : les dates reviennent au jour de la série (seriesMove), l'écart d'heure reste.
+    async move(id, dates) { return stepsOf(await source.move(seriesIdOf(id), seriesMove(lineOf(getState(), id), dates))); },
+    timeRefusal: line => timeRefusal(getState(), line),
     async addPerson(id, person) { return stepsOf(await source.addPerson(seriesIdOf(id), person)); },
     // « Répéter » (app/repeat/) : la série, même ouverte depuis une de ses occurrences ; rend { undo, redo, createdColumn? }, ou null quand rien ne change.
     repeatRefusal: (line, which) => repeatRefusal(getState(), line, which),

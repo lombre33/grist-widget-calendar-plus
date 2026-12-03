@@ -9,7 +9,7 @@ import { footBlock, panelBlock } from './card-panel.js';
 import { cardPins } from './fold.js';
 import { openBubble } from './popover.js';
 import { repeatFold } from '../repeat/repeat-card.js';
-import { eventWhen } from './when.js';
+import { cardWhen } from './card-times.js';
 
 function row(name, main, small) {
   return h('div', { class: 'app-bubble-row' }, icon(name), h('span', { class: 'app-bubble-row-text' }, main, small ? h('small', null, ` · ${small}`) : null));
@@ -29,7 +29,8 @@ function tool({ name, label, disabled, reason, run, showReason }) {
 // answer (répondre aux Actions) : { disabled, reason, respond(colId, valeur), latest() } (card-parts.js).
 // tag (remplir un Tag) : { disabled, reason, set(colId, valeur), latest() } ; pins : les parties épinglées ouvertes (fold.js).
 // repeat (« Répéter », app/repeat/) : { disabled, reason, untilDisabled, untilReason, format(jour), set(change) }, ou null quand le profil d'interface le masque.
-export function eventCardContent({ t, language, line, details, showInGrist, person = null, trash = null, tasks = null, postpone = null, repeat = null, answer = null, tag = null, pins = cardPins(), close }) {
+// times (les heures dans la ligne de la date, card-times.js) : { refused, timed, withEnd, move(ligne, dates) }, ou null (la date seule).
+export function eventCardContent({ t, language, line, details, showInGrist, person = null, trash = null, tasks = null, postpone = null, repeat = null, times = null, answer = null, tag = null, pins = cardPins(), close }) {
   const { element: reason, show: showReason } = reasonLine('app-bubble-reason');
   const band = h('div', { class: 'app-bubble-band' }, h('span', { class: 'app-bubble-band-text' }, [details.kind, details.agenda].filter(Boolean).join(' · ')),
     h('span', { class: 'app-bubble-tools' },
@@ -44,7 +45,7 @@ export function eventCardContent({ t, language, line, details, showInGrist, pers
   else if (fond) band.style.setProperty('--band-ink', 'var(--text)');
   const head = h('div', { class: 'app-bubble-heading' },
     h('h2', { class: 'app-bubble-title' }, line.titre || t('card.untitled')),
-    h('p', { class: 'app-bubble-when' }, eventWhen(line, language, { allDay: t('card.allDay'), noDate: t('card.noDate') })));
+    cardWhen(line, { t, language, times, showReason }));
   const place = line.lieu ? row('pin', line.lieu) : null;
   const people = (line.responsables ?? []).length ? row('person', line.responsables.join(', ')) : null;
   const rows = h('div', { class: 'app-bubble-rows' }, place, people);
@@ -56,10 +57,10 @@ export function eventCardContent({ t, language, line, details, showInGrist, pers
   return [band, head, rows, notes, panel, later, again, reason, foot].filter(Boolean);
 }
 
-export function openEventCard({ host, anchor, minTop, t, language, line, details, showInGrist, person = null, trash = null, tasks = null, postpone = null, repeat = null, answer = null, tag = null, pins = cardPins() }) {
+export function openEventCard({ host, anchor, minTop, t, language, line, details, showInGrist, person = null, trash = null, tasks = null, postpone = null, repeat = null, times = null, answer = null, tag = null, pins = cardPins() }) {
   let bubble = null;
   const close = options => bubble?.close(options);
-  const content = eventCardContent({ t, language, line, details, showInGrist, person, trash, tasks, postpone, repeat, answer, tag, pins, close });
+  const content = eventCardContent({ t, language, line, details, showInGrist, person, trash, tasks, postpone, repeat, times, answer, tag, pins, close });
   bubble = openBubble({ host, anchor, minTop, label: line.titre || t('card.untitled'), className: 'app-event-card', content });
   return bubble;
 }

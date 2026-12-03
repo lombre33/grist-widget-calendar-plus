@@ -383,7 +383,29 @@ function repeatGesture(ctx, line) {
     format: day => shortWhen(day, ctx.I18n.language), set: change => setRepeat(ctx, line, change) };
 }
 
-// Ce que la fiche prête aux tâches, à « Reporter » et à « Répéter » : grisés avec leur raison quand l'hôte ne peut pas les écrire.
+// Une heure de début ou de fin changée dans la fiche (bubble/card-times.js) : la fiche reste ouverte, le geste entre dans la pile et l'avis dit la nouvelle heure, avec
+// « Annuler ». Rend true quand c'est écrit, false quand l'hôte refuse (l'avis dit pourquoi, la fiche remet l'heure d'avant).
+export async function retime(ctx, line, dates) {
+  try {
+    recordMove(ctx, line, dates, await ctx.adapter.move(line.id, dates));
+    return true;
+  } catch (error) {
+    ctx.flash(ctx.adapter.refusal(error));
+    return false;
+  }
+}
+
+// Les heures de la fiche : grisées avec leur raison hors de Grist, sur une ligne d'ailleurs ou à formule ; la colonne Début sans heure et l'absence de colonne Fin viennent
+// de la bulle de création (creationInfo). Une occurrence change l'heure de sa série : l'hôte l'y ramène.
+function timesGesture(ctx, line) {
+  if (hides(ctx, 'times')) return null;
+  const { adapter } = ctx;
+  const refused = adapter.timeRefusal ? adapter.timeRefusal(line) : (adapter.move ? adapter.moveRefusal?.(line) ?? null : 'card.demoGrist');
+  const info = adapter.creationInfo?.() ?? null;
+  return { refused, timed: info?.timed ?? true, withEnd: info?.withEnd ?? true, move: (current, dates) => retime(ctx, current, dates) };
+}
+
+// Ce que la fiche prête aux tâches, aux heures, à « Reporter » et à « Répéter » : grisés avec leur raison quand l'hôte ne peut pas les écrire.
 export function cardGestures(ctx, line, details) {
   const { adapter, t } = ctx;
   const taskRefused = details.notes?.total ? (adapter.taskRefusal ? adapter.taskRefusal(line) : 'card.demoGrist') : null;
@@ -396,6 +418,7 @@ export function cardGestures(ctx, line, details) {
     tasks: { disabled: Boolean(taskRefused), reason: taskRefused ? t(taskRefused) : '', toggle: task => toggleTask(ctx, line, task) },
     postpone: hides(ctx, 'postpone') ? null : { disabled: Boolean(moveRefused), reason: moveRefused ? t(moveRefused) : '', today: adapter.today(), format: day => shortWhen(day, ctx.I18n.language), run: day => postponeTo(ctx, line, day) },
     repeat: repeatGesture(ctx, line),
+    times: timesGesture(ctx, line),
   };
 }
 

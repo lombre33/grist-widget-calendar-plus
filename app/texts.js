@@ -303,6 +303,8 @@ export const TEXTS = {
   'create.dateOnly': { fr: 'La colonne Début ne garde que le jour : ni heure ni durée.', en: 'The Start column keeps only the day: no time, no duration.' },
   'create.startTime': { fr: 'Heure de début', en: 'Start time' },
   'create.endTime': { fr: 'Heure de fin', en: 'End time' },
+  'times.multiDay': { fr: 'Sur plusieurs jours : ses heures se changent en déplaçant ou en étirant le bloc, ou dans Grist.', en: 'Spans several days: change its times by moving or stretching the block, or in Grist.' },
+  'times.noDate': { fr: 'Sans date : donnez-lui d\'abord un jour avec « Reporter ».', en: 'No date: first give it a day with "Postpone".' },
   'create.timeUnreadable': { fr: 'Heure illisible : tapez-la par exemple « 14:30 » ou « 14h30 ».', en: 'Unreadable time: type it as, for example, "14:30" or "2:30 pm".' },
   'create.endBefore': { fr: 'L\'heure de fin doit venir après celle du début, le même jour.', en: 'The end time must come after the start time, on the same day.' },
   'create.noEnd': { fr: 'Sans colonne Fin reliée, seule l\'heure de début s\'écrit.', en: 'Without a linked End column, only the start time is written.' },
