@@ -5,10 +5,10 @@ import { TEMPLATES, addAttributeAction, attributeProblem, columnIdFor, isColumnE
 
 const COLUMNS = [{ id: 'Titre', label: 'Titre' }, { id: 'Debut', label: 'Début' }, { id: 'Niveau_requis', label: 'Niveau requis' }];
 
-test('les sortes d\'attributs : celles de la maquette, dans son ordre ; toutes se créent sauf Action (retour du 03/12 : la fiche existe), qui reste visible avec sa raison', () => {
+test('les sortes d\'attributs : celles de la maquette, dans son ordre ; toutes se créent (Action depuis le choix du porteur du 03/12 : sa table au clic)', () => {
   assert.deepEqual(TEMPLATES.map(t => t.id), ['tag', 'act', 'ind', 'link', 'date', 'bool', 'text', 'person']);
-  assert.deepEqual(TEMPLATES.filter(t => t.ready).map(t => [t.id, t.type]), [['tag', 'ChoiceList'], ['ind', 'Numeric'], ['link', 'Text'], ['date', 'Date'], ['bool', 'Bool'], ['text', 'Text'], ['person', 'RefList']]);
-  assert.deepEqual(TEMPLATES.filter(t => !t.ready).map(t => [t.id, t.reason]), [['act', 'attr.reason.responses']]);
+  assert.deepEqual(TEMPLATES.filter(t => t.ready).map(t => [t.id, t.type]), [['tag', 'ChoiceList'], ['act', 'Choice'], ['ind', 'Numeric'], ['link', 'Text'], ['date', 'Date'], ['bool', 'Bool'], ['text', 'Text'], ['person', 'RefList']]);
+  assert.deepEqual(TEMPLATES.filter(t => t.responses).map(t => [t.id, t.withValues]), [['act', true]], 'Action : une colonne Choix de la table des réponses, avec ses valeurs');
   assert.deepEqual(TEMPLATES.filter(t => t.field).map(t => t.id), ['ind', 'link', 'date', 'text'], 'les champs de la fiche');
   assert.deepEqual(TEMPLATES.filter(t => t.directory).map(t => t.id), ['person'], 'seule Personne attend les annuaires de GFS');
   for (const t of TEMPLATES.filter(x => !x.ready)) assert.match(t.reason, /^attr\.reason\./, t.id);
@@ -35,7 +35,8 @@ test('les valeurs : virgules ou retours à la ligne, sans vide ni doublon, dans 
 
 test('ce qui empêche de créer : une sorte pas encore prête, un nom vide, une colonne qui existe déjà (par son identifiant ou son nom), un Tag sans valeur', () => {
   const tag = templateOf('tag');
-  assert.equal(attributeProblem(templateOf('act'), { name: 'Réponse' }, COLUMNS), 'attr.error.kind');
+  assert.equal(attributeProblem({ id: 'x', ready: false }, { name: 'Réponse' }, COLUMNS), 'attr.error.kind');
+  assert.equal(attributeProblem(templateOf('act'), { name: 'Réponse', values: '' }, COLUMNS), 'attr.error.values', 'une Action sans choix');
   assert.equal(attributeProblem(templateOf('date'), { name: 'Date limite' }, COLUMNS), null);
   assert.equal(attributeProblem(null, { name: 'X' }, COLUMNS), 'attr.error.kind');
   assert.equal(attributeProblem(tag, { name: '  ', values: 'a' }, COLUMNS), 'attr.error.name');
@@ -54,7 +55,7 @@ test('l\'action : une colonne de données à son nom, avec ses choix pour un Tag
   assert.deepEqual(addAttributeAction('Agenda', templateOf('bool'), { name: 'Accessible', values: 'ignoré' }, COLUMNS),
     ['AddColumn', 'Agenda', 'Accessible', { type: 'Bool', label: 'Accessible', isFormula: false }]);
   assert.throws(() => addAttributeAction('Agenda', templateOf('tag'), { name: 'Titre', values: 'a' }, COLUMNS), /attr\.error\.exists/);
-  assert.throws(() => addAttributeAction('Agenda', templateOf('act'), { name: 'Réponse' }, COLUMNS), /attr\.error\.kind/);
+  assert.throws(() => addAttributeAction('Agenda', { id: 'x', ready: false }, { name: 'Réponse' }, COLUMNS), /attr\.error\.kind/);
   assert.deepEqual(addAttributeAction('Agenda', templateOf('text'), { name: 'Consignes' }, COLUMNS), ['AddColumn', 'Agenda', 'Consignes', { type: 'Text', label: 'Consignes', isFormula: false }]);
   assert.deepEqual(addAttributeAction('Agenda', templateOf('ind'), { name: 'Places' }, COLUMNS), ['AddColumn', 'Agenda', 'Places', { type: 'Numeric', label: 'Places', isFormula: false }]);
   assert.deepEqual(addAttributeAction('Agenda', templateOf('date'), { name: 'Date limite' }, COLUMNS), ['AddColumn', 'Agenda', 'Date_limite', { type: 'Date', label: 'Date limite', isFormula: false }]);

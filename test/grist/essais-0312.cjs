@@ -189,6 +189,39 @@ const taches = { id: 'Taches', colonnes: [{ id: 'Tache', type: 'Text' }, { id: '
     await page.keyboard.press('Escape');
   });
 
+  await essai('Action (choix du porteur du 03/12) : « Créer la colonne » crée Calendrier_Responses ; dans la fiche, « Présent·e » écrit une ligne dont Grist remplit l\'adresse ; le même choix la retire ; Annuler rend la réponse', async () => {
+    await cadre.click('#app-settings');
+    await cadre.click('#app-settings-menu [data-id="attribute"]');
+    await cadre.locator('#app-attribute-window .attr-card[data-kind="act"]').click();
+    await cadre.locator('#app-attribute-window .pp-modal-primary').click();
+    await cadre.locator('#app-attribute-window .pp-modal-box').waitFor({ state: 'hidden' });
+    await cadre.locator('.app-notice', { hasText: 'chacun répond' }).waitFor();
+    const cols = await doc.api.colonnes(doc.id, 'Calendrier_Responses');
+    assert.deepEqual(cols.map(c => [c.id, c.fields.type]), [['Event', 'Ref:Evenements'], ['Person', 'Text'], ['Reponse', 'Choice']]);
+    assert.equal(cols.find(c => c.id === 'Person').fields.formula, 'user.Email');
+    assert.ok(!(await doc.api.colonnes(doc.id, 'Evenements')).some(c => c.id === 'Reponse'), 'la table lue ne change pas');
+    await page.waitForTimeout(500);
+    await cadre.locator('.cal-evt', { hasText: 'Revue' }).first().click();
+    const fiche = cadre.locator('.app-bubble');
+    const present = fiche.locator('.app-answer[data-answer="Présent·e"]');
+    await present.click();
+    await fiche.locator('.app-answer[data-answer="Présent·e"][aria-pressed="true"]').waitFor();
+    assert.equal(await fiche.locator('.app-answer[data-answer="Présent·e"] .app-answer-count').innerText(), '1');
+    const lignes = await doc.api.table(doc.id, 'Calendrier_Responses');
+    assert.deepEqual(lignes.map(l => [l.fields.Person, l.fields.Reponse]), [['labo@example.test', 'Présent·e']]);
+    await shot('fiche-reponse');
+    await fiche.locator('.app-answer[data-answer="Peut-être"]').click();
+    await fiche.locator('.app-answer[data-answer="Peut-être"][aria-pressed="true"]').waitFor();
+    assert.equal((await doc.api.table(doc.id, 'Calendrier_Responses')).length, 1, 'ma ligne change, pas de ligne en double (l\'app a appris mon adresse)');
+    await fiche.locator('.app-answer[data-answer="Peut-être"]').click();
+    await fiche.locator('.app-answer[aria-pressed="true"]').waitFor({ state: 'detached' });
+    assert.equal((await doc.api.table(doc.id, 'Calendrier_Responses'))[0].fields.Reponse, null, 'le même choix retire ma réponse');
+    await page.keyboard.press('Escape');
+    await cadre.click('#app-undo');
+    for (let i = 0; i < 20 && (await doc.api.table(doc.id, 'Calendrier_Responses'))[0].fields.Reponse !== 'Peut-être'; i++) await page.waitForTimeout(250);
+    assert.equal((await doc.api.table(doc.id, 'Calendrier_Responses'))[0].fields.Reponse, 'Peut-être', 'Annuler rend la réponse');
+  });
+
   await essai('raccourcis : dans Grist, les fenêtres de l\'app existent cachées dès l\'ouverture et ne bloquent plus les touches (S donne la Semaine, M le Mois)', async () => {
     await cadre.locator('#app-period').click();
     await page.keyboard.press('s');

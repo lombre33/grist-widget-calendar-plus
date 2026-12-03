@@ -5,6 +5,7 @@ import { h } from '../kit/js/dom.js';
 import { ModalBase } from '../kit/js/modal-base.js';
 import { TEMPLATES, attributeProblem, badgeOf, columnIdFor, directoryRefusal } from './grist/attribute-actions.js';
 import { refusalReason } from './grist/entries.js';
+import { RESPONSES_TABLE } from './grist/responses.js';
 
 const emptyDraft = () => ({ template: null, name: '', values: '', directory: null });
 
@@ -21,15 +22,18 @@ function card(template, chosen, t, reason, onPick) {
 const failureKey = failure => /attr\.error\.\w+/.exec(String(failure?.message ?? ''))?.[0] ?? refusalReason(failure);
 
 // Pourquoi une sorte est grisée (une clé de texte), ou null. Personne attend la réponse de GFS à `directories()` (`dirs`).
-function reasonOf(template, dirs) {
+// Une Action attend une table des réponses qui serve la table lue (`responses`, responses.js).
+function reasonOf(template, dirs, responses = null) {
+  if (template.responses) return responses?.refusal ?? null;
   if (!template.directory) return template.ready ? null : template.reason;
   return dirs.status === 'ready' ? null : dirs.reason ?? 'attr.reason.directoryWait';
 }
 
 // La phrase qui dit exactement ce qui sera créé.
-function summaryOf(t, { template, name: typed, directory }, table) {
+function summaryOf(t, { template, name: typed, directory }, table, responses = null) {
   if (!template) return '';
   const name = columnIdFor(typed) || '…';
+  if (template.responses) return t(responses?.exists ? 'attr.summaryResponsesMore' : 'attr.summaryResponses', { name, responses: RESPONSES_TABLE });
   if (template.directory) return t('attr.summaryPerson', { name, table, target: directory?.table ?? '…', shown: directory?.column ?? '…' });
   return t('attr.summary', { name, type: t(`attr.type.${template.widget ?? template.type}`), table });
 }
@@ -84,7 +88,7 @@ async function readDirectories(directories) {
 
 const WAITING = Object.freeze({ status: 'wait', list: [] });
 
-// context() : { table, columns } de la table lue ; onCreate(template, draft) -> promesse (refusée : la fenêtre dit pourquoi et reste ouverte) ; directories() -> promesse des
+// context() : { table, columns, responses } de la table lue (responses : responsesInfo, la table des réponses aux Actions) ; onCreate(template, draft) -> promesse (refusée : la fenêtre dit pourquoi et reste ouverte) ; directories() -> promesse des
 // annuaires que la fenêtre propose ([{ name, table, column, ref }], attribute-actions.js), refusée avec l'erreur de GFS.
 export function createAttributeWindow({ I18n, context, onCreate, directories = async () => { throw new Error('GFS absent'); } }) {
   const t = (key, vars) => I18n.t(key, vars);
@@ -99,12 +103,12 @@ export function createAttributeWindow({ I18n, context, onCreate, directories = a
 
   const errorLine = h('p', { class: 'attr-error', role: 'alert' });
   const say = key => { errorLine.textContent = key ? t(key) : ''; errorLine.hidden = !key; };
-  const summary = () => summaryOf(t, draft, context().table);
+  const summary = () => summaryOf(t, draft, context().table, context().responses);
   const edited = () => { say(null); fields.summary.textContent = summary(); };
   const fields = createFields({ onEdit: (key, value) => { draft[key] = value; edited(); }, onEnter: () => create() });
 
   function pick(template) {
-    const refused = reasonOf(template, dirs);
+    const refused = reasonOf(template, dirs, context().responses);
     reason = refused ? t(refused) : null;
     if (!refused) {
       draft = { template, name: t(`attr.tpl.${template.id}.name`), values: template.withValues ? t(`attr.tpl.${template.id}.values`) : '', directory: template.directory ? dirs.list[0] : null };
@@ -121,7 +125,7 @@ export function createAttributeWindow({ I18n, context, onCreate, directories = a
     ok.setAttribute('aria-disabled', String(!draft.template || busy));
     ok.title = draft.template ? '' : t('attr.pick');
     const grid = h('div', { class: 'attr-grid', role: 'group', 'aria-label': t('attr.kinds') },
-      TEMPLATES.map(template => card(template, draft.template?.id === template.id, t, reasonOf(template, dirs), pick)));
+      TEMPLATES.map(template => card(template, draft.template?.id === template.id, t, reasonOf(template, dirs, context().responses), pick)));
     const rows = formRows({ t, draft, fields, list: dirs.list, summary: summary(), onDirectory: chosen => { draft.directory = chosen; edited(); } });
     win.body.replaceChildren(...[grid, reason ? h('p', { class: 'attr-reason', role: 'status' }, reason) : null, ...rows, errorLine].filter(Boolean));
     // Redessiner (les annuaires arrivent, la langue change) garde le clavier où il était.
@@ -131,7 +135,7 @@ export function createAttributeWindow({ I18n, context, onCreate, directories = a
 
   async function create() {
     if (busy) return;
-    const problem = attributeProblem(draft.template, draft, context().columns);
+    const problem = attributeProblem(draft.template, draft, draft.template?.responses ? context().responses?.all ?? [] : context().columns);
     if (problem) { say(problem); return; }
     busy = true;
     ok.setAttribute('aria-disabled', 'true');

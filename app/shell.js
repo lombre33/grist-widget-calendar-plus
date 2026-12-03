@@ -257,6 +257,17 @@ export async function toggleTask(ctx, line, task) {
   }
 }
 
+// Une réponse à une Action dans la fiche (Présent·e, Peut-être…) : le geste entre dans la pile, comme les autres ; un refus de Grist le dit.
+export async function respond(ctx, line, colId, value) {
+  try {
+    const steps = await ctx.adapter.respond(line.id, colId, value);
+    if (steps?.undo) record(ctx, { key: 'done.answer', vars: { value, title: line.titre || ctx.t('card.untitled') }, undo: steps.undo, redo: steps.redo });
+  } catch (error) {
+    ctx.flash(ctx.adapter.refusal(error));
+    throw error;
+  }
+}
+
 // « Reporter » : l'événement part au jour choisi, son heure et sa durée gardées ; la fiche se ferme et l'avis dit où il est allé, avec « Annuler ».
 export async function postponeTo(ctx, line, day) {
   const dates = postponed(line, day);
@@ -274,7 +285,9 @@ export function cardGestures(ctx, line, details) {
   const { adapter, t } = ctx;
   const taskRefused = details.notes?.total ? (adapter.taskRefusal ? adapter.taskRefusal(line) : 'card.demoGrist') : null;
   const moveRefused = adapter.moveRefusal?.(line) ?? null;
+  const answerRefused = details.answers?.length ? (adapter.answerRefusal ? adapter.answerRefusal(line) : 'card.demoGrist') : null;
   return {
+    answer: { disabled: Boolean(answerRefused), reason: answerRefused ? t(answerRefused) : '', respond: (colId, value) => respond(ctx, line, colId, value), latest: () => adapter.detailsOf(line.id)?.answers ?? null },
     tasks: { disabled: Boolean(taskRefused), reason: taskRefused ? t(taskRefused) : '', toggle: task => toggleTask(ctx, line, task) },
     postpone: hides(ctx, 'postpone') ? null : { disabled: Boolean(moveRefused), reason: moveRefused ? t(moveRefused) : '', today: adapter.today(), format: day => shortWhen(day, ctx.I18n.language), run: day => postponeTo(ctx, line, day) },
   };

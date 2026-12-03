@@ -38,3 +38,27 @@ export function postponeRow(line, { t, postpone, showReason }) {
     h('span', { class: 'app-bubble-postpone-label' }, t('postpone.label')),
     h('span', { class: 'app-chips' }, ...postponeTargets(line, postpone.today).map(chip), picker, apply));
 }
+
+// Les Actions d'un événement (responses.js) : pour chacune, ses choix en pastilles, le mien enfoncé, et le compte de chacun ; un clic répond (le même choix retire ma réponse).
+// answer : { disabled, reason, respond(colId, valeur) → promesse, latest() → les Actions relues après l'écriture }. Grisées avec leur raison quand la personne ne peut pas répondre.
+export function answersBlock(answers, { t, answer, showReason }) {
+  if (!answers?.length) return null;
+  const block = h('div', { class: 'app-bubble-answers', role: 'group', 'aria-label': t('answer.label') });
+  const draw = list => block.replaceChildren(...list.map(item => answerRow(item, { t, answer, showReason, redraw: () => draw(answer.latest() ?? list) })));
+  draw(answers);
+  return block;
+}
+
+function answerRow(item, { t, answer, showReason, redraw }) {
+  const pick = async value => {
+    if (answer.disabled) { showReason(answer.reason); return; }
+    try { await answer.respond(item.colId, value); } catch (error) { /* l'hôte a dit pourquoi */ }
+    redraw();
+  };
+  const chips = item.choices.map(choice => h('button', {
+    type: 'button', class: 'app-chip app-answer', 'aria-pressed': String(choice.mine), 'aria-disabled': answer.disabled ? 'true' : 'false', dataset: { answer: choice.value },
+    title: answer.disabled ? answer.reason : t(choice.mine ? 'answer.undo' : 'answer.pick', { value: choice.value }), on: { click: () => pick(choice.value) },
+  }, choice.value, choice.count ? h('span', { class: 'app-answer-count' }, String(choice.count)) : null));
+  return h('div', { class: 'app-bubble-row app-bubble-answer' }, icon('check'), h('span', { class: 'app-bubble-answer-label' }, item.label),
+    h('span', { class: 'app-chips' }, ...chips));
+}

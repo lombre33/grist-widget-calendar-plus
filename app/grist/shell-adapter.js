@@ -5,6 +5,7 @@ import { baseType, timeZoneOf } from './dates.js';
 import { refusalReason } from './entries.js';
 import { personRefusalOf, personRefusalReason } from './people.js';
 import { splitId } from './overlay.js';
+import { answerBlocks } from './responses.js';
 
 const ready = state => state?.status === 'ready';
 const columnFor = (state, role) => {
@@ -61,8 +62,9 @@ export function creationInfoOf(state, hosted = false, tables = []) {
   };
 }
 
-export function detailsOf(state, id, words) {
-  if (!ready(state)) return { agenda: '', kind: '', rows: [], notes: null };
+// me : l'adresse de la personne (qui répond aux Actions), ou null.
+export function detailsOf(state, id, words, me = null) {
+  if (!ready(state)) return { agenda: '', kind: '', rows: [], notes: null, answers: [] };
   const split = splitId(id);
   if (split) {
     const overlay = overlayOf(state, split.tableId);
@@ -71,7 +73,15 @@ export function detailsOf(state, id, words) {
     return eventDetails({ table: split.tableId, row: overlay?.rows.find(r => r.id === split.rowId) ?? null, colorColumn: column('color'), descriptionColumn: column('description'), words });
   }
   return eventDetails({ table: state.tableId, row: state.rows.find(r => r.id === id) ?? null, attributes: state.attributes, fields: state.fields ?? [], labels: state.attributeLabels, colorColumn: columnFor(state, 'color'),
-    descriptionColumn: columnFor(state, 'description'), words });
+    descriptionColumn: columnFor(state, 'description'), words, answers: answerBlocks(state.responses, id, me) });
+}
+
+// Pourquoi on ne peut pas répondre à une Action (une clé de texte), ou null : la lecture seule, une table des réponses illisible, une ligne d'ailleurs.
+export function answerRefusal(state, line = null) {
+  if (state?.status === 'access') return 'status.access';
+  if (foreign(line)) return foreignReason(line);
+  if (!ready(state)) return 'create.notReady';
+  return state.responses?.problem ?? null;
 }
 
 // Pourquoi on ne peut pas cocher une tâche de la description (une clé de texte), ou null.
@@ -107,7 +117,9 @@ export function gristShellAdapter({ getState, source, side, select, t, today, fe
     // Le fuseau de la colonne Début quand elle a des heures ; une colonne Date n'en a pas : celui du navigateur.
     timeZone: () => (ready(getState()) ? timeZoneOf(columnFor(getState(), 'start')?.type) : null),
     lineOf: id => (feeds?.isFeed(id) ? (ready(getState()) ? feeds.lineOf(id) : null) : lineOf(getState(), id)),
-    detailsOf: id => (feeds?.isFeed(id) ? feeds.detailsOf(id) : detailsOf(getState(), id, words())),
+    detailsOf: id => (feeds?.isFeed(id) ? feeds.detailsOf(id) : detailsOf(getState(), id, words(), source.me?.() ?? null)),
+    answerRefusal: line => answerRefusal(getState(), line),
+    async respond(id, colId, value) { return stepsOf(await source.respond(id, colId, value)); },
     showInGrist: id => select(id),
     // Grist ne place le curseur que dans la table de la vue : une ligne superposée ne s'y montre pas.
     showRefusal: line => (foreign(line) ? 'overlay.noShow' : null),

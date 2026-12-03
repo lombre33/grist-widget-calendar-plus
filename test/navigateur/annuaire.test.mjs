@@ -226,22 +226,34 @@ test('700 × 400 en anglais : la Personne et ses deux annuaires tiennent dans la
   });
 });
 
-test('cartes de sorte (retour du 03/12) : prête, « Bientôt » et choisie se distinguent ; une grisée n\'a plus l\'air choisie ; capture', async () => {
+test('carte grisée (retour du 03/12) : Personne sans annuaire a son mot, un bord en tirets et un autre fond qu\'une carte prête', async () => {
+  await avecLaPage({}, async page => {
+    const fenetre = await fenetreAttribut(page, []);
+    await page.waitForFunction(() => document.querySelector('#app-attribute-window .attr-card[data-kind="person"]')?.getAttribute('aria-disabled') === 'true' && !/demande à GFS/.test(document.querySelector('#app-attribute-window .attr-card[data-kind="person"]').title));
+    const style = kind => fenetre.locator(`.attr-card[data-kind="${kind}"]`).evaluate(el => { const c = getComputedStyle(el); return { bord: c.borderTopStyle, fond: c.backgroundColor }; });
+    assert.equal(await fenetre.locator('.attr-card[data-kind="person"] .attr-card-badge').textContent(), 'Sans annuaire');
+    const [pret, grisee] = [await style('tag'), await style('person')];
+    assert.deepEqual([pret.bord, grisee.bord], ['solid', 'dashed']);
+    assert.notEqual(pret.fond, grisee.fond);
+  });
+});
+
+test('cartes de sorte (retour du 03/12) : prête et choisie se distinguent ; toutes se créent ; capture', async () => {
   await avecLaPage({}, async page => {
     const fenetre = await fenetreAttribut(page, [EQUIPE]);
     await page.waitForFunction(() => document.querySelector('#app-attribute-window .attr-card[data-kind="person"]')?.getAttribute('aria-disabled') === null);
     const style = kind => fenetre.locator(`.attr-card[data-kind="${kind}"]`).evaluate(el => { const c = getComputedStyle(el); return { bord: c.borderTopStyle, fond: c.backgroundColor, couleur: c.color }; });
-    assert.equal(await fenetre.locator('.attr-card[data-kind="act"] .attr-card-badge').textContent(), 'Bientôt');
     assert.equal(await fenetre.locator('.attr-card[data-kind="tag"] .attr-card-badge').count(), 0);
-    // Retour du 03/12 : la fiche existe, Indicateur, Lien, Date et Texte se créent ; seule Action attend (sa table de réponses).
-    assert.deepEqual(await fenetre.locator('.attr-card[aria-disabled="true"]').evaluateAll(els => els.map(e => e.dataset.kind)), ['act']);
+    // Retours du 03/12 : Indicateur, Lien, Date et Texte se créent (la fiche existe), Action aussi (sa table au clic) ; plus aucune sorte grisée ici.
+    assert.deepEqual(await fenetre.locator('.attr-card[aria-disabled="true"]').evaluateAll(els => els.map(e => e.dataset.kind)), []);
+    await fenetre.locator('.attr-card[data-kind="act"]').click();
+    assert.equal(await fenetre.locator('#attr-values').inputValue(), 'Présent·e, Peut-être, Absent·e');
+    assert.match(await fenetre.locator('.attr-summary').textContent(), /Calendrier_Responses/);
     await fenetre.locator('.attr-card[data-kind="link"]').click();
     assert.equal(await fenetre.locator('#attr-name').inputValue(), 'Inscription');
     assert.match(await fenetre.locator('.attr-summary').textContent(), /Texte montré en lien/);
-    const [pret, bientot] = [await style('tag'), await style('act')];
+    const pret = await style('tag');
     assert.equal(pret.bord, 'solid');
-    assert.equal(bientot.bord, 'dashed');
-    assert.notEqual(pret.fond, bientot.fond);
     await fenetre.locator('.attr-card[data-kind="bool"]').click();
     const choisie = await style('bool');
     assert.notEqual(choisie.fond, pret.fond);

@@ -17,7 +17,8 @@ export function cellText(value, column, { labels = null, words = {} } = {}) {
 // table : la table lue ; row : la ligne de Grist ; attributes : les colonnes des rubriques ; labels : Map(colId → Map(id → texte)) des références ; colorColumn : la colonne des couleurs ;
 // descriptionColumn : la colonne du rôle Description, dont le texte et les tâches (`notes`, checklist.js) se lisent dans la fiche ; null quand elle est vide ou pas reliée ;
 // fields : les champs de la fiche (Indicateur, Lien, Date, Texte, fields.js), après les attributs ; words.language : la langue des dates et des nombres.
-export function eventDetails({ table, row, attributes = [], fields = [], labels = new Map(), colorColumn = null, descriptionColumn = null, words = {} }) {
+// answers : les Actions (responses.js, answerBlocks), rendues telles quelles à la fiche.
+export function eventDetails({ table, row, attributes = [], fields = [], labels = new Map(), colorColumn = null, descriptionColumn = null, words = {}, answers = [] }) {
   const text = column => cellText(row?.[column.id], column, { labels: labels.get(column.id) ?? null, words });
   const kind = colorColumn && row ? text(colorColumn) : '';
   const shown = column => column.id !== colorColumn?.id && column.id !== descriptionColumn?.id;
@@ -25,7 +26,7 @@ export function eventDetails({ table, row, attributes = [], fields = [], labels 
   rows.push(...fieldRows(fields.filter(shown), row, words.language ?? 'fr'));
   const raw = descriptionColumn && row ? row[descriptionColumn.id] : null;
   const notes = typeof raw === 'string' && raw.trim() ? readChecklist(raw) : null;
-  return { agenda: table ?? '', kind, rows, notes };
+  return { agenda: table ?? '', kind, rows, notes, ...(answers.length ? { answers } : {}) };
 }
 
 const choiceColumn = column => Boolean(column) && baseType(column.type) === 'Choice' && !column.isFormula && (column.choices ?? []).length > 0;
