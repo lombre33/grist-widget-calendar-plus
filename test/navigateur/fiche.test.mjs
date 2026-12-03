@@ -168,6 +168,10 @@ test('la fiche D : le bandeau dit le type et l\'agenda, l\'encadré suit l\'ordr
     const fiche = await ficheAvecTag(page);
     assert.equal(await fiche.locator('.app-bubble-band-text').innerText(), 'ATELIER · AGENDA PUI');
     assert.equal(await fiche.locator('.app-bubble-band [data-tool="x"]').count(), 1, 'fermer dans le bandeau');
+    const bandeau = await fiche.locator('.app-bubble-band').evaluate(el => ({ ink: el.style.getPropertyValue('--band-ink'), fill: el.style.getPropertyValue('--band-fill'),
+      color: getComputedStyle(el).color, text: getComputedStyle(document.body).color }));
+    assert.equal(bandeau.ink, 'var(--text)', 'un fond seul : le texte du thème, lisible');
+    assert.match(bandeau.fill, /color-mix\(in srgb, #1d4ed8 30%/, 'un fond seul se pâlit');
     assert.deepEqual(await fiche.locator('.app-panel-label').allInnerTexts(), ['ORGANISATEUR', 'NIVEAU']);
     assert.deepEqual(await fiche.locator('.app-foot-buttons > *').evaluateAll(list => list.map(el => el.textContent.trim())), ['Participe5', 'Je viens2', 'S\'inscrire', 'Modifier']);
     const lien = fiche.locator('.app-foot-link');

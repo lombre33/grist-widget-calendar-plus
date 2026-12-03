@@ -129,7 +129,7 @@
 .app-bubble-tools { display: flex; flex: 0 0 auto; justify-content: flex-end; }
 /* La fiche en mise en page D (choix du porteur du 03/12) : bandeau de la couleur de l'événement, encadré des attributs à intitulés, pied des boutons. */
 .app-bubble-band { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -6px -16px 0; padding: 2px 6px 2px 16px; border-radius: 13px 13px 0 0;
-  background: color-mix(in srgb, var(--event-ink, var(--accent)) 14%, var(--surface)); color: color-mix(in srgb, var(--event-ink, var(--accent-ink)) 75%, var(--text)); }
+  background: var(--band-fill, var(--accent-soft)); color: var(--band-ink, var(--accent-ink)); }
 .app-bubble-band-text { min-width: 0; overflow: hidden; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
 .app-bubble-band .app-bubble-tool { color: inherit; }
 .app-bubble-panel { display: flex; flex-direction: column; padding: 2px 12px; border-radius: 10px; background: var(--surface-sunken); }
@@ -172,7 +172,6 @@
 .app-bubble-row-text { min-width: 0; overflow-wrap: anywhere; }
 .app-answer[aria-pressed="true"] { border-color: var(--accent-soft-border); background: var(--accent-soft); color: var(--accent-ink); }
 .app-answer-count { color: var(--text-muted); font-size: 11px; }
-.app-bubble-link { color: var(--accent-ink); text-decoration: underline; }
 .app-bubble-row-text small { color: var(--text-muted); font-size: 12px; }
 /* La description et ses tâches, puis « Reporter » (idées d'Antoine du 02/12/2026). */
 .app-bubble-notes { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: var(--radius-sm, 7px); background: var(--surface-sunken); font-size: 13px; line-height: 18px; }

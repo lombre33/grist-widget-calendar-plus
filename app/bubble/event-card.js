@@ -36,8 +36,12 @@ export function eventCardContent({ t, language, line, details, showInGrist, pers
       person ? tool({ name: 'person-plus', label: t('person.add'), disabled: person.disabled, reason: person.reason, run: () => { close(); person.run(); }, showReason }) : null,
       trash ? tool({ name: 'trash', label: t('trash.tool'), disabled: trash.disabled, reason: trash.reason, run: () => trash.run(), showReason }) : null,
       tool({ name: 'x', label: t('card.close'), run: () => close({ focusAnchor: true }), showReason })));
-  const ink = line.couleur?.fond || line.couleur?.texte;
-  if (ink) band.style.setProperty('--event-ink', ink);
+  // Le bandeau prend la couleur du type comme Grist la montre : son fond et son texte ; un fond seul (texte par défaut de Grist) se pâlit sous le texte du thème ;
+  // sans couleur, le bleu clair de la charte.
+  const { fond, texte } = line.couleur ?? {};
+  if (fond) band.style.setProperty('--band-fill', texte ? fond : `color-mix(in srgb, ${fond} 30%, var(--surface))`);
+  if (texte) band.style.setProperty('--band-ink', texte);
+  else if (fond) band.style.setProperty('--band-ink', 'var(--text)');
   const head = h('div', { class: 'app-bubble-heading' },
     h('h2', { class: 'app-bubble-title' }, line.titre || t('card.untitled')),
     h('p', { class: 'app-bubble-when' }, eventWhen(line, language, { allDay: t('card.allDay'), noDate: t('card.noDate') })));

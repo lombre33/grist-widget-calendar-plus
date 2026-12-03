@@ -181,9 +181,9 @@ const taches = { id: 'Taches', colonnes: [{ id: 'Tache', type: 'Text' }, { id: '
     await page.waitForTimeout(800);
     await cadre.locator('.cal-evt', { hasText: 'Revue' }).first().click();
     const fiche = cadre.locator('.app-bubble');
-    await fiche.locator('.app-bubble-link').waitFor();
-    assert.equal(await fiche.locator('.app-bubble-link').getAttribute('href'), 'https://exemple.fr/inscrire');
-    assert.equal(await fiche.locator('.app-bubble-link').innerText(), 'Formulaire');
+    await fiche.locator('.app-foot-link').waitFor();
+    assert.equal(await fiche.locator('.app-foot-link').getAttribute('href'), 'https://exemple.fr/inscrire');
+    assert.equal(await fiche.locator('.app-foot-link').innerText(), 'Formulaire', 'le lien en bouton dans le pied de la fiche (fiche D du 03/12)');
     assert.match(await fiche.innerText(), /1\s250/);
     await shot('fiche-champs');
     await page.keyboard.press('Escape');
