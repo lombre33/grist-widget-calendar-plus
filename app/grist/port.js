@@ -6,7 +6,9 @@ import { findOwnSection, optionsWith } from './own-section.js';
 
 const POLL_MS = 20000;
 
-export function createGristPort(grist, { doc = globalThis.document } = {}) {
+// `hosted` : GFS héberge l'app. Son courtier écrit lui-même dans sa vue, sans « Enregistrer » (contrats de GFS 7.3, point 4), les seules clés que son manifeste déclare : l'app
+// ne cherche donc pas de vue à elle (ce n'est pas la sienne, et `_grist_Views_section` ne lui est pas ouverte) et passe par `setOptions` (retour du 03/12 : la couleur ne tenait pas).
+export function createGristPort(grist, { doc = globalThis.document, hosted = false } = {}) {
   const listeners = new Set();
   const notify = () => { for (const fn of [...listeners]) fn(); };
   let timer = null;
@@ -60,6 +62,7 @@ export function createGristPort(grist, { doc = globalThis.document } = {}) {
     onOptions(fn) { grist.onOptions?.(options => { if (firstOptions === undefined) firstOptions = options ?? {}; fn(options ?? {}); }); },
     // Rend true quand les réglages sont gardés dans la vue sans geste de plus ; false quand Grist les tient en attente de son « Enregistrer ».
     async saveOptions(options) {
+      if (hosted) { await grist.setOptions(options); return true; }
       if (await keepInView(options)) return true;
       await grist.setOptions(options);
       return false;

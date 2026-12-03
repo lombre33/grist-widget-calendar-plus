@@ -98,7 +98,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   const flasher = createFlash(() => render());
   const flash = flasher.flash;
 
-  const source = createSource(createGristPort(grist), { onChange: next => { state = next; render(); } });
+  const source = createSource(createGristPort(grist, { hosted: GfsLink.hosted === true || GfsLink.context?.() != null }), { onChange: next => { state = next; render(); } });
   // Grist garde les réglages posés par le widget en attente, avec son propre bouton « Enregistrer » sur la vue (mesuré dans Grist 1.7.19) : on le dit.
   const columns = createColumnsWindow({ I18n, source, onSaved: () => { if (!source.keptInView()) flash('col.keep', { long: true }); }, onError: error => flash(refusalReason(error)) });
   // Seule une ligne de la table lue se sélectionne ; une ligne superposée (« Table:id ») n'est pas dans la vue de Grist.

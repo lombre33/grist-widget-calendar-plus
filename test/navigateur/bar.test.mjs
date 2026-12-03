@@ -139,7 +139,7 @@ test('le menu des vues : la vue courante en tête du clavier, les cinq vues ouve
     assert.deepEqual(await menu.locator('.app-menu-key').allInnerTexts(), ['J', 'S', 'M', 'A', 'L', 'G']);
     const annee = menu.locator('[role="menuitem"]', { hasText: 'Année' });
     assert.notEqual(await annee.getAttribute('aria-disabled'), 'true');
-    assert.deepEqual(await menu.locator('[role="menuitem"][aria-disabled="true"]').allInnerTexts(), ['Gantt\nG'], 'avec le kit 0.37.0, seul le Gantt (correctif 0006) est grisé, jamais masqué');
+    assert.deepEqual(await menu.locator('[role="menuitem"][aria-disabled="true"]').allInnerTexts(), [], 'avec le kit 0.39.0 (correctif 0006), le Gantt aussi s\'ouvre : aucune vue grisée');
     assert.match(await menu.innerText(), /Ces choix d'affichage restent dans votre navigateur/);
     await menu.locator('[role="menuitemcheckbox"]', { hasText: 'Week-ends' }).click();
     assert.equal(await page.locator('.cal-colonne').count(), 5);
