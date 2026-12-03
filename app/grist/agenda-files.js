@@ -9,12 +9,17 @@ export const AGENDAS_TABLE = 'Calendrier_Agendas';
 export const EVENTS_TABLE = 'Calendrier_Events';
 export const AGENDA = 'Agenda';
 export const AGENDA_KIND = 'agenda';
-export const AGENDA_COLUMNS = Object.freeze({ name: 'Name', kind: 'Kind', at: 'ModifiedAt', by: 'ModifiedBy' });
+// `Settings` : les réglages de l'agenda, du JSON (champs montrés, profil, vue d'ouverture, modèle : agenda-templates.js ; choix du porteur du 03/12).
+export const AGENDA_COLUMNS = Object.freeze({ name: 'Name', kind: 'Kind', at: 'ModifiedAt', by: 'ModifiedBy', settings: 'Settings' });
 const EVENT_COLUMNS = [['Title', 'Text'], ['Start', 'DateTime'], ['End', 'DateTime'], ['Category', 'Choice'], ['Place', 'Text'], ['Person', 'Text'], ['Description', 'Text']];
+
+// Les colonnes de `Calendrier_Events` telles qu'elle naît (la forme de model.js), pour un modèle installé avant elle.
+export const eventBaseColumns = (zone = 'UTC') => [{ id: AGENDA, type: `Ref:${AGENDAS_TABLE}` }, ...EVENT_COLUMNS.map(([id, type]) => ({ id, type: type === 'DateTime' ? `DateTime:${zone}` : type }))]
+  .map(column => ({ ...column, label: column.id, isFormula: false, choices: [], widget: null }));
 const NAME_MAX = 120;
 
 // Ce que demande une ouverture de GFS (`GfsLink.opening()` ou l'appel `ouvrir`) : { kind: 'open', id } pour un agenda à ouvrir (`id` : null quand il ne se lit pas comme un
-// numéro de ligne), { kind: 'new' } pour « Nouveau › Agenda », null pour tout le reste (l'app suit alors son ordre habituel : la table de la vue).
+// numéro de ligne), { kind: 'new' } pour « Nouveau › Agenda » ({ kind: 'new', template } depuis un modèle), null pour tout le reste (l'app suit alors son ordre habituel : la table de la vue).
 export function agendaOpening(opening) {
   if (!opening || typeof opening !== 'object') return null;
   if (opening.fichier) {
@@ -22,6 +27,8 @@ export function agendaOpening(opening) {
     const id = Number(opening.fichier.id);
     return { kind: 'open', id: Number.isInteger(id) && id > 0 ? id : null };
   }
+  // « Depuis un modèle » de GFS (`modele: { id }`, catalogue modeles/modeles.json) : la fenêtre « Nouvel agenda » s'ouvre sur ce modèle.
+  if (typeof opening.modele?.id === 'string' && opening.modele.id) return { kind: 'new', template: opening.modele.id };
   return opening.type === AGENDA_KIND ? { kind: 'new' } : null;
 }
 
@@ -40,28 +47,35 @@ export const agendaName = name => String(name ?? '').trim().slice(0, NAME_MAX);
 
 // Les actions de Grist du premier « Créer l'agenda » : les tables qui manquent (leur page avec, comme « Ajouter une table » de Grist), puis la ligne de l'agenda, en un seul lot.
 // `zone` : le fuseau du navigateur (Début et Fin gardent l'heure) ; `me` : l'adresse de la personne, ou null ; `now` : la date en secondes. Seules les colonnes que la table a
-// reçoivent une valeur. Rend { actions, createdTables }.
-export function newAgendaActions(tables = {}, { name, zone = 'UTC', me = null, now = Math.floor(Date.now() / 1000) }) {
+// reçoivent une valeur. `settings` : le texte de `Settings` (un modèle), ou '' ; la colonne est ajoutée à une table d'avant qui ne l'a pas, seulement s'il y a des réglages.
+// `before` : les actions d'un modèle (ses colonnes), posées entre les tables et la ligne. Rend { actions, createdTables, createdSettings }.
+export function newAgendaActions(tables = {}, { name, zone = 'UTC', me = null, now = Math.floor(Date.now() / 1000), settings = '', before = [] }) {
   const clean = agendaName(name);
   if (!clean) throw new Error('écriture refusée : agenda.noName');
   const problem = agendaTablesProblem(tables);
   if (problem) throw new Error(`écriture refusée : ${problem}`);
   const actions = [];
   const createdTables = [];
-  const { name: nameCol, kind, at, by } = AGENDA_COLUMNS;
+  const { name: nameCol, kind, at, by, settings: settingsCol } = AGENDA_COLUMNS;
   if (!tables[AGENDAS_TABLE]) {
     createdTables.push(AGENDAS_TABLE);
-    actions.push(['AddTable', AGENDAS_TABLE, [[nameCol, 'Text'], [kind, 'Text'], [at, `DateTime:${zone}`], [by, 'Text']].map(([id, type]) => ({ id, label: id, type, isFormula: false }))]);
+    actions.push(['AddTable', AGENDAS_TABLE, [[nameCol, 'Text'], [kind, 'Text'], [at, `DateTime:${zone}`], [by, 'Text'], [settingsCol, 'Text']]
+      .map(([id, type]) => ({ id, label: id, type, isFormula: false }))]);
   }
   if (!tables[EVENTS_TABLE]) {
     createdTables.push(EVENTS_TABLE);
     actions.push(['AddTable', EVENTS_TABLE, [{ id: AGENDA, label: AGENDA, type: `Ref:${AGENDAS_TABLE}`, isFormula: false },
       ...EVENT_COLUMNS.map(([id, type]) => ({ id, label: id, type: type === 'DateTime' ? `DateTime:${zone}` : type, isFormula: false }))]]);
   }
-  const has = id => !tables[AGENDAS_TABLE] || tables[AGENDAS_TABLE].columns.some(c => c.id === id && !c.isFormula);
-  const values = { [nameCol]: clean, [kind]: AGENDA_KIND, [at]: now, [by]: me ?? '' };
+  const old = tables[AGENDAS_TABLE]?.columns ?? null;
+  const createdSettings = Boolean(old && settings && !old.some(c => c.id === settingsCol));
+  if (old?.some(c => c.id === settingsCol && c.isFormula) && settings) throw new Error('écriture refusée : agenda.badAgendas');
+  if (createdSettings) actions.push(['AddColumn', AGENDAS_TABLE, settingsCol, { type: 'Text', label: settingsCol, isFormula: false }]);
+  actions.push(...before);
+  const has = id => !old || createdSettings && id === settingsCol || old.some(c => c.id === id && !c.isFormula);
+  const values = { [nameCol]: clean, [kind]: AGENDA_KIND, [at]: now, [by]: me ?? '', ...(settings ? { [settingsCol]: settings } : {}) };
   actions.push(['AddRecord', AGENDAS_TABLE, null, Object.fromEntries(Object.entries(values).filter(([id]) => has(id)))]);
-  return { actions, createdTables };
+  return { actions, createdTables, createdSettings };
 }
 
 // La ligne d'un agenda parmi celles de `Calendrier_Agendas` (rowsOf), ou null : absente (supprimée) ou cachée par son partage, Grist ne la donne pas.

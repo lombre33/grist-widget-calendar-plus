@@ -1,0 +1,376 @@
+// Les modèles de calendrier (demande d'Antoine du 03/12 ; choix « colonne Settings de l'agenda ») : le catalogue, ce qu'un modèle écrit dans Grist (ses colonnes partagées, ses
+// réglages, ses exemples), Annuler et Rétablir, et le palier 2 (chaque agenda montre ses champs, son profil et sa vue). Les écritures sont mesurées dans un vrai Grist par
+// test/grist/essais-modeles.cjs ; ici, la forme des actions et ce que la source en fait.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { AGENDAS_TABLE, EVENTS_TABLE, agendaOpening, eventBaseColumns, newAgendaActions } from '../app/grist/agenda-files.js';
+import { exampleEventsAction, exampleMacrosAction, parseSettings, settingsText, templateColumnActions, templateDisplayActions, templateProblem, templateSettings } from '../app/grist/agenda-templates.js';
+import { CALENDAR_TEMPLATES, BLANK, templateById } from '../app/templates/catalog.js';
+import { PUI_EVENTS, PUI_MACROS } from '../app/templates/pui-data.js';
+import { ELEMENTS, EVENTS_PROFILE, cleanHidden } from '../app/ui/profile.js';
+import { MACROS_TABLE } from '../app/grist/macros.js';
+import { agendaSummary, examplesProblem } from '../app/agenda-window.js';
+import { openingView } from '../app/agenda-open.js';
+import { createSource } from '../app/grist/source.js';
+import { refusalReason } from '../app/grist/entries.js';
+import { TEXTS } from '../app/texts.js';
+
+const col = (id, type, extra = {}) => ({ id, label: id, type, isFormula: false, choices: [], widget: null, ...extra });
+const PUI = templateById('evenements-innovation');
+const BASE = eventBaseColumns().map(c => c.id);
+const KEYS = new Set(ELEMENTS.map(e => e.key));
+const SKIP = new Set(['day', 'from', 'to', 'endDay', 'macro']);
+
+test('le catalogue : des identifiants uniques, nom et description en français et en anglais, le vierge d\'abord, le modèle de la maquette ensuite, neuf modèles en tout', () => {
+  assert.equal(CALENDAR_TEMPLATES[0], BLANK);
+  assert.equal(CALENDAR_TEMPLATES[1], PUI);
+  assert.equal(CALENDAR_TEMPLATES.length, 10);
+  assert.equal(new Set(CALENDAR_TEMPLATES.map(t => t.id)).size, CALENDAR_TEMPLATES.length);
+  for (const t of CALENDAR_TEMPLATES) {
+    assert.match(t.id, /^[a-z0-9-]+$/, t.id);
+    for (const part of [t.name, t.description]) assert.ok(part.fr && part.en, t.id);
+    for (const tag of t.tags) assert.ok(tag.fr && tag.en, t.id);
+  }
+  assert.equal(templateById('rien'), null);
+  assert.equal(templateById('conges-absences').name.fr, 'Congés et absences');
+});
+
+test('chaque modèle : des colonnes valables, ses champs parmi ses colonnes ou celles de Calendrier_Events, un profil de clés connues qui laisse une vue, une vue d\'ouverture qui n\'est pas masquée', () => {
+  for (const t of CALENDAR_TEMPLATES.filter(t => t.settings)) {
+    const ids = t.columns.map(c => c.id);
+    assert.equal(new Set(ids).size, ids.length, `${t.id} : pas de doublon`);
+    for (const c of t.columns) {
+      assert.match(c.id, /^[A-Z][A-Za-z]+$/, `${t.id} : ${c.id} (noms anglais, sans espace)`);
+      assert.match(c.type, /^(Text|Numeric|Bool|Choice|ChoiceList|Ref:Calendrier_Macros)$/, `${t.id} : ${c.id}`);
+      if (/^Choice/.test(c.type)) assert.ok(c.choices.length && c.choices.every(ch => typeof ch.value === 'string' && ch.value), `${t.id} : ${c.id} a ses choix`);
+    }
+    for (const field of t.settings.fields) assert.ok(ids.includes(field) || BASE.includes(field), `${t.id} : champ ${field}`);
+    assert.ok(t.settings.ui.every(key => KEYS.has(key)), `${t.id} : profil`);
+    assert.deepEqual(cleanHidden(t.settings.ui), [...t.settings.ui].sort((a, b) => [...KEYS].indexOf(a) - [...KEYS].indexOf(b)), `${t.id} : jamais toutes les vues`);
+    assert.ok(!t.settings.ui.includes(`view-${t.settings.view}`), `${t.id} : la vue d'ouverture se voit`);
+  }
+  assert.deepEqual(PUI.settings.ui, EVENTS_PROFILE, 'le modèle de la maquette a le profil « agenda d\'événements »');
+});
+
+test('une colonne partagée par deux modèles a la même sorte partout (Calendrier_Events est commune) ; un statut propre à un cas porte un nom à lui', () => {
+  const kinds = new Map();
+  for (const t of CALENDAR_TEMPLATES) for (const c of t.columns) {
+    if (kinds.has(c.id)) assert.equal(kinds.get(c.id), c.type, `${c.id} (${t.id})`);
+    kinds.set(c.id, c.type);
+    const base = eventBaseColumns().find(b => b.id === c.id);
+    if (base) assert.equal(base.type, c.type, `${c.id} : la sorte de la colonne de base`);
+  }
+  const statuses = ['Status', 'Approval', 'Booking', 'Stage', 'Editorial'].map(id => CALENDAR_TEMPLATES.filter(t => t.columns.some(c => c.id === id)).length);
+  assert.deepEqual(statuses, [1, 1, 1, 1, 1]);
+});
+
+test('les exemples : des jours et des heures lisibles, une fin après le début, des valeurs qui sont des choix de la colonne, des colonnes qui existent, aucun prénom', () => {
+  for (const t of CALENDAR_TEMPLATES) {
+    const { events, macros } = t.examples();
+    const columns = new Map([...eventBaseColumns(), ...t.columns].map(c => [c.id, c]));
+    for (const e of events) {
+      assert.ok(Number.isInteger(e.day) && /^\d\d:\d\d$/.test(e.from) && /^\d\d:\d\d$/.test(e.to), `${t.id} : ${e.Title}`);
+      assert.ok((e.endDay ?? e.day) > e.day || e.to > e.from, `${t.id} : ${e.Title} finit après son début`);
+      assert.ok(e.Title, t.id);
+      for (const [key, value] of Object.entries(e).filter(([k]) => !SKIP.has(k))) {
+        const column = columns.get(key);
+        assert.ok(column, `${t.id} : ${key}`);
+        const allowed = column.choices?.map(c => c.value) ?? [];
+        if (column.type === 'Choice' && allowed.length) assert.ok(allowed.includes(value), `${t.id} : ${key} = ${value}`);
+        if (column.type === 'ChoiceList') assert.ok(value.every(v => allowed.includes(v)), `${t.id} : ${key} = ${value}`);
+      }
+      if (e.macro) assert.ok(macros.some(m => m.key === e.macro), `${t.id} : macro ${e.macro}`);
+      if (/Person/.test(Object.keys(e).join())) assert.match(e.Person, /^(Agent|Service|Format|Organisme)/, 'des rôles, jamais des prénoms');
+    }
+  }
+  assert.equal(PUI_EVENTS.length, 47);
+  assert.deepEqual(PUI_MACROS.map(m => m.key), ['sdi', 'fis']);
+  assert.ok(PUI_EVENTS.filter(e => e.macro === 'sdi').length >= 5, 'la Semaine de l\'innovation regroupe des événements');
+});
+
+test('les réglages d\'un agenda (sa cellule Settings) : du JSON, les seules clés qui ont un sens ; vide ou illisible donne null', () => {
+  assert.deepEqual(parseSettings('{"fields":["Category","Category",3],"ui":["mode"],"view":"mois","template":"x","autre":1}'), { fields: ['Category'], ui: ['mode'], view: 'mois', template: 'x' });
+  assert.deepEqual(parseSettings({ view: 'gantt', ui: [] }), { ui: [], view: 'gantt' }, 'un profil vide : tout se voit');
+  for (const raw of ['', '  ', 'pas du json', '[1]', null, 3, '{"view":"siècle"}']) assert.equal(parseSettings(raw), null, String(raw));
+  assert.equal(settingsText(null), '');
+  assert.deepEqual(JSON.parse(settingsText(templateSettings(PUI))), { fields: PUI.settings.fields, ui: EVENTS_PROFILE, view: 'mois', template: 'evenements-innovation' });
+  assert.equal(templateSettings(BLANK), null);
+});
+
+test('un modèle sur un document neuf : la table des macros, les colonnes qui manquent, les choix de Category ; rien pour le vierge', () => {
+  const { actions, createdColumns, createdMacros, restore } = templateColumnActions({}, PUI);
+  assert.equal(createdMacros, true);
+  assert.equal(actions[0][1], MACROS_TABLE);
+  assert.deepEqual(createdColumns, ['Themes', 'Audience', 'Organizer', 'Partners', 'Macro', 'Status', 'Registration', 'Seats']);
+  const category = actions.find(a => a[2] === 'Category');
+  assert.equal(category[0], 'ModifyColumn', 'Category naît avec Calendrier_Events : ses choix seulement');
+  assert.deepEqual(JSON.parse(category[3].widgetOptions).choices, ['Atelier', 'Conférence', 'Table ronde', 'Visite', 'Webinaire', 'Salon', 'Afterwork']);
+  assert.deepEqual(JSON.parse(category[3].widgetOptions).choiceOptions.Atelier, { fillColor: '#E3ECFD', textColor: '#2A5BD7' });
+  assert.deepEqual(restore, [], 'une table qui naît n\'a rien à rendre');
+  const registration = actions.find(a => a[2] === 'Registration');
+  assert.deepEqual(registration, ['AddColumn', EVENTS_TABLE, 'Registration', { type: 'Text', label: 'Registration', isFormula: false, widgetOptions: '{"widget":"HyperLink"}' }]);
+  assert.ok(actions.every(a => !JSON.stringify(a).includes('"formula"')), 'aucune formule');
+  assert.deepEqual(templateColumnActions({}, BLANK), { actions: [], createdColumns: [], createdMacros: false, restore: [] });
+  assert.deepEqual(templateColumnActions({}, null), { actions: [], createdColumns: [], createdMacros: false, restore: [] });
+});
+
+test('un modèle sur des tables qui existent : une colonne de même sorte sert telle quelle, un Choix reçoit les choix qui lui manquent sans rien perdre, et Annuler les lui rend', () => {
+  const tables = { [EVENTS_TABLE]: { columns: [...eventBaseColumns().filter(c => c.id !== 'Category'), col('Category', 'Choice', { choices: [{ value: 'Congé', fill: '#111111', text: null }, { value: 'Perso', fill: null, text: null }],
+    options: { choices: ['Congé', 'Perso'], choiceOptions: { 'Congé': { fillColor: '#111111' } }, alignment: 'center' } }),
+    col('Approval', 'Choice', { choices: [{ value: 'Demandé', fill: null, text: null }, { value: 'Validé', fill: null, text: null }, { value: 'Refusé', fill: null, text: null }] })] } };
+  const leave = templateById('conges-absences');
+  const { actions, createdColumns, restore } = templateColumnActions(tables, leave);
+  assert.deepEqual(createdColumns, ['HalfDay']);
+  const category = actions.find(a => a[2] === 'Category');
+  const options = JSON.parse(category[3].widgetOptions);
+  assert.deepEqual(options.choices, ['Congé', 'Perso', 'RTT', 'Maladie', 'Formation', 'Télétravail'], 'les anciens d\'abord');
+  assert.deepEqual(options.choiceOptions['Congé'], { fillColor: '#111111' }, 'la couleur qu\'on lui avait donnée reste');
+  assert.equal(options.alignment, 'center', 'ses autres réglages aussi');
+  assert.ok(!actions.some(a => a[2] === 'Approval'), 'tous ses choix y sont : rien ne change');
+  assert.deepEqual(restore, [['ModifyColumn', EVENTS_TABLE, 'Category', { widgetOptions: JSON.stringify({ choices: ['Congé', 'Perso'], choiceOptions: { 'Congé': { fillColor: '#111111' } }, alignment: 'center' }) }]]);
+});
+
+test('un modèle refusé : une colonne du même nom d\'une autre sorte ou en formule, ou une table Calendrier_Macros qui n\'est pas la nôtre ; rien n\'est écrit', () => {
+  const clash = { [EVENTS_TABLE]: { columns: [...eventBaseColumns(), col('Seats', 'Text')] } };
+  assert.equal(templateProblem(clash, PUI), 'agenda.templateClash');
+  assert.throws(() => templateColumnActions(clash, PUI), /agenda\.templateClash/);
+  assert.equal(templateProblem({ [EVENTS_TABLE]: { columns: [...eventBaseColumns(), col('Status', 'Choice', { isFormula: true })] } }, PUI), 'agenda.templateClash');
+  assert.equal(templateProblem({ [EVENTS_TABLE]: { columns: [...eventBaseColumns(), col('Macro', 'Ref:Autre')] } }, PUI), 'agenda.templateClash');
+  assert.equal(templateProblem({ [MACROS_TABLE]: { columns: [col('Titre', 'Text')] } }, PUI), 'attr.reason.macrosOther');
+  assert.equal(templateProblem({ [MACROS_TABLE]: { columns: [col('Titre', 'Text')] } }, templateById('conges-absences')), null, 'un modèle sans macro ne regarde pas la table');
+  assert.equal(refusalReason(new Error('écriture refusée : agenda.templateClash')), 'agenda.templateClash');
+});
+
+test('le deuxième lot : la Référence Macro créée montre le nom de la macro (visibleCol, puis la colonne d\'aide)', () => {
+  const tables = { [MACROS_TABLE]: { columns: [col('Name', 'Text', { ref: 41 }), col('Start', 'Date', { ref: 42 })] }, [EVENTS_TABLE]: { columns: [col('Macro', `Ref:${MACROS_TABLE}`, { ref: 77 }), col('Seats', 'Numeric', { ref: 78 })] } };
+  assert.deepEqual(templateDisplayActions(tables, ['Macro', 'Seats']), [['ModifyColumn', EVENTS_TABLE, 'Macro', { visibleCol: 41 }], ['SetDisplayFormula', EVENTS_TABLE, null, 77, '$Macro.Name']]);
+  assert.deepEqual(templateDisplayActions(tables, ['Seats']), []);
+});
+
+test('les exemples : la semaine en cours pour jour 0, l\'heure dans le fuseau de la colonne, les listes de choix à la manière de Grist, la macro par son numéro, jamais une colonne absente', () => {
+  const now = new Date(2026, 11, 3, 12); // un jeudi : le lundi est le 30/11
+  const macros = exampleMacrosAction({ [MACROS_TABLE]: { columns: [col('Name', 'Text'), col('Start', 'Date'), col('End', 'Date')] } }, PUI.examples(), now);
+  assert.deepEqual(macros, ['BulkAddRecord', MACROS_TABLE, [null, null], { Name: ['Semaine de l’innovation', 'Forum Innovation Santé'], Start: [Date.UTC(2026, 10, 30) / 1000, Date.UTC(2027, 0, 28) / 1000],
+    End: [Date.UTC(2026, 11, 4) / 1000, Date.UTC(2027, 0, 30) / 1000] }], 'sans Place : la table n\'a pas la colonne');
+  assert.equal(exampleMacrosAction({}, templateById('agenda-simple').examples(), now), null);
+  const columns = [col('Agenda', `Ref:${AGENDAS_TABLE}`), col('Title', 'Text'), col('Start', 'DateTime:Europe/Paris'), col('End', 'DateTime:Europe/Paris'), col('Category', 'Choice'),
+    col('Themes', 'ChoiceList'), col('Macro', `Ref:${MACROS_TABLE}`), col('Seats', 'Numeric'), col('Formule', 'Text', { isFormula: true })];
+  const examples = { events: [{ day: 1, from: '09:30', to: '11:00', Title: 'Atelier', Category: 'Atelier', Themes: ['IA', 'Santé'], macro: 'sdi', Seats: 20, Formule: 'x', Organizer: 'Absent' },
+    { day: 2, endDay: 3, from: '14:00', to: '12:00', Title: 'Salon', Themes: [] }], macros: [] };
+  const [kind, table, ids, values] = exampleEventsAction({ [EVENTS_TABLE]: { columns } }, examples, { agendaId: 7, now, macroIds: { sdi: 3 } });
+  assert.deepEqual([kind, table, ids], ['BulkAddRecord', EVENTS_TABLE, [null, null]]);
+  assert.deepEqual(values.Agenda, [7, 7]);
+  assert.deepEqual(values.Start, [Date.UTC(2026, 11, 1, 8, 30) / 1000, Date.UTC(2026, 11, 2, 13) / 1000], '09:30 à Paris en hiver : 08:30 UTC');
+  assert.deepEqual(values.End, [Date.UTC(2026, 11, 1, 10) / 1000, Date.UTC(2026, 11, 3, 11) / 1000]);
+  assert.deepEqual(values.Themes, [['L', 'IA', 'Santé'], null]);
+  assert.deepEqual(values.Macro, [3, 0], 'sans macro : la Référence vide de Grist');
+  assert.deepEqual(values.Seats, [20, null]);
+  assert.deepEqual(values.Category, ['Atelier', '']);
+  assert.ok(!('Organizer' in values) && !('Formule' in values), 'jamais une colonne absente ni une formule');
+  assert.equal(exampleEventsAction({}, examples, { agendaId: 7, now }), null);
+});
+
+test('« Créer l\'agenda » depuis un modèle : la table des agendas naît avec Settings, une table d\'avant la reçoit seulement s\'il y a des réglages, les colonnes du modèle passent avant la ligne', () => {
+  const settings = settingsText(templateSettings(PUI));
+  const fresh = newAgendaActions({}, { name: 'PUI', zone: 'UTC', now: 1, settings, before: [['AddColumn', EVENTS_TABLE, 'Seats', {}]] });
+  assert.deepEqual(fresh.actions.map(a => a[0]), ['AddTable', 'AddTable', 'AddColumn', 'AddRecord']);
+  assert.equal(fresh.actions.at(-1)[3].Settings, settings);
+  assert.equal(fresh.createdSettings, false);
+  const old = { [AGENDAS_TABLE]: { columns: [col('Name', 'Text'), col('Kind', 'Text')] }, [EVENTS_TABLE]: { columns: eventBaseColumns() } };
+  const next = newAgendaActions(old, { name: 'PUI', settings });
+  assert.deepEqual(next.actions[0], ['AddColumn', AGENDAS_TABLE, 'Settings', { type: 'Text', label: 'Settings', isFormula: false }]);
+  assert.deepEqual(next.actions[1][3], { Name: 'PUI', Kind: 'agenda', Settings: settings });
+  assert.equal(next.createdSettings, true);
+  assert.throws(() => newAgendaActions({ ...old, [AGENDAS_TABLE]: { columns: [col('Name', 'Text'), col('Settings', 'Text', { isFormula: true })] } }, { name: 'PUI', settings }), /agenda\.badAgendas/);
+});
+
+test('une ouverture de GFS « Depuis un modèle » ouvre la fenêtre sur ce modèle ; la fenêtre dit les colonnes ajoutées et le nombre d\'exemples ; « Avec des exemples » est grisée pour le vierge', () => {
+  assert.deepEqual(agendaOpening({ fichier: null, type: 'agenda', raison: 'modele', modele: { id: 'evenements-innovation' } }), { kind: 'new', template: 'evenements-innovation' });
+  assert.deepEqual(agendaOpening({ fichier: null, type: 'agenda', raison: 'modele', modele: null }), { kind: 'new' });
+  const t = (key, vars = {}) => `${key}${JSON.stringify(vars)}`;
+  const text = agendaSummary(t, 'PUI', {}, PUI, true);
+  assert.match(text, /agenda\.summaryTablesShort\{"name":"PUI","tables":"Calendrier_Agendas, Calendrier_Events, Calendrier_Macros"\}/);
+  assert.match(text, /agenda\.summaryColumns\{"columns":"Themes, Audience, Organizer, Partners, Macro, Status, Registration, Seats","table":"Calendrier_Events"\}/);
+  assert.match(agendaSummary(t, 'Congés', { Calendrier_Agendas: {}, Calendrier_Events: { columns: eventBaseColumns() } }, templateById('conges-absences')), /^agenda\.summaryRowShort/);
+  assert.match(text, /agenda\.summaryExamples\{"count":47\}/);
+  assert.doesNotMatch(agendaSummary(t, 'PUI', {}, PUI, false), /Examples/);
+  assert.equal(agendaSummary(t, 'A', {}, BLANK, true), agendaSummary(t, 'A', {}));
+  assert.equal(examplesProblem(BLANK), 'agenda.noExamples');
+  assert.equal(examplesProblem(PUI), null);
+});
+
+test('la vue d\'ouverture d\'un agenda : une fois, quand il vient de s\'ouvrir', () => {
+  let last = null;
+  const memory = { get: () => last, set: id => { last = id; } };
+  const ready = id => ({ status: 'ready', agenda: { id, settings: { view: 'gantt' } } });
+  assert.equal(openingView(ready(1), memory), 'gantt');
+  assert.equal(openingView(ready(1), memory), null, 'la personne garde la vue choisie ensuite');
+  assert.equal(openingView({ status: 'ready', agenda: null }, memory), null);
+  assert.equal(openingView(ready(1), memory), 'gantt', 'rouvert');
+  assert.equal(openingView({ status: 'ready', agenda: { id: 2, settings: null } }, memory), null);
+  assert.equal(openingView({ status: 'agenda', agenda: { id: 3, settings: { view: 'mois' } } }, memory), null, 'un agenda qui ne se lit pas');
+});
+
+test('les textes des modèles sont en français et en anglais', () => {
+  for (const key of ['agenda.template', 'agenda.examples', 'agenda.noExamples', 'agenda.summaryColumns', 'agenda.summaryTablesShort', 'agenda.summaryRowShort', 'agenda.summaryExamples', 'agenda.templateClash', 'agenda.none']) {
+    assert.ok(TEXTS[key]?.fr && TEXTS[key]?.en, key);
+  }
+});
+
+// Un petit document de Grist en mémoire, assez pour la source : tables, colonnes (avec leurs options), lignes.
+function fakeDoc(initial = {}) {
+  const doc = structuredClone(initial); // { [tableId]: { columns: [{ id, type, widgetOptions?, visibleCol? }], rows: [{ id, ... }] } }
+  let nextRef = 100;
+  for (const t of Object.values(doc)) t.columns = t.columns.map(c => ({ ref: nextRef++, ...c }));
+  const port = {
+    applied: [], options: null, doc,
+    async metadata() {
+      const ids = Object.keys(doc);
+      const tables = { id: ids.map((_, i) => i + 1), tableId: ids, summarySourceTable: ids.map(() => 0) };
+      const cols = ids.flatMap((tableId, i) => doc[tableId].columns.map((c, j) => ({ ...c, parentId: i + 1, pos: j })));
+      const columns = { id: cols.map(c => c.ref), parentId: cols.map(c => c.parentId), colId: cols.map(c => c.id), label: cols.map(c => c.id), type: cols.map(c => c.type),
+        isFormula: cols.map(() => false), formula: cols.map(() => ''), widgetOptions: cols.map(c => c.widgetOptions ?? ''), visibleCol: cols.map(c => c.visibleCol ?? 0), parentPos: cols.map(c => c.pos) };
+      return { tables, columns };
+    },
+    async sectionTable() { return Object.keys(doc)[0] ?? null; },
+    async fetchTable(id) {
+      if (!doc[id]) throw new Error(`KeyError ${id}`);
+      const names = ['id', ...doc[id].columns.map(c => c.id)];
+      return Object.fromEntries(names.map(n => [n, doc[id].rows.map(r => r[n] ?? null)]));
+    },
+    async apply(actions) {
+      port.applied.push(...actions);
+      return actions.map(action => applyOne(doc, action, () => nextRef++));
+    },
+    onOptions(fn) { queueMicrotask(() => fn(port.options ?? {})); },
+    async saveOptions(next) { port.options = next; },
+    subscribe() {},
+    watchOtherTable() {},
+  };
+  return port;
+}
+function applyOne(doc, [kind, tableId, a, b], newRef) {
+  const t = doc[tableId];
+  const nextId = () => Math.max(0, ...t.rows.map(r => r.id)) + 1;
+  switch (kind) {
+    case 'AddTable': doc[tableId] = { columns: a.map(c => ({ ref: newRef(), id: c.id, type: c.type })), rows: [] }; return { table_id: tableId };
+    case 'RemoveTable': delete doc[tableId]; return null;
+    case 'AddColumn': { const ref = newRef(); t.columns.push({ ref, id: a, type: b.type, widgetOptions: b.widgetOptions, visibleCol: b.visibleCol }); return { colId: a, colRef: ref }; }
+    case 'ModifyColumn': Object.assign(t.columns.find(c => c.id === a), b); return null;
+    case 'RemoveColumn': t.columns = t.columns.filter(c => c.id !== a); t.rows.forEach(r => delete r[a]); return null;
+    case 'SetDisplayFormula': return null;
+    case 'AddRecord': { const id = a ?? nextId(); t.rows.push({ id, ...b }); return id; }
+    case 'BulkAddRecord': return a.map((given, i) => { const id = given ?? nextId(); t.rows.push({ id, ...Object.fromEntries(Object.entries(b).map(([k, v]) => [k, v[i]])) }); return id; });
+    case 'UpdateRecord': Object.assign(t.rows.find(r => r.id === a), b); return null;
+    case 'RemoveRecord': t.rows = t.rows.filter(r => r.id !== a); return null;
+    case 'BulkRemoveRecord': t.rows = t.rows.filter(r => !a.includes(r.id)); return null;
+    default: throw new Error(`action inconnue ${kind}`);
+  }
+}
+
+const VUE = { Taches: { columns: [{ id: 'Nom', type: 'Text' }, { id: 'Echeance', type: 'Date' }], rows: [{ id: 1, Nom: 'Rendre le rapport', Echeance: Date.UTC(2026, 11, 4) / 1000 }] } };
+const options = { cal_table: 'Taches', cal_mapping: { title: 'Nom', start: 'Echeance' }, cal_ui: ['search'] };
+const quick = { wait: () => Promise.resolve() };
+
+test('la source : le modèle de la maquette avec ses exemples, puis le palier 2 (ses champs, son profil), puis Annuler qui retire tout et Rétablir qui recrée tout', async () => {
+  const port = fakeDoc(VUE);
+  port.options = { ...options };
+  const source = createSource(port, quick);
+  await source.start();
+  assert.deepEqual(source.ui(), ['search'], 'hors agenda : le profil de la page');
+  const made = await source.newAgenda({ name: 'Événements PUI', zone: 'Europe/Paris', template: PUI, examples: true });
+  assert.deepEqual(Object.keys(port.doc), ['Taches', AGENDAS_TABLE, EVENTS_TABLE, MACROS_TABLE]);
+  assert.equal(port.doc[EVENTS_TABLE].rows.length, 47);
+  assert.equal(port.doc[MACROS_TABLE].rows.length, 2);
+  assert.ok(port.doc[EVENTS_TABLE].rows.filter(r => r.Macro === 1).length >= 5, 'les événements de la Semaine de l\'innovation la citent');
+  assert.equal(port.doc[EVENTS_TABLE].columns.find(c => c.id === 'Macro').visibleCol, port.doc[MACROS_TABLE].columns.find(c => c.id === 'Name').ref, 'la Référence montre le nom');
+  assert.deepEqual(source.agendaFields(), PUI.settings.fields);
+  assert.deepEqual(source.state.attributes.map(c => c.id), ['Category', 'Themes', 'Audience', 'Organizer', 'Partners', 'Macro', 'Status'], 'les rubriques de l\'agenda, dans son ordre');
+  assert.deepEqual(source.ui(), EVENTS_PROFILE, 'son profil remplace celui de la page');
+  assert.equal(source.state.lines.length, 47);
+  assert.equal(source.state.macros.length, 1);
+  assert.deepEqual(port.options, options, 'aucun réglage de la vue écrit');
+  await made.undo();
+  assert.deepEqual(Object.keys(port.doc), ['Taches'], 'tout repart : exemples, agenda, tables nées avec lui');
+  assert.deepEqual([source.agenda(), source.state.tableId, source.ui()], [null, 'Taches', ['search']]);
+  await made.redo();
+  assert.equal(port.doc[EVENTS_TABLE].rows.length, 47);
+  assert.equal(source.agenda().name, 'Événements PUI');
+});
+
+test('la source : un deuxième agenda d\'un autre modèle partage la table ; Annuler retire ses colonnes vides et rend ses choix à Category, sans toucher au premier ; un événement écrit le garde', async () => {
+  const port = fakeDoc(VUE);
+  port.options = { ...options };
+  const source = createSource(port, quick);
+  await source.start();
+  await source.newAgenda({ name: 'Équipe', zone: 'UTC', template: templateById('agenda-simple'), examples: true });
+  const before = structuredClone(port.doc[EVENTS_TABLE].columns);
+  const made = await source.newAgenda({ name: 'Congés', zone: 'UTC', template: templateById('conges-absences'), examples: true });
+  assert.deepEqual(port.doc[EVENTS_TABLE].columns.map(c => c.id).slice(-2), ['Approval', 'HalfDay']);
+  assert.deepEqual(JSON.parse(port.doc[EVENTS_TABLE].columns.find(c => c.id === 'Category').widgetOptions).choices, ['Réunion', 'Projet', 'Jalon', 'Congé', 'RTT', 'Maladie', 'Formation', 'Télétravail']);
+  assert.equal(source.state.lines.length, 5, 'seulement ses événements');
+  await made.undo();
+  assert.deepEqual(port.doc[EVENTS_TABLE].columns.map(c => [c.id, c.widgetOptions ?? '']), before.map(c => [c.id, c.widgetOptions ?? '']), 'les colonnes d\'avant, avec leurs choix');
+  assert.equal(port.doc[EVENTS_TABLE].rows.length, 6, 'les exemples du premier agenda restent');
+  await made.redo();
+  await source.create({ titre: 'Congé de printemps', debut: '2027-04-12T09:00', fin: '2027-04-16T18:00' });
+  await assert.rejects(made.undo(), /agenda\.filled/);
+});
+
+test('la source : les champs et le profil d\'un agenda d\'avant les modèles s\'écrivent dans Settings (la colonne vient alors), avec Annuler et Rétablir ; hors agenda, refusé', async () => {
+  const port = fakeDoc({ ...VUE,
+    [AGENDAS_TABLE]: { columns: [{ id: 'Name', type: 'Text' }, { id: 'Kind', type: 'Text' }], rows: [{ id: 1, Name: 'Équipe', Kind: 'agenda' }] },
+    [EVENTS_TABLE]: { columns: eventBaseColumns().map(c => ({ id: c.id, type: c.type })), rows: [{ id: 1, Agenda: 1, Title: 'Point', Start: Date.UTC(2026, 11, 4, 9) / 1000 }] } });
+  port.options = { ...options };
+  const source = createSource(port, quick);
+  await source.start();
+  await assert.rejects(source.setAgendaFields(['Category']), /agenda\.none/);
+  await source.openAgenda(1);
+  assert.equal(source.agendaFields(), undefined, 'sans liste : les rubriques sont reconnues');
+  assert.deepEqual(source.ui(), ['search'], 'sans profil : celui de la page');
+  const fields = await source.setAgendaFields(['Category']);
+  assert.ok(port.doc[AGENDAS_TABLE].columns.some(c => c.id === 'Settings'));
+  assert.deepEqual(source.agendaFields(), ['Category']);
+  assert.equal(await source.setAgendaFields(['Category']), null, 'rien ne change');
+  const ui = await source.setUi(['mode', 'view-jour']);
+  assert.deepEqual(source.ui(), ['mode', 'view-jour']);
+  assert.deepEqual(JSON.parse(port.doc[AGENDAS_TABLE].rows[0].Settings), { fields: ['Category'], ui: ['mode', 'view-jour'] });
+  assert.deepEqual(port.options, options, 'le profil de la page ne change pas');
+  await ui.undo();
+  assert.deepEqual(source.ui(), ['search']);
+  await fields.undo();
+  assert.ok(!port.doc[AGENDAS_TABLE].columns.some(c => c.id === 'Settings'), 'la colonne ajoutée repart, vide');
+  await fields.redo();
+  assert.deepEqual(source.agendaFields(), ['Category']);
+});
+
+test('hors de GFS, la page retient l\'agenda créé (cal_agenda, au seul geste) et le rouvre ; « Fermer l\'agenda » ramène la table de la vue, avec Annuler ; dans GFS, rien n\'est retenu', async () => {
+  const port = fakeDoc(VUE);
+  port.options = { ...options };
+  const source = createSource(port, { ...quick, keepAgenda: true });
+  await source.start();
+  assert.equal(port.options.cal_agenda, undefined, 'rien d\'écrit au démarrage');
+  const made = await source.newAgenda({ name: 'Équipe', zone: 'UTC', template: templateById('agenda-simple') });
+  assert.equal(port.options.cal_agenda, made.id);
+  const again = createSource(port, { ...quick, keepAgenda: true });
+  await again.start();
+  assert.deepEqual([again.state.status, again.agenda()?.name], ['ready', 'Équipe'], 'rouvert au rechargement');
+  const closed = await again.closeAgenda();
+  assert.deepEqual([port.options.cal_agenda, again.agenda(), again.state.tableId], [null, null, 'Taches']);
+  await closed.undo();
+  assert.deepEqual([port.options.cal_agenda, again.agenda()?.name], [made.id, 'Équipe']);
+  const second = await again.newAgenda({ name: 'Congés', zone: 'UTC' });
+  assert.equal(port.options.cal_agenda, second.id);
+  await second.undo();
+  assert.deepEqual([port.options.cal_agenda, again.agenda()?.name], [made.id, 'Équipe'], 'Annuler rouvre l\'agenda d\'avant');
+  const gfs = fakeDoc(VUE);
+  gfs.options = { ...options };
+  const hosted = createSource(gfs, quick);
+  await hosted.start();
+  await hosted.newAgenda({ name: 'Équipe', zone: 'UTC' });
+  assert.deepEqual(gfs.options, options, 'dans GFS, c\'est son ouverture qui dit l\'agenda');
+  gfs.options = { ...options, cal_agenda: 1 };
+  const ignored = createSource(gfs, quick);
+  await ignored.start();
+  assert.equal(ignored.agenda(), null);
+});

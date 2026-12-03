@@ -1,0 +1,41 @@
+// Les modèles de calendrier (demande du porteur du 03/12 : « des templates, avec les attributs, pour différents cas d'usage », proposition dans le doc « Calendar+ : modèles de
+// calendrier »). Un modèle n'a pas de table à lui (le porteur : « rationaliser le nombre de tables ») : il crée un agenda de `Calendrier_Agendas`, ajoute à la table commune
+// `Calendrier_Events` les colonnes qui lui manquent (une colonne déjà là sert à tous), et garde dans la colonne `Settings` de l'agenda les champs qu'il montre, son profil
+// d'affichage et sa vue d'ouverture (choix du porteur du 03/12). Les exemples sont facultatifs (« avec et sans données »). Données pures : aucun Grist, aucun DOM.
+import { EVENTS_PROFILE } from '../ui/profile.js';
+import { MACROS_TABLE } from '../grist/macros.js';
+import { PUI_EVENTS, PUI_MACROS } from './pui-data.js';
+import { OTHER_TEMPLATES } from './others.js';
+
+const choice = (value, fill = null, text = null) => ({ value, fill, text });
+
+// Le modèle de la maquette : l'agenda des événements innovation du PUI.
+const PUI = {
+  id: 'evenements-innovation',
+  name: { fr: 'Agenda d\'événements innovation', en: 'Innovation events calendar' },
+  description: { fr: 'Conférences, ateliers et salons d\'un réseau : catégories, thématiques, publics, organisateurs, macro-événements et inscription.',
+    en: 'A network\'s talks, workshops and fairs: categories, themes, audiences, organisers, macro-events and registration.' },
+  tags: [{ fr: 'événement', en: 'event' }, { fr: 'innovation', en: 'innovation' }, { fr: 'agenda partagé', en: 'shared calendar' }, { fr: 'communication', en: 'communication' }],
+  columns: [
+    { id: 'Category', type: 'Choice', choices: [choice('Atelier', '#E3ECFD', '#2A5BD7'), choice('Conférence', '#F3E8FF', '#7E22CE'), choice('Table ronde', '#FDF0D5', '#8A5A00'),
+      choice('Visite', '#DFF5E8', '#146C48'), choice('Webinaire', '#E0F2FE', '#0369A1'), choice('Salon', '#FDE3E3', '#C53030'), choice('Afterwork', '#FCE7F3', '#BE185D')] },
+    { id: 'Themes', type: 'ChoiceList', choices: ['Industrie', 'Pédagogie', 'Entrepreneuriat', 'Numérique', 'Créativité', 'Transition écologique', 'IA', 'Valorisation', 'Santé',
+      'Partenariats', 'Financement', 'Spatial', 'Culture scientifique'].map(v => choice(v)) },
+    { id: 'Audience', type: 'ChoiceList', choices: ['Recherche', 'Entreprises', 'Pédagogie', 'Étudiants', 'Personnels', 'Grand public'].map(v => choice(v)) },
+    { id: 'Organizer', type: 'Choice', choices: [...new Set(PUI_EVENTS.map(e => e.Organizer))].sort((a, b) => a.localeCompare(b, 'fr')).map(v => choice(v)) },
+    { id: 'Partners', type: 'ChoiceList', choices: [...new Set(PUI_EVENTS.flatMap(e => e.Partners ?? []))].sort((a, b) => a.localeCompare(b, 'fr')).map(v => choice(v)) },
+    { id: 'Macro', type: `Ref:${MACROS_TABLE}` },
+    { id: 'Status', type: 'Choice', choices: [choice('Proposé', '#FDF0D5', '#8A5A00'), choice('Publié', '#DFF5E8', '#146C48'), choice('Refusé', '#FDE3E3', '#C53030')] },
+    { id: 'Registration', type: 'Text', widget: 'HyperLink' },
+    { id: 'Seats', type: 'Numeric' },
+  ],
+  settings: { fields: ['Category', 'Themes', 'Audience', 'Organizer', 'Partners', 'Macro', 'Status', 'Registration', 'Seats'], ui: EVENTS_PROFILE, view: 'mois' },
+  examples: () => ({ events: PUI_EVENTS, macros: PUI_MACROS }),
+};
+
+// « Vierge » : l'agenda tel que « Nouvel agenda » le crée, sans rien de plus.
+export const BLANK = { id: 'vierge', name: { fr: 'Agenda vierge', en: 'Blank calendar' }, description: { fr: 'Titre, début, fin, catégorie, lieu, personne, description.', en: 'Title, start, end, category, place, person, description.' },
+  tags: [], columns: [], settings: null, examples: () => ({ events: [], macros: [] }) };
+
+export const CALENDAR_TEMPLATES = [BLANK, PUI, ...OTHER_TEMPLATES];
+export const templateById = id => CALENDAR_TEMPLATES.find(template => template.id === id) ?? null;

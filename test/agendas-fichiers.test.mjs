@@ -28,7 +28,8 @@ test('le premier « Créer l\'agenda » : les deux tables (Agenda en Référence
   assert.deepEqual(createdTables, [AGENDAS_TABLE, EVENTS_TABLE]);
   assert.deepEqual(actions[0], ['AddTable', AGENDAS_TABLE, [
     { id: 'Name', label: 'Name', type: 'Text', isFormula: false }, { id: 'Kind', label: 'Kind', type: 'Text', isFormula: false },
-    { id: 'ModifiedAt', label: 'ModifiedAt', type: 'DateTime:Europe/Paris', isFormula: false }, { id: 'ModifiedBy', label: 'ModifiedBy', type: 'Text', isFormula: false }]]);
+    { id: 'ModifiedAt', label: 'ModifiedAt', type: 'DateTime:Europe/Paris', isFormula: false }, { id: 'ModifiedBy', label: 'ModifiedBy', type: 'Text', isFormula: false },
+    { id: 'Settings', label: 'Settings', type: 'Text', isFormula: false }]]);
   assert.equal(actions[1][1], EVENTS_TABLE);
   assert.deepEqual(actions[1][2].map(c => [c.id, c.type]), [['Agenda', 'Ref:Calendrier_Agendas'], ['Title', 'Text'], ['Start', 'DateTime:Europe/Paris'], ['End', 'DateTime:Europe/Paris'],
     ['Category', 'Choice'], ['Place', 'Text'], ['Person', 'Text'], ['Description', 'Text']]);
@@ -36,7 +37,7 @@ test('le premier « Créer l\'agenda » : les deux tables (Agenda en Référence
   assert.ok(actions.every(a => !JSON.stringify(a).includes('formula":"')), 'aucune formule');
   const tables = { [AGENDAS_TABLE]: { columns: [col('Name', 'Text'), col('Kind', 'Text')] }, [EVENTS_TABLE]: { columns: [col('Agenda', `Ref:${AGENDAS_TABLE}`), col('Title', 'Text'), col('Start', 'DateTime:UTC')] } };
   const next = newAgendaActions(tables, { name: 'Congés', now: 5 });
-  assert.deepEqual(next, { actions: [['AddRecord', AGENDAS_TABLE, null, { Name: 'Congés', Kind: 'agenda' }]], createdTables: [] }, 'jamais une colonne absente (ModifiedAt, ModifiedBy)');
+  assert.deepEqual(next, { actions: [['AddRecord', AGENDAS_TABLE, null, { Name: 'Congés', Kind: 'agenda' }]], createdTables: [], createdSettings: false }, 'jamais une colonne absente (ModifiedAt, ModifiedBy, Settings sans réglages)');
   assert.throws(() => newAgendaActions({}, { name: '   ' }), /agenda\.noName/);
 });
 

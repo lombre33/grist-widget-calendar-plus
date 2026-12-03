@@ -215,3 +215,10 @@ test('les textes des macros, en français et en anglais', () => {
   }
   assert.ok(MACRO_COLUMNS.name === 'Name' && DAY === 86400);
 });
+
+test('la Référence d\'un événement vers son agenda (Calendrier_Agendas, qui a une date) n\'est jamais un macro-événement', async () => {
+  const { macroSpecs } = await import('../app/grist/macros.js');
+  const tables = { Calendrier_Agendas: { columns: [{ id: 'Name', type: 'Text' }, { id: 'ModifiedAt', type: 'DateTime:UTC' }] }, Calendrier_Macros: { columns: [{ id: 'Name', type: 'Text' }, { id: 'Start', type: 'Date' }] } };
+  const columns = [{ id: 'Agenda', type: 'Ref:Calendrier_Agendas', target: 'Calendrier_Agendas' }, { id: 'Macro', type: 'Ref:Calendrier_Macros', target: 'Calendrier_Macros' }];
+  assert.deepEqual(macroSpecs(columns, tables).map(s => s.colId), ['Macro']);
+});

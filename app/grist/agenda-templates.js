@@ -1,0 +1,147 @@
+// Ce qu'un modèle de calendrier écrit dans Grist (app/templates/catalog.js ; choix du porteur du 03/12 : pas de table par modèle, les réglages de l'agenda dans sa colonne
+// `Settings`). Trois lots, chacun au seul geste « Créer l'agenda » :
+// 1. les colonnes qui manquent à `Calendrier_Events` (une colonne déjà là, de même sorte, sert à tous les agendas ; un Choix reçoit les choix qui lui manquent), la table
+//    `Calendrier_Macros` quand le modèle a une Référence vers elle, puis la ligne de l'agenda avec ses réglages (agenda-files.js) ;
+// 2. la Référence montre le nom de la macro (le numéro de la colonne Name n'est connu qu'après le premier lot) ;
+// 3. les exemples, si la personne les veut : les macros, puis les événements, datés autour de la semaine en cours.
+// Une colonne du même nom mais d'une autre sorte, ou une formule : le modèle est refusé, rien n'est écrit (jamais une colonne changée de nature). Pur : aucun Grist, aucun DOM.
+import { baseType, toGrist } from './dates.js';
+import { MACROS_TABLE, MACRO_COLUMNS, macroShowAction, macrosInfo, macrosTableAction } from './macros.js';
+import { displayAction } from './attribute-actions.js';
+import { AGENDA, EVENTS_TABLE, eventBaseColumns } from './agenda-files.js';
+import { ajouterJours, aujourdhui, debutDeSemaine } from '../../kit/js/calendrier/noyau/dates.js';
+
+const VIEWS = ['jour', 'semaine', 'mois', 'annee', 'liste', 'gantt'];
+const strings = list => (Array.isArray(list) ? [...new Set(list.filter(item => typeof item === 'string' && item))] : undefined);
+
+// Les réglages d'un agenda lus dans sa cellule `Settings` (du JSON) : { fields?, ui?, view?, template? }, les seules clés qui ont un sens ; null pour une cellule vide ou illisible.
+export function parseSettings(raw) {
+  let value = raw;
+  if (typeof raw === 'string') {
+    if (!raw.trim()) return null;
+    try { value = JSON.parse(raw); } catch (error) { return null; }
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const settings = {};
+  if (strings(value.fields)) settings.fields = strings(value.fields);
+  if (strings(value.ui)) settings.ui = strings(value.ui);
+  if (VIEWS.includes(value.view)) settings.view = value.view;
+  if (typeof value.template === 'string' && value.template) settings.template = value.template;
+  return Object.keys(settings).length ? settings : null;
+}
+
+// Le texte à écrire dans `Settings` ('' pour aucun réglage).
+export const settingsText = settings => (parseSettings(settings) ? JSON.stringify(parseSettings(settings)) : '');
+
+// Les réglages qu'un modèle donne à son agenda (le modèle vierge n'en a pas).
+export const templateSettings = template => (template?.settings ? parseSettings({ ...template.settings, template: template.id }) : null);
+
+const isMacroRef = column => column.type === `Ref:${MACROS_TABLE}`;
+const eventColumns = tables => tables[EVENTS_TABLE]?.columns ?? eventBaseColumns();
+
+// Pourquoi ce modèle ne peut pas s'installer ici (une clé de texte), ou null.
+export function templateProblem(tables = {}, template = null) {
+  const columns = template?.columns ?? [];
+  const existing = eventColumns(tables);
+  for (const wanted of columns) {
+    const found = existing.find(column => column.id === wanted.id);
+    if (found && (found.isFormula || (isMacroRef(wanted) ? found.type !== wanted.type : baseType(found.type) !== baseType(wanted.type)))) return 'agenda.templateClash';
+  }
+  if (columns.some(isMacroRef) && macrosInfo(tables).refusal) return 'attr.reason.macrosOther';
+  return null;
+}
+
+const choiceOptions = choices => Object.fromEntries(choices.filter(c => c.fill || c.text).map(c => [c.value, { ...(c.fill ? { fillColor: c.fill } : {}), ...(c.text ? { textColor: c.text } : {}) }]));
+// Les options de cellule à écrire : celles que la colonne a déjà (model.js `options` : alignement, couleurs…), complétées des choix qui lui manquent et de leurs couleurs.
+function widgetOptions(wanted, found = null) {
+  const old = found?.options ?? {};
+  const known = found?.choices ?? [];
+  const added = (wanted.choices ?? []).filter(c => !known.some(k => k.value === c.value));
+  const options = { ...old };
+  if (!options.widget && wanted.widget) options.widget = wanted.widget;
+  if (known.length || added.length) {
+    options.choices = [...known, ...added].map(c => c.value);
+    options.choiceOptions = { ...choiceOptions(known), ...(old.choiceOptions ?? {}), ...choiceOptions(added) };
+    if (!Object.keys(options.choiceOptions).length) delete options.choiceOptions;
+  }
+  return Object.keys(options).length ? JSON.stringify(options) : null;
+}
+
+// Le premier lot du modèle, avant la ligne de l'agenda : { actions, createdColumns, createdMacros, restore }. `createdColumns` : les colonnes ajoutées à Calendrier_Events
+// (Annuler les retire tant qu'elles sont vides) ; `createdMacros` : la table des macros est née ici ; `restore` : les actions qui rendent leurs choix d'avant aux colonnes de
+// choix complétées. Une colonne de choix déjà là ne perd aucun de ses choix ni de ses couleurs.
+export function templateColumnActions(tables = {}, template = null) {
+  const problem = templateProblem(tables, template);
+  if (problem) throw new Error(`écriture refusée : ${problem}`);
+  const actions = [];
+  const createdColumns = [];
+  const restore = [];
+  const columns = template?.columns ?? [];
+  const createdMacros = columns.some(isMacroRef) && !tables[MACROS_TABLE];
+  if (createdMacros) actions.push(macrosTableAction());
+  const existing = eventColumns(tables);
+  for (const wanted of columns) {
+    const found = existing.find(column => column.id === wanted.id);
+    const options = widgetOptions(wanted, found);
+    if (!found) {
+      createdColumns.push(wanted.id);
+      actions.push(['AddColumn', EVENTS_TABLE, wanted.id, { type: wanted.type, label: wanted.id, isFormula: false, ...(options ? { widgetOptions: options } : {}) }]);
+    } else if ((wanted.choices ?? []).some(c => !found.choices?.some(old => old.value === c.value))) {
+      actions.push(['ModifyColumn', EVENTS_TABLE, wanted.id, { widgetOptions: options }]);
+      if (tables[EVENTS_TABLE]) restore.push(['ModifyColumn', EVENTS_TABLE, wanted.id, { widgetOptions: Object.keys(found.options ?? {}).length ? JSON.stringify(found.options) : widgetOptions({}, found) ?? '' }]);
+    }
+  }
+  return { actions, createdColumns, createdMacros, restore };
+}
+
+// Le deuxième lot, une fois les tables relues : chaque Référence vers Calendrier_Macros créée ici montre le nom de la macro (sans quoi Grist montre des numéros).
+export function templateDisplayActions(tables = {}, createdColumns = []) {
+  const { nameRef } = macrosInfo(tables);
+  const columns = tables[EVENTS_TABLE]?.columns ?? [];
+  return createdColumns.map(id => columns.find(column => column.id === id)).filter(column => column && isMacroRef(column))
+    .flatMap(column => [macroShowAction(EVENTS_TABLE, column.id, nameRef), displayAction(EVENTS_TABLE, column.ref, column.id, MACRO_COLUMNS.name)]);
+}
+
+const SKIP = new Set(['day', 'from', 'to', 'endDay', 'macro', 'key']);
+
+// Les dates des exemples : le jour 0 est le lundi de la semaine en cours (`now` : l'instant de référence).
+export const anchorOf = now => debutDeSemaine(aujourdhui(now));
+
+// Le lot des macros d'exemple (null quand il n'y en a pas) : les colonnes que la table a, des jours sans heure.
+export function exampleMacrosAction(tables, examples, now) {
+  const list = examples?.macros ?? [];
+  if (!list.length) return null;
+  const has = new Set((tables[MACROS_TABLE]?.columns ?? []).map(column => column.id));
+  const monday = anchorOf(now);
+  const values = {
+    [MACRO_COLUMNS.name]: list.map(m => m.Name ?? ''), [MACRO_COLUMNS.start]: list.map(m => toGrist(ajouterJours(monday, m.day), 'Date')),
+    [MACRO_COLUMNS.end]: list.map(m => toGrist(ajouterJours(monday, m.endDay ?? m.day), 'Date')), [MACRO_COLUMNS.place]: list.map(m => m.Place ?? ''),
+  };
+  return ['BulkAddRecord', MACROS_TABLE, list.map(() => null), Object.fromEntries(Object.entries(values).filter(([id]) => has.has(id)))];
+}
+
+function cellOf(value, column) {
+  const type = baseType(column.type);
+  if (type === 'ChoiceList') return Array.isArray(value) && value.length ? ['L', ...value] : null;
+  if (type === 'Bool') return Boolean(value);
+  if (type === 'Numeric' || type === 'Int') return typeof value === 'number' ? value : null;
+  return value ?? '';
+}
+
+// Le lot des événements d'exemple : tous dans l'agenda `agendaId`, chacun avec la macro qu'il cite (`macroIds` : { clé : numéro de ligne }). Seules les colonnes que la table a
+// reçoivent une valeur (jamais une colonne absente). Début et fin : l'heure donnée, dans le fuseau de chaque colonne.
+export function exampleEventsAction(tables, examples, { agendaId, now, macroIds = {} }) {
+  const list = examples?.events ?? [];
+  const columns = tables[EVENTS_TABLE]?.columns ?? [];
+  if (!list.length || !columns.length) return null;
+  const byId = new Map(columns.filter(column => !column.isFormula).map(column => [column.id, column]));
+  const monday = anchorOf(now);
+  const macroColumn = columns.find(isMacroRef);
+  const names = [...new Set(list.flatMap(event => Object.keys(event).filter(key => !SKIP.has(key))))].filter(id => byId.has(id) && !['Start', 'End', AGENDA].includes(id));
+  const values = { [AGENDA]: list.map(() => agendaId) };
+  if (byId.has('Start')) values.Start = list.map(e => toGrist(`${ajouterJours(monday, e.day)}T${e.from}`, byId.get('Start').type));
+  if (byId.has('End')) values.End = list.map(e => toGrist(`${ajouterJours(monday, e.endDay ?? e.day)}T${e.to}`, byId.get('End').type));
+  for (const id of names) values[id] = list.map(event => cellOf(event[id], byId.get(id)));
+  if (macroColumn) values[macroColumn.id] = list.map(event => macroIds[event.macro] ?? 0);
+  return ['BulkAddRecord', EVENTS_TABLE, list.map(() => null), values];
+}
