@@ -12,6 +12,7 @@ import { newTableAction } from './new-table.js';
 import { importAction, importSteps } from '../feeds/import-action.js';
 import { OPTION_FEEDS, cleanFeeds, withFeed, withoutFeed } from '../feeds/feeds.js';
 import { OPTION_COLORS, cleanColors, withColor } from '../side/agendas.js';
+import { OPTION_UI, cleanHidden, sameList } from '../ui/profile.js';
 import { OPTION_OVERLAYS, cleanOverlays, overlayMapping, overlayProblem, readOverlay, withOverlay } from './overlay.js';
 
 export const OPTION_TABLE = 'cal_table';
@@ -310,6 +311,18 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
       const after = withColor(before, key, color);
       if (JSON.stringify(after) === JSON.stringify(before)) return null;
       const put = colors => async () => { await saveOption({ [OPTION_COLORS]: colors }); changed(); };
+      await put(after)();
+      return { undo: put(before), redo: put(after) };
+    },
+    // Le profil d'interface « Pour tous » (`cal_ui`) : les éléments masqués sur cette vue.
+    ui: () => cleanHidden(options?.[OPTION_UI]),
+    // « Simplifier l'affichage › Pour tous » : rend { undo, redo }, ou null quand rien ne change. Rien ne s'écrit dans les tables.
+    async setUi(list) {
+      if (state.status !== 'ready') throw new Error('écriture refusée : source pas prête');
+      const before = cleanHidden(options?.[OPTION_UI]);
+      const after = cleanHidden(list);
+      if (sameList(before, after)) return null;
+      const put = hidden => async () => { await saveOption({ [OPTION_UI]: hidden }); changed(); };
       await put(after)();
       return { undo: put(before), redo: put(after) };
     },

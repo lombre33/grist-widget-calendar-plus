@@ -12,6 +12,8 @@ import { createShell } from './shell.js';
 import { attachSide } from './side/attach.js';
 import { vividLines } from './side/vivid.js';
 import { themeColors } from './agenda-host.js';
+import { createUiProfile } from './ui/apply.js';
+import { createUiWindow } from './ui/window.js';
 
 // Les lignes de démonstration et leurs gestes, en mémoire : chaque geste rend de quoi se défaire et se refaire.
 export function createDemoRows(initial = demoRows()) {
@@ -71,8 +73,10 @@ export function startDemo({ root, main, slot, I18n, storage, creerCalendrier }) 
   };
   // Chaque retour (Annuler, Rétablir) redessine aussi.
   const steps = made => ({ undo: async () => { await made.undo(); refresh(); }, redo: async () => { await made.redo(); refresh(); } });
+  // Le profil d'interface : « Pour tous » en mémoire (rien n'est enregistré), « Pour moi » dans le navigateur, comme dans Grist.
+  const ui = createUiProfile({ root, storage });
   const shell = createShell({
-    root, I18n, storage, side, flash: flasher.flash, redraw: () => draw(),
+    root, I18n, storage, side, flash: flasher.flash, redraw: () => draw(), ui,
     adapter: {
       demo: true,
       readOnly: () => null,
@@ -103,6 +107,16 @@ export function startDemo({ root, main, slot, I18n, storage, creerCalendrier }) 
     onCreer: request => shell.create(request),
     onEtat: next => { side.panel.update({ view: next.vue, current: next.jourCourant }); shell.onState(next); },
   });
+  const uiWindow = createUiWindow({ I18n, profile: ui, page: {
+    problem: () => null,
+    refusal: () => 'refusal.other',
+    async set(list) {
+      const before = ui.page();
+      const put = hidden => async () => ui.setPage(hidden);
+      await put(list)();
+      shell.record({ key: 'done.ui', undo: put(before), redo: put(list) });
+    },
+  } });
   slot.append(calendar.element);
   shell.attach(calendar);
   refresh();
@@ -113,9 +127,9 @@ export function startDemo({ root, main, slot, I18n, storage, creerCalendrier }) 
     banner.hidden = Boolean(flasher.current);
   }
   return {
-    menu: { exportIcs },
+    menu: { exportIcs, simplify: { open: () => uiWindow.open() }, ui },
     barEnd: shell.barEnd,
     redraw: () => draw(),
-    refresh() { refresh(); recapWindow.retranslate(); side.retranslate(); banner.textContent = t('app.demo'); showNotice(); shell.refresh(); },
+    refresh() { refresh(); recapWindow.retranslate(); uiWindow.retranslate(); side.retranslate(); banner.textContent = t('app.demo'); showNotice(); shell.refresh(); },
   };
 }

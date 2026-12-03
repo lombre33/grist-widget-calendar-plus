@@ -151,6 +151,8 @@ export function createSidePanel({ I18n, storage, onFilters = () => {}, onGoTo = 
     },
     // « Masquer ce qui est passé », la bascule de la barre (retour du 03/12) : le volet garde le filtre, la barre le montre.
     setUpcoming(on) { panel.changeFilters({ ...panel.filters, upcoming: Boolean(on) }); },
+    // Le profil d'interface masque les rubriques : leurs cases cochées tombent (un filtre qu'on ne voit plus ne reste pas).
+    clearPicked() { if (Object.keys(panel.filters.picked).length) panel.changeFilters({ ...panel.filters, picked: {} }); },
     // L'hôte donne ce qu'il sait ; les cases d'une colonne qui n'est plus une rubrique tombent (et l'hôte en est prévenu).
     update(next) {
       panel.known = { ...panel.known, ...next };

@@ -10,6 +10,8 @@ import { reasonLine } from './reason.js';
 
 const GAP = 4;
 const MARGIN = 8;
+// Sous son bouton tant qu'il reste au moins cette place : un menu plus long y défile (la roue dans le panneau de 700 × 400) au lieu de remonter sur le bouton.
+const MIN_BELOW = 200;
 let current = null;
 
 export function closeMenu({ focusAnchor = false } = {}) {
@@ -99,7 +101,11 @@ function place(element, anchor, host, align) {
   const frame = host.getBoundingClientRect();
   const box = anchor.getBoundingClientRect();
   const height = element.offsetHeight;
-  const top = Math.max(MARGIN, Math.min(box.bottom - frame.top + GAP, frame.height - height - MARGIN));
+  const under = box.bottom - frame.top + GAP;
+  const below = frame.height - under - MARGIN;
+  const scrolls = height > below && below >= MIN_BELOW;
+  const top = scrolls ? under : Math.max(MARGIN, Math.min(under, frame.height - height - MARGIN));
+  element.style.setProperty('--menu-max', scrolls ? `${Math.round(below)}px` : 'calc(100% - 16px)');
   const vars = align === 'end'
     ? { '--menu-top': `${Math.round(top)}px`, '--menu-right': `${Math.round(Math.max(MARGIN, frame.right - box.right))}px` }
     : { '--menu-top': `${Math.round(top)}px`, '--menu-left': `${Math.round(Math.max(MARGIN, Math.min(box.left - frame.left, frame.width - element.offsetWidth - MARGIN)))}px` };

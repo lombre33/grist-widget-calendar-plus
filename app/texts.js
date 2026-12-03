@@ -1,4 +1,6 @@
 // Les textes de l'app autonome (hors module), en français et en anglais ensemble.
+import { UI_TEXTS } from './ui/texts.js';
+
 export const TEXTS = {
   'app.settings': { fr: 'Réglages', en: 'Settings' },
   'app.language': { fr: 'Langue', en: 'Language' },
@@ -389,4 +391,5 @@ export const TEXTS = {
   'done.keepHint': { fr: 'Pour garder ce réglage, cliquez aussi sur « Enregistrer » (Save) en haut à droite de la vue, dans Grist.', en: 'To keep this setting, also click "Save" at the top right of the view, in Grist.' },
   'done.undone': { fr: 'Annulé : {what}', en: 'Undone: {what}' },
   'done.redone': { fr: 'Rétabli : {what}', en: 'Redone: {what}' },
+  ...UI_TEXTS,
 };

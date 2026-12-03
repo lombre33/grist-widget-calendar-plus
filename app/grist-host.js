@@ -18,6 +18,9 @@ import { createSource } from './grist/source.js';
 import { createFlash, createNotice } from './notice.js';
 import { createShell } from './shell.js';
 import { attachSide } from './side/attach.js';
+import { pageProblem } from './ui/profile.js';
+import { createUiProfile } from './ui/apply.js';
+import { createUiWindow } from './ui/window.js';
 
 const VIEW_KEY = 'cal_view';
 
@@ -122,7 +125,18 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   const linked = attachFeeds({ I18n, source, getState: () => state, record: entry => shell.record(entry), zone: () => adapter.timeZone() ?? browserZone(), today: () => side.today(),
     onChange: () => render() });
   const adapter = gristShellAdapter({ getState: () => state, source, side, select, t, today: () => side.today(), language: () => I18n.language, directory, feeds: linked.feeds });
-  const shell = createShell({ root, I18n, storage, side, flash, redraw: () => drawCalendar(), adapter });
+  // Le profil d'interface : « Pour tous » est le réglage `cal_ui` de la vue, « Pour moi » reste dans le navigateur (app/ui/).
+  const ui = createUiProfile({ root, storage });
+  const shell = createShell({ root, I18n, storage, side, flash, redraw: () => drawCalendar(), adapter, ui });
+  // « Simplifier l'affichage › Pour tous » : un geste de la pile Annuler / Rétablir, comme une table superposée.
+  const uiWindow = createUiWindow({ I18n, profile: ui, page: {
+    problem: () => pageProblem(state?.status),
+    refusal: refusalReason,
+    async set(list) {
+      const steps = await source.setUi(list);
+      if (steps) shell.record({ key: 'done.ui', undo: steps.undo, redo: steps.redo, hint: source.keptInView() ? null : 'done.keepHint' });
+    },
+  } });
   // « Exporter en .ics » (roue) : les lignes que montrent les filtres, au fuseau de la colonne Début.
   const exportIcs = createIcsExport({ lines: () => shownLines, zone: () => adapter.timeZone() ?? browserZone(), source: () => state?.tableId ?? '', flash,
     refusal: () => (state?.status === 'ready' ? null : 'create.notReady') });
@@ -174,6 +188,8 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   }
 
   function render() {
+    ui.setScope(state?.tableId ?? null);
+    ui.setPage(source.ui());
     linked.sync();
     drawCalendar();
     side.panel.update({ ...sideDataOf(state, side.today()), agendaSource: agendas.source() });
@@ -188,10 +204,10 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   source.start();
 
   return {
-    menu: { openColumns: () => columns.open(), addAttribute: attributes.addAttribute, overlays, exportIcs },
+    menu: { openColumns: () => columns.open(), addAttribute: attributes.addAttribute, overlays, exportIcs, simplify: { open: () => uiWindow.open() }, ui },
     barEnd: shell.barEnd,
     // Le thème a changé : la couleur des tables superposées suit.
     redraw: () => drawCalendar(),
-    refresh() { render(); columns.retranslate(); side.retranslate(); attributes.window.retranslate(); linked.window.retranslate(); recapWindow.retranslate(); shell.refresh(); },
+    refresh() { render(); columns.retranslate(); side.retranslate(); attributes.window.retranslate(); linked.window.retranslate(); recapWindow.retranslate(); uiWindow.retranslate(); shell.refresh(); },
   };
 }

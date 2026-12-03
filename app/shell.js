@@ -17,6 +17,7 @@ import { createHistory } from './history.js';
 import { isMenuOpen, openMenu } from './menu.js';
 import { WIDE_PX } from './side/frame.js';
 import { browserZone, utcLabel } from './bar/zone.js';
+import { allowedView, viewKey } from './ui/profile.js';
 
 const isTyping = target => Boolean(target?.closest?.('input, textarea, select, [contenteditable="true"]'));
 // Une fenêtre ouverte : une fenêtre du kit existe dès sa création (cachée) ; seule compte celle qui se voit. (Avant le 03/12, une fenêtre cachée bloquait tous les raccourcis.)
@@ -34,6 +35,9 @@ export function narrowView(state, { wasWide, wide }) {
   if (!wasWide || wide || !state) return null;
   return (state.vue === 'mois' || state.vue === 'annee') && readyViews(state).includes('liste') ? 'liste' : null;
 }
+
+// Le profil d'interface (app/ui/) masque-t-il cet élément ? Sans profil (essais), rien n'est masqué.
+const hides = (ctx, key) => Boolean(ctx.ui?.has(key));
 
 // Le contexte que partagent les morceaux de la coquille (ci-dessous) : ce que l'hôte prête, et ce qui change en route (le module, la barre, l'état, les choix d'affichage).
 const labelOf = (ctx, entry) => (entry ? ctx.t(entry.label.key, entry.label.vars) : '');
@@ -105,6 +109,9 @@ const minTop = ctx => (ctx.bar ? Math.round(ctx.bar.element.getBoundingClientRec
 
 function show(ctx, next) {
   ctx.state = next ?? ctx.state;
+  // Une vue masquée par le profil (la vue retenue, le passage en Liste d'un cadre étroit) laisse la place à la première que le profil laisse.
+  const allowed = ctx.ui && ctx.calendar ? allowedView(ctx.state?.vue, readyViews(ctx.state), ctx.ui.hidden()) : null;
+  if (allowed) ctx.state = ctx.calendar.changerVue(allowed);
   update(ctx);
   if (ctx.bar) fitHours(ctx.calendar.element);
 }
@@ -122,13 +129,15 @@ function openViews(ctx, anchor) {
   openMenu({
     anchor, id: 'app-views-menu', label: t('bar.views'), align: 'end',
     items: viewMenuItems({ t, language: ctx.I18n.language, view: state?.vue, display, ready: readyViews(state), cards: cardsReady(state),
-      onView: view => show(ctx, ctx.calendar.changerVue(view)), onDisplay: next => setDisplay(ctx, next), past: { hidden: ctx.side.panel.filters.upcoming, onToggle: barActions(ctx).past } }),
+      onView: view => show(ctx, ctx.calendar.changerVue(view)), onDisplay: next => setDisplay(ctx, next), past: { hidden: ctx.side.panel.filters.upcoming, onToggle: barActions(ctx).past } })
+      .filter(item => !hides(ctx, item.id ?? item.check?.id)),
   });
 }
 
 // La bulle de création : « Enregistrer » (ou « Plus d'options », qui sélectionne la ligne neuve dans Grist) écrit par l'hôte, et le geste entre dans la pile.
 async function create(ctx, request, anchor, point = null) {
   const { adapter, t } = ctx;
+  if (hides(ctx, 'create')) return; // la page n'offre pas la création (profil d'interface) : un clic dans une case vide ne fait rien
   const readOnly = adapter.readOnly();
   if (readOnly) { ctx.flash(readOnly); return; }
   const save = select => async demand => {
@@ -186,6 +195,7 @@ function onShortcut(ctx, event) {
   if (found.kind === 'undo' || found.kind === 'redo') replay(ctx, found.kind);
   else if (found.kind === 'today') show(ctx, calendar.aujourdhui());
   else if (found.kind === 'prev' || found.kind === 'next') show(ctx, calendar.naviguer(found.kind === 'prev' ? -1 : 1));
+  else if (hides(ctx, viewKey(found.view))) return;
   else if (readyViews(ctx.state).includes(found.view)) show(ctx, calendar.changerVue(found.view));
   else ctx.flash('bar.soon');
 }
@@ -205,6 +215,15 @@ const barActions = ctx => ({
   create: anchor => createFrom(ctx, anchor),
   explain: reason => ctx.flash(null, { text: reason }),
 });
+
+// Le profil a changé : la vue, la recherche, « Masquer ce qui est passé » et les cases des rubriques qu'il masque ne doivent plus agir sans se voir.
+export function applyUi(ctx) {
+  const hidden = ctx.ui.hidden();
+  if (hidden.has('search') && ctx.adapter.query()) ctx.adapter.setQuery('');
+  if (hidden.has('past') && ctx.side?.panel?.filters?.upcoming) ctx.side.panel.setUpcoming(false);
+  if (hidden.has('rubrics')) ctx.side?.panel?.clearPicked?.();
+  show(ctx);
+}
 
 // Après creerCalendrier : la barre de l'hôte, le bouton du volet à sa gauche. Au redimensionnement : la hauteur des heures, le titre de la période (abrégé en panneau), et la
 // Liste à la place du Mois ou de l'Année quand le cadre devient étroit.
@@ -257,7 +276,7 @@ export function cardGestures(ctx, line, details) {
   const moveRefused = adapter.moveRefusal?.(line) ?? null;
   return {
     tasks: { disabled: Boolean(taskRefused), reason: taskRefused ? t(taskRefused) : '', toggle: task => toggleTask(ctx, line, task) },
-    postpone: { disabled: Boolean(moveRefused), reason: moveRefused ? t(moveRefused) : '', today: adapter.today(), format: day => shortWhen(day, ctx.I18n.language), run: day => postponeTo(ctx, line, day) },
+    postpone: hides(ctx, 'postpone') ? null : { disabled: Boolean(moveRefused), reason: moveRefused ? t(moveRefused) : '', today: adapter.today(), format: day => shortWhen(day, ctx.I18n.language), run: day => postponeTo(ctx, line, day) },
   };
 }
 
@@ -269,7 +288,7 @@ export function cardTools(ctx, line) {
   const showInGrist = shown ? { disabled: true, reason: t(shown) } : { run: () => adapter.showInGrist(line.id) };
   const refused = typeof adapter.personRefusal === 'function' ? adapter.personRefusal(line) : 'person.notGfs';
   const person = refused ? { disabled: true, reason: t(refused) } : { run: () => addPerson(ctx, line) };
-  return { showInGrist, person };
+  return { showInGrist: hides(ctx, 'showInGrist') ? null : showInGrist, person: hides(ctx, 'person') ? null : person };
 }
 
 // La fiche d'un événement en bulle, près de l'élément cliqué.
@@ -295,9 +314,11 @@ function recordMove(ctx, line, { debut, fin }, steps) {
 //   showRefusal(ligne) → la raison de griser « Afficher dans Grist », ou null ; taskRefusal(ligne) → la raison de griser les tâches, ou null ; toggleTask(id, { line, done }) → promesse de { undo, redo } ou null ; moveRefusal(ligne) → la raison de griser
 //   « Reporter », ou null ; move(id, { debut, fin }) → promesse de { undo, redo }.
 // flash(clé, { vars, action, text }) : l'avis passager de l'hôte ; redraw() : redessiner le module avec les options neuves.
-export function createShell({ root, I18n, storage, side, flash, adapter, redraw }) {
-  const ctx = { root, I18n, storage, side, flash, adapter, redraw, t: (key, vars) => I18n.t(key, vars), calendar: null, bar: null, state: null, display: readDisplay(storage), sideCreate: '' };
+// ui : le profil d'interface (app/ui/apply.js), ou null.
+export function createShell({ root, I18n, storage, side, flash, adapter, redraw, ui = null }) {
+  const ctx = { root, I18n, storage, side, flash, adapter, redraw, ui, t: (key, vars) => I18n.t(key, vars), calendar: null, bar: null, state: null, display: readDisplay(storage), sideCreate: '' };
   ctx.history = createHistory({ onChange: () => update(ctx) });
+  ui?.onChange(() => applyUi(ctx));
   document.addEventListener('keydown', event => onShortcut(ctx, event));
   return {
     history: ctx.history,

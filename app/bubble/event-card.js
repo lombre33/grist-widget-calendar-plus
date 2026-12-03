@@ -24,7 +24,7 @@ function tool({ name, label, disabled, reason, run, showReason }) {
   }, icon(name));
 }
 
-// line : la ligne du module ; details : { agenda, kind, rows, notes } (details.js) ; showInGrist et person (« Ajouter une personne de l'annuaire », dans GFS) : { disabled, reason, run } ;
+// line : la ligne du module ; details : { agenda, kind, rows, notes } (details.js) ; showInGrist (null : masqué par le profil d'interface) et person (« Ajouter une personne de l'annuaire », dans GFS) : { disabled, reason, run } ;
 // tasks (cocher une tâche de la description) : { disabled, reason, toggle({ line, done }) } ; postpone (« Reporter ») : { disabled, reason, today, format, run(jour) } ; close : fermer la bulle. La fiche se ferme avant la fenêtre de l'annuaire : l'avis sous le calendrier dit ensuite ce qui est écrit, avec « Annuler ».
 export function eventCardContent({ t, language, line, details, showInGrist, person = null, tasks = null, postpone = null, close }) {
   const { element: reason, show: showReason } = reasonLine('app-bubble-reason');
@@ -35,7 +35,7 @@ export function eventCardContent({ t, language, line, details, showInGrist, pers
   const agenda = details.agenda ? row('calendar', details.agenda, details.kind) : null;
   const tools = h('div', { class: 'app-bubble-tools' },
     person ? tool({ name: 'person-plus', label: t('person.add'), disabled: person.disabled, reason: person.reason, run: () => { close(); person.run(); }, showReason }) : null,
-    tool({ name: 'table', label: t('card.showInGrist'), disabled: showInGrist.disabled, reason: showInGrist.reason, run: () => { showInGrist.run(); close(); }, showReason }),
+    showInGrist ? tool({ name: 'table', label: t('card.showInGrist'), disabled: showInGrist.disabled, reason: showInGrist.reason, run: () => { showInGrist.run(); close(); }, showReason }) : null,
     tool({ name: 'x', label: t('card.close'), run: () => close({ focusAnchor: true }), showReason }));
   const head = h('div', { class: 'app-bubble-head' }, square, h('div', { class: 'app-bubble-heading' },
     h('h2', { class: 'app-bubble-title' }, line.titre || t('card.untitled')),
