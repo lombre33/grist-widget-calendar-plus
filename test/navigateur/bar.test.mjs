@@ -172,7 +172,7 @@ test('la fiche en bulle : un clic sur un événement l\'ouvre à côté de lui ;
     assert.equal(await bulle.isVisible(), true);
     assert.equal(await bulle.locator('.app-bubble-title').innerText(), 'Point d\'équipe');
     assert.match(await bulle.locator('.app-bubble-when').innerText(), /^\S+ \d+ \S+ 20\d\d · 9\sh\s30\s–\s10\sh\s30$/);
-    assert.match(await bulle.innerText(), /Démonstration · Réunion/, 'l\'agenda (la table) et la sorte (la colonne des couleurs)');
+    assert.equal(await bulle.locator('.app-bubble-band-text').textContent(), 'Réunion · Démonstration', 'le bandeau : la sorte (la colonne des couleurs) et l\'agenda (fiche D du 03/12)');
     const [b, e, barre] = [await bulle.boundingBox(), await bloc.boundingBox(), await page.locator('.app-bar').boundingBox()];
     assert.ok(b.x >= e.x + e.width || b.x + b.width <= e.x, 'la bulle ne couvre pas l\'événement');
     assert.ok(b.y >= barre.y + barre.height && b.y + b.height <= 850 && b.x >= 0 && b.x + b.width <= 1440, JSON.stringify(b));

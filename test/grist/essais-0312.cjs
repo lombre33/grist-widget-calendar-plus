@@ -208,6 +208,7 @@ const taches = { id: 'Taches', colonnes: [{ id: 'Tache', type: 'Text' }, { id: '
     await page.waitForTimeout(500);
     await cadre.locator('.cal-evt', { hasText: 'Revue' }).first().click();
     const fiche = cadre.locator('.app-bubble');
+    await fiche.locator('.app-foot-action[data-action="Réponse"]').click();
     await fiche.locator('.app-answer[data-answer="Présent·e"]').click();
     await fiche.locator('.app-answer[data-answer="Présent·e"][aria-pressed="true"]').waitFor();
     assert.equal(await fiche.locator('.app-answer[data-answer="Présent·e"] .app-answer-count').innerText(), '1');
@@ -243,16 +244,16 @@ const taches = { id: 'Taches', colonnes: [{ id: 'Tache', type: 'Text' }, { id: '
     await cadre.locator('.cal-evt', { hasText: 'Atelier' }).first().click();
     const fiche = cadre.locator('.app-bubble');
     const partie = fiche.locator('.app-bubble-tag', { hasText: 'Niveau' });
-    assert.equal(await partie.locator('.app-fold-summary').innerText(), 'à remplir', 'le Tag vide est dans la fiche (il n\'y était pas)');
+    assert.equal(await partie.locator('.app-panel-values').innerText(), 'à remplir', 'le Tag vide est dans la fiche (il n\'y était pas)');
     assert.equal(await fiche.locator('.app-bubble-postpone .app-fold-toggle').getAttribute('aria-expanded'), 'false', '« Reporter » replié');
-    await partie.locator('.app-fold-toggle').click();
+    await partie.locator('.app-panel-value').click();
     await partie.locator('[data-tag="Confirmé"]').click();
     await partie.locator('[data-tag="Confirmé"][aria-pressed="true"]').waitFor();
     await partie.locator('[data-tag="Maître"]').click();
     await partie.locator('[data-tag="Maître"][aria-pressed="true"]').waitFor();
     const ligne = async () => (await doc.api.table(doc.id, 'Evenements')).find(l => l.fields.Titre === 'Atelier').fields.Niveau;
     assert.deepEqual(await ligne(), ['L', 'Confirmé', 'Maître']);
-    assert.equal(await partie.locator('.app-fold-summary').innerText(), 'Confirmé, Maître');
+    assert.deepEqual(await partie.locator('.app-panel-chip').allTextContents(), ['Confirmé', 'Maître']);
     await shot('fiche-tag');
     await page.keyboard.press('Escape');
     await cadre.click('#app-undo');
