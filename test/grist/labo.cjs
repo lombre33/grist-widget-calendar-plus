@@ -13,11 +13,17 @@ function serveur() {
   return new Promise(resolve => {
     const s = http.createServer((req, res) => {
       const url = new URL(req.url, 'http://x');
+      // La galerie de widgets du labo (Grist lancé avec CAL_GALERIE=1, lancer-grist.sh) : Calendrier+ seul, sous l'identifiant « calendar-plus ».
+      if (url.pathname === '/labo-widgets.json') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify([{ name: 'Calendrier+', url: `http://localhost:${s.address().port}/index.html`, widgetId: 'calendar-plus', published: true, accessLevel: 'full' }]));
+        return;
+      }
       const f = path.join(root, url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname));
       if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end(); return; }
       res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' });
       fs.createReadStream(f).pipe(res);
-    }).listen(0, () => resolve(s));
+    }).listen(Number(process.env.CAL_PORT) || 0, () => resolve(s));
   });
 }
 
@@ -61,7 +67,7 @@ function api(page) {
 }
 
 // Un document neuf avec ses tables, et une page « widget personnalisé » sur la table choisie. `tables` : [{ id, colonnes: [{ id, type, widgetOptions? }], lignes: { Col: [..] } }].
-async function creerDocument(labo, { nom = 'Essai', tables, tableWidget, acces = 'full' }) {
+async function creerDocument(labo, { nom = 'Essai', tables, tableWidget, acces = 'full', galerie = false, vues = 1 }) {
   const { page, widget } = labo;
   const a = api(page);
   const wid = (await a.appeler('/orgs/docs/workspaces')).corps[0].id;
@@ -74,9 +80,15 @@ async function creerDocument(labo, { nom = 'Essai', tables, tableWidget, acces =
     if (n) await a.actions(doc, [['BulkAddRecord', t.id, Array(n).fill(null), t.lignes]]);
   }
   const [v] = await a.actions(doc, [['CreateViewSection', refs[tableWidget ?? tables[0].id], 0, 'custom', null, null]]);
-  const custom = { mode: 'url', url: widget, access: acces, widgetId: null, pluginId: '', sectionId: v.sectionRef };
-  await a.actions(doc, [['UpdateRecord', '_grist_Views_section', v.sectionRef, { options: JSON.stringify({ customView: JSON.stringify(custom) }) }]]);
-  return { id: doc, vue: v.viewRef, api: a };
+  const sections = [v.sectionRef];
+  // `vues` : d'autres vues de Calendrier+ sur la même table, dans la même page.
+  for (let i = 1; i < vues; i++) sections.push((await a.actions(doc, [['CreateViewSection', refs[tableWidget ?? tables[0].id], v.viewRef, 'custom', null, null]]))[0].sectionRef);
+  // `galerie` : la vue vient de la galerie de widgets (un `widgetId`, aucune adresse), comme Grist l'écrit quand on choisit un widget de sa liste.
+  for (const sectionRef of sections) {
+    const custom = galerie ? { mode: 'url', url: null, access: acces, widgetId: 'calendar-plus', pluginId: '', sectionId: sectionRef } : { mode: 'url', url: widget, access: acces, widgetId: null, pluginId: '', sectionId: sectionRef };
+    await a.actions(doc, [['UpdateRecord', '_grist_Views_section', sectionRef, { options: JSON.stringify({ customView: JSON.stringify(custom) }) }]]);
+  }
+  return { id: doc, vue: v.viewRef, sections, api: a };
 }
 
 // Ouvre la page du document et rend le cadre du widget (celui de Calendrier+).

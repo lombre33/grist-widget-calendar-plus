@@ -2,9 +2,13 @@
 // Toute lecture passe par `fetchTable` (des secondes pour Date et DateTime) ; `onRecords` ne sert que de signal de changement. Les réglages de la vue (`cal_table`, `cal_mapping`)
 // ne s'écrivent que par `saveOptions`, au seul geste de la personne : dans la ligne de la vue quand elle se reconnaît (own-section.js), sinon par `setOptions`.
 import { rowsOf } from './model.js';
-import { findOwnSection, optionsWith } from './own-section.js';
+import { PROBE_KEY, candidateSections, findOwnSection, optionsWith, probeOptions } from './own-section.js';
 
 const POLL_MS = 20000;
+// Grist renvoie un réglage écrit en quelques dizaines de millisecondes ; passé ce délai, la candidate sondée n'est pas la vue du widget.
+const ECHO_MS = 1500;
+const MAX_PROBES = 4;
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 // `hosted` : GFS héberge l'app. Son courtier écrit lui-même dans sa vue, sans « Enregistrer » (contrats de GFS 7.3, point 4), les seules clés que son manifeste déclare : l'app
 // ne cherche donc pas de vue à elle (ce n'est pas la sienne, et `_grist_Views_section` ne lui est pas ouverte) et passe par `setOptions` (retour du 03/12 : la couleur ne tenait pas).
@@ -16,16 +20,35 @@ export function createGristPort(grist, { doc = globalThis.document, hosted = fal
   grist.onRecords?.(() => notify());
   // Les réglages reçus à l'ouverture (ceux que la vue a enregistrés) : ils départagent deux vues du widget sur la même table.
   let firstOptions;
+  let latestOptions;
+  let ownId = null;
   let sectionTable = null;
 
   // Écrire les réglages dans la ligne de la vue, comme le bouton « Enregistrer » de Grist (own-section.js). Rend true quand c'est fait, false sinon (la vue ne se reconnaît pas sans
   // doute, la colonne ne se lit pas, ou Grist refuse : droits de structure).
+  // Sonder les vues jumelles une à une (own-section.js, probeOptions) ; rend l'identifiant de la vue du widget, ou null. Chaque vue qui n'est pas la sienne reprend son texte d'avant.
+  async function probe(candidates) {
+    for (const row of candidates.slice(0, MAX_PROBES)) {
+      const token = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+      const marked = probeOptions(row.options, token);
+      if (!marked) continue;
+      await grist.docApi.applyUserActions([['UpdateRecord', '_grist_Views_section', row.id, { options: marked }]]);
+      for (let waited = 0; waited < ECHO_MS && latestOptions?.[PROBE_KEY] !== token; waited += 50) await wait(50);
+      if (latestOptions?.[PROBE_KEY] === token) return row.id;
+      await grist.docApi.applyUserActions([['UpdateRecord', '_grist_Views_section', row.id, { options: row.options }]]);
+    }
+    return null;
+  }
   async function keepInView(options) {
     try {
       const [sections, tables] = await Promise.all([grist.docApi.fetchTable('_grist_Views_section'), grist.docApi.fetchTable('_grist_Tables')]);
       const rows = rowsOf(sections);
-      const id = findOwnSection({ sections: rows, tables: rowsOf(tables), sectionTable, href: globalThis.location?.href, saved: firstOptions });
-      const next = id ? optionsWith(rows.find(row => row.id === id).options, options) : null;
+      const where = { sections: rows, tables: rowsOf(tables), sectionTable, href: globalThis.location?.href };
+      const known = ownId && rows.some(row => row.id === ownId) ? ownId : null;
+      const id = known ?? findOwnSection({ ...where, saved: firstOptions }) ?? await probe(candidateSections(where));
+      ownId = id;
+      const { [PROBE_KEY]: _probe, ...clean } = options ?? {};
+      const next = id ? optionsWith(rows.find(row => row.id === id).options, clean) : null;
       if (!next) return false;
       await grist.docApi.applyUserActions([['UpdateRecord', '_grist_Views_section', id, { options: next }]]);
       firstOptions = options;
@@ -59,7 +82,7 @@ export function createGristPort(grist, { doc = globalThis.document, hosted = fal
       const answer = await grist.docApi.applyUserActions(actions);
       return answer?.retValues ?? [];
     },
-    onOptions(fn) { grist.onOptions?.(options => { if (firstOptions === undefined) firstOptions = options ?? {}; fn(options ?? {}); }); },
+    onOptions(fn) { grist.onOptions?.(options => { latestOptions = options ?? {}; if (firstOptions === undefined) firstOptions = latestOptions; fn(latestOptions); }); },
     // Rend true quand les réglages sont gardés dans la vue sans geste de plus ; false quand Grist les tient en attente de son « Enregistrer ».
     async saveOptions(options) {
       if (hosted) { await grist.setOptions(options); return true; }

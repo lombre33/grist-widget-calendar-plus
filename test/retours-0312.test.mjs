@@ -160,7 +160,7 @@ test('peindre : les agendas cachés sortent ; une ligne de la table lue garde sa
 });
 
 // Garder les réglages sans le bouton « Enregistrer » de Grist (retour du 03/12).
-import { findOwnSection, optionsWith, samePage } from '../app/grist/own-section.js';
+import { PROBE_KEY, candidateSections, findOwnSection, optionsWith, probeOptions, samePage } from '../app/grist/own-section.js';
 
 const HREF = 'https://lombre33.github.io/grist-widget-calendar-plus/?v=1';
 const view = (id, tableRef, url, widgetOptions = {}, parentKey = 'custom') => ({ id, tableRef, parentKey, options: JSON.stringify({ verticalGridlines: true, customView: JSON.stringify({ mode: 'url', url, widgetOptions, access: 'full' }) }) });
@@ -192,6 +192,18 @@ test('vue ajoutée depuis une galerie de widgets (sans adresse, un widgetId) : l
   assert.equal(findOwnSection({ sections: two, tables: TABLES, sectionTable: 'Evenements', href: HREF, saved: null }), 4, 'réglages reçus inconnus : celle qui a des clés cal_');
   assert.equal(findOwnSection({ sections: [gallery(4, 1, { cal_a: 1 }), gallery(5, 1, { cal_b: 1 })], tables: TABLES, sectionTable: 'Evenements', href: HREF, saved: null }), null, 'deux candidates : jamais au hasard');
   assert.equal(findOwnSection({ sections: [gallery(4, 1)], tables: TABLES, sectionTable: 'Evenements', href: undefined, saved: {} }), 4);
+});
+
+test('deux vues jumelles (mêmes réglages) : aucune n\'est choisie au hasard, les deux sont candidates à la sonde ; la marque garde les réglages de la vue sondée', () => {
+  const url = 'https://lombre33.github.io/grist-widget-calendar-plus/';
+  const twins = [view(4, 1, url, {}), view(8, 1, url, {}), view(9, 2, url, {})];
+  assert.equal(findOwnSection({ sections: twins, tables: TABLES, sectionTable: 'Evenements', href: HREF, saved: {} }), null);
+  assert.deepEqual(candidateSections({ sections: twins, tables: TABLES, sectionTable: 'Evenements', href: HREF }).map(r => r.id), [4, 8]);
+  assert.deepEqual(candidateSections({ sections: twins, tables: TABLES, sectionTable: 'Absente', href: HREF }), []);
+  const marked = JSON.parse(probeOptions(view(4, 1, url, { cal_table: 'A' }).options, 'xyz'));
+  assert.deepEqual(JSON.parse(marked.customView).widgetOptions, { cal_table: 'A', [PROBE_KEY]: 'xyz' });
+  assert.equal(marked.verticalGridlines, true);
+  assert.equal(probeOptions('pas du json', 'x'), null);
 });
 
 test('même page : sans requête, fragment, « index.html » ni barre finale ; une autre origine ou un autre chemin n\'est pas la même', () => {

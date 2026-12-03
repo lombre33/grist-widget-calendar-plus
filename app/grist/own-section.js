@@ -24,24 +24,29 @@ export function samePage(a, b) {
 }
 
 const sameJson = (a, b) => JSON.stringify(a ?? {}) === JSON.stringify(b ?? {});
+const customOf = row => { const outer = parse(row.options); return outer ? parse(outer.customView) : null; };
 
 // sections, tables : `fetchTable('_grist_Views_section')` et `fetchTable('_grist_Tables')` remis en lignes ; sectionTable : la table de la vue ; href : l'adresse de la page ;
 // saved : les réglages reçus à l'ouverture. Rend l'identifiant de la ligne de la vue, ou null.
-export function findOwnSection({ sections = [], tables = [], sectionTable, href, saved }) {
+// Les vues qui peuvent être celle du widget : les vues personnalisées de la table de la vue, à l'adresse de la page quand il y en a, sinon toutes (galerie de widgets, sans adresse).
+export function candidateSections({ sections = [], tables = [], sectionTable, href }) {
   const table = tables.find(row => row.tableId === sectionTable);
-  if (!table) return null;
-  const custom = row => { const outer = parse(row.options); return outer ? parse(outer.customView) : null; };
-  const views = sections.filter(row => row.parentKey === 'custom' && row.tableRef === table.id && custom(row));
+  if (!table) return [];
+  const views = sections.filter(row => row.parentKey === 'custom' && row.tableRef === table.id && customOf(row));
   // L'adresse d'abord. Une vue ajoutée depuis une galerie de widgets (Grist de la DINUM, catalogue de GFS) n'a pas d'adresse, seulement un `widgetId` : on reprend alors toutes
   // les vues personnalisées de la table (retour du 03/12 : l'avis « Enregistrer » restait affiché dans Grist).
-  const byUrl = href ? views.filter(row => samePage(custom(row).url, href)) : [];
-  const pool = byUrl.length ? byUrl : views;
+  const byUrl = href ? views.filter(row => samePage(customOf(row).url, href)) : [];
+  return byUrl.length ? byUrl : views;
+}
+
+export function findOwnSection({ sections = [], tables = [], sectionTable, href, saved }) {
+  const pool = candidateSections({ sections, tables, sectionTable, href });
   // Une seule vue personnalisée sur la table : c'est forcément celle-ci, puisque ce widget en est une.
   if (pool.length === 1) return pool[0].id;
-  const same = pool.filter(row => sameJson(custom(row).widgetOptions, saved));
+  const same = pool.filter(row => sameJson(customOf(row).widgetOptions, saved));
   if (same.length === 1) return same[0].id;
   // Plusieurs encore : celle qui a déjà des réglages de Calendrier+ (clés « cal_ »).
-  const ours = (same.length ? same : pool).filter(row => Object.keys(custom(row).widgetOptions ?? {}).some(key => key.startsWith('cal_')));
+  const ours = (same.length ? same : pool).filter(row => Object.keys(customOf(row).widgetOptions ?? {}).some(key => key.startsWith('cal_')));
   return ours.length === 1 ? ours[0].id : null;
 }
 
@@ -53,4 +58,12 @@ export function optionsWith(rawOptions, widgetOptions) {
   const custom = parse(outer.customView);
   if (!custom) return null;
   return JSON.stringify({ ...outer, customView: JSON.stringify({ ...custom, widgetOptions }) });
+}
+
+// La marque d'une sonde (deux vues jumelles du widget, mêmes réglages : rien ne les départage). Le widget pose `cal_probe` dans une candidate, avec ses réglages à elle, et regarde si
+// Grist le lui renvoie (onOptions) : seule sa propre vue lui revient. Une candidate qui n'est pas la sienne reprend aussitôt son texte d'avant. Comme le fait GFS (view-options.js).
+export const PROBE_KEY = 'cal_probe';
+export function probeOptions(rawOptions, token) {
+  const custom = parse(parse(rawOptions)?.customView);
+  return custom ? optionsWith(rawOptions, { ...(custom.widgetOptions ?? {}), [PROBE_KEY]: token }) : null;
 }

@@ -58,3 +58,34 @@ Antoine a demandé toutes les idées de `docs/idees.md` « dans l'ordre le plus 
 - **Demande** : un module de notifications ; par défaut dans le widget, et, si la personne l'accepte, des notifications du navigateur (« push ») ; un type de notification lisible aussi par GFS : Calendrier+ ne montre que les siennes, GFS montre celles de toutes les apps, avec un filtre.
 - **Ce que permet un widget** : l'API `Notification` du navigateur marche dans le cadre du widget **seulement page ouverte** (pas de service en tâche de fond sans serveur ni service worker sur notre site, et le cadre de Grist peut refuser la permission : à mesurer). Un vrai « push » page fermée demande un serveur : exclu par le choix du porteur du 02/12 (pas de relais).
 - **Proposition** : (1) un format commun `{ app, id, titre, texte, quand, lien, gravite }`, défini par GFS dans le kit (un module « notifications » que chaque app monte, comme l'ambiance) ; (2) dans Calendrier+, une cloche dans la barre : « dans 15 min : Point équipe », les rappels du jour, au geste « Me prévenir » d'un événement ; (3) la case « Notifications du navigateur » demande la permission au seul clic ; (4) dans GFS, la même file, toutes apps confondues, filtrable. Rien n'est codé avant le cadrage de GFS (demande dans `GFS-ETAT.md`) et le choix du porteur.
+
+## 6. Agendas personnels, d'Espace et partagés, dans GFS (porteur, 03/12)
+
+Ce que le porteur veut (03/12, 11 h 04 et 11 h 05) : pas d'agenda de Groupe (les groupes servent aux permissions) ; des agendas **personnels** ou **d'Espace**, un agenda d'Espace prenant tout seul les
+permissions de l'Espace ; un agenda se crée depuis Calendrier+ (« Personnel » ou « Espace ») **ou depuis l'explorateur de GFS**, dans un Espace (à sa racine, par exemple) ; dans GFS seulement, un agenda
+**se partage** avec trois droits, **lecture, écriture, admin**, et seul l'admin partage ; le partage vise une **personne** (l'agenda arrive dans « Agendas partagés »), un **groupe** (les groupes de GFS)
+ou un **Espace** (l'agenda devient un agenda de cet Espace). Le porteur est seul à tester : on peut revoir les colonnes, rester simple et avancer par petits pas (03/12, 11 h 06).
+
+Ce qui existe : Calendrier+ lit une table de la personne (zone de données, contrats de GFS 11.1 point 2 : GFS n'y pose aucune règle). GFS a ses Espaces (`GFS_Espaces` : responsables, membres), ses
+groupes (`GFS_Groupes`), sa fenêtre « Partager » (personne, groupe ou catégorie, un droit, une date de fin) et ses règles par étiquette sur les tables **d'app** déclarées en `classes` (11.2 : `reserve`
+et `derivee`), encore « forme d'exemple, noms à fixer » (11.2, point 1).
+
+**La proposition, la plus simple qui tienne** : dans GFS, un agenda devient **un fichier de Calendrier+**, et ses événements suivent l'agenda.
+
+1. **Deux tables de l'app** (préfixe `Calendrier_`), créées au premier « Nouvel agenda » avec l'accord de la personne :
+   - `Calendrier_Agendas`, la table de fichiers (`fichiers` du manifeste, contrats 2.4) : `Nom`, `Type` (`agenda`), `Dossier`, `Couleur`, plus l'étiquette de 11.2 (`Visibilite`, `Personnes`, `Auteur`,
+     `Espace`) ; classe `reserve` ;
+   - `Calendrier_Evenements` : les colonnes de la table Événements d'aujourd'hui (Titre, Début, Fin, Catégorie, Lieu, Personne, Description) plus `Agenda` (Référence vers `Calendrier_Agendas`) ; classe
+     `derivee` (`de` : `Calendrier_Agendas`, `lien` : `Agenda`). Un événement suit son agenda : qui ne voit pas l'agenda ne voit pas ses événements, et c'est Grist qui l'impose.
+2. **Créer** : dans Calendrier+, « Nouvel agenda… » demande un nom et « Personnel » ou un Espace (ceux de la personne) ; dans l'explorateur de GFS, « Nouveau › Agenda » dans un Espace pose la même
+   ligne avec `Espace` rempli. Un agenda personnel : `Visibilite` vide (privé : l'auteur). Un agenda d'Espace : `Visibilite` = `espace`.
+3. **Partager** (GFS seulement) : la fenêtre « Partager » de GFS, sur le fichier de l'agenda : lecture, écriture ou admin ; seul l'admin partage. Une personne ou un groupe : `nommees`, l'agenda arrive
+   chez elle dans « Agendas partagés ». Un Espace : l'agenda devient un agenda de cet Espace.
+4. **Le volet de gauche, dans GFS** : « Mes agendas », « Agendas partagés », « Agendas d'espace » avec, dessous, les Espaces où la personne a accès et qui ont un agenda ; chaque agenda a sa case et sa
+   couleur, comme aujourd'hui. Hors de GFS, rien ne change : une table au choix, ses superpositions et ses agendas en lien.
+5. **Droits dans l'app** : lecture : rien ne se déplace ni ne se crée (grisé, avec la raison) ; écriture : tout ; admin : en plus, « Partager… » et renommer. L'app ne fait que lire le droit que GFS lui
+   dit ; c'est Grist qui refuse vraiment.
+
+Ce que cela demande à GFS (dans la demande groupée de `GFS-ETAT.md`) : déclarer les deux tables et leurs `classes` ; un droit **admin** par fichier (s'il n'existe pas) et la règle « seul l'admin
+partage » ; « Nouveau › Agenda » dans l'explorateur ; dire à l'app, dans son contexte, les Espaces de la personne et son droit sur chaque agenda ; fixer les noms de l'étiquette (11.2, point 1). Ce que
+cela demande à Calendrier+, une fois GFS d'accord : les deux tables, « Nouvel agenda », le volet en trois groupes, le grisé selon le droit. Rien n'est codé avant la réponse de GFS.
