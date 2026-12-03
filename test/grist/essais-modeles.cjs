@@ -106,6 +106,29 @@ const CATALOGUE = JSON.parse(fs.readFileSync(path.join(root, 'modeles/modeles.js
     await shot('pui');
   });
 
+  await essai('l\'Action « Participation » du modèle (retour du porteur du 03/12) : ses colonnes dans Calendrier_Events, l\'aide déclenchée ; la fiche compte les réponses d\'exemple ; « Je participe » écrit mon adresse que Grist a dite', async () => {
+    const cols = await doc.api.colonnes(doc.id, 'Calendrier_Events');
+    assert.deepEqual(['Participation_Going', 'Participation_Maybe', 'Participation_By'].map(id => colonne(cols, id).fields.label), ['Participation · Je participe', 'Participation · Peut-être', 'Participation · par']);
+    assert.deepEqual([colonne(cols, 'Participation_By').fields.formula, colonne(cols, 'Participation_By').fields.recalcWhen], ['user.Email', 2]);
+    const lignes = await doc.api.table(doc.id, 'Calendrier_Events');
+    const visibles = (await cadre.locator('.cal-carte:visible').allInnerTexts()).join('\n');
+    const seul = l => lignes.filter(m => m.fields.Title === l.fields.Title).length === 1 && visibles.includes(l.fields.Title);
+    const cible = lignes.find(l => l.fields.Participation_Going && !l.fields.Participation_Maybe && String(l.fields.Participation_Going).split('\n').length === 1 && seul(l));
+    assert.ok(cible, 'un exemple avec une seule réponse');
+    await cadre.locator('.cal-carte:visible', { hasText: cible.fields.Title }).first().click();
+    const fiche = cadre.locator('.app-bubble');
+    await fiche.locator('.app-answer[data-answer="Je participe"]').waitFor();
+    assert.equal(await fiche.locator('.app-answer[data-answer="Je participe"] .app-answer-count').innerText(), '1');
+    await fiche.locator('.app-answer[data-answer="Je participe"]').click();
+    await fiche.locator('.app-answer[data-answer="Je participe"][aria-pressed="true"]').waitFor();
+    const apres = (await doc.api.table(doc.id, 'Calendrier_Events')).find(l => l.id === cible.id).fields.Participation_Going;
+    assert.deepEqual(apres.split('\n'), [cible.fields.Participation_Going, 'labo@example.test']);
+    await shot('pui-participation');
+    await cadre.click('#app-undo');
+    assert.ok(await attendre(async () => (await doc.api.table(doc.id, 'Calendrier_Events')).find(l => l.id === cible.id).fields.Participation_Going === cible.fields.Participation_Going), 'Annuler rend la cellule');
+    await page.keyboard.press('Escape');
+  });
+
   await essai('la page retient l\'agenda sans le bouton « Enregistrer » de Grist : au rechargement, il se rouvre avec son profil ; « Tout réafficher pour tous » s\'écrit dans ses réglages', async () => {
     cadre = await ouvrir(labo, doc);
     assert.ok(await attendre(async () => (await cadre.locator('#app').getAttribute('data-hide'))?.includes('mode'), 15000), 'rouvert, avec son profil');

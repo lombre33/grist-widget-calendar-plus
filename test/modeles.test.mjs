@@ -70,7 +70,8 @@ test('une colonne partagée par deux modèles a la même sorte partout (Calendri
 test('les exemples : des jours et des heures lisibles, une fin après le début, des valeurs qui sont des choix de la colonne, des colonnes qui existent, aucun prénom', () => {
   for (const t of CALENDAR_TEMPLATES) {
     const { events, macros } = t.examples();
-    const columns = new Map([...eventBaseColumns(), ...t.columns].map(c => [c.id, c]));
+    const answers = (t.actions ?? []).flatMap(a => a.choices.map(c => ({ id: `${a.id}_${c.id}`, type: 'Text', answers: true })));
+    const columns = new Map([...eventBaseColumns(), ...t.columns, ...answers].map(c => [c.id, c]));
     for (const e of events) {
       assert.ok(Number.isInteger(e.day) && /^\d\d:\d\d$/.test(e.from) && /^\d\d:\d\d$/.test(e.to), `${t.id} : ${e.Title}`);
       assert.ok((e.endDay ?? e.day) > e.day || e.to > e.from, `${t.id} : ${e.Title} finit après son début`);
@@ -81,6 +82,7 @@ test('les exemples : des jours et des heures lisibles, une fin après le début,
         const allowed = column.choices?.map(c => c.value) ?? [];
         if (column.type === 'Choice' && allowed.length) assert.ok(allowed.includes(value), `${t.id} : ${key} = ${value}`);
         if (column.type === 'ChoiceList') assert.ok(value.every(v => allowed.includes(v)), `${t.id} : ${key} = ${value}`);
+        if (column.answers) assert.ok(value.split('\n').every(v => /^[a-z-]+@exemple\.fr$/.test(v)), `${t.id} : ${key} = des adresses de services, jamais une personne`);
       }
       if (e.macro) assert.ok(macros.some(m => m.key === e.macro), `${t.id} : macro ${e.macro}`);
       if (/Person/.test(Object.keys(e).join())) assert.match(e.Person, /^(Agent|Service|Format|Organisme)/, 'des rôles, jamais des prénoms');
@@ -109,7 +111,8 @@ test('un modèle sur un document neuf : la table des macros seule d\'abord, les 
   const plan = templateColumnActions({}, PUI);
   assert.equal(plan.createdMacros, true);
   assert.deepEqual(plan.tableActions.map(a => [a[0], a[1]]), [['AddTable', MACROS_TABLE]]);
-  assert.deepEqual(plan.createdColumns, ['Themes', 'Audience', 'Organizer', 'Partners', 'Macro', 'Status', 'Registration', 'Seats']);
+  assert.deepEqual(plan.createdColumns, ['Themes', 'Audience', 'Organizer', 'Partners', 'Macro', 'Status', 'Registration', 'Seats', 'Participation_Going', 'Participation_Maybe', 'Participation_By']);
+  assert.deepEqual(plan.helperColumns, ['Participation_By']);
   assert.deepEqual(plan.choiceActions, [], 'Category naît avec Calendrier_Events : ses choix vont dans son AddTable');
   assert.deepEqual(JSON.parse(plan.baseOptions.Category).choices, ['Atelier', 'Conférence', 'Table ronde', 'Visite', 'Webinaire', 'Salon', 'Afterwork']);
   assert.deepEqual(JSON.parse(plan.baseOptions.Category).choiceOptions.Atelier, { fillColor: '#E3ECFD', textColor: '#2A5BD7' });
@@ -118,10 +121,13 @@ test('un modèle sur un document neuf : la table des macros seule d\'abord, les 
   assert.equal(plan.actions.find(a => a[2] === 'Macro')[3].visibleCol, undefined, 'la table n\'existe pas encore : pas de numéro à viser');
   const registration = plan.actions.find(a => a[2] === 'Registration');
   assert.deepEqual(registration, ['AddColumn', EVENTS_TABLE, 'Registration', { type: 'Text', label: 'Registration', isFormula: false, widgetOptions: '{"widget":"HyperLink"}' }]);
-  assert.ok([...plan.tableActions, ...plan.actions].every(a => !JSON.stringify(a).includes('"formula"')), 'aucune formule');
+  assert.deepEqual(plan.actions.filter(a => JSON.stringify(a).includes('"formula"')).map(a => [a[2], a[3].formula, a[3].recalcWhen]), [['Participation_By', 'user.Email', 2]], 'hors de GFS, la seule formule : l\'aide de l\'Action');
+  const gfs = templateColumnActions({}, PUI, { trigger: false });
+  assert.ok([...gfs.tableActions, ...gfs.actions].every(a => !JSON.stringify(a).includes('"formula"')), 'dans GFS, aucune formule');
+  assert.deepEqual([gfs.createdColumns.at(-1), gfs.helperColumns], ['Participation_Maybe', []]);
   const after = templateColumnActions({ [MACROS_TABLE]: { columns: [col('Name', 'Text', { ref: 41 }), col('Start', 'Date')] } }, PUI);
   assert.deepEqual([after.tableActions, after.actions.find(a => a[2] === 'Macro')[3].visibleCol], [[], 41], 'la table née : la Référence la vise dans son AddColumn');
-  const empty = { tableActions: [], actions: [], choiceActions: [], baseOptions: {}, createdColumns: [], createdMacros: false, restore: [] };
+  const empty = { tableActions: [], actions: [], choiceActions: [], baseOptions: {}, createdColumns: [], helperColumns: [], createdMacros: false, restore: [] };
   assert.deepEqual(templateColumnActions({}, BLANK), empty);
   assert.deepEqual(templateColumnActions({}, null), empty);
 });
@@ -223,7 +229,7 @@ test('une ouverture de GFS « Depuis un modèle » ouvre la fenêtre sur ce mod�
   const t = (key, vars = {}) => `${key}${JSON.stringify(vars)}`;
   const text = agendaSummary(t, 'PUI', {}, PUI, true);
   assert.match(text, /agenda\.summaryTablesShort\{"name":"PUI","tables":"Calendrier_Agendas, Calendrier_Events, Calendrier_Macros"\}/);
-  assert.match(text, /agenda\.summaryColumns\{"columns":"Themes, Audience, Organizer, Partners, Macro, Status, Registration, Seats","table":"Calendrier_Events"\}/);
+  assert.match(text, /agenda\.summaryColumns\{"columns":"Themes, Audience, Organizer, Partners, Macro, Status, Registration, Seats, Participation_Going, Participation_Maybe","table":"Calendrier_Events"\}/, 'l\'aide de l\'Action n\'est pas nommée');
   assert.match(agendaSummary(t, 'Congés', { Calendrier_Agendas: {}, Calendrier_Events: { columns: eventBaseColumns() } }, templateById('conges-absences')), /^agenda\.summaryRowShort/);
   assert.match(text, /agenda\.summaryExamples\{"count":47\}/);
   assert.doesNotMatch(agendaSummary(t, 'PUI', {}, PUI, false), /Examples/);
@@ -360,6 +366,32 @@ test('la source : un deuxième agenda d\'un autre modèle partage la table ; Ann
   await made.redo();
   await source.create({ titre: 'Congé de printemps', debut: '2027-04-12T09:00', fin: '2027-04-16T18:00' });
   await assert.rejects(made.undo(), /agenda\.filled/);
+});
+
+// Retour du porteur du 03/12 : « il me manque la partie Action » ; un seul modèle cumule l'agenda PUI et le cahier des charges des communicants.
+test('le modèle PUI porte l\'Action « Participation » : ses colonnes dans Calendrier_Events, libellées dans la langue, des réponses d\'exemple comptées dans la fiche ; Annuler retire aussi l\'aide remplie', async () => {
+  const port = fakeDoc(VUE);
+  port.options = { ...options };
+  const source = createSource(port, quick);
+  await source.start();
+  await source.newAgenda({ name: 'Équipe', zone: 'UTC', template: templateById('agenda-simple'), examples: true });
+  const made = await source.newAgenda({ name: 'PUI', zone: 'Europe/Paris', template: PUI, examples: true, lang: 'fr' });
+  const cols = port.doc[EVENTS_TABLE].columns.filter(c => c.id.startsWith('Participation_'));
+  assert.deepEqual(cols.map(c => [c.id, c.label]), [['Participation_Going', 'Participation · Je participe'], ['Participation_Maybe', 'Participation · Peut-être'], ['Participation_By', 'Participation · par']]);
+  assert.deepEqual(source.state.actions.map(a => [a.key, a.choices.map(c => c.value), a.by]), [['Participation', ['Je participe', 'Peut-être'], 'Participation_By']]);
+  assert.ok(!source.state.attributes.some(c => c.id.startsWith('Participation_')), 'jamais une rubrique');
+  const { detailsOf } = await import('../app/grist/shell-adapter.js');
+  const answered = source.state.rows.find(r => r.Participation_Going);
+  assert.ok(detailsOf(source.state, answered.id, {}).answers[0].choices[0].count >= 1, 'la fiche compte les réponses d\'exemple');
+  port.doc[EVENTS_TABLE].rows.filter(r => r.Agenda === 1).forEach(r => { r.Participation_By = 'moi@ex.fr'; }); // l'aide se remplit seule sur les lignes modifiées
+  await made.undo();
+  assert.ok(!port.doc[EVENTS_TABLE].columns.some(c => c.id.startsWith('Participation_')), 'les colonnes de l\'Action repartent, l\'aide remplie aussi');
+  const gfs = fakeDoc(VUE);
+  gfs.options = { ...options };
+  const dansGfs = createSource(gfs, { ...quick, identity: { me: () => 'gfs@ex.fr', known: () => true, learn: () => {} } });
+  await dansGfs.start();
+  await dansGfs.newAgenda({ name: 'PUI', zone: 'UTC', template: PUI, lang: 'en' });
+  assert.deepEqual(gfs.doc[EVENTS_TABLE].columns.filter(c => c.id.startsWith('Participation_')).map(c => c.label), ['Attendance · Going', 'Attendance · Maybe'], 'dans GFS, sans aide ni formule');
 });
 
 test('dans GFS, dont le courtier refuse un ModifyColumn : le deuxième agenda naît quand même, ses colonnes et ses exemples aussi ; Category garde ses choix ; Annuler et Rétablir marchent', async () => {

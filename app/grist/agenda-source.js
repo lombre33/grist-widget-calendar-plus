@@ -52,7 +52,10 @@ async function removalActions(port, made) {
   const cited = new Set(others.flatMap(row => made.createdColumns.concat('Macro').map(id => Number(row[id]))));
   const freedMacros = made.macros.filter(id => !cited.has(id));
   const gone = { [AGENDAS_TABLE]: made.createdTables.includes(AGENDAS_TABLE) && agendas.length === 0, [EVENTS_TABLE]: made.createdTables.includes(EVENTS_TABLE) && others.length === 0 };
-  const freedColumns = gone[EVENTS_TABLE] ? [] : made.createdColumns.filter(id => others.every(row => blank(row[id])));
+  // La colonne d'aide d'une Action se remplit seule (formule déclenchée) : elle part avec les colonnes des réponses quand toutes sont restées vides.
+  const helpers = made.helperColumns ?? [];
+  const answersFree = made.createdColumns.filter(id => !helpers.includes(id)).every(id => others.every(row => blank(row[id])));
+  const freedColumns = gone[EVENTS_TABLE] ? [] : made.createdColumns.filter(id => (helpers.includes(id) ? answersFree : others.every(row => blank(row[id]))));
   const macrosGone = made.createdMacros && macros.every(row => freedMacros.includes(row.id)) && (gone[EVENTS_TABLE] || made.createdColumns.length === freedColumns.length);
   return [
     ...(made.events.length ? [['BulkRemoveRecord', EVENTS_TABLE, made.events]] : []),
@@ -86,11 +89,13 @@ export function agendaGestures({ state, port, pending, reload, identity, current
   }
   // La table des macros d'un modèle, seule dans son lot, puis relue : la Référence Macro la vise ensuite avec `visibleCol` (agenda-templates.js). Rend le plan à jour.
   async function macrosFirst(template, lang) {
-    let plan = templateColumnActions(state.model.tables, template, { lang });
+    // Hors de GFS, les Actions du modèle ont leur colonne d'aide (formule déclenchée) ; dans GFS, l'adresse vient de GfsLink.identity().
+    const options = { lang, trigger: !identity.known?.() };
+    let plan = templateColumnActions(state.model.tables, template, options);
     if (!plan.tableActions.length) return plan;
     await pending.track(nestCreatedPages(port, await pending.track(port.apply(plan.tableActions))));
     await reload();
-    plan = templateColumnActions(state.model.tables, template, { lang });
+    plan = templateColumnActions(state.model.tables, template, options);
     return { ...plan, createdMacros: true };
   }
   // Les lots qui peuvent manquer sans défaire l'agenda : les choix ajoutés à une colonne déjà là (refusés, l'agenda garde ses valeurs, sans leurs couleurs).
@@ -110,7 +115,7 @@ export function agendaGestures({ state, port, pending, reload, identity, current
     await pending.track(nestCreatedPages(port, answers));
     const id = answers?.[actions.length - 1];
     if (!Number.isInteger(id)) { await reload(); throw new Error('écriture refusée : agenda.noId'); }
-    const made = { id, createdTables, createdSettings, createdColumns: plan.createdColumns, createdMacros: plan.createdMacros, restore: [], macros: [], events: [] };
+    const made = { id, createdTables, createdSettings, createdColumns: plan.createdColumns, helperColumns: plan.helperColumns, createdMacros: plan.createdMacros, restore: [], macros: [], events: [] };
     try {
       await open(id);
       const shows = templateDisplayActions(state.model.tables, made.createdColumns);

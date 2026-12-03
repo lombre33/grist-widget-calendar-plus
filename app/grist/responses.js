@@ -76,10 +76,11 @@ export function answerCells(action, row, value, me) {
 }
 
 // Les colonnes d'une Action neuve dans la table `tableId` : une par choix, puis, hors de GFS (`trigger`), la colonne d'aide qui apprend à l'app qui répond. `label` : le nom de
-// l'Action ; `choices` : ses choix ; `taken` : les identifiants déjà pris (refusé : aucune colonne n'en remplace une autre) ; `byLabel` : le libellé de l'aide, dans la langue de l'app.
-export function actionColumns(tableId, { label, choices, taken = [], trigger = true, byLabel = 'par' }) {
-  const ids = choices.map(choice => actionColumnId(label, choice));
-  const by = actionColumnId(label, 'By');
+// l'Action ; `choices` : ses choix ; `taken` : les identifiants déjà pris (refusé : aucune colonne n'en remplace une autre) ; `byLabel` : le libellé de l'aide, dans la langue de l'app ;
+// `ids` et `byId` : des identifiants donnés (un modèle d'agenda garde des identifiants anglais quand les libellés suivent la langue), sinon tirés du nom et des choix.
+export function actionColumns(tableId, { label, choices, taken = [], trigger = true, byLabel = 'par', ids: given = null, byId = null }) {
+  const ids = given ?? choices.map(choice => actionColumnId(label, choice));
+  const by = byId ?? actionColumnId(label, 'By');
   const clash = [...ids, ...(trigger ? [by] : [])].find(id => taken.some(old => same(old, id)));
   if (clash || new Set(ids.map(id => id.toLowerCase())).size !== ids.length) throw new Error('écriture refusée : attr.error.exists');
   const actions = choices.map((choice, i) => ['AddColumn', tableId, ids[i], { type: 'Text', label: `${label} · ${choice}`, isFormula: false,

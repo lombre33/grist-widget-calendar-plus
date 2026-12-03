@@ -9,6 +9,14 @@ import { OTHER_TEMPLATES } from './others.js';
 
 const choice = (value, fill = null, text = null) => ({ value, fill, text });
 
+// Des réponses d'exemple pendant la Semaine de l'innovation : des adresses de services (jamais une personne), calculées sans hasard, pour que la fiche montre des comptes.
+const SERVICES = ['communication@exemple.fr', 'valorisation@exemple.fr', 'accueil@exemple.fr', 'doctorants@exemple.fr', 'partenariats@exemple.fr'];
+function withAnswers(event, index) {
+  if (event.day < 0 || event.day > 4) return event;
+  const going = SERVICES.slice(0, 1 + (index % 4));
+  return { ...event, Participation_Going: going.join('\n'), ...(index % 3 === 0 ? { Participation_Maybe: SERVICES[4] } : {}) };
+}
+
 // Le modèle de la maquette : l'agenda des événements innovation du PUI.
 const PUI = {
   id: 'evenements-innovation',
@@ -33,7 +41,11 @@ const PUI = {
   // ordre ; le récap montré.
   settings: { fields: ['Category', 'Organizer', 'Partners', 'Audience', 'Macro', 'Seats', 'Status', 'Registration', 'Themes'], side: ['Macro', 'Category', 'Organizer', 'Audience'],
     ui: EVENTS_PROFILE.filter(key => key !== 'recap'), view: 'semaine', mode: 'evenements' },
-  examples: () => ({ events: PUI_EVENTS, macros: PUI_MACROS }),
+  // L'Action de la maquette (retour du porteur du 03/12 : « il me manque la partie Action ») : chacun dit s'il vient, depuis la fiche ; les réponses vont dans la ligne de
+  // l'événement (responses.js), identifiants anglais, libellés dans la langue de l'app.
+  actions: [{ id: 'Participation', label: { fr: 'Participation', en: 'Attendance' },
+    choices: [{ id: 'Going', fr: 'Je participe', en: 'Going' }, { id: 'Maybe', fr: 'Peut-être', en: 'Maybe' }] }],
+  examples: () => ({ events: PUI_EVENTS.map(withAnswers), macros: PUI_MACROS }),
 };
 
 // « Vierge » : l'agenda tel que « Nouvel agenda » le crée, sans rien de plus.

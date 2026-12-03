@@ -10,6 +10,7 @@ import { MACROS_TABLE, MACRO_COLUMNS, macrosInfo, macrosTableAction } from './ma
 import { displayAction } from './attribute-actions.js';
 import { AGENDA, EVENTS_TABLE, eventBaseColumns } from './agenda-files.js';
 import { columnLabel } from './column-labels.js';
+import { actionColumns } from './responses.js';
 import { ajouterJours, aujourdhui, debutDeSemaine } from '../../kit/js/calendrier/noyau/dates.js';
 
 const VIEWS = ['jour', 'semaine', 'mois', 'annee', 'liste', 'gantt'];
@@ -79,7 +80,7 @@ function widgetOptions(wanted, found = null) {
 // - `actions` : les colonnes qui manquent à Calendrier_Events (`createdColumns`, qu'Annuler retire tant qu'elles sont vides) ;
 // - `choiceActions` : les choix qui manquent à une colonne de choix déjà là (un ModifyColumn de ses options, sans rien perdre), dans un lot à part qui peut être refusé sans
 //   défaire l'agenda ; `restore` les lui rend ; `baseOptions` : les options des colonnes de base quand Calendrier_Events naît avec l'agenda (dans son AddTable).
-export function templateColumnActions(tables = {}, template = null, { lang = 'en' } = {}) {
+export function templateColumnActions(tables = {}, template = null, { lang = 'en', trigger = true } = {}) {
   const problem = templateProblem(tables, template);
   if (problem) throw new Error(`écriture refusée : ${problem}`);
   const actions = [];
@@ -104,7 +105,27 @@ export function templateColumnActions(tables = {}, template = null, { lang = 'en
       restore.push(['ModifyColumn', EVENTS_TABLE, wanted.id, { widgetOptions: Object.keys(found.options ?? {}).length ? JSON.stringify(found.options) : widgetOptions({}, found) ?? '' }]);
     }
   }
-  return { tableActions: createdMacros ? [macrosTableAction(lang)] : [], actions, choiceActions, baseOptions, createdColumns, createdMacros, restore };
+  const answers = templateActionColumns(existing, template, { lang, trigger });
+  actions.push(...answers.actions);
+  createdColumns.push(...answers.created);
+  return { tableActions: createdMacros ? [macrosTableAction(lang)] : [], actions, choiceActions, baseOptions, createdColumns, helperColumns: answers.helpers, createdMacros, restore };
+}
+
+const inLang = (text, lang) => (typeof text === 'string' ? text : text?.[lang] ?? text?.fr ?? '');
+// Les Actions d'un modèle (`template.actions` : [{ id, label: { fr, en }, choices: [{ id, fr, en }] }], responses.js) : les colonnes des choix dans Calendrier_Events, identifiants
+// anglais (`<id>_<choix>`), libellés dans la langue de l'app, et hors de GFS (`trigger`) la colonne d'aide `<id>_By`. Une Action dont une colonne existe déjà n'est pas refaite.
+function templateActionColumns(existing, template, { lang, trigger }) {
+  const out = { actions: [], created: [], helpers: [] };
+  for (const action of template?.actions ?? []) {
+    const ids = action.choices.map(choice => `${action.id}_${choice.id}`);
+    if (ids.some(id => existing.some(column => column.id === id))) continue;
+    const made = actionColumns(EVENTS_TABLE, { label: inLang(action.label, lang), choices: action.choices.map(choice => inLang(choice, lang)), ids, byId: `${action.id}_By`,
+      trigger, byLabel: lang === 'en' ? 'by' : 'par', taken: existing.map(column => column.id) });
+    out.actions.push(...made);
+    out.created.push(...made.map(item => item[2]));
+    if (trigger) out.helpers.push(`${action.id}_By`);
+  }
+  return out;
 }
 
 // Le lot suivant, une fois les tables relues : chaque Référence vers Calendrier_Macros créée ici a sa colonne d'aide (sans quoi Grist montre des numéros ; consigne 004 de GFS :

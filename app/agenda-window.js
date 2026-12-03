@@ -17,7 +17,9 @@ export function agendaSummary(t, name, tables = {}, template = null, examples = 
   // Avec un modèle, la phrase courte : les tables (celle des macros comprise), les colonnes ajoutées, puis les exemples.
   const created = [...missing, ...(plan.createdMacros ? [MACROS_TABLE] : [])];
   const parts = [created.length ? t('agenda.summaryTablesShort', { name: shown, tables: created.join(', ') }) : t('agenda.summaryRowShort', { name: shown, table: AGENDAS_TABLE })];
-  if (plan.createdColumns.length) parts.push(t('agenda.summaryColumns', { columns: plan.createdColumns.join(', '), table: EVENTS_TABLE }));
+  // La colonne d'aide d'une Action (hors de GFS) est technique : elle n'est pas nommée.
+  const named = plan.createdColumns.filter(id => !plan.helperColumns.includes(id));
+  if (named.length) parts.push(t('agenda.summaryColumns', { columns: named.join(', '), table: EVENTS_TABLE }));
   const sample = examples ? template.examples() : null;
   if (sample?.events.length) parts.push(t('agenda.summaryExamples', { count: sample.events.length }));
   return parts.join(' ');
