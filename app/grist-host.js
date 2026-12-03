@@ -25,6 +25,8 @@ import { createMacroBanner } from './macro/banner.js';
 import { createUiProfile } from './ui/apply.js';
 import { createUiWindow } from './ui/window.js';
 import { createTrashHost } from './trash/trash-host.js';
+import { createModerationHost } from './moderation/moderation-host.js';
+import { markStatus, moderationOf } from './moderation/moderation-model.js';
 import { expandAll, needsRecenter, repeatWindow, seriesIdOf, seriesMove } from './repeat/repeat-model.js';
 
 const VIEW_KEY = 'cal_view';
@@ -153,6 +155,18 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   const shell = createShell({ root, I18n, storage, side, flash, redraw: () => drawCalendar(), adapter, ui });
   // La corbeille (roue › Corbeille…) : restaurer, supprimer définitivement, vider ; chaque geste entre dans la pile Annuler / Rétablir.
   const trash = createTrashHost({ I18n, source, getState: () => state, record: entry => shell.record(entry), flash, refusal: refusalReason, tableName: () => adapter.tableName() });
+  // « À modérer » (agenda modéré, app/moderation/) : le bouton de la barre lit l'adaptateur ; « Voir » va au jour de l'événement et ouvre sa fiche.
+  const moderation = createModerationHost({ I18n, source, getState: () => state, record: entry => shell.record(entry), flash, refusal: refusalReason, show: id => showEvent(id) });
+  adapter.moderation = () => moderation.bar();
+  adapter.openModeration = () => moderation.window.open();
+  function showEvent(id) {
+    const day = String(lineOf(id)?.debut ?? '').slice(0, 10);
+    if (day) shell.onState(calendar.aller(day));
+    requestAnimationFrame(() => {
+      const element = [...root.querySelectorAll(`#calendar [data-id="${CSS.escape(String(id))}"]`)].find(el => el.offsetParent);
+      if (element) shell.openEvent(id, element);
+    });
+  }
   // « Simplifier l'affichage › Pour tous » : un geste de la pile Annuler / Rétablir, comme une table superposée.
   const uiWindow = createUiWindow({ I18n, profile: ui, page: {
     problem: () => pageProblem(state?.status),
@@ -212,10 +226,12 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
 
   // Les lignes montrées : celles de la table lue passées par les filtres du volet, puis les superposées et celles des agendas en lien (recherche et « Masquer ce qui est passé » seulement :
   // les cases des rubriques portent sur la table lue) ; sans les agendas cachés, chacune de la couleur de son agenda quand elle n'a pas la sienne (gris de la charte par défaut).
+  // L'étiquette d'un événement en attente : la valeur du statut elle-même (« Proposé », « Refusé »), telle que Grist la garde.
+  const statusLabels = () => { const m = moderationOf(state); return { proposed: m?.proposed, refused: m?.refused }; };
   function drawCalendar() {
     const ready = state?.status === 'ready';
     const lines = ready ? agendas.paint([
-      ...side.shown(expandAll(state.lines, repeatWindow(repeatCenter ??= side.today())), { rows: state.rows, columns: state.attributes }),
+      ...side.shown(expandAll(markStatus(state.lines, state.rows, moderationOf(state), statusLabels()), repeatWindow(repeatCenter ??= side.today())), { rows: state.rows, columns: state.attributes }),
       ...side.shown([...(state.overlays ?? []).flatMap(o => o.lines), ...linked.feeds.lines()], { rows: [], columns: [] }),
     ], { hidden: side.panel.hiddenAgendas(), element: root, fallback: overlayTint(root), now: side.panel.filters.upcoming ? null : nowIn(adapter.timeZone() ?? browserZone()) }) : [];
     shownLines = lines;
@@ -230,6 +246,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
     drawCalendar();
     side.panel.update({ ...sideDataOf(state, side.today()), agendaSource: agendas.source() });
     trash.window.refresh();
+    moderation.window.refresh();
     notice.show(flasher.current ?? noticeFor(state) ?? (state?.status === 'ready' ? feedNotice(linked.feeds.results()) : null));
     shell.onState();
     const opening = agendaFiles.openingView(state);
@@ -256,6 +273,6 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
     barEnd: shell.barEnd,
     // Le thème a changé : la couleur des tables superposées suit.
     redraw: () => drawCalendar(),
-    refresh() { render(); columns.retranslate(); side.retranslate(); attributes.window.retranslate(); linked.window.retranslate(); recapWindow.retranslate(); uiWindow.retranslate(); agendaFiles.window.retranslate(); trash.window.retranslate(); shell.refresh(); },
+    refresh() { render(); columns.retranslate(); side.retranslate(); attributes.window.retranslate(); linked.window.retranslate(); recapWindow.retranslate(); uiWindow.retranslate(); agendaFiles.window.retranslate(); trash.window.retranslate(); moderation.window.retranslate(); shell.refresh(); },
   };
 }

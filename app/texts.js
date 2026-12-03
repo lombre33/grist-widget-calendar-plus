@@ -4,6 +4,7 @@ import { MACRO_TEXTS } from './macro/texts.js';
 import { AGENDA_TEXTS } from './grist/agenda-texts.js';
 import { SETUP_TEXTS } from './setup/setup-texts.js';
 import { TRASH_TEXTS } from './trash/trash-texts.js';
+import { MODERATION_TEXTS } from './moderation/moderation-texts.js';
 import { REPEAT_TEXTS } from './repeat/repeat-texts.js';
 import { KEYS_TEXTS } from './bar/keys-texts.js';
 
@@ -420,6 +421,7 @@ export const TEXTS = {
   ...AGENDA_TEXTS,
   ...SETUP_TEXTS,
   ...TRASH_TEXTS,
+  ...MODERATION_TEXTS,
   ...REPEAT_TEXTS,
   ...KEYS_TEXTS,
 };

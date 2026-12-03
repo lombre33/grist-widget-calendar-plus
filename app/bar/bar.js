@@ -21,7 +21,7 @@ function barButton({ id, className, content, run, explain }) {
   };
 }
 
-// actions : { today, prev, next, search(texte), undo, redo, mode(heures), past, undated, views(ancre), create(ancre), explain(raison) }.
+// actions : { today, prev, next, search(texte), undo, redo, mode(heures), past, undated, moderate, views(ancre), create(ancre), explain(raison) }.
 export function createBar({ t, actions }) {
   const explain = actions.explain;
   const start = h('div', { class: 'app-bar-start' });
@@ -40,6 +40,9 @@ export function createBar({ t, actions }) {
   // seulement, le nom en infobulle et pour les lecteurs d'écran.
   const undatedCount = h('span', { class: 'app-bar-count' });
   const undated = barButton({ id: 'app-undated', className: 'app-bar-pill app-bar-undated', content: [icon('tray'), undatedCount], run: actions.undated, explain });
+  // « À modérer » (maquette « Agenda PUI » : un agenda modéré, app/moderation/) : l'icône et le nombre d'événements proposés ; caché hors d'un agenda modéré et à 0, comme « Sans date ».
+  const moderateCount = h('span', { class: 'app-bar-count' });
+  const moderate = barButton({ id: 'app-moderate', className: 'app-bar-pill app-bar-undated', content: [icon('check'), moderateCount], run: actions.moderate, explain });
   // « Masquer ce qui est passé » (retour du 03/12 : une icône à bascule dans la barre, plus une case entre les agendas du volet) : enfoncée, le passé est caché ; relâchée, il est estompé.
   const past = barButton({ id: 'app-past', className: 'app-bar-icon app-bar-past', content: icon('history'), run: actions.past, explain });
   const viewLabel = h('span', { class: 'app-bar-view-label' });
@@ -51,9 +54,9 @@ export function createBar({ t, actions }) {
   views.button.setAttribute('aria-haspopup', 'menu');
   views.button.setAttribute('aria-expanded', 'false');
   const element = h('header', { class: 'app-bar', id: 'app-bar' }, start, table, today.button, prev.button, next.button, period, h('span', { class: 'app-bar-grow' }),
-    search, undo.button, redo.button, mode, past.button, undated.button, views.button, create.button, end);
+    search, undo.button, redo.button, mode, past.button, undated.button, moderate.button, views.button, create.button, end);
 
-  // model : { table, period, viewLabel, timeView, mode: { hours, ready }, query, past: { hidden }, undated: { count, open }, undo, redo, create } (undo, redo, create : { disabled, reason, title }).
+  // model : { table, period, viewLabel, timeView, mode: { hours, ready }, query, past: { hidden }, undated: { count, open }, moderation: { shown, count }, undo, redo, create } (undo, redo, create : { disabled, reason, title }).
   // mode.ready : le module sait les cartes (correctif 0003) ; sinon Événements reste grisé, avec sa raison.
   function update(model) {
     table.textContent = model.table ?? '';
@@ -73,6 +76,10 @@ export function createBar({ t, actions }) {
     // Caché à 0 : le module ne montre pas non plus de plateau vide.
     undated.button.hidden = !model.undated.count;
     undated.set(model.undated.count ? { title: t('bar.undatedTip', { count: model.undated.count }) } : { disabled: true, reason: t('bar.undatedNone') }, `${t('bar.undated')} (${model.undated.count})`);
+    const pending = model.moderation?.shown ? model.moderation.count : 0;
+    moderateCount.textContent = String(pending);
+    moderate.button.hidden = !pending;
+    moderate.set({ title: t('mod.barTip', { count: pending }) }, `${t('mod.bar')} (${pending})`);
     today.button.textContent = t('bar.today');
     today.set({ title: t('bar.todayTip') });
     prev.set({ title: t('bar.prevTip') }, t('bar.prev'));

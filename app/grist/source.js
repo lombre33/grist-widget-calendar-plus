@@ -23,6 +23,8 @@ import { isTagColumn, tagAction } from './tags.js';
 import { agendaGestures, chooseAgendaTable, readAgenda } from './agenda-source.js';
 import { splitTrash, trashColumnOf } from '../trash/trash-model.js';
 import { emptyTrash, trashGestures } from '../trash/trash-source.js';
+import { moderationGestures } from '../moderation/moderation-source.js';
+import { moderationOf, proposedAction } from '../moderation/moderation-model.js';
 import { repeatColumnsOf, seriesOf, withRepeat } from '../repeat/repeat-model.js';
 import { repeatGestures } from '../repeat/repeat-source.js';
 
@@ -361,9 +363,9 @@ function calendarGestures({ state, port, columns, write }) {
       const [ids] = await write(made.action);
       return { ...made, ...(Array.isArray(ids) ? importSteps(made.action, ids) : { undo: null, redo: null }) };
     },
-    // Dans un agenda (consigne 007), toute ligne neuve porte sa Référence `Agenda`.
-    add: request => created(scopedAction(addAction(state.tableId, request, context()), state.scope)),
-    create: request => created(scopedAction(createAction(state.tableId, request, context()), state.scope)),
+    // Dans un agenda (consigne 007), toute ligne neuve porte sa Référence `Agenda` ; dans un agenda modéré, elle naît « Proposé » (app/moderation/).
+    add: request => created(proposedAction(scopedAction(addAction(state.tableId, request, context()), state.scope), moderationOf(state))),
+    create: request => created(proposedAction(scopedAction(createAction(state.tableId, request, context()), state.scope), moderationOf(state))),
     // Annuler ou Rétablir : l'action gardée, seulement si la ligne est encore telle que le geste l'a laissée (`opposite`, relue dans Grist juste avant) ; sinon rien ne s'écrit et
     // l'hôte dit pourquoi. Grist refuse le reste (droits, colonne disparue), l'hôte le dit aussi.
     async replay(action, opposite = null) {
@@ -529,6 +531,7 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
     ...tableGestures({ state, port, pending, reload }),
     ...calendarGestures({ state, port, columns, write }),
     ...trashGestures({ state, port, pending, write, reload }),
+    ...moderationGestures({ state, port, write }),
     ...repeatGestures({ state, port, pending, write, reload }),
     ...responseGestures({ state, port, pending, write, identity }),
     ...agendaFiles,

@@ -103,7 +103,10 @@ test('les réglages d\'un agenda (sa cellule Settings) : du JSON, les seules cl�
   assert.equal(parseSettings({ mode: 'cartes' }), null, 'un affichage inconnu ne compte pas');
   for (const raw of ['', '  ', 'pas du json', '[1]', null, 3, '{"view":"siècle"}']) assert.equal(parseSettings(raw), null, String(raw));
   assert.equal(settingsText(null), '');
-  assert.deepEqual(JSON.parse(settingsText(templateSettings(PUI))), { fields: PUI.settings.fields, side: PUI.settings.side, ui: PUI.settings.ui, view: 'semaine', mode: 'evenements', template: 'evenements-innovation' });
+  assert.deepEqual(JSON.parse(settingsText(templateSettings(PUI))), { fields: PUI.settings.fields, side: PUI.settings.side, ui: PUI.settings.ui, view: 'semaine', mode: 'evenements', template: 'evenements-innovation',
+    moderation: { column: 'Status', proposed: 'Proposé', published: 'Publié', refused: 'Refusé' } });
+  assert.equal(parseSettings({ moderation: { column: 'Status', proposed: 'P' } }), null, 'une modération incomplète ne compte pas');
+  assert.equal(parseSettings({ moderation: ['Status'] }), null);
   assert.equal(templateSettings(BLANK), null);
 });
 
@@ -392,6 +395,33 @@ test('le modèle PUI porte l\'Action « Participation » : ses colonnes dans Cal
   await dansGfs.start();
   await dansGfs.newAgenda({ name: 'PUI', zone: 'UTC', template: PUI, lang: 'en' });
   assert.deepEqual(gfs.doc[EVENTS_TABLE].columns.filter(c => c.id.startsWith('Participation_')).map(c => c.label), ['Attendance · Going', 'Attendance · Maybe'], 'dans GFS, sans aide ni formule');
+});
+
+// Maquette « Agenda PUI » du 03/12 : « Proposer un événement » et « À modérer ».
+test('la source, agenda modéré : un événement créé naît « Proposé » ; « Publier » et « Refuser » écrivent Status, avec Annuler et Rétablir ; hors d\'un agenda modéré, refusé', async () => {
+  const port = fakeDoc(VUE);
+  port.options = { ...options };
+  const source = createSource(port, quick);
+  await source.start();
+  await assert.rejects(source.moderate(1, 'published'), /moderation\.none/, 'hors agenda');
+  await source.newAgenda({ name: 'PUI', zone: 'Europe/Paris', template: PUI, lang: 'fr' });
+  const made = await source.create({ titre: 'Atelier des communicants', debut: '2026-12-10T10:00', fin: '2026-12-10T12:00' });
+  const row = () => port.doc[EVENTS_TABLE].rows.find(r => r.id === made.id);
+  assert.equal(row().Status, 'Proposé', 'proposé en attendant qu\'on le publie');
+  const published = await source.moderate(made.id, 'published');
+  assert.equal(row().Status, 'Publié');
+  assert.deepEqual(published.undo, ['UpdateRecord', EVENTS_TABLE, made.id, { Status: 'Proposé' }]);
+  await source.replay(published.undo, published.redo);
+  assert.equal(row().Status, 'Proposé', 'Annuler');
+  await source.replay(published.redo, published.undo);
+  assert.equal(row().Status, 'Publié', 'Rétablir');
+  await source.moderate(made.id, 'refused');
+  assert.equal(row().Status, 'Refusé');
+  await assert.rejects(source.moderate(made.id, 'deleted'), /moderation\.none/);
+  await assert.rejects(source.moderate(999, 'published'), /ligne changée/);
+  await source.newAgenda({ name: 'Équipe', zone: 'UTC', template: templateById('agenda-simple') });
+  const other = await source.create({ titre: 'Point', debut: '2026-12-11T10:00' });
+  assert.equal(port.doc[EVENTS_TABLE].rows.find(r => r.id === other.id).Status ?? null, null, 'un agenda sans modération n\'écrit pas de statut');
 });
 
 test('dans GFS, dont le courtier refuse un ModifyColumn : le deuxième agenda naît quand même, ses colonnes et ses exemples aussi ; Category garde ses choix ; Annuler et Rétablir marchent', async () => {

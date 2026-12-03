@@ -40,7 +40,9 @@ const PUI = {
   // Comme la maquette cible (canvas « Agenda PUI » du 03/12) : la Semaine en cartes ; au volet, les macro-événements puis Catégorie, Organisateur et Public ; la fiche dans son
   // ordre ; le récap montré.
   settings: { fields: ['Category', 'Organizer', 'Partners', 'Audience', 'Macro', 'Seats', 'Status', 'Registration', 'Themes'], side: ['Macro', 'Category', 'Organizer', 'Audience'],
-    ui: EVENTS_PROFILE.filter(key => key !== 'recap'), view: 'semaine', mode: 'evenements' },
+    ui: EVENTS_PROFILE.filter(key => key !== 'recap'), view: 'semaine', mode: 'evenements',
+    // « Proposer un événement » et « À modérer » (maquette cible) : un événement créé naît « Proposé » ; « Publier » et « Refuser » écrivent Status.
+    moderation: { column: 'Status', proposed: 'Proposé', published: 'Publié', refused: 'Refusé' } },
   // L'Action de la maquette (retour du porteur du 03/12 : « il me manque la partie Action ») : chacun dit s'il vient, depuis la fiche ; les réponses vont dans la ligne de
   // l'événement (responses.js), identifiants anglais, libellés dans la langue de l'app.
   actions: [{ id: 'Participation', label: { fr: 'Participation', en: 'Attendance' },
