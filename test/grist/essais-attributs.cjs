@@ -32,6 +32,9 @@ const evenements = {
   },
 };
 
+const etablissements = { id: 'Etablissements', colonnes: [{ id: 'Nom', type: 'Text' }, { id: 'Ville', type: 'Text' }],
+  lignes: { Nom: ['Lycée Montaigne', 'Collège Cheverus', 'École Anatole France'], Ville: ['Bordeaux', 'Bordeaux', 'Talence'] } };
+
 (async () => {
   const labo = await demarrer({ largeur: 1100, hauteur: 700 });
   const { page } = labo;
@@ -48,7 +51,7 @@ const evenements = {
   const ouvrirVolet = async () => { if (!(await cadre.locator('#side').isVisible())) await cadre.click('#app-side-toggle'); await cadre.locator('#side').waitFor(); };
 
   await essai('« Colonnes et attributs » : Public en liste, Ville laissée en automatique (7 choix : liste), Public hors des filtres ; gardé sans « Enregistrer » de Grist', async () => {
-    doc = await creerDocument(labo, { tables: [evenements], tableWidget: 'Evenements' });
+    doc = await creerDocument(labo, { tables: [evenements, etablissements], tableWidget: 'Evenements' });
     cadre = await ouvrir(labo, doc);
     const fenetre = cadre.locator('#app-setup-window');
     await fenetre.locator('.pp-modal-box').waitFor();
@@ -162,6 +165,54 @@ const evenements = {
     for (let i = 0; i < 20 && (await colonne()).type !== 'Text'; i++) await page.waitForTimeout(250);
     assert.equal((await colonne()).type, 'Text', 'Annuler rend le Texte');
     assert.equal((await ligne(doc, 'Forum')).Code, 'B12');
+  });
+
+  // Règle d'interopérabilité d'Antoine (04/12) : les valeurs d'un attribut prises dans une autre table, sans les recopier.
+  await essai('valeurs prises dans une table : « Établissement » (Choix unique) pris dans Etablissements, nommé par Nom ; une Référence qui montre les noms ; la fiche et la création choisissent parmi les lignes ; Annuler', async () => {
+    await cadre.evaluate(() => document.querySelector('#app-settings')?.click());
+    await cadre.locator('[data-id="columns"]').first().click();
+    const fenetre = cadre.locator('#app-setup-window');
+    await fenetre.locator('.pp-modal-box').waitFor();
+    await fenetre.locator('[data-card="new"]').click();
+    await fenetre.locator('.attr-card[data-kind="one"]').click();
+    await fenetre.locator('#setup-name').fill('Établissement');
+    await fenetre.locator('#setup-name').dispatchEvent('change');
+    await fenetre.locator('.setup-linked [data-value="table"]').click();
+    await fenetre.locator('#setup-linked-table').selectOption({ label: 'Etablissements' });
+    assert.equal(await fenetre.locator('#setup-linked-column option:checked').innerText(), 'Nom');
+    assert.match(await fenetre.locator('.setup-linked-note').innerText(), /lignes de « Etablissements »/);
+    await shot('valeurs-table');
+    await fenetre.locator('.pp-modal-primary').click();
+    await fenetre.locator('.pp-modal-box').waitFor({ state: 'hidden', timeout: 15000 });
+    const colonne = async () => (await doc.api.colonnes(doc.id, 'Evenements')).find(c => c.fields.label === 'Établissement')?.fields ?? null;
+    for (let i = 0; i < 20 && !(await colonne())?.displayCol; i++) await page.waitForTimeout(250);
+    const etab = await colonne();
+    assert.equal(etab.type, 'Ref:Etablissements');
+    assert.ok(etab.visibleCol > 0 && etab.displayCol > 0, JSON.stringify(etab));
+    const colId = (await doc.api.colonnes(doc.id, 'Evenements')).find(c => c.fields.label === 'Établissement').id;
+    await cadre.locator('.cal-evt, .cal-bloc', { hasText: 'Forum' }).first().click();
+    const fiche = cadre.locator('.app-bubble[role="dialog"]');
+    const ligneEtab = fiche.locator(`.app-bubble-tag[data-col="${colId}"]`);
+    await ligneEtab.locator('.app-panel-value').click();
+    assert.deepEqual(await ligneEtab.locator('.app-tag').allTextContents(), ['Collège Cheverus', 'École Anatole France', 'Lycée Montaigne'], 'les lignes, rangées par leur nom');
+    await ligneEtab.locator('.app-tag', { hasText: 'Lycée Montaigne' }).click();
+    for (let i = 0; i < 20 && (await ligne(doc, 'Forum'))[colId] !== 1; i++) await page.waitForTimeout(250);
+    assert.equal((await ligne(doc, 'Forum'))[colId], 1, 'le numéro de la ligne visée');
+    assert.match(await cadre.locator('.app-notice').last().innerText(), /Lycée Montaigne/, 'l\'avis dit le nom, pas le numéro');
+    await shot('valeurs-table-fiche');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await cadre.click('#app-create');
+    const bulle = cadre.locator('.app-create');
+    await bulle.waitFor();
+    await bulle.locator(`[data-col="${colId}"] .app-chip`, { hasText: 'École Anatole France' }).click();
+    await bulle.locator('.app-create-title').fill('Créé avec un établissement');
+    await bulle.locator('.app-primary').click();
+    for (let i = 0; i < 20 && !(await ligne(doc, 'Créé avec un établissement')); i++) await page.waitForTimeout(250);
+    assert.equal((await ligne(doc, 'Créé avec un établissement'))[colId], 3);
+    await cadre.click('#app-undo');
+    for (let i = 0; i < 20 && (await ligne(doc, 'Créé avec un établissement')); i++) await page.waitForTimeout(250);
+    assert.equal(await ligne(doc, 'Créé avec un établissement'), null);
   });
 
   await essai('aucune violation de la politique de sécurité, aucune erreur de page', async () => {

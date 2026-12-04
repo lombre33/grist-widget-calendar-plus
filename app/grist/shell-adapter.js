@@ -70,7 +70,7 @@ export function creationInfoOf(state, hosted = false, tables = []) {
   // Les attributs de la fiche, dans son ordre (fiche D) ; jamais la Personne (sa ligne à elle), la Description, ni le statut d'un agenda modéré (l'événement naît « Proposé »).
   const color = (state.attributes ?? []).find(column => column.id === state.mapping?.color) ?? columnFor(state, 'color');
   const fields = creationFields({ colorColumn: color, attributes, fields: state.fields ?? [],
-    skip: [state.mapping?.person, state.mapping?.description, moderationOf(state)?.column], presentation: state.presentation });
+    skip: [state.mapping?.person, state.mapping?.description, moderationOf(state)?.column], presentation: state.presentation, labels: state.attributeLabels ?? new Map() });
   return {
     table: state.tableId,
     agenda: state.agenda?.name ?? state.tableId,

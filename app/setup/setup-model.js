@@ -82,7 +82,7 @@ function existingCard(draft, column, rows) {
 export function attributeCards(draft, columns, rows = []) {
   return draft.attributes.map(key => {
     const created = draft.created.find(c => c.key === key);
-    if (created) return { key, colId: null, isNew: true, kind: created.template.id, label: created.name, values: created.template.withValues ? parseValues(created.values) : null, empty: true, created };
+    if (created) return { key, colId: null, isNew: true, kind: created.template.id, label: created.name, values: created.template.withValues && !created.linked ? parseValues(created.values) : null, linked: created.linked ?? null, empty: true, created };
     const column = columns.find(c => c.id === key);
     return column && !draft.deleted.includes(key) ? existingCard(draft, column, rows) : null;
   }).filter(Boolean);
@@ -113,7 +113,7 @@ export function moveAttribute(draft, cardKey, to) {
 export function editAttribute(draft, cardKey, change) {
   const key = idOf(cardKey);
   const created = draft.created.find(c => c.key === key);
-  if (created) return { ...draft, created: draft.created.map(c => (c.key === key ? { ...c, ...('label' in change ? { name: change.label } : {}), ...('values' in change ? { values: change.values.join(', ') } : {}) } : c)) };
+  if (created) return { ...draft, created: draft.created.map(c => (c.key === key ? { ...c, ...('label' in change ? { name: change.label } : {}), ...('values' in change ? { values: change.values.join(', ') } : {}), ...('linked' in change ? { linked: change.linked } : {}) } : c)) };
   return { ...draft, edits: { ...draft.edits, [key]: { ...(draft.edits[key] ?? {}), ...change } } };
 }
 

@@ -6,7 +6,8 @@ import { openMenu } from '../menu.js';
 import { createValuesEditor } from '../attribute-values.js';
 import { refusalReason } from '../grist/entries.js';
 import { verify } from '../grist/mapping.js';
-import { parseValues } from '../grist/attribute-actions.js';
+import { directoryChoices, parseValues } from '../grist/attribute-actions.js';
+import { linkTargets, linkedRow } from './linked-values.js';
 import { FILTER_KINDS, addCreated, attributeCards, draftProblem, editAttribute, freeColumns, initialDraft, kindOf, moveAttribute, removeAttribute, roleCards, selectCard, setAttributeVisibility, setPresentation, setRole, useColumns } from './setup-model.js';
 import { withDisplay, withFilter } from '../grist/presentation.js';
 import { attributeCard, attributeDetail, newCard, newDetail, roleCard, roleDetail } from './setup-parts.js';
@@ -18,7 +19,8 @@ const failureKey = failure => /(attr|col)\.error\.\w+/.exec(String(failure?.mess
 
 // source : la source de Grist (state, tables(), columnsOf(), propose(), attributeOrder(), saveSetup(brouillon), createTable(), undoTable()) ; onSaved(fait) : { undo, redo } pour la
 // pile de la coquille.
-export function createSetupWindow({ I18n, source, onSaved = () => {} }) {
+// directories() : les annuaires que GFS dit (promesse, refusée hors de GFS) : proposés d'abord comme table de valeurs.
+export function createSetupWindow({ I18n, source, onSaved = () => {}, directories = async () => { throw new Error('GFS absent'); } }) {
   const t = (key, vars) => I18n.t(key, vars);
   const win = ModalBase.create({ id: 'app-setup-window', titleId: 'app-setup-title', size: 'lg' });
   const { cancel, ok } = win.addButtons();
@@ -27,6 +29,8 @@ export function createSetupWindow({ I18n, source, onSaved = () => {} }) {
   let tab = 'create';
   let picked = [];
   let busy = false;
+  // Les annuaires de GFS, lus à l'ouverture (linked-values.js) ; aucun hors de GFS.
+  let dirs = [];
   const errorLine = h('p', { class: 'attr-error', role: 'alert' });
   const say = key => { errorLine.textContent = key ? t(key) : ''; errorLine.hidden = !key; };
   // La raison d'un choix grisé de la carte choisie (recette du 04/12 : elle s'écrivait au bas de la fenêtre, hors de la vue) : juste sous la carte, et amenée dans la vue.
@@ -116,7 +120,10 @@ export function createSetupWindow({ I18n, source, onSaved = () => {} }) {
     const id = info.colId ?? info.key;
     const filtered = Array.isArray(draft.presentation.side) ? draft.presentation.side.includes(id) : filterable.includes(id);
     return attributeDetail(info, { t, table: draft.tableId, inAgenda: Boolean(source.state.scope), rows: rows(), isType: Boolean(info.colId) && draft.mapping.color === info.colId, values: info.values ? values : null,
-      presentation: draft.presentation, filtered, visibility: draft.visibility, rights: source.rights?.() ?? null, onVisibility: value => update(setAttributeVisibility(draft, id, value)),
+      presentation: draft.presentation, filtered,
+      linking: typed => linkedRow({ t, linked: info.linked, typed, tables: source.state.model?.tables ?? {}, onRefused: refuse, onLink: linked => { change({ linked }); fill(); },
+        targets: linkTargets({ tables: source.state.model?.tables ?? {}, eventsTable: draft.tableId, directories: dirs }) }),
+      visibility: draft.visibility, rights: source.rights?.() ?? null, onVisibility: value => update(setAttributeVisibility(draft, id, value)),
       onRename: name => { change({ label: name }); fill(); }, onType: on => update(setRole(draft, 'color', on ? info.colId : null)), onRemove: () => update(removeAttribute(draft, key)),
       onKind: kind => update(editAttribute(draft, key, { kind })), onFilter: on => update(setPresentation(draft, withFilter(draft.presentation, id, on, filterable))),
       onDisplay: mode => update(setPresentation(draft, withDisplay(draft.presentation, id, mode))), onRefused: refuse });
@@ -184,6 +191,7 @@ export function createSetupWindow({ I18n, source, onSaved = () => {} }) {
       picked = [];
       created = null;
       note = null;
+      directories().then(list => { dirs = directoryChoices(list, source.state.model?.tables ?? {}); if (win.isOpen()) fill(); }).catch(() => { dirs = []; });
       say(null);
       fill();
       win.show();

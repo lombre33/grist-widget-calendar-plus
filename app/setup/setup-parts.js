@@ -79,7 +79,8 @@ function kindRow(info, { t, rows, isType, onKind, onRefused }) {
 
 // L'affichage des choix (point 8) : automatique (des boutons jusqu'à 5 choix, une liste avec recherche au-delà), des boutons, ou une liste avec recherche.
 function displayRow(info, { t, presentation, onDisplay, onRefused }) {
-  const usable = VALUE_KINDS.includes(info.kind);
+  // Les attributs à choix, et ceux dont les choix sont les lignes d'une autre table (une Référence, une Personne).
+  const usable = [...VALUE_KINDS, 'ref', 'person'].includes(info.kind);
   const chosen = presentation?.display?.[info.colId ?? info.key] ?? 'auto';
   const reason = usable ? null : t('setup.displayKind');
   const items = ['auto', 'buttons', 'list'].map(mode => ({ value: mode, label: t(`setup.display.${mode}`), disabled: !usable, title: reason ?? t(`setup.display.${mode}Sub`) }));
@@ -96,9 +97,11 @@ function visibilityRow(info, { t, inAgenda, visibility, rights, onVisibility, on
   return chosen === 'all' ? row : [row, h('p', { class: 'attr-note setup-visibility-note' }, t('visibility.note'))];
 }
 
+const typedRow = (info, values, t) => (values && VALUE_KINDS.includes(info.kind) ? h('div', { class: 'attr-row attr-row-values' }, h('span', null, t('attr.values')), values.element) : null);
+
 // Le détail d'un attribut : son nom, son type, ses valeurs (une valeur portée par un événement ne se retire pas), filtre à gauche, affichage des choix, « sert de type », et
 // Supprimer ou Retirer. `inAgenda` : la colonne est commune aux événements de tous les agendas (aucun nom de table technique à l'écran).
-export function attributeDetail(info, { t, table, inAgenda = false, rows, isType, values, presentation = {}, filtered = false, visibility = {}, rights = null, onVisibility = () => {}, onRename, onType, onKind = () => {}, onFilter = () => {}, onDisplay = () => {}, onRefused = () => {}, onRemove }) {
+export function attributeDetail(info, { t, table, inAgenda = false, rows, isType, values, presentation = {}, filtered = false, linking = null, visibility = {}, rights = null, onVisibility = () => {}, onRename, onType, onKind = () => {}, onFilter = () => {}, onDisplay = () => {}, onRefused = () => {}, onRemove }) {
   const name = h('input', { type: 'text', id: 'setup-name', class: 'attr-input', value: info.label ?? '' });
   name.addEventListener('change', () => onRename(name.value));
   const lost = info.column && info.values ? usedValue(info.column, info.values, rows) : null;
@@ -110,7 +113,8 @@ export function attributeDetail(info, { t, table, inAgenda = false, rows, isType
     h('label', { class: 'attr-row', for: 'setup-name' }, h('span', null, t('attr.name')), name),
     kindRow(info, { t, rows, isType, onKind, onRefused }),
     info.kind !== info.from && !info.isNew ? h('p', { class: 'attr-note', role: 'status' }, t('setup.kindNote')) : null,
-    values && VALUE_KINDS.includes(info.kind) ? h('div', { class: 'attr-row attr-row-values' }, h('span', null, t('attr.values')), values.element) : null,
+    // Un attribut à créer : ses valeurs tapées ici, ou prises dans une table (`linking`, linked-values.js, règle d'interopérabilité du 04/12).
+    ...(info.isNew && linking && VALUE_KINDS.includes(info.kind) ? linking(typedRow(info, values, t)) : [typedRow(info, values, t)]),
     lost ? h('p', { class: 'attr-error', role: 'status' }, t('setup.valueUsed', { value: lost })) : null,
     check({ cls: 'setup-filter', on: filtered && FILTER_KINDS.includes(info.kind), label: t('setup.filter'), sub: t('setup.filterSub'), reason: FILTER_KINDS.includes(info.kind) ? null : t('setup.filterKind'), onToggle: onFilter }),
     displayRow(info, { t, presentation, onDisplay, onRefused }),

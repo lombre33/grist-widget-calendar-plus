@@ -50,7 +50,10 @@ export function attributeProblem(template, draft, columns = []) {
   const colId = columnIdFor(name);
   if (!String(name ?? '').trim() || !colId) return 'attr.error.name';
   if (columns.some(column => sameName(column.id, colId) || sameName(column.label ?? '', String(name).trim()))) return 'attr.error.exists';
-  if (template.withValues && !parseValues(values).length) return 'attr.error.values';
+  // Des valeurs prises dans une table (règle d'interopérabilité du 04/12) : la table, sa colonne montrée et son numéro, au lieu des valeurs tapées.
+  const linked = draft?.linked;
+  if (linked && !(template.withValues && linked.table && linked.column && Number.isInteger(linked.ref))) return 'attr.error.linked';
+  if (template.withValues && !linked && !parseValues(values).length) return 'attr.error.values';
   const directory = draft?.directory;
   if (template.directory && !(directory?.table && directory?.column && Number.isInteger(directory?.ref))) return 'attr.error.directory';
   return null;
@@ -61,8 +64,12 @@ export function attributeProblem(template, draft, columns = []) {
 export function addAttributeAction(tableId, template, draft, columns = []) {
   const problem = attributeProblem(template, draft, columns);
   if (problem) throw new Error(`écriture refusée : ${problem}`);
-  const info = { type: template.directory ? `RefList:${draft.directory.table}` : template.type, label: String(draft.name).trim(), isFormula: false };
-  if (template.withValues) info.widgetOptions = JSON.stringify({ choices: parseValues(draft.values) });
+  const linked = draft.linked ?? null;
+  // Choix unique → une Référence, Choix multiple → une Liste de références, vers la table choisie, qui montre sa colonne (`visibleCol`).
+  const type = template.directory ? `RefList:${draft.directory.table}` : linked ? `${template.type === 'ChoiceList' ? 'RefList' : 'Ref'}:${linked.table}` : template.type;
+  const info = { type, label: String(draft.name).trim(), isFormula: false };
+  if (template.withValues && !linked) info.widgetOptions = JSON.stringify({ choices: parseValues(draft.values) });
+  if (linked) info.visibleCol = linked.ref;
   if (template.widget) info.widgetOptions = JSON.stringify({ widget: template.widget });
   if (template.directory) info.visibleCol = draft.directory.ref;
   return ['AddColumn', tableId, columnIdFor(draft.name), info];

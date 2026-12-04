@@ -5,7 +5,7 @@ import { readChecklist } from '../grist/checklist.js';
 import { BLANK, cellKeys } from '../side/attributes.js';
 import { fieldRow, fieldRows } from './fields.js';
 import { editRaw, fieldKind } from '../grist/create-cells.js';
-import { isTagColumn, tagBlock } from '../grist/tags.js';
+import { isRefTagColumn, isTagColumn, refTagBlock, tagBlock } from '../grist/tags.js';
 import { displayOf } from '../grist/presentation.js';
 import { unnamed } from '../grist/unnamed.js';
 
@@ -32,9 +32,15 @@ export function eventDetails({ table, row, attributes = [], fields = [], labels 
   const kind = colorColumn && row ? text(colorColumn) : '';
   const shown = column => column.id !== colorColumn?.id && column.id !== descriptionColumn?.id;
   // Chaque ligne de l'encadré se modifie dans la fiche (retour du 04/12) : remplie ou vide, avec sa sorte de saisie (`edit`, create-cells.js) et son texte de départ (`raw`).
-  const editable = column => ({ colId: column.id, edit: fieldKind(column), raw: editRaw(column, row?.[column.id]) });
-  const items = row ? attributes.filter(shown).map(column => (isTagColumn(column) ? { type: 'tag', ...tagBlock(row, column), display: displayOf(column.id, column.choices.length, presentation) }
-    : { type: 'row', id: column.id, label: column.label, value: text(column), kind: 'tag', href: null, ...editable(column) })) : [];
+  // Une Référence dont la table visée ne se lit pas se lit seulement (ses choix manquent).
+  const editable = column => ({ colId: column.id, edit: ['ref', 'refs'].includes(fieldKind(column)) ? 'locked' : fieldKind(column), raw: editRaw(column, row?.[column.id]) });
+  // Un attribut à Référence (tags.js) se remplit comme un Tag, ses choix étant les lignes de la table visée ; illisible, il se lit seulement.
+  const tagOf = column => (isTagColumn(column) ? tagBlock(row, column) : isRefTagColumn(column) ? refTagBlock(row, column, labels.get(column.id)) : null);
+  const items = row ? attributes.filter(shown).map(column => {
+    const tag = tagOf(column);
+    return tag ? { type: 'tag', ...tag, display: displayOf(column.id, tag.choices.length, presentation) }
+      : { type: 'row', id: column.id, label: column.label, value: text(column), kind: 'tag', href: null, ...editable(column) };
+  }) : [];
   const tags = items.filter(item => item.type === 'tag').map(({ type, ...tag }) => tag);
   const rows = items.filter(item => item.type === 'row' && item.value).map(({ type, colId, edit, raw, ...r }) => r);
   const language = words.language ?? 'fr';

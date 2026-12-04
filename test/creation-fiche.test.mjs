@@ -23,7 +23,10 @@ const MAPPING = { title: 'Titre', start: 'Debut', end: 'Fin', color: 'Type' };
 
 test('la sorte de saisie : Choix, Choix multiple, Oui/Non, nombre, texte, jour ; le reste (Référence, formule, Date et heure, Choix sans valeurs) grisé', () => {
   assert.deepEqual([TYPE, PUBLIC, VISIO, PLACES, BUDGET, NOTE, LIMITE].map(fieldKind), ['choice', 'choices', 'bool', 'number', 'number', 'text', 'date']);
-  assert.deepEqual([RAPPEL, ORGA, CALCUL, col('Vide', 'Choice'), col('Pj', 'Attachments'), null].map(fieldKind), ['locked', 'locked', 'locked', 'locked', 'locked', 'locked']);
+  assert.deepEqual([RAPPEL, CALCUL, col('Vide', 'Choice'), col('Pj', 'Attachments'), col('Macro', 'Ref:Calendrier_Macros'), col('Agenda', 'Ref:Calendrier_Agendas'), null].map(fieldKind),
+    ['locked', 'locked', 'locked', 'locked', 'locked', 'locked', 'locked']);
+  // Règle d'interopérabilité du 04/12 : une Référence vers une autre table se choisit dans la liste de ses lignes.
+  assert.deepEqual([ORGA, col('Equipe', 'RefList:Annuaire')].map(fieldKind), ['ref', 'refs']);
 });
 
 test('les champs : la colonne des couleurs en tête, puis les attributs dans leur ordre, puis les champs de la fiche ; ni doublon, ni colonne laissée de côté', () => {
@@ -42,7 +45,8 @@ test('les cellules : un choix de la liste, une liste ([\'L\', …]), oui, un nom
 test('les cellules refusent : colonne absente, formule, Référence, valeur hors liste, nombre illisible ou non entier, jour illisible, colonne déjà écrite', () => {
   assert.throws(() => createCells({ Absente: 'x' }, COLUMNS), /Absente \(colonne absente\)/);
   assert.throws(() => createCells({ Calcul: 'x' }, COLUMNS), /se remplit dans la fiche/);
-  assert.throws(() => createCells({ Orga: 3 }, COLUMNS), /se remplit dans la fiche/);
+  assert.throws(() => createCells({ Orga: 'Dupont' }, COLUMNS), /ligne visée illisible/, 'une Référence attend un numéro de ligne');
+  assert.deepEqual(createCells({ Orga: 3 }, COLUMNS), { Orga: 3 });
   assert.throws(() => createCells({ Type: 'Inventé' }, COLUMNS), /hors de la liste/);
   assert.throws(() => createCells({ Public: ['Étudiants', 'Inventé'] }, COLUMNS), /hors de la liste/);
   assert.throws(() => createCells({ Public: 'Étudiants' }, COLUMNS), /hors de la liste/, 'un Choix multiple attend une liste');

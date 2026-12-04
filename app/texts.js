@@ -121,6 +121,7 @@ export const TEXTS = {
   'attr.error.name': { fr: 'Donnez un nom à l\'attribut, avec au moins une lettre ou un chiffre.', en: 'Give the attribute a name, with at least one letter or digit.' },
   'attr.error.exists': { fr: 'Une colonne de ce nom existe déjà dans la table : choisissez un autre nom.', en: 'A column with this name already exists in the table: choose another name.' },
   'attr.error.values': { fr: 'Donnez au moins une valeur.', en: 'Give at least one value.' },
+  'attr.error.linked': { fr: 'Choisissez la table et la colonne qui nomment les valeurs.', en: 'Choose the table and the column that name the values.' },
   'attr.error.directory': { fr: 'Choisissez un annuaire.', en: 'Choose a directory.' },
   'attr.createdField': { fr: 'Colonne « {name} » créée dans {table} : remplie, elle se lit dans la fiche de l\'événement.', en: 'Column "{name}" created in {table}: once filled, it shows in the event card.' },
   'attr.createdResponses': { fr: 'Action « {name} » créée dans {table} : chacun répond depuis la fiche de l\'événement.', en: 'Action "{name}" created in {table}: everyone answers from the event card.' },

@@ -312,8 +312,10 @@ export async function toggleTask(ctx, line, task) {
 // Un choix d'un Tag cliqué dans la fiche (retour du 03/12) : le geste entre dans la pile ; un refus de Grist le dit.
 export async function setTag(ctx, line, colId, value) {
   try {
+    // Le nom montré du choix : une Référence a pour valeur un numéro de ligne, son nom vient de la fiche (tags.js).
+    const shown = ctx.adapter.detailsOf(line.id)?.tags?.find(tag => tag.colId === colId)?.choices.find(choice => choice.value === value)?.label ?? value;
     const steps = await ctx.adapter.setTag(line.id, colId, value);
-    if (steps?.undo) record(ctx, { key: 'done.tag', vars: { title: line.titre || ctx.t('card.untitled'), value }, undo: steps.undo, redo: steps.redo });
+    if (steps?.undo) record(ctx, { key: 'done.tag', vars: { title: line.titre || ctx.t('card.untitled'), value: shown }, undo: steps.undo, redo: steps.redo });
   } catch (error) {
     ctx.flash(ctx.adapter.refusal(error));
   }

@@ -9,10 +9,10 @@ const folded = text => String(text ?? '').normalize('NFD').replace(/\p{Diacritic
 // Les choix qui contiennent le texte cherché, dans leur ordre. Pur.
 export function matchingChoices(choices, query) {
   const wanted = folded(query);
-  return wanted ? choices.filter(choice => folded(choice.value).includes(wanted)) : choices;
+  return wanted ? choices.filter(choice => folded(choice.label ?? choice.value).includes(wanted)) : choices;
 }
 
-// choices : [{ value, on, fill, text }] ; onPick(valeur) : poser ou retirer ; disabled, reason : grisé avec sa raison (`explain` la dit au clic). Rend { element, draw(choices), focus() }.
+// choices : [{ value, label?, on, fill, text }] (`label` : le texte montré quand la valeur est un numéro de ligne, tags.js) ; onPick(valeur) : poser ou retirer ; disabled, reason : grisé avec sa raison (`explain` la dit au clic). Rend { element, draw(choices), focus() }.
 export function choiceList({ label, choices, onPick, t, disabled = false, reason = null, explain = () => {} }) {
   let current = choices;
   const search = h('input', { type: 'search', class: 'app-choice-search', placeholder: t('choices.search'), 'aria-label': t('choices.searchLabel', { label }), autocomplete: 'off' });
@@ -24,9 +24,9 @@ export function choiceList({ label, choices, onPick, t, disabled = false, reason
     const shown = matchingChoices(current, search.value);
     list.replaceChildren(...(shown.length ? shown.map(choice => {
       const option = h('button', { type: 'button', class: 'app-choice-option', role: 'option', 'aria-selected': String(Boolean(choice.on)), 'aria-disabled': disabled ? 'true' : 'false',
-        title: disabled ? reason : t(choice.on ? 'tag.remove' : 'tag.add', { value: choice.value }), dataset: { choice: choice.value }, on: { click: () => pick(choice.value) } },
+        title: disabled ? reason : t(choice.on ? 'tag.remove' : 'tag.add', { value: choice.label ?? choice.value }), dataset: { choice: choice.value }, on: { click: () => pick(choice.value) } },
       h('span', { class: 'app-choice-check', 'aria-hidden': 'true' }, choice.on ? icon('check') : null),
-      choice.text || choice.fill ? h('span', { class: 'app-chip-dot', 'aria-hidden': 'true' }) : null, h('span', { class: 'app-choice-text' }, choice.value));
+      choice.text || choice.fill ? h('span', { class: 'app-chip-dot', 'aria-hidden': 'true' }) : null, h('span', { class: 'app-choice-text' }, choice.label ?? choice.value));
       if (choice.text || choice.fill) option.style.setProperty('--chip-dot', choice.text || choice.fill);
       return option;
     }) : [h('span', { class: 'app-choice-none' }, t('choices.none'))]));

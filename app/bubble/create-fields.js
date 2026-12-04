@@ -20,7 +20,7 @@ function choiceInput(field, { multi, t }) {
   const draw = () => box.replaceChildren(...field.choices.map(choice => {
     const chip = h('button', { type: 'button', class: 'app-chip app-create-choice', 'aria-pressed': String(picked.includes(choice.value)), dataset: { choice: choice.value },
       on: { click: () => { toggle(choice.value); draw(); } } },
-    choice.text || choice.fill ? h('span', { class: 'app-chip-dot', 'aria-hidden': 'true' }) : null, choice.value);
+    choice.text || choice.fill ? h('span', { class: 'app-chip-dot', 'aria-hidden': 'true' }) : null, choice.label ?? choice.value);
     if (choice.text || choice.fill) chip.style.setProperty('--chip-dot', choice.text || choice.fill);
     return chip;
   }));
@@ -43,7 +43,7 @@ function typedInput(field, { onEnter }) {
 }
 
 function inputOf(field, options) {
-  if (field.kind === 'choice' || field.kind === 'choices') return choiceInput(field, { multi: field.kind === 'choices', t: options.t });
+  if (['choice', 'choices', 'ref', 'refs'].includes(field.kind)) return choiceInput(field, { multi: field.kind === 'choices' || field.kind === 'refs', t: options.t });
   if (field.kind === 'bool') return boolInput(field, options);
   if (['number', 'text', 'date'].includes(field.kind)) return typedInput(field, options);
   return { element: h('span', { class: 'app-panel-empty', title: options.t('create.fillInCardTip') }, options.t('create.fillInCard')), value: () => undefined };

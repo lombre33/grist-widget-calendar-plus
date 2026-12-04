@@ -143,11 +143,11 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
     keepAgenda: !(GfsLink.hosted === true || GfsLink.context?.() != null), language: () => I18n.language });
   // Grist garde les réglages posés par le widget en attente, avec son propre bouton « Enregistrer » sur la vue (mesuré dans Grist 1.7.19) : on le dit.
   // La fenêtre unique de l'agenda (retours d'Antoine du 03/12) : elle remplace « Table et colonnes ».
-  const columns = createSetupWindow({ I18n, source,
+  const directory = directoryOf(GfsLink);
+  const columns = createSetupWindow({ I18n, source, directories: () => directory.list(),
     onSaved: made => shell.record({ key: 'setup.saved', vars: {}, undo: made.undo, redo: made.redo, hint: source.keptInView() ? null : 'done.keepHint' }) });
   // Seule une ligne de la table lue se sélectionne ; une ligne superposée (« Table:id ») n'est pas dans la vue de Grist.
   const select = id => { const rowId = seriesIdOf(id); if (typeof rowId !== 'number') return; try { grist.setCursorPos?.({ rowId }); } catch (error) { /* une autre table que celle de la vue : rien à montrer */ } };
-  const directory = directoryOf(GfsLink);
   const attributes = createAttributeHost({ I18n, source, getState: () => state, flash, directories: () => directory.list() });
 
   const guarded = action => async request => {

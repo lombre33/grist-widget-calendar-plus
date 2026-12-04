@@ -7,7 +7,7 @@ import { choiceList } from './choice-list.js';
 
 // Une valeur de Tag en pastille, de la couleur de son choix dans Grist quand il en a une.
 function tagChip(choice) {
-  const chip = h('span', { class: 'app-panel-chip' }, choice.value);
+  const chip = h('span', { class: 'app-panel-chip' }, choice.label ?? choice.value);
   if (choice.fill) chip.style.setProperty('--tag-fill', choice.fill);
   if (choice.text) chip.style.setProperty('--tag-ink', choice.text);
   return chip;
@@ -28,8 +28,8 @@ function tagRow(item, { t, tag, showReason }) {
     if (list) { list.draw(current.choices); return; }
     editor.replaceChildren(...current.choices.map(choice => h('button', {
       type: 'button', class: 'app-chip app-tag', 'aria-pressed': String(choice.on), 'aria-disabled': tag.disabled ? 'true' : 'false', dataset: { tag: choice.value },
-      title: tag.disabled ? tag.reason : t(choice.on ? 'tag.remove' : 'tag.add', { value: choice.value }), on: { click: () => pick(choice.value) },
-    }, choice.value)));
+      title: tag.disabled ? tag.reason : t(choice.on ? 'tag.remove' : 'tag.add', { value: choice.label ?? choice.value }), on: { click: () => pick(choice.value) },
+    }, choice.label ?? choice.value)));
   };
   async function pick(value) {
     if (tag.disabled) { showReason(tag.reason); return; }

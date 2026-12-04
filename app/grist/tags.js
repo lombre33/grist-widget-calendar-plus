@@ -32,3 +32,37 @@ export function tagAction(tableId, row, column, value) {
   }
   return ['UpdateRecord', tableId, row.id, { [column.id]: next }];
 }
+
+// Un attribut dont les valeurs viennent d'une autre table (règle d'interopérabilité d'Antoine du 04/12 : « indiquer une colonne de n'importe quelle table pour référence », l'annuaire
+// de GFS d'abord) : une Référence (une valeur) ou une Liste de références (plusieurs), de données, vers une table qui n'est ni les macro-événements ni les agendas (ils ont leurs
+// gestes à eux). Ses choix sont les lignes de la table visée, nommées par la colonne montrée ; la valeur d'un choix est le numéro de la ligne.
+const OWN_TARGETS = ['Calendrier_Macros', 'Calendrier_Agendas'];
+const refTarget = column => (/^(Ref|RefList):/.test(String(column?.type ?? '')) ? String(column.type).split(':')[1] : null);
+export const isRefTagColumn = column => Boolean(column) && !column.isFormula && Boolean(refTarget(column)) && !OWN_TARGETS.includes(refTarget(column));
+const isRefMulti = column => baseType(column.type) === 'RefList';
+
+// Les numéros d'une cellule de Référence : un nombre, ou ['L', 1, 2] ; 0 est le vide.
+export function refValues(value, column) {
+  const list = isRefMulti(column) ? (Array.isArray(value) ? value.slice(value[0] === 'L' ? 1 : 0) : [value]) : [value];
+  return list.filter(id => Number.isInteger(id) && id > 0);
+}
+
+// Ce que la fiche montre d'un attribut à Référence : comme un Tag, ses choix sont les lignes de la table visée ({ value: numéro, label: texte, on }), rangées par leur texte.
+// `labels` : Map(numéro → texte) de la colonne montrée ; null quand la table visée ne se lit pas (l'attribut se lit alors seulement).
+export function refTagBlock(row, column, labels) {
+  if (!(labels instanceof Map)) return null;
+  const values = refValues(row?.[column.id], column);
+  const choices = [...labels].filter(([, text]) => String(text ?? '').trim()).map(([id, text]) => ({ value: id, label: String(text), on: values.includes(id), fill: null, text: null }))
+    .sort((a, b) => a.label.localeCompare(b.label, 'fr', { sensitivity: 'base' }));
+  return { colId: column.id, label: column.label, multi: isRefMulti(column), values, choices };
+}
+
+// L'action d'un clic sur un choix d'un attribut à Référence : comme tagAction, avec le numéro de la ligne visée.
+export function refTagAction(tableId, row, column, id) {
+  if (!Number.isInteger(id) || id <= 0) throw new Error(`écriture refusée : ${column.id} (ligne visée illisible)`);
+  const values = refValues(row?.[column.id], column);
+  const has = values.includes(id);
+  if (!isRefMulti(column)) return ['UpdateRecord', tableId, row.id, { [column.id]: has ? 0 : id }];
+  const list = has ? values.filter(v => v !== id) : [...values, id];
+  return ['UpdateRecord', tableId, row.id, { [column.id]: list.length ? ['L', ...list] : null }];
+}
