@@ -15,7 +15,9 @@ import { repeatProblem } from '../repeat/repeat-source.js';
 import { writeRefusal } from '../rights/rights.js';
 import { provenanceOf } from '../provenance/provenance.js';
 import { reviewsOf } from '../moderation/review.js';
-import { bubbleAgendas, creationAgenda, severalShown, stateFor, stateOfEvent } from './agenda-views.js';
+import { agendaOfEvent, bubbleAgendas, creationAgenda, severalShown, stateFor, stateOfEvent } from './agenda-views.js';
+import { ELEMENTS, cleanHidden } from '../ui/profile.js';
+import { uiKeyOf } from '../rights/rights.js';
 
 const ready = state => state?.status === 'ready';
 const columnFor = (state, role) => {
@@ -85,6 +87,16 @@ export function creationInfoOf(state, hosted = false, tables = []) {
     person: personRefusal(state, hosted, tables, { roleOnly: true }),
     demo: false,
   };
+}
+
+// Les outils de la fiche masqués par l'agenda de l'événement `line`, quand cet agenda n'est pas l'agenda ouvert ; null sinon (ou quand l'agenda n'est pas connu).
+export function cardHiddenOf(state, line) {
+  const id = agendaOfEvent(state, seriesIdOf(line?.id));
+  if (!state?.scope || !Number.isInteger(id) || id === state.scope.id || !state.views?.has?.(id)) return null;
+  const seen = stateFor(state, id);
+  const settings = seen.agenda?.settings;
+  const card = new Set(ELEMENTS.filter(element => element.group === 'card').map(element => element.key));
+  return new Set(cleanHidden(settings?.[uiKeyOf(seen.rights)] ?? settings?.ui).filter(key => card.has(key)));
 }
 
 // me : l'adresse de la personne (qui répond aux Actions), ou null.
@@ -199,6 +211,9 @@ export function gristShellAdapter({ getState, source, side, select, t, today, fe
     timeZone: () => (ready(getState()) ? timeZoneOf(columnFor(getState(), 'start')?.type) : null),
     lineOf: id => (feeds?.isFeed(id) ? (ready(getState()) ? feeds.lineOf(id) : null) : lineOf(getState(), id)),
     detailsOf: id => (feeds?.isFeed(id) ? feeds.detailsOf(id) : detailsOf(stateOfEvent(getState(), seriesIdOf(id)), seriesIdOf(id), words(), source.me?.() ?? null)),
+    // Les outils de la fiche que masque l'agenda d'un événement affiché avec d'autres (sa liste `Settings.ui`, celle de son rôle) : un Set, ou null quand l'événement est de l'agenda
+    // ouvert, ou seul à l'écran (le profil de la page vaut alors, app/ui/).
+    cardHidden: line => cardHiddenOf(getState(), line),
     answerRefusal: line => answerRefusal(stateOfLine(line), line),
     // Le logo de la fiche : l'image d'une Pièce jointe en `data:`, ou null.
     image: id => images?.load(id) ?? Promise.resolve(null),

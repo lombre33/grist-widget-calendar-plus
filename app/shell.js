@@ -44,6 +44,13 @@ export const proposedHint = moderation => (moderation?.shown ? (moderation.steps
 
 // Le profil d'interface (app/ui/) masque-t-il cet élément ? Sans profil (essais), rien n'est masqué.
 const hides = (ctx, key) => Boolean(ctx.ui?.has(key));
+// Pour un outil de la fiche (Reporter, Personne, Corbeille, Répéter, Heures) : la fiche suit l'agenda de son événement (lot 2 de la conception des agendas multiples, 04/12). Un
+// événement d'un autre agenda affiché que l'agenda ouvert prend les outils masqués de cet agenda (`adapter.cardHidden`), plus ce que la personne masque pour elle ; sinon, le profil
+// de la page, comme avant.
+function hidesOn(ctx, line, key) {
+  const own = line ? ctx.adapter?.cardHidden?.(line) ?? null : null;
+  return own ? own.has(key) || Boolean(ctx.ui?.mine?.().includes(key)) : hides(ctx, key);
+}
 
 // Le contexte que partagent les morceaux de la coquille (ci-dessous) : ce que l'hôte prête, et ce qui change en route (le module, la barre, l'état, les choix d'affichage).
 const labelOf = (ctx, entry) => (entry ? ctx.t(entry.label.key, entry.label.vars) : '');
@@ -224,11 +231,15 @@ function onShortcut(ctx, event) {
 
 // L'événement que vise Suppr : celui de la fiche ouverte, sinon celui où est le clavier (un bloc, une barre, une carte du module portent son numéro).
 function trashTarget(ctx, event, card) {
-  if (hides(ctx, 'trash')) return null;
-  if (card) return ctx.cardLine ?? null;
-  const id = event.target?.closest?.('[data-id]')?.dataset.id;
-  if (id === undefined || !ctx.calendar?.element.contains(event.target)) return null;
-  return ctx.adapter.lineOf(/^\d+$/.test(id) ? Number(id) : id);
+  let line = null;
+  if (card) {
+    line = ctx.cardLine ?? null;
+  } else {
+    const id = event.target?.closest?.('[data-id]')?.dataset.id;
+    if (id === undefined || !ctx.calendar?.element.contains(event.target)) return null;
+    line = ctx.adapter.lineOf(/^\d+$/.test(id) ? Number(id) : id);
+  }
+  return hidesOn(ctx, line, 'trash') ? null : line;
 }
 
 // « / » : la recherche de la barre quand elle se voit, sinon celle du volet (ouvert au besoin).
@@ -403,7 +414,7 @@ export async function setRepeat(ctx, line, change) {
 
 // La partie « Répéter » de la fiche : grisée avec sa raison hors de Grist, sur une ligne d'ailleurs, sans date ou devant une colonne à formule.
 function repeatGesture(ctx, line) {
-  if (hides(ctx, 'repeat')) return null;
+  if (hidesOn(ctx, line, 'repeat')) return null;
   const { adapter, t } = ctx;
   const [refused, untilRefused] = adapter.repeatRefusal ? ['rule', 'until'].map(which => adapter.repeatRefusal(line, which)) : ['card.demoGrist', 'card.demoGrist'];
   return { disabled: Boolean(refused), reason: refused ? t(refused) : '', untilDisabled: Boolean(untilRefused), untilReason: untilRefused ? t(untilRefused) : '',
@@ -425,7 +436,7 @@ export async function retime(ctx, line, dates) {
 // Les heures de la fiche : grisées avec leur raison hors de Grist, sur une ligne d'ailleurs ou à formule ; la colonne Début sans heure et l'absence de colonne Fin viennent
 // de la bulle de création (creationInfo). Une occurrence change l'heure de sa série : l'hôte l'y ramène.
 function timesGesture(ctx, line) {
-  if (hides(ctx, 'times')) return null;
+  if (hidesOn(ctx, line, 'times')) return null;
   const { adapter } = ctx;
   const refused = adapter.timeRefusal ? adapter.timeRefusal(line) : (adapter.move ? adapter.moveRefusal?.(line) ?? null : 'card.demoGrist');
   const info = adapter.creationInfo?.() ?? null;
@@ -445,7 +456,7 @@ export function cardGestures(ctx, line, details) {
     tag: { disabled: Boolean(tagRefused), reason: tagRefused ? t(tagRefused) : '', set: (colId, value) => setTag(ctx, line, colId, value), latest: () => adapter.detailsOf(line.id)?.tags ?? null },
     answer: { disabled: Boolean(answerRefused), reason: answerRefused ? t(answerRefused) : '', respond: (colId, value) => respond(ctx, line, colId, value), latest: () => adapter.detailsOf(line.id)?.answers ?? null },
     tasks: { disabled: Boolean(taskRefused), reason: taskRefused ? t(taskRefused) : '', toggle: task => toggleTask(ctx, line, task) },
-    postpone: hides(ctx, 'postpone') ? null : { disabled: Boolean(moveRefused), reason: moveRefused ? t(moveRefused) : '', today: adapter.today(), format: day => shortWhen(day, ctx.I18n.language), run: day => postponeTo(ctx, line, day) },
+    postpone: hidesOn(ctx, line, 'postpone') ? null : { disabled: Boolean(moveRefused), reason: moveRefused ? t(moveRefused) : '', today: adapter.today(), format: day => shortWhen(day, ctx.I18n.language), run: day => postponeTo(ctx, line, day) },
     repeat: repeatGesture(ctx, line),
     times: timesGesture(ctx, line),
   };
@@ -459,7 +470,7 @@ export function cardTools(ctx, line) {
   const person = refused ? { disabled: true, reason: t(refused) } : { run: () => addPerson(ctx, line) };
   const trashRefused = adapter.trashRefusal ? adapter.trashRefusal(line) : 'card.demoGrist';
   const trash = trashRefused ? { disabled: true, reason: t(trashRefused) } : { run: () => trashLine(ctx, line) };
-  return { person: hides(ctx, 'person') ? null : person, trash: hides(ctx, 'trash') ? null : trash };
+  return { person: hidesOn(ctx, line, 'person') ? null : person, trash: hidesOn(ctx, line, 'trash') ? null : trash };
 }
 
 // « Plus d'options » : la fiche de l'événement neuf, près de lui quand il se voit (le calendrier va à son jour) ; sinon (vue Année, « +n », filtre, recherche, agenda caché),
