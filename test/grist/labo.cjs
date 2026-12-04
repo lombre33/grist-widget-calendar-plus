@@ -9,10 +9,19 @@ const root = path.resolve(__dirname, '../..');
 const GRIST = process.env.CAL_GRIST || 'http://localhost:8484';
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json' };
 
-function serveur() {
+// `apiLocale` : la page sert le script d'API des widgets de CE Grist à la place de docs.getgrist.com, dans sa balise et dans sa politique (même politique, à cette adresse près), pour un
+// navigateur que le labo ne pilote pas par Playwright (Firefox, console-firefox.cjs) : sans cela, il demanderait docs.getgrist.com, que le labo ne joint pas.
+// `s.servis` : les chemins demandés, dans l'ordre.
+function serveur({ apiLocale = false } = {}) {
   return new Promise(resolve => {
     const s = http.createServer((req, res) => {
       const url = new URL(req.url, 'http://x');
+      s.servis.push(decodeURIComponent(url.pathname));
+      if (apiLocale && (url.pathname === '/' || url.pathname === '/index.html')) {
+        res.writeHead(200, { 'Content-Type': TYPES['.html'] });
+        res.end(fs.readFileSync(path.join(root, 'index.html'), 'utf8').replaceAll('https://docs.getgrist.com/grist-plugin-api.js', `${GRIST}/grist-plugin-api.js`));
+        return;
+      }
       // La galerie de widgets du labo (Grist lancé avec CAL_GALERIE=1, lancer-grist.sh) : Calendrier+ seul, sous l'identifiant « calendar-plus ».
       if (url.pathname === '/labo-widgets.json') {
         res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -27,11 +36,12 @@ function serveur() {
       res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' });
       fs.createReadStream(f).pipe(res);
     }).listen(Number(process.env.CAL_PORT) || 0, () => resolve(s));
+    s.servis = [];
   });
 }
 
-async function demarrer({ largeur = 1100, hauteur = 700 } = {}) {
-  const s = await serveur();
+async function demarrer({ largeur = 1100, hauteur = 700, apiLocale = false } = {}) {
+  const s = await serveur({ apiLocale });
   const widget = `http://localhost:${s.address().port}/index.html`;
   const navigateur = await chromium.launch();
   const contexte = await navigateur.newContext({ viewport: { width: largeur, height: hauteur }, locale: 'fr-FR' });
@@ -41,8 +51,8 @@ async function demarrer({ largeur = 1100, hauteur = 700 } = {}) {
   const violations = [];
   const page = await contexte.newPage();
   page.on('pageerror', e => violations.push(`erreur de page : ${e.message}`));
-  // Violations de la politique de sécurité de Calendrier+. Connu et sans effet : l'API des widgets de Grist pose une feuille de style « grist-theme » (variables du thème de Grist), que `style-src 'self'` refuse ; Calendrier+ n'en a pas besoin (jetons du kit).
-  await contexte.addInitScript(() => document.addEventListener('securitypolicyviolation', e => { if (!/grist-plugin-api\.js/.test(e.sourceFile || '')) console.error(`VIOLATION ${e.violatedDirective} ${e.sourceFile}:${e.lineNumber} ${e.blockedURI}`); }));
+  // Violations de la politique de sécurité de Calendrier+, toutes : depuis le `<template id="grist-theme">` de la page (consigne 009 de GFS), l'API des widgets de Grist n'en lève plus aucune ; une violation qui vient d'elle compte (règle T-10 de docs/recette.md).
+  await contexte.addInitScript(() => document.addEventListener('securitypolicyviolation', e => console.error(`VIOLATION ${e.violatedDirective} ${e.sourceFile}:${e.lineNumber} ${e.blockedURI}`)));
   page.on('console', m => { if (m.type() === 'error' && m.text().startsWith('VIOLATION')) violations.push(m.text()); });
   await page.goto(`${GRIST}/`);
   await page.waitForFunction(async () => (await (await fetch('/o/docs/api/orgs/docs/workspaces')).json())?.[0]?.id, null, { timeout: 30000 });
