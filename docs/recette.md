@@ -250,6 +250,7 @@ Les fenêtres de l'app (base `.pp-modal` du kit), dans l'ordre où on les ouvre.
 | W-27 | Attribut : Affichage des choix, Automatique, Boutons, Liste avec recherche (0.58.0) | `#app-setup-window .setup-display` | Choisir « Liste avec recherche » | La fiche et la bulle montrent la liste cochée (C-22, F-22) ; grisé hors des attributs à choix ; par défaut, boutons jusqu'à 5 choix, liste au-delà. | `test/grist/essais-attributs.cjs`, `test/choix-en-liste.test.mjs` |
 | W-28 | Nouvel attribut : carte « Choix unique » (0.58.0) | `#app-attribute-window` | Ouvrir en 700 × 400 | Dix cartes sur deux rangées, toutes dans le cadre ; « Choix unique » crée une colonne Choix. | `test/grist/essais-attributs.cjs` |
 | W-29 | Ces réglages, dans GFS hors d'un agenda (0.58.0) | `#app-setup-window` | Dans GFS, sur une table qui n'est pas un agenda : Enregistrer, recharger | Gardés seulement quand GFS déclare `cal_presentation` (demande dans `GFS-ETAT.md`) ; dans un agenda, ils vont dans Settings. | à couvrir (labo de GFS) |
+| W-30 | Attribut : Visible par (Tout le monde, Administration de l'agenda, Un groupe…) (0.59.0) | `#app-setup-window .setup-visibility`, `.setup-visibility-note` | Réserver « Niveau » à l'administration, Enregistrer ; ouvrir l'agenda avec un compte éditeur ; Annuler | Réservé : la note « un confort d'affichage, pas une protection » ; l'éditeur ne le voit plus (fiche, création) ; « Un groupe… » grisé avec sa raison tant que GFS ne dit pas les groupes ; hors agenda, seul « Tout le monde », les autres grisés (« Réserver un attribut se fait dans un agenda ») ; Annuler rend le choix. | `test/grist/essai-droits.cjs`, `test/visible-par.test.mjs` |
 
 ## 8. Menus
 
@@ -486,6 +487,8 @@ En 0.54.0, la sorte « Macro » se dit « Macro-événement », et dans un agend
 **Vrai Grist repassé à la 0.54.0** (français, profil PUI, rubrique « Agendas » dépliée par le script) : aucun constat. Barre 10/10, volet 67/67, roue 10/12, menu des vues 13/15, Ajouter un agenda 3/3, fiche 16/16, bulle de création 63/63, À modérer 3/7 (4 laissés à `essais-modeles.cjs`), Nouvel agenda 12/13 (« Créer l'agenda » laissé à son essai), Colonnes et attributs 19/19, Ajouter un attribut 11/11, Corbeille et Raccourcis propres ; vues Semaine, Mois, Année et Liste : libellés propres. Aucun bouton sans effet visible.
 
 **Bulle et fiche de la 0.56.0 repassées dans le vrai Grist** (Jour, Jusqu'au, 480 px) : bulle de création 63/63, fiche 15/16 (« Mettre à la corbeille » laissé à `essais-corbeille.cjs`), aucun constat.
+
+**Éditeur d'attributs de la 0.58.0 dans le vrai Grist** (une zone par sorte : Catégorie, Thématiques, Organisateur, Places) : 8 clics sur des grisés sans raison visible, envoyés au fil des corrections : les pastilles « Choix multiple » et « Texte » du type, « Sert de type » (Thématiques, Places), les trois pastilles « Affichage des choix » d'un Indicateur. Organisateur 25/25 propre ; « Filtre dans la colonne de gauche » grisé a sa raison écrite dessous.
 
 Restent ouverts de la partie 12 : textes en dur mais dans la bonne langue (25, 26, 28, 30) ; noms des Actions figés à la création (32) ; `setCursorPos` dans un agenda (5, à mesurer) ; « tâche » dans le kit (33, demandé à GFS).
 
