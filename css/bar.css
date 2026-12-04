@@ -130,7 +130,7 @@
 /* Le menu des vues est plus large que les autres (les raccourcis, la journée) : la largeur va au cadre du menu, jamais à sa liste, sans quoi elle déborde et défile en largeur (retour du 03/12). */
 .app-menu[data-menu="app-views-menu"] { width: 304px; }
 /* Les bulles : la fiche d'un événement et la bulle de création, près de ce qu'on a touché. */
-.app-bubble { position: absolute; z-index: var(--z-menu); left: var(--bubble-left, 50%); top: var(--bubble-top, 50%); box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; width: 480px; max-width: calc(100% - 16px); max-height: calc(100% - 16px); overflow: auto; padding: 6px 16px 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow-float); color: var(--text); }
+.app-bubble { position: absolute; z-index: var(--z-menu); left: var(--bubble-left, 50%); top: var(--bubble-top, 50%); box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; width: 480px; max-width: calc(100% - 16px - var(--app-gutter-left, 0px) - var(--app-gutter-right, 0px)); max-height: calc(100% - 16px - var(--app-gutter-top, 0px) - var(--app-gutter-bottom, 0px)); overflow: auto; padding: 6px 16px 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow-float); color: var(--text); }
 .app-bubble-tools { display: flex; flex: 0 0 auto; justify-content: flex-end; }
 /* La fiche en mise en page D (choix du porteur du 03/12) : bandeau de la couleur de l'événement, encadré des attributs à intitulés, pied des boutons. */
 .app-bubble-band { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -6px -16px 0; padding: 2px 6px 2px 16px; border-radius: 13px 13px 0 0;
@@ -274,7 +274,7 @@
 .app-link-button[aria-disabled="true"] { color: var(--text-muted); cursor: default; }
 .app-primary { height: 32px; padding: 0 13px; border: 1px solid var(--accent-solid, var(--accent)); border-radius: 8px; background: var(--accent-solid, var(--accent)); color: var(--on-accent); font: inherit; font-weight: 650; cursor: pointer; }
 .app-primary:hover { background: var(--accent-solid-hover, var(--accent-hover)); }
-#app[data-side-mode="over"] .app-bubble { width: min(480px, calc(100% - 16px)); max-height: min(380px, calc(100% - 16px)); }
+#app[data-side-mode="over"] .app-bubble { width: min(480px, calc(100% - 16px - var(--app-gutter-left, 0px) - var(--app-gutter-right, 0px))); max-height: min(380px, calc(100% - 16px - var(--app-gutter-top, 0px) - var(--app-gutter-bottom, 0px))); }
 #app[data-side-mode="over"] .app-create { width: min(480px, calc(100vw - 16px)); gap: 6px; padding: 6px 14px 8px; }
 #app[data-side-mode="over"] .app-create-title { padding: 3px 0; font-size: 16px; }
 

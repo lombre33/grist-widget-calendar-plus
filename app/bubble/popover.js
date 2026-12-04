@@ -3,23 +3,26 @@
 // (Layers du kit).
 import { h } from '../../kit/js/dom.js';
 import { Layers } from '../../kit/js/layers.js';
+import { NO_INSET, insetOf } from '../gutters.js';
 
 const GAP = 8;
 const MARGIN = 8;
 let current = null;
 
-// anchor et frame : des rectangles ({ left, top, right, bottom, width, height }) ; minTop : le haut permis dans le cadre (sous la barre). Rend { left, top } dans le cadre.
+// anchor et frame : des rectangles ({ left, top, right, bottom, width, height }) ; minTop : le haut permis dans le cadre (sous la barre) ; inset : la gouttière de la barre de GFS (app/gutters.js),
+// que la bulle ne franchit pas. Rend { left, top } dans le cadre.
 // Une ancre presque aussi large que la bulle (une journée entière, une case du Mois) se réduit au point touché (`point`, son centre sans lui).
-export function placeBubble({ anchor, frame, width, height, minTop = MARGIN, point = null }) {
+export function placeBubble({ anchor, frame, width, height, minTop = MARGIN, point = null, inset = NO_INSET }) {
   const wide = anchor.width > width * 0.9;
   const cx = point?.x ?? anchor.left + anchor.width / 2;
   const box = wide ? { left: cx - 6, right: cx + 6, top: point?.y ?? anchor.top } : anchor;
+  const [near, far, floor] = [MARGIN + inset.left, frame.width - inset.right - MARGIN, frame.height - inset.bottom];
   let left = box.right + GAP - frame.left;
-  if (left + width > frame.width - MARGIN) left = box.left - frame.left - width - GAP;
-  if (left < MARGIN) left = Math.max(MARGIN, Math.min(frame.width - width - MARGIN, cx - frame.left - width / 2));
-  let top = Math.max(minTop, Math.min(frame.height - height - MARGIN, box.top - frame.top));
-  if (frame.height < height + minTop + MARGIN) top = MARGIN;
-  return { left: Math.round(left), top: Math.round(Math.max(MARGIN, top)) };
+  if (left + width > far) left = box.left - frame.left - width - GAP;
+  if (left < near) left = Math.max(near, Math.min(far - width, cx - frame.left - width / 2));
+  let top = Math.max(minTop, Math.min(floor - height - MARGIN, box.top - frame.top));
+  if (floor < height + minTop + MARGIN) top = MARGIN;
+  return { left: Math.round(left), top: Math.round(Math.max(MARGIN + inset.top, top)) };
 }
 
 export const isBubbleOpen = () => Boolean(current);
@@ -40,9 +43,10 @@ export function openBubble({ anchor, host, label, className, content, minTop = M
   const element = h('div', { class: `app-bubble ${className ?? ''}`, role: 'dialog', 'aria-label': label }, content);
   host.append(element);
   const frame = host.getBoundingClientRect();
+  const inset = insetOf(host);
   const box = anchor?.isConnected ? anchor.getBoundingClientRect() : { left: frame.left + frame.width / 2, right: frame.left + frame.width / 2, top: frame.top + minTop, width: 0, height: 0 };
   const place = () => {
-    const at = placeBubble({ anchor: box, frame, width: element.offsetWidth, height: element.offsetHeight, minTop, point });
+    const at = placeBubble({ anchor: box, frame, width: element.offsetWidth, height: element.offsetHeight, minTop, point, inset });
     element.style.setProperty('--bubble-left', `${at.left}px`);
     element.style.setProperty('--bubble-top', `${at.top}px`);
   };
