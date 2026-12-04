@@ -19,7 +19,7 @@ for (const fichier of process.argv.slice(2)) {
   const { zones } = JSON.parse(fs.readFileSync(fichier, 'utf8'));
   for (const zone of zones) for (const b of zone.noms ?? []) {
     total++;
-    if (!(b.texte || b.id || b.data) || b.donnee || connu(b)) continue;
+    if (!(b.texte || b.id || b.data) || b.donnee || /^https?:\/\//.test(b.texte) || (b.data && b.texte === b.data) || connu(b)) continue;
     const cle = `${zone.zone} › ${b.texte || b.id || b.data}${b.id ? ` (#${b.id})` : ''}${b.data ? ` [${b.data}]` : ''}`;
     inconnus.set(cle, true);
   }

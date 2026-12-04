@@ -334,7 +334,7 @@ async function balayer(env) {
     // `donnee` : le bouton porte une donnée de l'agenda (un choix, un établissement, un événement), pas un libellé de l'app : la recette ne le liste pas bouton par bouton (recette-couverture.cjs).
     const cellules = new Set(env.donnees.map(x => String(x).trim()));
     const estDonnee = texte => cellules.has(texte) || cellules.has(texte.replace(/\s*\[.*\]$/, '')) || cellules.has(texte.replace(/\s*:\s*options$/, ''));
-    resume.noms = liste.map(({ texte, id, data, grise }) => ({ texte, id, data, grise, donnee: !id && !data && estDonnee(texte) }));
+    resume.noms = liste.map(({ texte, id, data, grise }) => ({ texte, id, data, grise, donnee: !id && estDonnee(texte) }));
     for (const b of liste) {
       const nomB = `${b.texte || b.id || b.data || `bouton ${b.i}`}${b.grise ? ' (grisé)' : ''}`;
       const destructif = DESTRUCTIFS.find(([re]) => re.test(b.texte));

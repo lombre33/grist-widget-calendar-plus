@@ -93,7 +93,7 @@ const rouvrir = async () => {
 };
 await rouvrir();
 
-if (process.env.CAL_PROFIL === 'tout') {
+if (process.env.CAL_PROFIL === 'tout') try {
   await cadre.click('#app-settings');
   await cadre.click('#app-settings-menu [data-id="simplify"]');
   await cadre.locator('#app-ui-title').waitFor();
@@ -109,6 +109,9 @@ if (process.env.CAL_PROFIL === 'tout') {
   await page.keyboard.press('Escape');
   await a.attendre(async () => (await cadre.evaluate(() => document.querySelector('#app').getAttribute('data-hide'))) === null);
   process.stdout.write('profil PUI levé : tout réaffiché pour tous (page et fiche)\n');
+} catch (error) {
+  await page.screenshot({ path: join(sortie, 'echec-profil.png') }).catch(() => {});
+  throw error;
 }
 
 const colonnes = [];
