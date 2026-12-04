@@ -89,11 +89,19 @@ const noter = (zone, regle, detail, extra = {}) => { constats.push({ zone, regle
     await cadre.click('#app-settings');
     await cadre.click('#app-settings-menu [data-id="simplify"]');
     await cadre.locator('#app-ui-title').waitFor();
-    await cadre.click('.app-ui-action[data-focus="all"]');
-    await cadre.click('.app-ui-action[data-focus="mine"]');
+    await cadre.click('#app-ui-window .app-ui-action[data-focus="all"]');
+    await cadre.click('#app-ui-window .app-ui-action[data-focus="mine"]', { force: true });
+    await page.keyboard.press('Escape');
+    // Les outils de la fiche (Reporter, Personne…) se réaffichent par « Simplifier sa fiche… » du « ⋯ » de l'agenda (0.79.0).
+    await agendas();
+    await cadre.locator('.side-agenda-line .side-more').first().click();
+    await cadre.locator('#side-agenda-menu [data-id="card"]').click();
+    await cadre.locator('#app-ui-card-window .pp-modal-box').waitFor();
+    await cadre.click('#app-ui-card-window .app-ui-action[data-focus="all"]');
+    await cadre.click('#app-ui-card-window .app-ui-action[data-focus="mine"]', { force: true });
     await page.keyboard.press('Escape');
     await attendre(async () => (await cadre.locator('#app').getAttribute('data-hide')) === null);
-    process.stdout.write('profil PUI levé : tout réaffiché pour tous\n');
+    process.stdout.write('profil PUI levé : tout réaffiché pour tous (page et fiche)\n');
   }
 
   // Les colonnes des tables de l'agenda : un identifiant visible là où la colonne a un autre libellé est un défaut.
@@ -178,7 +186,10 @@ const noter = (zone, regle, detail, extra = {}) => { constats.push({ zone, regle
   zones.push({ nom: 'Colonnes et attributs › Nouvel attribut, les sortes', ouvrir: async () => { await menuAgenda('columns'); await cadre.locator('#app-setup-window .setup-card[data-card="new"]').click(); }, portee: '#app-setup-window .setup-detail' });
   const nouvelAttribut = async () => { await menuAgenda('columns'); await cadre.locator('#app-setup-window .setup-card[data-card="new"]').click(); await cadre.locator('#app-setup-window [data-kind="one"]').click(); };
   zones.push({ nom: 'Colonnes et attributs › Nouvel attribut, Choix unique', ouvrir: nouvelAttribut, portee: '#app-setup-window .setup-detail' });
-  zones.push({ nom: 'Colonnes et attributs › Nouvel attribut, valeurs prises dans une table', ouvrir: async () => { await nouvelAttribut(); await cadre.locator('#app-setup-window .setup-linked button', { hasText: /Prises dans une table|From a table/ }).click(); }, portee: '#app-setup-window .setup-detail' });
+  zones.push({ nom: 'Colonnes et attributs › Nouvel attribut, valeurs prises dans une table', ouvrir: async () => { await nouvelAttribut(); await cadre.locator('#app-setup-window .setup-linked button', { hasText: /Prises dans une table|Taken from a table/ }).click(); }, portee: '#app-setup-window .setup-detail' });
+  // « Simplifier sa fiche… » (0.79.0) : les outils de la fiche, au « ⋯ » de l'agenda. Ses cases écrivent le profil de la vue (pour tous), comme celles de la roue :
+  // ses libellés se lisent ici, ses gestes sont dans essais-ui.cjs.
+  zones.push({ nom: 'Simplifier sa fiche', ouvrir: async () => { await menuAgenda('card'); await cadre.locator('#app-ui-card-window .pp-modal-box').waitFor(); }, portee: '#app-ui-card-window .pp-modal-box', sansClics: 'essais-ui.cjs' });
   // « Temps passé… » s'ouvre du volet (bouton `.side-recap`) : mesurer par le type ou par les attributs (0.63.0).
   zones.push({ nom: 'Temps passé', ouvrir: async () => { await volet(); await cadre.click('#side .side-recap'); await cadre.locator('#app-recap-window .pp-modal-box').waitFor(); }, portee: '#app-recap-window .pp-modal-box' });
   // Chaque ligne de la roue qui ouvre une fenêtre est une zone ; chaque vue du menu des vues aussi.
