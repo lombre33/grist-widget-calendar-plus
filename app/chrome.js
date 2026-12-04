@@ -6,18 +6,19 @@ import { icon } from './bar/bar.js';
 
 const EDGES = { haut: '--app-gutter-top', droite: '--app-gutter-right', bas: '--app-gutter-bottom', gauche: '--app-gutter-left' };
 
-// openExport : ouvrir la fenêtre « Exporter », ou null (pas de barre : « Exporter… » reste dans la roue).
-export function mountCorner(root, { t, openSettings, openExport = null }) {
+// openExport : ouvrir la fenêtre « Exporter », ou null (pas de barre : « Exporter… » reste dans la roue). logo : faux en marque blanche (`?marque=0`, consigne 014 de GFS) : le logo
+// n'est pas créé, rien n'est mis à sa place, la roue prend le coin (css/app.css).
+export function mountCorner(root, { t, openSettings, openExport = null, logo: withLogo = true }) {
   const exporter = openExport ? h('button', { type: 'button', id: 'app-export', class: 'app-bar-icon', on: { click: () => openExport() } }, icon('share')) : null;
   const gear = h('button', { type: 'button', id: 'app-settings', title: t('app.settings'), 'aria-label': t('app.settings'), 'aria-haspopup': 'menu', 'aria-expanded': 'false', on: { click: () => openSettings(gear) } });
-  const logo = h('img', { id: 'app-logo', src: 'img/grist-factory-logo.jpg', alt: t('app.logo'), width: '20', height: '20' });
-  root.append(...(exporter ? [exporter] : []), gear, logo);
+  const logo = withLogo ? h('img', { id: 'app-logo', src: 'img/grist-factory-logo.jpg', alt: t('app.logo'), width: '20', height: '20', dataset: { sansMarque: '' } }) : null;
+  root.append(...[exporter, gear, logo].filter(Boolean));
   const retranslate = () => {
     exporter?.setAttribute('aria-label', t('export.button'));
     if (exporter) exporter.title = t('export.buttonTip');
     gear.title = t('app.settings');
     gear.setAttribute('aria-label', t('app.settings'));
-    logo.alt = t('app.logo');
+    if (logo) logo.alt = t('app.logo');
   };
   retranslate();
   return { gear, exporter, retranslate };

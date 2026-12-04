@@ -3,6 +3,7 @@
 // son correctif 0003, le Gantt avant le 0006) restent grisées, avec leur raison : l'hôte lit `etat().vues`.
 import { FIRST_DAYS, canStep, setFirstDay, stepDay, toggleCustomDay, toggleFlag } from './display.js';
 import { keyOfView } from './shortcuts.js';
+import { Marque } from '../../kit/js/marque.js';
 
 export const VIEWS = Object.freeze(['jour', 'semaine', 'personnalisee', 'mois', 'annee', 'liste', 'gantt']);
 // Les vues d'un module qui ne dit pas les siennes (kit 0.34.0, avant le correctif 0003).
@@ -48,12 +49,13 @@ function customDaysRow({ t, language, display, onPick }) {
 
 // view : la vue montrée ; display : les choix d'affichage ; ready : les vues que le module dessine ; cards : il sait les cartes ; onView(vue) ; onDisplay(choix) à chaque case ou réglette ;
 // past : { hidden, onToggle } pour « Masquer ce qui est passé », la bascule de la barre, gardée ici quand la barre n'a plus la place (sous 940 px).
-export function viewMenuItems({ t, language, view, display, ready = LEGACY_VIEWS, cards = false, onView, onDisplay, past = null }) {
+// whiteLabel : la marque blanche (`?marque=0`, consigne 014 de GFS) : la raison du Gantt grisé ne nomme pas Grist Factory.
+export function viewMenuItems({ t, language, view, display, ready = LEGACY_VIEWS, cards = false, onView, onDisplay, past = null, whiteLabel = Marque.on }) {
   let current = display;
   const flag = (id, label, sub) => ({ check: { id, label: t(label), sub: t(sub), on: current[id], onPick: () => { current = toggleFlag(current, id); onDisplay(current); } } });
   const views = VIEWS.map(v => {
     const can = ready.includes(v);
-    return { id: `view-${v}`, label: t(`views.${v}`), key: keyOfView(v, language), current: v === view, disabled: !can, reason: can ? undefined : t(v === 'gantt' ? 'views.ganttSoon' : 'bar.soon'), onPick: () => onView(v) };
+    return { id: `view-${v}`, label: t(`views.${v}`), key: keyOfView(v, language), current: v === view, disabled: !can, reason: can ? undefined : t(v !== 'gantt' ? 'bar.soon' : whiteLabel ? 'views.ganttSoonPlain' : 'views.ganttSoon'), onPick: () => onView(v) };
   });
   return [
     ...views,

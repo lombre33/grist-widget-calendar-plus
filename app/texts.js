@@ -274,6 +274,8 @@ export const TEXTS = {
   'views.liste': { fr: 'Liste', en: 'List' },
   'views.gantt': { fr: 'Gantt', en: 'Gantt' },
   'views.ganttSoon': { fr: 'Bientôt : le Gantt arrive avec la prochaine version du kit de Grist Factory.', en: 'Coming soon: the Gantt view comes with the next Grist Factory kit.' },
+  // En marque blanche (`?marque=0`) : la même raison, sans le nom de Grist Factory (rien à sa place).
+  'views.ganttSoonPlain': { fr: 'Bientôt : le Gantt arrive avec la prochaine version du kit.', en: 'Coming soon: the Gantt view comes with the next kit.' },
   'views.grid': { fr: 'Grille', en: 'Grid' },
   'views.gridSub': { fr: 'Les heures ou les jours ; sinon les événements seuls, en cartes', en: 'Hours or days; otherwise only the events, as cards' },
   'views.weekEnds': { fr: 'Week-ends', en: 'Weekends' },
