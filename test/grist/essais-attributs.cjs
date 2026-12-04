@@ -54,6 +54,14 @@ const evenements = {
     await fenetre.locator('.pp-modal-box').waitFor();
     await fenetre.locator('[data-card="col:Ville"]').click();
     assert.equal(await fenetre.locator('.setup-display [aria-pressed="true"]').getAttribute('data-value'), 'auto');
+    // Recette du 04/12 : un grisé dit sa raison juste sous la carte, dans la vue (avant : au bas de la fenêtre).
+    await fenetre.locator('[data-card="col:Type"]').click();
+    await fenetre.locator('.setup-kind [data-value="tag"]').click({ force: true });
+    const raison = fenetre.locator('.setup-detail-reason');
+    assert.match(await raison.innerText(), /type/i);
+    const [r, corps] = [await raison.boundingBox(), await fenetre.locator('.pp-modal-body').boundingBox()];
+    assert.ok(r.y >= corps.y && r.y + r.height <= corps.y + corps.height + 1, JSON.stringify({ r, corps }));
+    await shot('raison');
     await fenetre.locator('[data-card="col:Public"]').click();
     await fenetre.locator('.setup-display [data-value="list"]').click();
     await fenetre.locator('.setup-filter').click();

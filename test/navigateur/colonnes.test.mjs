@@ -98,7 +98,16 @@ test('à 700 × 400 : l\'essentiel et les attributs en cartes, sans défilement 
     const note = win.locator('.setup-chip[data-value="Note"]');
     assert.equal(await note.getAttribute('aria-disabled'), 'true', 'grisée, jamais masquée');
     await note.click({ force: true });
-    assert.match(await win.locator('.attr-error').innerText(), /type qui ne convient pas/);
+    assert.match(await win.locator('.setup-detail-reason').innerText(), /type qui ne convient pas/);
+    // Recette du 04/12 : la raison d'un grisé s'écrivait au bas de la fenêtre, hors de la vue ; elle est juste sous la carte, et visible après le clic.
+    const visible = async () => { const [r, c] = [await win.locator('.setup-detail-reason').boundingBox(), await corps.boundingBox()]; return r.y >= c.y && r.y + r.height <= c.y + c.height + 1; };
+    assert.ok(await visible(), 'la raison est dans la vue');
+    await win.locator('[data-card="col:Budget"]').click();
+    for (const [quoi, attendu] of [['.setup-display .setup-chip[data-value="list"]', /attributs à choix/], ['.setup-type', /Choix unique/]]) {
+      await win.locator(quoi).click({ force: true });
+      assert.match(await win.locator('.setup-detail-reason').innerText(), attendu, quoi);
+      assert.ok(await visible(), `${quoi} : la raison est dans la vue`);
+    }
     assert.deepEqual(page.erreurs, []);
   } finally {
     await page.contexte.close();

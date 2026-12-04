@@ -29,6 +29,9 @@ export function createSetupWindow({ I18n, source, onSaved = () => {} }) {
   let busy = false;
   const errorLine = h('p', { class: 'attr-error', role: 'alert' });
   const say = key => { errorLine.textContent = key ? t(key) : ''; errorLine.hidden = !key; };
+  // La raison d'un choix grisé de la carte choisie (recette du 04/12 : elle s'écrivait au bas de la fenêtre, hors de la vue) : juste sous la carte, et amenée dans la vue.
+  const detailReason = h('p', { class: 'attr-error setup-detail-reason', role: 'status', hidden: true });
+  const refuse = text => { detailReason.textContent = text ?? ''; detailReason.hidden = !text; if (text) detailReason.scrollIntoView?.({ block: 'nearest' }); };
   const values = createValuesEditor({ t, onChange: text => change({ values: parseValues(text) }), onEnter: () => {} });
 
   const columns = () => source.columnsOf(draft.tableId);
@@ -105,7 +108,7 @@ export function createSetupWindow({ I18n, source, onSaved = () => {} }) {
     if (!info) return [];
     if (info.role) {
       const readOnly = verify(draft.mapping, columns()).readOnly.some(r => r.role === info.role);
-      return roleDetail(info, { t, columns: columns(), mapping: draft.mapping, readOnly, onRole: (role, colId) => update(setRole(draft, role, colId)), onRefused: text => { errorLine.textContent = text; errorLine.hidden = false; } });
+      return roleDetail(info, { t, columns: columns(), mapping: draft.mapping, readOnly, onRole: (role, colId) => update(setRole(draft, role, colId)), onRefused: refuse });
     }
     if (info.values) values.set(info.values.join(', '));
     // Les filtres (presentation.js) : la liste enregistrée, sinon tous les attributs qui peuvent l'être, dans l'ordre de la fiche.
@@ -116,7 +119,7 @@ export function createSetupWindow({ I18n, source, onSaved = () => {} }) {
       presentation: draft.presentation, filtered, visibility: draft.visibility, rights: source.rights?.() ?? null, onVisibility: value => update(setAttributeVisibility(draft, id, value)),
       onRename: name => { change({ label: name }); fill(); }, onType: on => update(setRole(draft, 'color', on ? info.colId : null)), onRemove: () => update(removeAttribute(draft, key)),
       onKind: kind => update(editAttribute(draft, key, { kind })), onFilter: on => update(setPresentation(draft, withFilter(draft.presentation, id, on, filterable))),
-      onDisplay: mode => update(setPresentation(draft, withDisplay(draft.presentation, id, mode))), onRefused: text => { errorLine.textContent = text; errorLine.hidden = !text; } });
+      onDisplay: mode => update(setPresentation(draft, withDisplay(draft.presentation, id, mode))), onRefused: refuse });
   }
 
   function refreshOk() {
@@ -137,6 +140,7 @@ export function createSetupWindow({ I18n, source, onSaved = () => {} }) {
     const table = h('button', { type: 'button', class: 'app-chip setup-table', id: 'setup-table', dataset: { table: draft.tableId ?? '' }, 'aria-haspopup': 'menu', title: source.state.scope ? t('setup.tableAgenda') : t('setup.tableTip'), 'aria-disabled': source.state.scope ? 'true' : undefined },
       source.state.scope ? t('setup.tableOfAgenda', { name: source.state.agenda?.name ?? '' }) : draft.tableId ? t('setup.table', { table: draft.tableId }) : t('setup.tableNone'));
     tableWhy.hidden = true;
+    refuse('');
     table.addEventListener('click', () => chooseTable(table));
     const row = sampleRow(rows(), draft.mapping.title, attributes.map(a => a.colId).filter(Boolean));
     win.body.replaceChildren(
@@ -145,7 +149,7 @@ export function createSetupWindow({ I18n, source, onSaved = () => {} }) {
       h('div', { class: 'attr-grid setup-grid', role: 'group', 'aria-label': t('setup.essentials') }, roles.map(info => roleCard(info, { t, selected: draft.selected, onPick: pick }))),
       h('h3', { class: 'setup-heading' }, t('setup.attributes')),
       h('div', { class: 'attr-grid setup-grid', role: 'group', 'aria-label': t('setup.attributes') }, attributes.map(info => attributeCard(info, { t, selected: draft.selected, onPick: pick, typeId: draft.mapping.color })), newCard({ t, selected: draft.selected, onPick: pick })),
-      h('div', { class: 'setup-detail' }, ...detail(byKey)),
+      h('div', { class: 'setup-detail' }, ...detail(byKey), detailReason),
       h('h3', { class: 'setup-heading' }, t('setup.preview')),
       previewBlock({ t, cards: attributes, row, titleId: draft.mapping.title, onMove: (key, to, keyboard) => { update(moveAttribute(draft, key, to)); if (keyboard) win.body.querySelector(`.setup-preview-row[data-key="${key}"]`)?.focus(); } }),
       errorLine);

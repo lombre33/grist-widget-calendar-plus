@@ -116,7 +116,7 @@ export function attributeDetail(info, { t, table, inAgenda = false, rows, isType
     displayRow(info, { t, presentation, onDisplay, onRefused }),
     ...[visibilityRow(info, { t, inAgenda, visibility, rights, onVisibility, onRefused })].flat(),
     h('button', { type: 'button', class: 'app-menu-check setup-type', role: 'checkbox', 'aria-checked': String(isType), 'aria-disabled': canType ? undefined : 'true', title: canType ? t('setup.typeSub') : t('setup.typeOnlyChoice'),
-      on: { click: () => { if (canType) onType(!isType); } } }, h('span', { class: 'app-menu-box', 'aria-hidden': 'true' }), h('span', { class: 'app-menu-text' }, h('span', { class: 'app-menu-label' }, t('setup.type')), h('small', { class: 'app-menu-sub' }, t('setup.typeSub')))),
+      on: { click: () => (canType ? onType(!isType) : onRefused(t('setup.typeOnlyChoice'))) } }, h('span', { class: 'app-menu-box', 'aria-hidden': 'true' }), h('span', { class: 'app-menu-text' }, h('span', { class: 'app-menu-label' }, t('setup.type')), h('small', { class: 'app-menu-sub' }, t('setup.typeSub')))),
     h('div', { class: 'setup-remove' }, h('button', { type: 'button', class: 'app-link-button', id: 'setup-remove', on: { click: onRemove } }, t(remove[0])), remove[1] ? h('small', { class: 'attr-note' }, t(remove[1])) : null),
   ];
 }
