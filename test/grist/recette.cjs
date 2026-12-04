@@ -154,7 +154,7 @@ const noter = (zone, regle, detail, extra = {}) => { constats.push({ zone, regle
     { nom: 'Nouvel agenda', ouvrir: async () => { await agendas(); await cadre.click('.side-add-agenda'); await cadre.locator('#side-add-agenda-menu [data-id="new"]').click(); }, portee: fenetre('#app-agenda-window') },
   ];
   // L'éditeur d'un attribut (0.58.0 : type, filtre à gauche, affichage des choix) ne paraît qu'une carte choisie : une zone par sorte de colonne du modèle PUI.
-  for (const [col, nom] of [['Category', 'Catégorie, le type'], ['Themes', 'Thématiques, choix multiple'], ['Organizer', 'Organisateur'], ['Seats', 'Places, un nombre']]) {
+  for (const [col, nom] of [['Category', 'Catégorie, le type'], ['Themes', 'Thématiques, choix multiple'], ['Organizer', 'Organisateur'], ['Seats', 'Places, un nombre'], ['Macro', 'Macro-événement, une Référence']]) {
     zones.push({ nom: `Colonnes et attributs › ${nom}`, ouvrir: async () => { await menuRoue('columns'); await cadre.locator(`#app-setup-window .setup-card[data-col="${col}"]`).click(); }, portee: '#app-setup-window .setup-detail' });
   }
   // « Nouvel attribut » dans « Colonnes et attributs » : un Choix unique, valeurs tapées puis prises dans une table (0.62.0).
