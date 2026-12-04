@@ -3,7 +3,7 @@
 // Lancer Grist (`sh test/grist/lancer-grist.sh`), puis `node test/grist/essais-attributs.cjs` (CAL_ESSAIS= filtre par nom).
 const path = require('node:path');
 const assert = require('node:assert/strict');
-const { demarrer, creerDocument, ouvrir } = require('./labo.cjs');
+const { demarrer, creerDocument, ouvrir, menuAgenda } = require('./labo.cjs');
 
 const sortie = process.env.CAL_CAPTURES || path.join(__dirname, 'captures');
 const filtre = (process.env.CAL_ESSAIS || '').split(',').map(x => x.trim()).filter(Boolean);
@@ -138,8 +138,7 @@ const etablissements = { id: 'Etablissements', colonnes: [{ id: 'Nom', type: 'Te
 
   await essai('type : Code (Texte) passe en Choix unique, ses valeurs écrites deviennent ses choix ; Annuler rend le Texte', async () => {
     await page.keyboard.press('Escape');
-    await cadre.evaluate(() => document.querySelector('#app-settings')?.click());
-    await cadre.locator('[data-id="columns"]').first().click();
+    await (await menuAgenda(cadre, 'columns')).click(); // 0.78.0 : au « ⋯ » de l'agenda, plus dans la roue
     const fenetre = cadre.locator('#app-setup-window');
     await fenetre.locator('.pp-modal-box').waitFor();
     // Code, un Texte, n'est pas un attribut d'office : « Nouvel attribut › Utiliser des colonnes existantes ». Un Texte n'a ni affichage à régler ni filtre : grisés.
@@ -169,8 +168,7 @@ const etablissements = { id: 'Etablissements', colonnes: [{ id: 'Nom', type: 'Te
 
   // Règle d'interopérabilité d'Antoine (04/12) : les valeurs d'un attribut prises dans une autre table, sans les recopier.
   await essai('valeurs prises dans une table : « Établissement » (Choix unique) pris dans Etablissements, nommé par Nom ; une Référence qui montre les noms ; la fiche et la création choisissent parmi les lignes ; Annuler', async () => {
-    await cadre.evaluate(() => document.querySelector('#app-settings')?.click());
-    await cadre.locator('[data-id="columns"]').first().click();
+    await (await menuAgenda(cadre, 'columns')).click(); // 0.78.0 : au « ⋯ » de l'agenda, plus dans la roue
     const fenetre = cadre.locator('#app-setup-window');
     await fenetre.locator('.pp-modal-box').waitFor();
     await fenetre.locator('[data-card="new"]').click();

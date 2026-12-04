@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
-const { demarrer, creerDocument, ouvrir } = require('./labo.cjs');
+const { demarrer, creerDocument, ouvrir, nouvelAttribut } = require('./labo.cjs');
 
 const sortie = process.env.CAL_CAPTURES || path.join(__dirname, 'captures');
 fs.mkdirSync(sortie, { recursive: true });
@@ -113,8 +113,11 @@ const agenda = {
     await cadre.waitForSelector('.cal-evt, .cal-bloc');
   };
   // Grist garde les réglages du widget en attente : son bouton « Enregistrer » de la vue les écrit dans le document.
+  // Le bouton « Enregistrer » de Grist ne paraît que si un réglage de la vue attend : Calendrier+ garde les siens lui-même (contrainte d'Antoine du 03/12).
   const garderDansGrist = async () => {
-    await page.locator('.test-section-menu-small-btn-save').click();
+    const bouton = page.locator('.test-section-menu-small-btn-save');
+    if (!(await bouton.count())) return;
+    await bouton.click();
     await page.waitForTimeout(800);
   };
 
@@ -256,43 +259,42 @@ const agenda = {
     assert.deepEqual(await doc.api.actionsFaites(doc.id), avant, 'filtrer n\'écrit rien dans le document');
   });
 
-  await essai('attribut : la roue ouvre « Nouvel attribut », « Créer la colonne » crée la colonne et sa rubrique, « Annuler » la retire tant qu\'elle est vide', async () => {
+  // 0.78.0 : « Nouvel attribut » n'est plus dans la roue ni au pied du volet ; il est dans « Colonnes et attributs… », au « ⋯ » de l'agenda (règle d'Antoine du 04/12).
+  await essai('attribut : « ⋯ › Colonnes et attributs › Nouvel attribut » crée la colonne et sa rubrique ; « Annuler » la retire tant qu\'elle est vide', async () => {
     const doc = await creerDocument(labo, { tables: [equipe, agenda], tableWidget: 'Agenda' });
     const cadre = await ouvrir(labo, doc);
     await enregistrer(cadre);
     await garderDansGrist();
     await cadre.click('#app-settings');
-    await cadre.click('#app-settings-menu [data-id="attribute"]');
-    const fenetre = cadre.locator('#app-attribute-window');
-    await fenetre.locator('.pp-modal-box').waitFor({ state: 'visible' });
-    assert.equal(await fenetre.locator('.attr-card').count(), 8);
-    assert.equal(await fenetre.locator('.attr-card[aria-disabled="true"]').count(), 6, 'six sortes grisées, jamais retirées');
-    await fenetre.locator('.attr-card[data-kind="tag"]').click();
-    await cadre.fill('#attr-name', 'Type');
-    await fenetre.locator('.pp-modal-primary').click();
-    assert.match(await fenetre.locator('.attr-error').innerText(), /existe déjà/);
-    await cadre.fill('#attr-name', 'Public visé');
-    await cadre.fill('#attr-values', 'Étudiants, Chercheurs');
-    assert.match(await fenetre.locator('.attr-summary').innerText(), /colonne Public_vise \(Choix multiple\) dans la table Agenda/);
+    const roue = await cadre.locator('#app-settings-menu [role^="menuitem"]').evaluateAll(els => els.map(e => e.dataset.id));
+    assert.ok(!roue.includes('columns') && !roue.includes('attribute'), `la roue ne porte que le général : ${JSON.stringify(roue)}`);
+    await page.keyboard.press('Escape');
+    if (await cadre.locator('#side').isHidden()) await cadre.click('#app-side-toggle');
+    assert.equal(await cadre.locator('.side-add-line').count(), 0, 'plus de « + Ajouter un attribut » au pied du volet');
+    const fenetre = await nouvelAttribut(cadre);
+    assert.equal(await fenetre.locator('.setup-detail .attr-card').count(), 12, 'douze sortes');
+    for (const sorte of ['person', 'place']) assert.equal(await fenetre.locator(`.setup-detail .attr-card[data-kind="${sorte}"]`).getAttribute('aria-disabled'), 'true', `${sorte} grisé sans GFS, jamais retiré`);
+    await nouvelAttribut(cadre, { sorte: 'tag', nom: 'Type' });
+    await fenetre.locator('.pp-modal-primary').click({ force: true });
+    assert.match(await fenetre.locator('.attr-error[role="alert"]').innerText(), /existe déjà/);
+    await nouvelAttribut(cadre, { ici: true, nom: 'Public visé', valeurs: ['Étudiants', 'Chercheurs'] });
     await shot('attribut');
     await fenetre.locator('.pp-modal-primary').click();
-    await fenetre.locator('.pp-modal-box').waitFor({ state: 'hidden' });
+    await fenetre.locator('.pp-modal-box').waitFor({ state: 'hidden', timeout: 30000 });
     const colonne = (await doc.api.colonnes(doc.id, 'Agenda')).find(c => c.id === 'Public_vise');
-    assert.ok(colonne, 'la colonne est créée sous l\'identifiant annoncé');
+    assert.ok(colonne, `la colonne est créée : ${JSON.stringify((await doc.api.colonnes(doc.id, 'Agenda')).map(c => c.id))}`);
     assert.equal(colonne.fields.type, 'ChoiceList');
     assert.equal(colonne.fields.label, 'Public visé');
     assert.equal(colonne.fields.isFormula, false);
     assert.deepEqual(JSON.parse(colonne.fields.widgetOptions).choices, ['Étudiants', 'Chercheurs']);
-    assert.match(await cadre.locator('.app-notice').innerText(), /Colonne « Public visé » créée dans la table Agenda/);
     if (await cadre.locator('#side').isHidden()) await cadre.click('#app-side-toggle');
-    const rubrique = cadre.locator('.side-section[data-key="attr:Public_vise"]');
-    await rubrique.waitFor();
-    assert.deepEqual(await rubrique.locator('.side-row .side-label').allInnerTexts(), ['Étudiants', 'Chercheurs', 'Sans valeur']);
-    await cadre.locator('.app-notice-action').click();
+    // Encore vide, l'attribut n'a pas de rubrique : il est nommé sous les rubriques (« Sans valeur pour l'instant : Public visé »).
+    const vide = cadre.locator('#side', { hasText: /Sans valeur pour l'instant : .*Public visé/ });
+    await vide.waitFor();
+    await cadre.click('#app-undo');
     for (let i = 0; i < 40 && (await doc.api.colonnes(doc.id, 'Agenda')).some(c => c.id === 'Public_vise'); i++) await page.waitForTimeout(250);
     assert.equal((await doc.api.colonnes(doc.id, 'Agenda')).some(c => c.id === 'Public_vise'), false, '« Annuler » retire la colonne restée vide');
-    await rubrique.waitFor({ state: 'detached' });
-    assert.match(await cadre.locator('.app-notice').innerText(), /retirée de la table Agenda/);
+    await vide.waitFor({ state: 'detached' });
   });
 
   await essai('attribut : une valeur écrite depuis protège la colonne de « Annuler » ; « Retirer l\'attribut » ne touche pas la colonne et passe par « Enregistrer » de Grist', async () => {
@@ -300,14 +302,11 @@ const agenda = {
     const cadre = await ouvrir(labo, doc);
     await enregistrer(cadre);
     await garderDansGrist();
-    await cadre.click('#app-settings');
-    await cadre.click('#app-settings-menu [data-id="attribute"]');
-    await cadre.locator('#app-attribute-window .attr-card[data-kind="bool"]').click();
-    await cadre.locator('#app-attribute-window .pp-modal-primary').click();
-    await cadre.locator('#app-attribute-window .pp-modal-box').waitFor({ state: 'hidden' });
+    await nouvelAttribut(cadre, { sorte: 'bool', enregistrer: true });
     assert.ok((await doc.api.colonnes(doc.id, 'Agenda')).some(c => c.id === 'Accessible' && c.fields.type === 'Bool'));
     await doc.api.actions(doc.id, [['UpdateRecord', 'Agenda', 1, { Accessible: true }]]);
-    await cadre.locator('.app-notice-action').click();
+    await page.waitForTimeout(500);
+    await cadre.click('#app-undo');
     await cadre.locator('.app-notice', { hasText: 'déjà des valeurs' }).waitFor();
     assert.ok((await doc.api.colonnes(doc.id, 'Agenda')).some(c => c.id === 'Accessible'), 'la colonne et sa valeur restent');
     if (await cadre.locator('#side').isHidden()) await cadre.click('#app-side-toggle');

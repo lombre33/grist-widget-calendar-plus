@@ -132,4 +132,40 @@ async function fermerVisite(page) {
   }
 }
 
-module.exports = { demarrer, serveur, api, creerDocument, ouvrir, fermerVisite, GRIST };
+// Une ligne du menu « ⋯ » de l'agenda principal (le premier du volet), menu ouvert : « Colonnes et attributs… » y est depuis la 0.78.0 (règle d'Antoine du 04/12 : la roue
+// porte les réglages de tous les agendas, le « ⋯ » ce qui ne touche qu'un agenda). La rubrique « Agendas » est dépliée si elle est repliée.
+async function menuAgenda(cadre, id) {
+  if (!(await cadre.locator('#side').isVisible())) await cadre.click('#app-side-toggle');
+  const tete = cadre.locator('.side-section[data-key="agendas"] .side-head[aria-expanded="false"]');
+  if (await tete.count()) await tete.click();
+  await cadre.locator('.side-agenda-line .side-more').first().click();
+  return cadre.locator(`#side-agenda-menu [data-id="${id}"]`);
+}
+
+// « Colonnes et attributs › Nouvel attribut » (ce qu'était la fenêtre « Nouvel attribut » de la roue jusqu'à la 0.77.0) : la sorte choisie, son nom et ses valeurs proposés,
+// changés si `nom` ou `valeurs` (une liste) sont donnés ; rend la fenêtre, pas encore enregistrée (`enregistrer: true` clique « Enregistrer » et attend qu'elle se ferme).
+// `ici: true` : le nom et les valeurs de l'attribut déjà montré, sans en ouvrir un autre.
+async function nouvelAttribut(cadre, { sorte, nom = null, valeurs = null, enregistrer = false, ici = false } = {}) {
+  const fenetre = cadre.locator('#app-setup-window');
+  if (!(await fenetre.locator('.pp-modal-box').isVisible())) {
+    await (await menuAgenda(cadre, 'columns')).click();
+    await fenetre.locator('.pp-modal-box').waitFor();
+  }
+  // La carte « Nouvel attribut » se replie quand on la reclique : elle n'est cliquée que si ses sortes ne sont pas déjà montrées.
+  if (!ici && !(await fenetre.locator('.setup-detail .attr-grid').count())) await fenetre.locator('[data-card="new"]').click();
+  if (sorte && !ici) await fenetre.locator(`.setup-detail .attr-card[data-kind="${sorte}"]`).click();
+  // Le nom se prend au « change » : Tab le donne avant le geste suivant.
+  if (nom !== null) { await fenetre.locator('#setup-name').fill(nom); await fenetre.locator('#setup-name').press('Tab'); }
+  // Les valeurs proposées sont retirées (leur croix), puis chacune posée par Entrée.
+  if (valeurs !== null) {
+    while (await fenetre.locator('.setup-detail .attr-value-remove').count()) await fenetre.locator('.setup-detail .attr-value-remove').first().click();
+    for (const v of valeurs) { await fenetre.locator('#attr-values').fill(v); await fenetre.locator('#attr-values').press('Enter'); }
+  }
+  if (enregistrer) {
+    await fenetre.locator('.pp-modal-primary').click();
+    await fenetre.locator('.pp-modal-box').waitFor({ state: 'hidden', timeout: 30000 });
+  }
+  return fenetre;
+}
+
+module.exports = { demarrer, serveur, api, creerDocument, ouvrir, fermerVisite, menuAgenda, nouvelAttribut, GRIST };

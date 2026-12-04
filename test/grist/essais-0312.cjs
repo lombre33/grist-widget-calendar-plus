@@ -2,7 +2,7 @@
 // « Temps passé », événements passés estompés, curseur. Lancer Grist (`sh test/grist/lancer-grist.sh`), puis `node test/grist/essais-0312.cjs` (CAL_ESSAIS= filtre par nom).
 const path = require('node:path');
 const assert = require('node:assert/strict');
-const { demarrer, creerDocument, ouvrir } = require('./labo.cjs');
+const { demarrer, creerDocument, ouvrir, nouvelAttribut } = require('./labo.cjs');
 
 const sortie = process.env.CAL_CAPTURES || path.join(__dirname, 'captures');
 const filtre = (process.env.CAL_ESSAIS || '').split(',').map(x => x.trim()).filter(Boolean);
@@ -188,14 +188,8 @@ const taches = { id: 'Taches', colonnes: [{ id: 'Tache', type: 'Text' }, { id: '
   });
 
   await essai('champs de la fiche (retour du 03/12) : « Lien » et « Indicateur » se créent (Texte en lien, Nombre), entrent dans la liste de la vue sans « Enregistrer » ; remplis, la fiche les montre, le lien cliquable', async () => {
-    const creer = async kind => {
-      await cadre.click('#app-settings');
-      await cadre.click('#app-settings-menu [data-id="attribute"]');
-      await cadre.locator(`#app-attribute-window .attr-card[data-kind="${kind}"]`).click();
-      await cadre.locator('#app-attribute-window .pp-modal-primary').click();
-      await cadre.locator('#app-attribute-window .pp-modal-box').waitFor({ state: 'hidden' });
-      await cadre.locator('.app-notice', { hasText: 'se lit dans la fiche' }).waitFor();
-    };
+    // 0.78.0 : par « ⋯ › Colonnes et attributs › Nouvel attribut » (plus par la roue).
+    const creer = async kind => { await nouvelAttribut(cadre, { sorte: kind, enregistrer: true }); };
     await creer('link');
     await creer('ind');
     const cols = await doc.api.colonnes(doc.id, 'Evenements');
@@ -221,12 +215,7 @@ const taches = { id: 'Taches', colonnes: [{ id: 'Tache', type: 'Text' }, { id: '
 
   await essai('Action (choix du porteur du 03/12, 13 h 38) : « Créer la colonne » ajoute à la table lue une colonne par choix et la colonne d\'aide, sans table ; dans la fiche, « Présent·e » écrit mon adresse que Grist a dite ; changer, retirer ; Annuler rend la réponse', async () => {
     const tablesAvant = (await doc.api.table(doc.id, '_grist_Tables')).length;
-    await cadre.click('#app-settings');
-    await cadre.click('#app-settings-menu [data-id="attribute"]');
-    await cadre.locator('#app-attribute-window .attr-card[data-kind="act"]').click();
-    await cadre.locator('#app-attribute-window .pp-modal-primary').click();
-    await cadre.locator('#app-attribute-window .pp-modal-box').waitFor({ state: 'hidden' });
-    await cadre.locator('.app-notice', { hasText: 'chacun répond' }).waitFor();
+    await nouvelAttribut(cadre, { sorte: 'act', enregistrer: true });
     assert.equal((await doc.api.table(doc.id, '_grist_Tables')).length, tablesAvant, 'aucune table créée (plus de Calendrier_Responses)');
     const cols = (await doc.api.colonnes(doc.id, 'Evenements')).filter(c => c.id.startsWith('Reponse_'));
     assert.deepEqual(cols.map(c => [c.id, c.fields.type, c.fields.label]), [['Reponse_Present_e', 'Text', 'Réponse · Présent·e'], ['Reponse_Peut_etre', 'Text', 'Réponse · Peut-être'],
@@ -257,14 +246,11 @@ const taches = { id: 'Taches', colonnes: [{ id: 'Tache', type: 'Text' }, { id: '
   });
 
   await essai('Tag (retours du 03/12) : « Nouvel attribut › Tag » pose ses valeurs en pastilles ; la fiche montre le Tag vide replié, « à remplir » ; deux clics écrivent deux valeurs dans Grist ; Annuler retire la dernière ; « Reporter » est replié', async () => {
-    await cadre.click('#app-settings');
-    await cadre.click('#app-settings-menu [data-id="attribute"]');
-    await cadre.locator('#app-attribute-window .attr-card[data-kind="tag"]').click();
-    const win = cadre.locator('#app-attribute-window');
-    assert.equal(await win.locator('.attr-value').count(), 3, 'les trois valeurs proposées, une pastille chacune');
+    const win = await nouvelAttribut(cadre, { sorte: 'tag' });
+    assert.equal(await win.locator('.setup-detail .attr-value').count(), 3, 'les trois valeurs proposées, une pastille chacune');
     await win.locator('#attr-values').fill('Maître');
     await win.locator('#attr-values').press('Enter');
-    assert.equal(await win.locator('.attr-value').count(), 4);
+    assert.equal(await win.locator('.setup-detail .attr-value').count(), 4);
     await win.locator('.pp-modal-primary').click();
     await win.locator('.pp-modal-box').waitFor({ state: 'hidden' });
     const col = (await doc.api.colonnes(doc.id, 'Evenements')).find(c => c.id === 'Niveau');

@@ -143,6 +143,8 @@ const noter = (zone, regle, detail, extra = {}) => { constats.push({ zone, regle
   // force : une ligne grisée entre-temps (« Exporter en .ics » quand la période ne montre rien) se clique aussi, elle doit dire sa raison (Playwright attend sinon qu'elle
   // ne soit plus grisée : constat du 04/12, un vendredi après-midi, la semaine sans événement à venir).
   const menuRoue = async id => { await cadre.click('#app-settings'); await cadre.locator(`#app-settings-menu [data-id="${id}"]`).click({ force: true }); };
+  // « Colonnes et attributs… » est dans le « … » de l'agenda principal (0.75.0 : la roue porte les réglages de tous les agendas, le « … » ce qui ne touche qu'un agenda).
+  const menuAgenda = async id => { await agendas(); await cadre.locator('.side-agenda-line .side-more').first().click(); await cadre.locator(`#side-agenda-menu [data-id="${id}"]`).click({ force: true }); };
   const fenetre = sel => `${sel} .pp-modal-box`;
   // Le cadre étroit montre un jour à la fois (onglets) : le premier événement peut être un autre jour qu'aujourd'hui. On passe les onglets jusqu'à en voir un (la fiche
   // ne s'ouvrait pas le vendredi 4 décembre, jour sans événement dans l'agenda du modèle PUI).
@@ -169,10 +171,12 @@ const noter = (zone, regle, detail, extra = {}) => { constats.push({ zone, regle
   ];
   // L'éditeur d'un attribut (0.58.0 : type, filtre à gauche, affichage des choix) ne paraît qu'une carte choisie : une zone par sorte de colonne du modèle PUI.
   for (const [col, nom] of [['Category', 'Catégorie, le type'], ['Themes', 'Thématiques, choix multiple'], ['Organizer', 'Organisateur'], ['Seats', 'Places, un nombre'], ['Macro', 'Macro-événement, une Référence']]) {
-    zones.push({ nom: `Colonnes et attributs › ${nom}`, ouvrir: async () => { await menuRoue('columns'); await cadre.locator(`#app-setup-window .setup-card[data-col="${col}"]`).click(); }, portee: '#app-setup-window .setup-detail' });
+    zones.push({ nom: `Colonnes et attributs › ${nom}`, ouvrir: async () => { await menuAgenda('columns'); await cadre.locator(`#app-setup-window .setup-card[data-col="${col}"]`).click(); }, portee: '#app-setup-window .setup-detail' });
   }
-  // « Nouvel attribut » dans « Colonnes et attributs » : un Choix unique, valeurs tapées puis prises dans une table (0.62.0).
-  const nouvelAttribut = async () => { await menuRoue('columns'); await cadre.locator('#app-setup-window .setup-card[data-card="new"]').click(); await cadre.locator('#app-setup-window [data-kind="one"]').click(); };
+  // « Nouvel attribut » dans « Colonnes et attributs » : ses sortes d'abord (0.75.0 : douze, Personne et Lieu grisés sans GFS, chacun dit sa raison au clic), puis un Choix
+  // unique, valeurs tapées puis prises dans une table (0.62.0).
+  zones.push({ nom: 'Colonnes et attributs › Nouvel attribut, les sortes', ouvrir: async () => { await menuAgenda('columns'); await cadre.locator('#app-setup-window .setup-card[data-card="new"]').click(); }, portee: '#app-setup-window .setup-detail' });
+  const nouvelAttribut = async () => { await menuAgenda('columns'); await cadre.locator('#app-setup-window .setup-card[data-card="new"]').click(); await cadre.locator('#app-setup-window [data-kind="one"]').click(); };
   zones.push({ nom: 'Colonnes et attributs › Nouvel attribut, Choix unique', ouvrir: nouvelAttribut, portee: '#app-setup-window .setup-detail' });
   zones.push({ nom: 'Colonnes et attributs › Nouvel attribut, valeurs prises dans une table', ouvrir: async () => { await nouvelAttribut(); await cadre.locator('#app-setup-window .setup-linked button', { hasText: /Prises dans une table|From a table/ }).click(); }, portee: '#app-setup-window .setup-detail' });
   // « Temps passé… » s'ouvre du volet (bouton `.side-recap`) : mesurer par le type ou par les attributs (0.63.0).
