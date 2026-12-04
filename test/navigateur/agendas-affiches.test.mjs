@@ -53,8 +53,8 @@ test('le volet : une case par agenda du document, rangée par origine ; cocher a
       [['1', 'true'], ['2', 'true'], ['3', 'false'], ['4', 'false']]);
     assert.deepEqual(await side.locator('.side-agenda-line[data-open="true"]').evaluateAll(items => items.map(item => item.dataset.agenda)), ['1'], 'l\'agenda ouvert est marqué');
     const archives = side.locator('.side-agenda-line[data-agenda="3"] [role="checkbox"]');
-    assert.equal(await archives.getAttribute('title'), 'Afficher cet agenda avec les autres (pour vous, le temps de cette visite)');
-    assert.equal(await side.locator('.side-agenda-line[data-agenda="2"] [role="checkbox"]').getAttribute('title'), 'Retirer cet agenda de l\'affichage (pour vous, le temps de cette visite)');
+    assert.equal(await archives.getAttribute('title'), 'Afficher cet agenda avec les autres (pour vous)');
+    assert.equal(await side.locator('.side-agenda-line[data-agenda="2"] [role="checkbox"]').getAttribute('title'), 'Retirer cet agenda de l\'affichage (pour vous)');
     await archives.click();
     await side.locator('.side-agenda-line[data-agenda="2"] [role="checkbox"]').click();
     assert.deepEqual(await page.evaluate(() => globalThis.gestes), [['show', 3, true], ['show', 2, false]]);

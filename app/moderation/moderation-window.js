@@ -4,14 +4,15 @@
 // chaque geste entre dans la pile Annuler / Rétablir.
 import { h } from '../../kit/js/dom.js';
 import { createFrame } from '../ui/frame.js';
-import { eventWhen } from '../bubble/when.js';
+import { itemRow } from './moderation-item.js';
 import { reasonLine } from '../reason.js';
-
-const DECIDE = { validate: 'validate', publish: 'publish' };
 
 // info() : { name, column, published, validated, refused (les valeurs), items: [ligne du module + step, establishment], circuit: { steps, establishment, candidates: [{ id,
 // label }], busy (des événements attendent la publication), unitLabel } } ; onDecide(id, 'validated' | 'published' | 'refused'), onView(id), onCircuit({ steps, establishment }) :
 // des promesses ; problem() : la raison de griser les décisions et le circuit (l'administration de l'agenda, app/rights/), ou null. « Voir » reste à tous.
+// Plusieurs agendas affichés (lot 3, `several`) : chaque événement porte son agenda (`agendaName`), ses valeurs (`values`), son circuit (`twoSteps`) et la raison de griser ses
+// décisions (`refusal`) ; le circuit montré est celui de l'agenda choisi au-dessus de lui (`circuit.agendas`), `info(numéro)` et `problem(numéro)` le disent, et `onCircuit` reçoit
+// `agendaId`.
 export function createModerationWindow({ I18n, info, onDecide, onView, onCircuit = async () => {}, problem = () => null }) {
   const t = (key, vars) => I18n.t(key, vars);
   const win = createFrame({ id: 'app-moderation-window', titleId: 'app-moderation-title', size: 'lg' });
@@ -21,6 +22,7 @@ export function createModerationWindow({ I18n, info, onDecide, onView, onCircuit
   const list = h('ul', { class: 'trash-list', role: 'list' });
   const { element: why, show: explain } = reasonLine('attr-note app-ui-why');
   let busy = false;
+  let circuitId = null;
   const run = async gesture => {
     if (busy) return;
     busy = true;
@@ -31,42 +33,21 @@ export function createModerationWindow({ I18n, info, onDecide, onView, onCircuit
     'aria-disabled': refused ? 'true' : undefined, 'aria-pressed': pressed === undefined ? undefined : String(pressed), title: refused ? t(refused) : tip,
     on: { click: refused ? () => explain(t(refused)) : onClick } }, label);
 
-  function stepLine(item, current) {
-    if (current.circuit.steps !== 2) return null;
-    if (item.step === 'publish') return t('mod.stepPublish');
-    return item.establishment ? t('mod.stepValidateOf', { unit: item.establishment }) : t('mod.stepValidate');
-  }
-
-  function itemRow(item, current) {
-    const title = item.titre || t('card.untitled');
-    const when = eventWhen(item, I18n.language, { allDay: t('card.allDay'), noDate: t('card.noDate') });
-    const refused = problem();
-    const step = stepLine(item, current);
-    const first = item.step === DECIDE.validate
-      ? chip({ key: 'validate', label: t('mod.validate'), tip: t('mod.validateTip', { title, value: current.validated }), refused, onClick: () => run(() => onDecide(item.id, 'validated')) })
-      : chip({ key: 'publish', label: t('mod.publish'), tip: t('mod.publishTip', { title, value: current.published }), refused, onClick: () => run(() => onDecide(item.id, 'published')) });
-    return h('li', { class: 'trash-item', dataset: { id: String(item.id), step: item.step }, 'aria-label': [title, when, step].filter(Boolean).join(' · ') },
-      h('span', { class: 'trash-text' }, h('strong', { class: 'trash-title' }, title), h('small', { class: 'trash-when' }, [when, item.lieu].filter(Boolean).join(' · ')),
-        step ? h('small', { class: 'trash-by mod-step' }, step) : null),
-      h('span', { class: 'app-chips' },
-        chip({ key: 'view', label: t('mod.view'), tip: t('mod.viewTip', { title }), onClick: () => { win.hide(); onView(item.id); } }),
-        first,
-        chip({ key: 'refuse', label: t('mod.refuse'), tip: t('mod.refuseTip', { title, value: current.refused }), refused, onClick: () => run(() => onDecide(item.id, 'refused')) })));
-  }
-
   // « Circuit de validation » : une ou deux étapes, et l'attribut de l'établissement. Réglage de l'agenda : l'administration seule ; repasser à une étape attend que plus aucun
   // événement n'attende la publication ; deux étapes demandent un attribut qui dise l'établissement.
   function circuitPart(current) {
     const { circuit } = current;
-    const refused = problem();
+    const refused = problem(circuitId);
     const oneRefused = refused ?? (circuit.steps === 2 && circuit.busy ? 'moderation.stepsBusy' : null);
     const twoRefused = refused ?? (circuit.candidates.length ? null : 'moderation.noUnit');
-    const choose = steps => run(() => onCircuit({ steps, establishment: circuit.establishment ?? circuit.candidates[0]?.id ?? null }));
+    const target = circuit.agendaId !== undefined ? { agendaId: circuit.agendaId } : {};
+    const choose = steps => run(() => onCircuit({ ...target, steps, establishment: circuit.establishment ?? circuit.candidates[0]?.id ?? null }));
     const select = h('select', { id: 'mod-unit', class: 'attr-input', 'aria-label': t('mod.unitLabel'), 'aria-disabled': refused ? 'true' : undefined,
-      on: { change: () => (refused ? (explain(t(refused)), fill()) : run(() => onCircuit({ steps: 2, establishment: select.value }))) } },
+      on: { change: () => (refused ? (explain(t(refused)), fill()) : run(() => onCircuit({ ...target, steps: 2, establishment: select.value }))) } },
     circuit.candidates.map(c => h('option', { value: c.id, selected: c.id === circuit.establishment || undefined }, c.label)));
     return h('section', { class: 'mod-circuit', 'aria-labelledby': 'mod-circuit-title' },
       h('h3', { id: 'mod-circuit-title', class: 'setup-heading' }, t('mod.circuit')),
+      circuitAgendas(circuit),
       h('span', { class: 'app-chips', role: 'group', 'aria-label': t('mod.circuit') },
         chip({ key: 'one-step', label: t('mod.oneStep'), tip: t('mod.oneStepTip'), refused: circuit.steps === 1 ? null : oneRefused, pressed: circuit.steps === 1,
           onClick: () => (circuit.steps === 1 ? null : choose(1)) }),
@@ -76,18 +57,29 @@ export function createModerationWindow({ I18n, info, onDecide, onView, onCircuit
       h('p', { class: 'attr-note' }, t(circuit.steps === 2 ? 'mod.twoStepsNote' : 'mod.oneStepNote')));
   }
 
+  // Plusieurs agendas modérés affichés : l'agenda dont le circuit se règle, une pastille chacun (le circuit est propre à chaque agenda).
+  function circuitAgendas(circuit) {
+    if ((circuit.agendas?.length ?? 0) < 2) return null;
+    return h('span', { class: 'app-chips mod-circuit-agendas', role: 'group', 'aria-label': t('mod.circuitAgenda') }, circuit.agendas.map(agenda => chip({ key: `agenda-${agenda.id}`,
+      label: agenda.name, tip: t('mod.circuitAgendaTip', { name: agenda.name }), pressed: agenda.id === circuit.agendaId, onClick: () => { circuitId = agenda.id; explain(''); fill(); } })));
+  }
+
+  // Ce que chaque ligne emploie de la fenêtre (moderation-item.js).
+  const rowContext = { t, language: () => I18n.language, chip, problem: () => problem(circuitId), run, onDecide, onView: id => { win.hide(); onView(id); } };
+
   function fill() {
-    const current = info();
+    const current = info(circuitId);
     win.setTexts({ title: t('mod.title'), sub: t('mod.sub'), note: t('mod.note'), close: t('app.close') });
     cancel.textContent = t('app.close');
     list.setAttribute('aria-label', t('mod.list'));
-    list.replaceChildren(...current.items.map(item => itemRow(item, current)));
-    const intro = h('p', { class: 'attr-intro' }, t(current.circuit.steps === 2 ? 'mod.introTwo' : 'mod.intro', { name: current.name, column: current.column }));
+    list.replaceChildren(...current.items.map(item => itemRow(rowContext, item, current)));
+    const intro = h('p', { class: 'attr-intro' }, current.several ? t('mod.introSeveral', { names: current.names.join(', ') })
+      : t(current.circuit.steps === 2 ? 'mod.introTwo' : 'mod.intro', { name: current.name, column: current.column }));
     win.body.replaceChildren(intro, why, current.items.length ? list : h('p', { class: 'attr-note trash-none' }, t('mod.empty')), circuitPart(current));
   }
 
   return {
-    open() { fill(); win.show(() => list.querySelector('button') ?? cancel); },
+    open() { circuitId = null; fill(); win.show(() => list.querySelector('button') ?? cancel); },
     // La source a changé (une décision, une écriture ailleurs) : la liste suit, le clavier reste sur la même ligne quand elle est encore là.
     refresh() {
       if (!win.isOpen()) return;

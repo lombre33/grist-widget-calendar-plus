@@ -39,7 +39,9 @@ import { createModerationHost } from './moderation/moderation-host.js';
 import { markStatus, moderationOf } from './moderation/moderation-model.js';
 import { expandAll, needsRecenter, repeatWindow, seriesIdOf, seriesMove } from './repeat/repeat-model.js';
 import { filterColumns } from './grist/presentation.js';
-import { agendaGroups, creationAgendas, perAgenda, severalShown, stateFor } from './grist/agenda-views.js';
+import { agendaGroups, creationAgendas, perAgenda, severalShown } from './grist/agenda-views.js';
+import { createShownStore, SHOWN_KEY } from './grist/shown-store.js';
+import { filterLayout, layoutColumns, layoutLabels } from './grist/filter-layout.js';
 
 const VIEW_KEY = 'cal_view';
 
@@ -68,12 +70,18 @@ export function noticeFor(state) {
 }
 
 // Ce que le volet de gauche montre de la source : la table lue, ses lignes et ses rubriques quand elle est prête, rien sinon (accès, colonnes à choisir, erreur).
-export function sideDataOf(state, today) {
-  if (state?.status !== 'ready') return { table: null, rowCount: 0, attributes: [], rows: [], labels: new Map(), today };
+// Plusieurs agendas affichés : le plan des filtres (filter-layout.js, lot 3 : « Commun », puis une rubrique par agenda, chacune avec sa couleur, `colorOf(numéro)`).
+export function sideDataOf(state, today, colorOf = () => null) {
+  if (state?.status !== 'ready') return { table: null, rowCount: 0, attributes: [], rows: [], labels: new Map(), today, layout: null };
+  const layout = filterLayout(state);
+  if (layout) {
+    return { table: state.tableId, rowCount: state.rows.length, attributes: layoutColumns(layout), rows: state.rows, labels: layoutLabels(layout), today,
+      layout: { ...layout, agendas: layout.agendas.map(agenda => ({ ...agenda, color: colorOf(agenda.id) })) } };
+  }
   // Les rubriques du volet : celles que la présentation choisit (`side`, dans son ordre : réglages de l'agenda ou de la vue, presentation.js), sinon toutes ; les autres restent
   // dans la fiche.
   const attributes = filterColumns(state.attributes, state.presentation ?? state.agenda?.settings);
-  return { table: state.tableId, rowCount: state.rows.length, attributes, rows: state.rows, labels: state.attributeLabels, today };
+  return { table: state.tableId, rowCount: state.rows.length, attributes, rows: state.rows, labels: state.attributeLabels, today, layout: null };
 }
 
 // L'état de la source vu par la personne : son rôle (`rights`) et, hors administration, sans les attributs que l'agenda restreint (Settings.visibility) : ni rubrique, ni fiche,
@@ -166,6 +174,12 @@ function identityOf(GfsLink, storage) {
     hosted: () => GfsLink.hosted === true || GfsLink.context?.() != null, who: () => whoText(person()) };
 }
 
+// Les cases « Agendas » de la personne (shown-store.js) : dans GFS, son stockage par personne, rangé dans le document ; hors de GFS, la visite (jamais le navigateur).
+export function shownStoreOf(GfsLink) {
+  if (!(GfsLink.hosted === true || GfsLink.context?.() != null)) return createShownStore();
+  return createShownStore({ read: () => GfsLink.storageGet(SHOWN_KEY), write: text => { try { GfsLink.storageSet(SHOWN_KEY, text); } catch (error) { /* GFS refuse : la visite seulement */ } } });
+}
+
 export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, creerCalendrier }) {
   const t = (key, vars) => I18n.t(key, vars);
   let state = null;
@@ -184,7 +198,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   // Les images des Pièces jointes : le logo de la fiche, les logos des valeurs (lus et envoyés, attachment-images.js).
   const images = createAttachmentImages({ grist });
   const source = createSource(createGristPort(grist, { hosted: GfsLink.hosted === true || GfsLink.context?.() != null }), { onChange: next => { raw = next; applyState(); }, identity: identityOf(GfsLink, storage),
-    keepAgenda: !(GfsLink.hosted === true || GfsLink.context?.() != null), language: () => I18n.language, upload: file => images.upload(file) });
+    keepAgenda: !(GfsLink.hosted === true || GfsLink.context?.() != null), language: () => I18n.language, upload: file => images.upload(file), shown: shownStoreOf(GfsLink) });
   // Grist garde les réglages posés par le widget en attente, avec son propre bouton « Enregistrer » sur la vue (mesuré dans Grist 1.7.19) : on le dit.
   // La fenêtre unique de l'agenda (retours d'Antoine du 03/12) : elle remplace « Table et colonnes ».
   const directory = directoryOf(GfsLink);
@@ -220,7 +234,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
     rightsFor: (id, cell) => rights.forAgenda(id, cell) });
   // « À modérer » (agenda modéré, app/moderation/) : le bouton de la barre lit l'adaptateur ; « Voir » va au jour de l'événement et ouvre sa fiche.
   // « À modérer » porte sur l'agenda ouvert, même quand d'autres sont affichés (leurs événements gardent leur statut sur l'étiquette) : jamais la décision d'un agenda pour un autre.
-  const moderation = createModerationHost({ I18n, source, getState: () => stateFor(state, state?.scope?.id), record: entry => shell.record(entry), flash, refusal: refusalReason, show: id => showEvent(id) });
+  const moderation = createModerationHost({ I18n, source, getState: () => state, record: entry => shell.record(entry), flash, refusal: refusalReason, show: id => showEvent(id) });
   adapter.moderation = () => moderation.bar();
   adapter.openModeration = () => moderation.window.open();
   function showEvent(id) {
@@ -345,7 +359,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
     linked.sync();
     banner.follow(state?.macros, side.panel.filters.picked);
     drawCalendar();
-    side.panel.update({ ...sideDataOf(state, side.today()), agendaSource: agendas.source() });
+    side.panel.update({ ...sideDataOf(state, side.today(), id => agendas.colorOf(id)), agendaSource: agendas.source() });
     trash.window.refresh();
     moderation.window.refresh();
     admins.window.refresh();

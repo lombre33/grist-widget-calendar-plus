@@ -120,3 +120,14 @@
   .recap-bar { grid-template-columns: minmax(80px, 34%) minmax(0, 1fr) 58px 38px; }
   .recap-bar-delta { display: none; }
 }
+
+/* Les filtres de plusieurs agendas affichés (lot 3) : « Commun », puis une rubrique par agenda ; dans chacune, un titre par attribut (son nom, les agendas qui le partagent,
+   son menu « … »), puis ses cases. La pastille d'un agenda reprend sa couleur. */
+.side-agenda-dot { display: inline-block; flex: 0 0 8px; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--side-swatch, var(--text-muted)); vertical-align: 1px; }
+.side-subhead-row { display: flex; align-items: center; gap: 2px; margin: 6px 0 2px; }
+.side-subhead-row:first-child { margin-top: 2px; }
+.side-subhead { flex: 1 1 auto; min-width: 0; margin: 0; padding: 0 4px; color: var(--text); font-size: 12px; font-weight: 600; }
+.side-subhead-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-subhead-sub { display: block; overflow: hidden; color: var(--text-muted); font-size: 11px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.side-section:hover .side-subhead-row .side-more { opacity: 1; }
+#app[data-hide~="rubrics"] .side-section[data-key^="filters:"] { display: none; }

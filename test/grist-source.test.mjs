@@ -195,7 +195,7 @@ test('le volet de gauche ne montre la table, ses lignes et ses rubriques que qua
   const { sideDataOf } = await import('../app/grist-host.js');
   const labels = new Map([['Qui', new Map([[1, 'Ada']])]]);
   const ready = { status: 'ready', tableId: 'Agenda', rows: [{ id: 1 }, { id: 2 }], attributes: [{ id: 'Qui' }], attributeLabels: labels };
-  assert.deepEqual(sideDataOf(ready, '2026-12-01'), { table: 'Agenda', rowCount: 2, attributes: [{ id: 'Qui' }], rows: ready.rows, labels, today: '2026-12-01' });
+  assert.deepEqual(sideDataOf(ready, '2026-12-01'), { table: 'Agenda', rowCount: 2, attributes: [{ id: 'Qui' }], rows: ready.rows, labels, today: '2026-12-01', layout: null });
   for (const status of ['loading', 'access', 'setup', 'error']) {
     const data = sideDataOf({ ...ready, status }, '2026-12-01');
     assert.equal(data.table, null, status);

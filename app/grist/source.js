@@ -20,6 +20,7 @@ import { OPTION_OVERLAYS, cleanOverlays, overlayMapping, overlayProblem, readOve
 import { scopedAction } from './agenda-files.js';
 import { agendaOfRow, displayedIds, eventsOfAgendas, stateFor, stateOfEvent } from './agenda-views.js';
 import { cachedPort, readViews, shownGestures } from './agenda-views-source.js';
+import { createShownStore } from './shown-store.js';
 import { isRefTagColumn, isTagColumn, refTagAction, tagAction } from './tags.js';
 import { editCell } from './create-cells.js';
 import { agendaGestures, chooseAgendaTable, readAgenda } from './agenda-source.js';
@@ -422,7 +423,9 @@ const uiLists = lists => Object.fromEntries(Object.entries(lists ?? {}).filter((
 const NO_IDENTITY = Object.freeze({ me: () => null, known: () => false, learn: () => {} });
 // keepAgenda : la page retient son agenda dans ses réglages (`cal_agenda`), c'est-à-dire hors de GFS.
 // upload(fichier) → numéro de pièce jointe : envoyer une image à Grist (attachment-images.js), pour les logos des valeurs tapées.
-export function createSource(port, { onChange = () => {}, wait = ms => new Promise(r => setTimeout(r, ms)), identity = NO_IDENTITY, keepAgenda = false, language = null, upload = null } = {}) {
+// shown : les cases « Agendas » de la personne, par agenda ouvert (shown-store.js) ; par défaut, la visite.
+export function createSource(port, { onChange = () => {}, wait = ms => new Promise(r => setTimeout(r, ms)), identity = NO_IDENTITY, keepAgenda = false, language = null, upload = null,
+  shown = createShownStore() } = {}) {
   const pending = createPending();
   const state = { status: 'loading', model: { tables: {} }, sectionTable: null, tableId: null, mapping: cleanMapping(null), lines: [], unreadable: 0, error: null, saved: false, rows: [], attributes: [], attributeLabels: new Map(), attributeLogos: new Map(),
     overlays: [], scope: null, agenda: null, trash: emptyTrash() };
@@ -433,9 +436,6 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
   // undefined tant que rien ne l'a choisi : hors de GFS, celui que la page retient (`cal_agenda`) ; null : la table de la vue.
   let chosenAgenda;
   const agendaNow = () => (chosenAgenda !== undefined ? chosenAgenda : keepAgenda ? agendaOption(options?.[OPTION_AGENDA]) : null);
-  // Les agendas du document que la personne a cochés dans le volet (un Set de numéros), ou null : l'agenda ouvert, seul. Pour la séance : un agenda qui s'ouvre (GFS, « Nouvel
-  // agenda », « Fermer l'agenda ») s'affiche seul (conception du 04/12 : « L'agenda double-cliqué s'affiche seul »).
-  let checked = null;
   let gotOptions;
   const optionsReady = new Promise(resolve => { gotOptions = resolve; });
   port.onOptions(next => { options = next ?? {}; gotOptions(); if (state.status !== 'loading') reload(); });
@@ -456,7 +456,8 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
       if (agendaId) chooseAgendaTable(state, agendaId, port); else { chooseTable(state, options, port); state.agenda = null; state.agendas = []; }
       const ok = agendaId ? await readAgenda(state, port, agendaId) : state.tableId && state.saved && verify(state.mapping, columns()).ok;
       // Les agendas affichés (agenda-views.js) : l'agenda ouvert et ceux que la personne a cochés.
-      if (agendaId) state.scope.ids = ok ? displayedIds(agendaId, checked, state.agendas) : [agendaId];
+      // Les agendas cochés avec lui reviennent avec lui (shown-store.js, décision du 04/12) ; sinon il s'affiche seul.
+      if (agendaId) state.scope.ids = ok ? displayedIds(agendaId, shown.get(agendaId), state.agendas) : [agendaId];
       state.status = ok ? 'ready' : agendaId ? 'agenda' : 'setup';
       state.presentation = ok ? savedPresentation() : {};
       if (ok) await readLines(state, port, savedAttributes());
@@ -490,7 +491,7 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
   const provenance = provenanceGestures({ state, port, pending, reload, identity, lang: () => (String(language?.() ?? 'en').startsWith('fr') ? 'fr' : 'en') });
   // Les filtres, l'affichage des choix et le logo (presentation.js) : ceux de l'agenda ouvert, sinon le réglage de la vue.
   const savedPresentation = () => cleanPresentation(agendaNow() ? state.agenda?.settings : options?.[OPTION_PRESENTATION]);
-  const agendaFiles = agendaGestures({ state, port, pending, reload, identity, current: { get: agendaNow, set: id => { chosenAgenda = id ?? null; checked = null; } },
+  const agendaFiles = agendaGestures({ state, port, pending, reload, identity, current: { get: agendaNow, set: id => { chosenAgenda = id ?? null; } },
     remember: keepAgenda ? async id => { await saveOption({ [OPTION_AGENDA]: id ?? null }); } : null });
   // La liste des attributs, au geste de la personne : dans un agenda, ses réglages (`Settings.fields` : un admin fait évoluer l'agenda né d'un modèle, retour du porteur du 03/12),
   // sinon le réglage `cal_attributes` de la vue.
@@ -590,7 +591,7 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
       return { undo: put(before), redo: put(after) };
     },
     ...attributes,
-    ...shownGestures({ state, reload, set: next => { checked = next; }, lead: id => { chosenAgenda = id; } }),
+    ...shownGestures({ state, reload, remember: (openId, ids) => shown.set(openId, ids), lead: id => { chosenAgenda = id; } }),
     // La fenêtre unique d'un agenda (app/setup/) : l'ordre des attributs sur la fiche, et son « Enregistrer ».
     // L'ordre des attributs d'une table pour la fenêtre unique : { ids, saved } ; la liste enregistrée pour la table lue, sinon la reconnaissance (avec la correspondance donnée).
     // Les lignes d'une table, pour l'aperçu de la fenêtre unique et pour savoir si une colonne est vide (lecture seule).
