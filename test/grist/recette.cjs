@@ -153,6 +153,10 @@ const noter = (zone, regle, detail, extra = {}) => { constats.push({ zone, regle
   for (const [col, nom] of [['Category', 'Catégorie, le type'], ['Themes', 'Thématiques, choix multiple'], ['Organizer', 'Organisateur'], ['Seats', 'Places, un nombre']]) {
     zones.push({ nom: `Colonnes et attributs › ${nom}`, ouvrir: async () => { await menuRoue('columns'); await cadre.locator(`#app-setup-window .setup-card[data-col="${col}"]`).click(); }, portee: '#app-setup-window .setup-detail' });
   }
+  // « Nouvel attribut » dans « Colonnes et attributs » : un Choix unique, valeurs tapées puis prises dans une table (0.62.0).
+  const nouvelAttribut = async () => { await menuRoue('columns'); await cadre.locator('#app-setup-window .setup-card[data-card="new"]').click(); await cadre.locator('#app-setup-window [data-kind="one"]').click(); };
+  zones.push({ nom: 'Colonnes et attributs › Nouvel attribut, Choix unique', ouvrir: nouvelAttribut, portee: '#app-setup-window .setup-detail' });
+  zones.push({ nom: 'Colonnes et attributs › Nouvel attribut, valeurs prises dans une table', ouvrir: async () => { await nouvelAttribut(); await cadre.locator('#app-setup-window .setup-linked button', { hasText: /Prises dans une table|From a table/ }).click(); }, portee: '#app-setup-window .setup-detail' });
   // Chaque ligne de la roue qui ouvre une fenêtre est une zone ; chaque vue du menu des vues aussi.
   await cadre.click('#app-settings');
   const lignesRoue = await cadre.locator('#app-settings-menu [role^="menuitem"]').evaluateAll(els => els.map(e => ({ id: e.dataset.id, texte: e.innerText.split('\n')[0], grise: e.getAttribute('aria-disabled') === 'true' })));
