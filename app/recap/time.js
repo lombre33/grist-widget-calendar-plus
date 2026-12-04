@@ -68,21 +68,24 @@ export function byType(line) {
   return type ? [{ key: type, couleur: line.couleur ?? null }] : [];
 }
 
-// Le récap : { periods, groups: [{ key, couleur, cells: [minutes par colonne], total }], totals, total, allDay } ; les valeurs par temps décroissant, « sans valeur » à la fin.
+// Le récap : { periods, groups: [{ key, couleur, cells: [minutes par colonne], total }], totals, total, allDay, events (les événements à heures comptés) } ; les valeurs par temps décroissant, « sans valeur » à la fin.
 // `keysOf(line)` : les valeurs qui rangent une ligne (measures.js ; par défaut son type) ; une ligne à plusieurs valeurs compte pour chacune, les totaux comptent ses heures une fois.
 export function timeRecap(lines, { scope, day, keysOf = byType }) {
   const { from, to, periods } = recapRange(scope, day);
   const groups = new Map();
   const totals = periods.map(() => 0);
   let allDay = 0;
+  let events = 0;
   for (const line of lines ?? []) {
     if (!touches(line, from, to)) continue;
     if (!timed(line)) { allDay += 1; continue; }
     const keys = keysOf(line);
     const shares = (keys.length ? keys : [{ key: NO_TYPE, couleur: null }]).filter((k, i, all) => all.findIndex(o => o.key === k.key) === i);
+    let counted = false;
     for (const [d, minutes] of minutesByDay(line)) {
       const at = periods.findIndex(p => d >= p.from && d <= p.to);
       if (at < 0) continue;
+      counted = true;
       totals[at] += minutes;
       for (const { key, couleur } of shares) {
         if (!groups.has(key)) groups.set(key, { key, couleur: couleur ?? null, cells: periods.map(() => 0), total: 0 });
@@ -90,9 +93,10 @@ export function timeRecap(lines, { scope, day, keysOf = byType }) {
         groups.get(key).total += minutes;
       }
     }
+    if (counted) events += 1;
   }
   const list = [...groups.values()].filter(g => g.total > 0).sort((a, b) => Number(a.key === NO_TYPE) - Number(b.key === NO_TYPE) || b.total - a.total || a.key.localeCompare(b.key, 'fr'));
-  return { from, to, periods, groups: list, totals, total: totals.reduce((a, b) => a + b, 0), allDay };
+  return { from, to, periods, groups: list, totals, total: totals.reduce((a, b) => a + b, 0), allDay, events };
 }
 
 // « 1 h 30 », « 45 min », « 8 h », « – » pour rien.

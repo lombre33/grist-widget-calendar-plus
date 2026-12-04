@@ -54,23 +54,6 @@
 .side-empty-rubrics { font-style: italic; }
 .app-menu .cp-body, .app-menu .cp-grid { margin: 4px; }
 
-/* La fenêtre « Temps passé » : Semaine | Mois | Année, la période, puis le tableau des heures. */
-.recap-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 10px; }
-.recap-scopes { margin: 0 8px 0 0; }
-.recap-range { font-size: 14px; }
-.recap-scroll { max-width: 100%; overflow-x: auto; }
-/* « Mesurer par » (retour du 04/12) : le type ou les attributs choisis, en pastilles ; un tableau par attribut choisi. */
-.recap-measures { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; }
-.recap-measures-label { color: var(--text-muted); font-size: 12px; margin-right: 2px; }
-.recap-section + .recap-section { margin-top: 10px; }
-.recap-section h3 { margin: 0 0 4px; }
-.recap-table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
-.recap-table th, .recap-table td { padding: 5px 8px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
-.recap-table th:first-child { text-align: left; font-weight: 600; }
-.recap-table thead th { color: var(--text-muted); font-size: 11px; font-weight: 600; }
-.recap-table .recap-total, .recap-foot th, .recap-foot td { font-weight: 700; }
-.recap-foot th, .recap-foot td { border-bottom: 0; border-top: 2px solid var(--border-strong); }
-.recap-dot { display: inline-block; width: 10px; height: 10px; margin-right: 8px; border: 2px solid var(--recap-texte, var(--accent)); border-radius: 50%; background: var(--recap-fond, var(--accent-soft)); vertical-align: -1px; }
 /* « Temps passé… » sous les rubriques : l'horloge au trait. */
 .side-recap { margin-top: 2px; }
 .side-icon-clock { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E"); -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-size: contain; mask-size: contain; }
@@ -97,3 +80,43 @@
 .export-format[aria-busy="true"] { opacity: 1; border-color: var(--accent); cursor: progress; }
 .export-models { display: flex; flex-wrap: wrap; gap: 2px 6px; margin: 4px 0 0; }
 .export-models .app-link-button { padding: 4px 6px; }
+/* « Temps passé » (app/recap/, maquette E v2) : la navigation, les trois cartes de totaux, la répartition en barres, puis le détail en tableau. */
+.recap-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 10px; }
+.recap-range { margin: 0 4px; font-size: 14px; }
+.recap-space { flex: 1 1 auto; }
+.recap-today[aria-disabled="true"] { opacity: .5; cursor: default; }
+.recap-measures { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; }
+.recap-measures-label { color: var(--text-muted); font-size: 12px; margin-right: 2px; }
+.recap-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 12px; }
+.recap-card { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 9px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.recap-card-label { color: var(--text-muted); font-size: 11.5px; font-weight: 600; }
+.recap-card-value { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.recap-card-note { color: var(--text-muted); font-size: 11.5px; line-height: 1.35; }
+.recap-card.is-up .recap-card-note { color: var(--text); }
+.recap-card.is-down .recap-card-note { color: var(--danger-ink); }
+.recap-section + .recap-section { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border); }
+.recap-heading { margin: 0 0 6px; color: var(--text); font-size: 13px; font-weight: 700; }
+.recap-heading-detail { margin-top: 12px; color: var(--text-muted); font-size: 11px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; }
+.recap-bars { margin: 0; padding: 0; list-style: none; }
+.recap-bar { display: grid; grid-template-columns: minmax(90px, 26%) minmax(0, 1fr) 62px 40px 56px; align-items: center; gap: 8px; padding: 3px 0; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.recap-bar-name { display: flex; align-items: center; min-width: 0; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.recap-bar-track { height: 8px; border-radius: 4px; background: var(--surface-sunken); overflow: hidden; }
+.recap-bar-fill { display: block; width: calc(var(--recap-ratio, 0) * 100%); height: 100%; border-radius: 4px; background: var(--recap-texte, var(--accent)); }
+.recap-bar-hours { text-align: right; font-weight: 700; white-space: nowrap; }
+.recap-bar-share { color: var(--text-muted); text-align: right; }
+.recap-bar-delta { font-size: 11.5px; text-align: right; white-space: nowrap; }
+.recap-bar-delta.is-up { color: var(--text); }
+.recap-bar-delta.is-down { color: var(--danger-ink); }
+.recap-scroll { max-width: 100%; overflow-x: auto; }
+.recap-table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.recap-table th, .recap-table td { padding: 5px 8px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+.recap-table th:first-child { text-align: left; font-weight: 600; }
+.recap-table thead th { color: var(--text-muted); font-size: 11px; font-weight: 600; }
+.recap-table .recap-total, .recap-foot th, .recap-foot td { font-weight: 700; }
+.recap-foot th, .recap-foot td { border-bottom: 0; border-top: 2px solid var(--border-strong); }
+.recap-dot { display: inline-block; flex: none; width: 10px; height: 10px; margin-right: 8px; border: 2px solid var(--recap-texte, var(--accent)); border-radius: 50%; background: var(--recap-fond, var(--accent-soft)); box-sizing: border-box; }
+@media (max-width: 559px) {
+  .recap-cards { grid-template-columns: minmax(0, 1fr); }
+  .recap-bar { grid-template-columns: minmax(80px, 34%) minmax(0, 1fr) 58px 38px; }
+  .recap-bar-delta { display: none; }
+}

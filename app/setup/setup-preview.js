@@ -6,18 +6,13 @@ import { h } from '../../kit/js/dom.js';
 import { icon } from '../bar/bar.js';
 import { eventCardContent } from '../bubble/event-card.js';
 import { valuesOf } from '../side/attributes.js';
+import { segment } from '../ui/segment.js';
 import { VIEWERS } from './setup-fiche.js';
 
 export { sampleRow, sampleValue } from './setup-fiche.js';
+export { segment };
 
 export const ZONES = Object.freeze(['header', 'subtitle', 'logo', 'panel']);
-
-// Des onglets en pastilles groupées (le segment du système commun) : `items` [{ id, label }], `current`, onPick(id).
-export function segment({ label, items, current, onPick, cls = '' }) {
-  return h('div', { class: `app-seg ${cls}`.trim(), role: 'radiogroup', 'aria-label': label }, items.map(item => h('button', {
-    type: 'button', role: 'radio', class: 'app-seg-item', 'aria-checked': String(item.id === current), dataset: { seg: item.id }, on: { click: () => onPick(item.id) },
-  }, item.label)));
-}
 
 // La partie de la fiche sous un élément cliqué (setup-fiche.js, partKey).
 export function partOf(target) {

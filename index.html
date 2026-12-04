@@ -7,7 +7,7 @@
 <meta name="description" content="Calendrier+ : un widget Grist de calendrier (mois, semaine, jour) qui travaille avec vos tables. / A Grist calendar widget (month, week, day) that works with your own tables.">
 <!-- Politique de sécurité du contenu stricte : aucun style en ligne (le CSSOM suffit), aucun script en ligne hors la carte d'importation citée par son empreinte (outils/versionner.mjs la recalcule),
      aucune police, image ni feuille d'un autre site. 'unsafe-eval' reste pour le fichier d'API des widgets que Grist sert (docs.getgrist.com/grist-plugin-api.js). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' https://docs.getgrist.com/grist-plugin-api.js 'sha256-026BmlQv86Ig6LdFOiYlpPSiC/1yHnOQ1Ja60GBD1uo='; style-src 'self'; img-src 'self' data:; connect-src 'self' https://grist.numerique.gouv.fr https://docs.getgrist.com https://calendar.google.com https://outlook.office365.com https://outlook.office.com https://outlook.live.com https://*.icloud.com https://calendar.proton.me; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' https://docs.getgrist.com/grist-plugin-api.js 'sha256-tNORpJZio+DenKVuiBQU4AaMcBkRbRn6Ow8uLWipt2Y='; style-src 'self'; img-src 'self' data:; connect-src 'self' https://grist.numerique.gouv.fr https://docs.getgrist.com https://calendar.google.com https://outlook.office365.com https://outlook.office.com https://outlook.live.com https://*.icloud.com https://calendar.proton.me; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'">
 <!-- Consigne 009 de GFS : le script d'API de Grist écrit ses variables de thème dans #grist-theme ; sans lui, il crée une balise de style que la politique refuse. Un template n'applique rien. -->
 <template id="grist-theme"></template>
 <link rel="stylesheet" href="kit/css/tokens.css?v=0.83.0">
@@ -126,7 +126,9 @@
     "./app/provenance/provenance.js": "./app/provenance/provenance.js?v=0.83.0",
     "./app/reason.js": "./app/reason.js?v=0.83.0",
     "./app/recap/measures.js": "./app/recap/measures.js?v=0.83.0",
+    "./app/recap/recap-texts.js": "./app/recap/recap-texts.js?v=0.83.0",
     "./app/recap/recap-window.js": "./app/recap/recap-window.js?v=0.83.0",
+    "./app/recap/summary.js": "./app/recap/summary.js?v=0.83.0",
     "./app/recap/time.js": "./app/recap/time.js?v=0.83.0",
     "./app/repeat/repeat-card.js": "./app/repeat/repeat-card.js?v=0.83.0",
     "./app/repeat/repeat-model.js": "./app/repeat/repeat-model.js?v=0.83.0",
@@ -184,6 +186,7 @@
     "./app/ui/apply.js": "./app/ui/apply.js?v=0.83.0",
     "./app/ui/frame.js": "./app/ui/frame.js?v=0.83.0",
     "./app/ui/profile.js": "./app/ui/profile.js?v=0.83.0",
+    "./app/ui/segment.js": "./app/ui/segment.js?v=0.83.0",
     "./app/ui/texts.js": "./app/ui/texts.js?v=0.83.0",
     "./app/ui/window.js": "./app/ui/window.js?v=0.83.0",
     "./kit/js/ambiance-message.js": "./kit/js/ambiance-message.js?v=0.83.0",

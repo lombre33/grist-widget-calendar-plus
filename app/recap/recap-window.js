@@ -1,7 +1,12 @@
-// La fenêtre « Temps passé » (roue) : Semaine, Mois ou Année, la période d'avant ou d'après, puis un tableau : une ligne par type d'événement (sa couleur, ses heures par colonne,
-// son total), la ligne des totaux, et combien de journées entières ne comptent pas. Elle ne lit que les lignes que montre le calendrier (lines()) ; rien n'est écrit.
+// La fenêtre « Temps passé » (roue), à la manière de Google Agenda (maquette E v2 d'Antoine, 04/12/2026) : Semaine, Mois ou Année, la période d'avant ou d'après ; d'abord les
+// totaux (le total comparé à la période précédente, la moyenne, les événements comptés), puis la répartition par valeur de chaque attribut choisi (part, écart), enfin le détail
+// par jour, semaine ou mois : une ligne par valeur, la ligne des totaux. Elle ne lit que les lignes que montre le calendrier (lines()) ; rien n'est écrit.
 import { h } from '../../kit/js/dom.js';
-import { ModalBase } from '../../kit/js/modal-base.js';
+import { reasonLine } from '../reason.js';
+import { createFrame } from '../ui/frame.js';
+import { segment } from '../ui/segment.js';
+import { icon } from '../bar/bar.js';
+import { distributionOf, summaryOf } from './summary.js';
 import { NO_TYPE, SCOPES, formatMinutes, shiftRange, timeRecap } from './time.js';
 
 const dateOf = day => new Date(`${day}T12:00:00Z`);
@@ -22,61 +27,99 @@ export function rangeLabel(scope, recap, language) {
   return `${short.format(dateOf(recap.from))} – ${fmt(language, { day: 'numeric', month: 'short', year: 'numeric' }).format(dateOf(recap.to))}`;
 }
 
+const valueName = (key, { t, type }) => (key === NO_TYPE ? t(type ? 'recap.noType' : 'recap.noValue') : key);
+const dot = couleur => h('span', { class: 'recap-dot', 'aria-hidden': 'true', vars: couleur ? { '--recap-fond': couleur.fond ?? couleur.texte, '--recap-texte': couleur.texte ?? couleur.fond } : undefined });
+
+// L'écart à la période précédente, en mots : « +4 h (12 %) par rapport à la semaine précédente » ; `short` : sans le pourcentage, pour les lignes de la répartition.
+export function versusText(versus, { t, scope, short = false }) {
+  if (versus.kind === 'none') return '';
+  const previous = t(`recap.previous.${scope}`);
+  return t(`recap.${short ? 'versusShort' : 'versus'}.${versus.kind}`, { delta: formatMinutes(versus.minutes), percent: versus.percent, previous, compared: t(`recap.compared.${scope}`) });
+}
+
+// Les trois cartes du haut : le total (et son écart), la moyenne, les événements comptés (et les journées entières laissées de côté).
+function summaryCards(summary, { t, scope }) {
+  const versus = versusText(summary.versus, { t, scope });
+  const card = (id, label, value, note, extra = '') => h('div', { class: `recap-card ${extra}`.trim(), dataset: { card: id } }, h('span', { class: 'recap-card-label' }, label), h('strong', { class: 'recap-card-value' }, value),
+    note ? h('span', { class: 'recap-card-note' }, note) : null);
+  return h('div', { class: 'recap-cards', role: 'group', 'aria-label': t('recap.cardTotal') }, card('total', `${t('recap.cardTotal')} · ${t(`recap.cardTotal.${scope}`)}`, formatMinutes(summary.total), versus, `is-${summary.versus.kind}`),
+    card('average', t(`recap.cardAverage.${summary.unit}`), formatMinutes(summary.average), ''),
+    card('events', t('recap.cardEvents'), String(summary.events), summary.allDay ? t('recap.cardEventsAllDay', { n: summary.allDay }) : summary.events ? '' : t('recap.cardEventsNone')));
+}
+
+// La répartition d'une mesure : une barre par valeur, sa part du total et son écart à la période précédente.
+function distribution(rows, { t, scope, type }) {
+  return h('ul', { class: 'recap-bars' }, rows.map(row => h('li', { class: 'recap-bar', dataset: { key: row.key } },
+    h('span', { class: 'recap-bar-name' }, dot(row.couleur), valueName(row.key, { t, type })),
+    h('span', { class: 'recap-bar-track', title: t('recap.share', { n: row.share }) }, h('span', { class: 'recap-bar-fill', vars: { '--recap-ratio': row.ratio, ...(row.couleur ? { '--recap-fond': row.couleur.fond ?? row.couleur.texte, '--recap-texte': row.couleur.texte ?? row.couleur.fond } : {}) } })),
+    h('span', { class: 'recap-bar-hours' }, formatMinutes(row.minutes)),
+    h('span', { class: 'recap-bar-share' }, `${row.share} %`),
+    h('span', { class: `recap-bar-delta is-${row.versus.kind}`, title: versusText(row.versus, { t, scope, short: true }) }, row.versus.kind === 'up' ? `+${formatMinutes(row.versus.minutes)}` : row.versus.kind === 'down' ? `−${formatMinutes(row.versus.minutes)}` : ''))));
+}
+
 function table(recap, { scope, language, t, label, type }) {
   const head = h('tr', null, h('th', { scope: 'col' }, label), recap.periods.map(p => h('th', { scope: 'col' }, periodLabel(scope, p, language))), h('th', { scope: 'col' }, t('recap.total')));
-  const rows = recap.groups.map(g => h('tr', null,
-    h('th', { scope: 'row' }, h('span', { class: 'recap-dot', 'aria-hidden': 'true', vars: g.couleur ? { '--recap-fond': g.couleur.fond ?? g.couleur.texte, '--recap-texte': g.couleur.texte ?? g.couleur.fond } : undefined }),
-      g.key === NO_TYPE ? t(type ? 'recap.noType' : 'recap.noValue') : g.key),
+  const rows = recap.groups.map(g => h('tr', null, h('th', { scope: 'row' }, dot(g.couleur), valueName(g.key, { t, type })),
     g.cells.map(m => h('td', null, formatMinutes(m))), h('td', { class: 'recap-total' }, formatMinutes(g.total))));
   const foot = h('tr', { class: 'recap-foot' }, h('th', { scope: 'row' }, t('recap.total')), recap.totals.map(m => h('td', null, formatMinutes(m))), h('td', { class: 'recap-total' }, formatMinutes(recap.total)));
   return h('div', { class: 'recap-scroll' }, h('table', { class: 'recap-table' }, h('thead', null, head), h('tbody', null, rows), h('tfoot', null, foot)));
 }
 
 // lines() : les lignes que montre le calendrier ; today() : le jour d'où partir ; measures() : sur quoi mesurer (measures.js : [{ id, label, keysOf }], le type en tête).
-// Le choix des mesures (retour d'Antoine du 04/12 : « on laisse libre choix ») vaut pour la fenêtre ouverte : un tableau par attribut choisi ; rien n'est gardé ni écrit.
+// Le choix des mesures (retour d'Antoine du 04/12 : « on laisse libre choix ») vaut pour la fenêtre ouverte : une répartition et un tableau par attribut choisi ; rien n'est gardé ni écrit.
 export function createRecapWindow({ I18n, lines, today, measures = () => [] }) {
   const t = (key, vars) => I18n.t(key, vars);
-  const win = ModalBase.create({ id: 'app-recap-window', titleId: 'app-recap-title', size: 'lg' });
+  const win = createFrame({ id: 'app-recap-window', titleId: 'app-recap-title', size: 'lg' });
   const { cancel, ok } = win.addButtons();
   ok.remove(); // une fenêtre qui ne fait que montrer : « Fermer » seul
-  cancel.addEventListener('click', () => win.hide());
+  cancel.addEventListener('click', () => win.requestClose());
   let scope = 'semaine';
   let day = null;
   let chosen = ['type'];
 
   // « Mesurer par » : une pastille par mesure, plusieurs à la fois ; la dernière ne se retire pas (sa raison est dite).
-  function measureChips(list, why) {
+  function measureChips(list, say) {
     return h('div', { class: 'recap-measures', role: 'group', 'aria-label': t('recap.measure') }, h('span', { class: 'recap-measures-label' }, t('recap.measure')),
       list.map(m => h('button', { type: 'button', class: 'app-chip recap-measure', 'aria-pressed': String(chosen.includes(m.id)), dataset: { measure: m.id }, on: { click: () => {
-        if (chosen.includes(m.id) && chosen.length === 1) { why.textContent = t('recap.measureLast'); why.hidden = false; return; }
+        if (chosen.includes(m.id) && chosen.length === 1) { say(t('recap.measureLast')); return; }
         chosen = chosen.includes(m.id) ? chosen.filter(id => id !== m.id) : list.map(x => x.id).filter(id => id === m.id || chosen.includes(id));
         fill();
       } } }, m.label ?? t('recap.type'))));
   }
 
+  // La période, ses flèches, « Aujourd'hui » (grisé, avec sa raison, quand on y est déjà).
+  function navigation(recap, say) {
+    const seg = segment({ label: t('recap.scope'), cls: 'recap-scopes', current: scope, onPick: next => { scope = next; fill(); }, items: SCOPES.map(s => ({ id: s, label: t(`recap.${s}`) })) });
+    seg.querySelectorAll('[data-seg]').forEach(button => { button.dataset.scope = button.dataset.seg; });
+    const arrow = (n, key) => h('button', { type: 'button', class: `side-arrow side-arrow-${n < 0 ? 'prev' : 'next'}`, 'aria-label': t(key), title: t(key), dataset: { shift: String(n) }, on: { click: () => { day = shiftRange(scope, day, n); fill(); } } });
+    const here = recap.from <= today() && today() <= recap.to;
+    const now = h('button', { type: 'button', class: 'app-btn recap-today', 'aria-disabled': here ? 'true' : undefined, title: t(here ? 'recap.todayHere' : 'recap.today'), on: { click: () => { if (here) say(t('recap.todayHere')); else { day = today(); fill(); } } } }, icon('calendar'), t('recap.today'));
+    return h('div', { class: 'recap-nav' }, seg, arrow(-1, 'recap.prev'), arrow(1, 'recap.next'), h('strong', { class: 'recap-range', 'aria-live': 'polite' }, rangeLabel(scope, recap, I18n.language)), h('span', { class: 'recap-space' }), now);
+  }
+
   function fill() {
     const language = I18n.language;
     const recap = timeRecap(lines(), { scope, day });
-    win.title.textContent = t('recap.title');
+    const previous = timeRecap(lines(), { scope, day: shiftRange(scope, day, -1) });
     cancel.textContent = t('app.close');
-    const seg = h('span', { class: 'app-bar-mode recap-scopes', role: 'group', 'aria-label': t('recap.scope') }, SCOPES.map(s => h('button', {
-      type: 'button', class: 'app-bar-mode-button', 'aria-pressed': String(s === scope), dataset: { scope: s }, on: { click: () => { scope = s; fill(); } } }, t(`recap.${s}`))));
-    const arrow = (n, key) => h('button', { type: 'button', class: `side-arrow side-arrow-${n < 0 ? 'prev' : 'next'}`, 'aria-label': t(key), title: t(key), dataset: { shift: String(n) }, on: { click: () => { day = shiftRange(scope, day, n); fill(); } } });
-    const nav = h('div', { class: 'recap-nav' }, seg, arrow(-1, 'recap.prev'), h('strong', { class: 'recap-range', 'aria-live': 'polite' }, rangeLabel(scope, recap, language)), arrow(1, 'recap.next'));
+    win.setTexts({ title: t('recap.title'), sub: t('recap.sub'), note: t('recap.readOnly'), close: t('app.close') });
     const list = measures().length ? measures() : [{ id: 'type', label: null, keysOf: undefined }];
     chosen = chosen.filter(id => list.some(m => m.id === id));
     if (!chosen.length) chosen = [list[0].id];
-    const why = h('p', { class: 'attr-note recap-measure-why', role: 'status', hidden: true });
+    const { element: why, show: say } = reasonLine('attr-note recap-measure-why');
     const shown = list.filter(m => chosen.includes(m.id));
-    const tables = recap.groups.length ? shown.map(m => {
-      const one = timeRecap(lines(), { scope, day, ...(m.keysOf ? { keysOf: m.keysOf } : {}) });
-      return h('section', { class: 'recap-section', dataset: { measure: m.id } }, shown.length > 1 ? h('h3', { class: 'setup-heading' }, m.label ?? t('recap.type')) : null,
-        table(one, { scope, language, t, label: m.label ?? t('recap.type'), type: m.id === 'type' }));
-    }) : [h('p', { class: 'attr-note' }, t('recap.empty'))];
-    const allDay = recap.allDay ? h('p', { class: 'attr-note' }, t('recap.allDay', { n: recap.allDay })) : null;
+    const sections = recap.groups.length ? shown.map(m => {
+      const keysOf = m.keysOf ? { keysOf: m.keysOf } : {};
+      const one = timeRecap(lines(), { scope, day, ...keysOf });
+      const before = timeRecap(lines(), { scope, day: shiftRange(scope, day, -1), ...keysOf });
+      const label = m.label ?? t('recap.type');
+      const type = m.id === 'type';
+      return h('section', { class: 'recap-section', dataset: { measure: m.id } }, h('h3', { class: 'recap-heading' }, t('recap.split', { measure: label })), distribution(distributionOf(one, before), { t, scope, type }),
+        h('h4', { class: 'recap-heading recap-heading-detail' }, t(`recap.detail.${scope}`)), table(one, { scope, language, t, label, type }));
+    }) : [h('p', { class: 'attr-note recap-empty' }, t('recap.empty'))];
     const several = shown.some(m => m.id !== 'type') ? h('p', { class: 'attr-note' }, t('recap.several')) : null;
     // replaceChildren écrirait « null » en texte (recette du 04/12) : seuls les éléments partent.
-    win.body.replaceChildren(...[h('p', { class: 'attr-intro' }, t('recap.intro')), nav, list.length > 1 ? measureChips(list, why) : null, why, ...tables, several, allDay].filter(Boolean));
+    win.body.replaceChildren(...[navigation(recap, say), list.length > 1 ? measureChips(list, say) : null, why, recap.groups.length ? summaryCards(summaryOf(recap, previous, scope), { t, scope }) : null, ...sections, several].filter(Boolean));
   }
 
   return {

@@ -4,6 +4,7 @@ import { MACRO_TEXTS } from './macro/texts.js';
 import { EXPORT_TEXTS } from './export/texts.js';
 import { AGENDA_TEXTS } from './grist/agenda-texts.js';
 import { SETUP_TEXTS } from './setup/setup-texts.js';
+import { RECAP_TEXTS } from './recap/recap-texts.js';
 import { TRASH_TEXTS } from './trash/trash-texts.js';
 import { MODERATION_TEXTS } from './moderation/moderation-texts.js';
 import { REPEAT_TEXTS } from './repeat/repeat-texts.js';
@@ -29,7 +30,6 @@ export const TEXTS = {
   'menu.recap': { fr: 'Temps passé…', en: 'Time spent…' },
   'menu.recapSub': { fr: 'Les heures par type d\'événement ou par les attributs choisis, par jour, semaine ou mois', en: 'Hours per event type or chosen attributes, by day, week or month' },
   'recap.title': { fr: 'Temps passé', en: 'Time spent' },
-  'recap.intro': { fr: 'Les heures des événements que montre le calendrier (filtres et agendas cachés compris), par valeur de l\'attribut choisi : le type par défaut. Rien n\'est écrit dans Grist.', en: 'Hours of the events the calendar shows (filters and hidden calendars included), per value of the chosen attribute: the type by default. Nothing is written to Grist.' },
   'recap.measure': { fr: 'Mesurer par', en: 'Measure by' },
   'recap.measureLast': { fr: 'Gardez au moins un attribut à mesurer.', en: 'Keep at least one attribute to measure.' },
   'recap.several': { fr: 'Un événement à plusieurs valeurs compte pour chacune ; le total compte ses heures une seule fois.', en: 'An event with several values counts for each; the total counts its hours once.' },
@@ -485,6 +485,7 @@ export const TEXTS = {
   ...EXPORT_TEXTS,
   ...AGENDA_TEXTS,
   ...SETUP_TEXTS,
+  ...RECAP_TEXTS,
   ...TRASH_TEXTS,
   ...MODERATION_TEXTS,
   ...REPEAT_TEXTS,
