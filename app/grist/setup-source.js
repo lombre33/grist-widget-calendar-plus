@@ -2,9 +2,12 @@
 // réglages de la vue (la table, l'essentiel, la liste des attributs dans l'ordre de la fiche), au seul geste de la personne. Rend { undo, redo } pour la pile de la coquille.
 // Calendrier+ n'efface jamais une valeur écrite : une colonne remplie n'est que retirée de la fiche, une valeur encore portée reste dans les choix.
 import { rowsOf } from './model.js';
-import { addAttributeAction, isColumnEmpty } from './attribute-actions.js';
+import { addAttributeAction, displayAction, isColumnEmpty } from './attribute-actions.js';
 import { cleanMapping, verify } from './mapping.js';
-import { attributesToSave, usedValue } from '../setup/setup-model.js';
+import { attributesToSave, kindOf, usedValue } from '../setup/setup-model.js';
+import { kindPlan } from '../setup/attribute-kinds.js';
+import { renamedPresentation } from './presentation.js';
+import { cleanVisibility } from '../rights/visibility.js';
 
 // Les valeurs à écrire : celles du brouillon, plus celles qu'un événement porte encore (gardées, à la fin).
 export function keptValues(column, values, rows) {
@@ -25,10 +28,16 @@ export function setupPlan(draft, columns, rows) {
   const { tableId } = draft;
   const forward = [];
   const backward = [];
+  // Un changement de type réécrit ses valeurs dans un second lot, après le premier (attribute-kinds.js, mesuré dans Grist 1.7.19) ; Annuler les remet après le sien.
+  const rewrite = [];
+  const restore = [];
   const createdAt = new Map();
+  // Une colonne aux valeurs prises dans une table : la colonne d'aide qui montre leur nom vient dans un second lot, par le numéro que Grist rend (displayAction).
+  const shownBy = new Map();
   for (const created of draft.created) {
-    const action = addAttributeAction(tableId, created.template, { name: created.name, values: created.values }, columns);
+    const action = addAttributeAction(tableId, created.template, { name: created.name, values: created.values, linked: created.linked ?? null }, columns);
     createdAt.set(created.key, forward.length);
+    if (created.linked) shownBy.set(created.key, created.linked.column);
     forward.push(action);
   }
   for (const [colId, edit] of Object.entries(draft.edits)) {
@@ -37,6 +46,15 @@ export function setupPlan(draft, columns, rows) {
     if ('label' in edit && String(edit.label).trim() !== column.label) {
       forward.push(['ModifyColumn', tableId, colId, { label: String(edit.label).trim(), untieColIdFromLabel: true }]);
       backward.unshift(['ModifyColumn', tableId, colId, { label: column.label }]);
+    }
+    // Un changement de type (attribute-kinds.js) : la colonne, puis chaque valeur sous sa nouvelle forme ; ses choix sont ceux de la carte.
+    if ('kind' in edit && edit.kind !== kindOf(column)) {
+      const plan = kindPlan(tableId, column, kindOf(column), edit.kind, rows, edit.values ? keptValues(column, edit.values, rows) : null);
+      forward.push(...plan.forward);
+      backward.unshift(...plan.backward);
+      rewrite.push(...plan.rewrite);
+      restore.push(...plan.restore);
+      continue;
     }
     if ('values' in edit) {
       forward.push(choicesAction(tableId, column, keptValues(column, edit.values, rows)));
@@ -49,17 +67,17 @@ export function setupPlan(draft, columns, rows) {
     forward.push(['RemoveColumn', tableId, colId]);
     backward.unshift(['AddColumn', tableId, colId, { type: column.type, label: column.label, isFormula: false, widgetOptions: JSON.stringify(column.options ?? {}) }]);
   }
-  return { forward, backward, createdAt };
+  return { forward, backward, rewrite, restore, createdAt, shownBy };
 }
 
 // Les gestes de la source. saveOption(objet) écrit des réglages de la vue ; currentOptions() les rend ; columnsOf(tableId).
-// Dans un agenda (`state.scope`), la table est la sienne : seuls ses attributs s'enregistrent, dans ses réglages (saveAttributes ; retour du porteur du 03/12 : l'admin d'un agenda
-// né d'un modèle doit pouvoir le faire évoluer).
-export function setupGestures({ state, port, pending, reload, saveOption, saveAttributes = null, savedAttributes = () => undefined, currentOptions, columnsOf, keys }) {
+// Dans un agenda (`state.scope`), la table est la sienne : seuls ses attributs et leur présentation s'enregistrent, dans ses réglages (saveAgenda(liste, présentation) ; retour du
+// porteur du 03/12 : l'admin d'un agenda né d'un modèle doit pouvoir le faire évoluer). Hors agenda, la présentation est le réglage de la vue `keys.presentation`.
+export function setupGestures({ state, port, pending, reload, saveOption, saveAgenda = null, savedAttributes = () => undefined, savedPresentation = () => ({}), currentOptions, columnsOf, keys }) {
   return {
     async saveSetup(draft) {
       const inAgenda = Boolean(state.scope);
-      if (inAgenda && (draft.tableId !== state.tableId || !saveAttributes)) throw new Error('écriture refusée : agenda.columns');
+      if (inAgenda && (draft.tableId !== state.tableId || !saveAgenda)) throw new Error('écriture refusée : agenda.columns');
       const columns = columnsOf(draft.tableId);
       const check = verify(draft.mapping, columns);
       if (!check.ok) throw new Error(`écriture refusée : col.error.${check.errors[0].reason}`);
@@ -67,12 +85,21 @@ export function setupGestures({ state, port, pending, reload, saveOption, saveAt
       const plan = setupPlan(draft, columns, rows);
       const before = currentOptions();
       const beforeList = savedAttributes();
+      const beforeShown = savedPresentation();
+      const beforeVisibility = cleanVisibility(state.agenda?.settings?.visibility);
       // Écrit le lot puis les réglages ; rend les identifiants que Grist a donnés aux colonnes créées (ils peuvent changer d'un Rétablir à l'autre).
       const forward = async () => {
         const answers = plan.forward.length ? await pending.track(port.apply(plan.forward)) : [];
+        if (plan.rewrite.length) await pending.track(port.apply(plan.rewrite));
         const idOf = key => (plan.createdAt.has(key) ? answers?.[plan.createdAt.get(key)]?.colId ?? plan.forward[plan.createdAt.get(key)][2] : key);
+        const names = [...plan.shownBy].map(([key, column]) => displayAction(draft.tableId, answers?.[plan.createdAt.get(key)]?.colRef, idOf(key), column));
+        if (names.some(action => !Number.isInteger(action[3]))) throw new Error('écriture refusée : numéro de colonne absent');
+        if (names.length) await pending.track(port.apply(names));
         const list = attributesToSave(draft, draft.attributes.map(idOf));
-        if (inAgenda) await saveAttributes(list); else await saveOption({ [keys.table]: draft.tableId, [keys.mapping]: cleanMapping(draft.mapping), [keys.attributes]: list });
+        const shown = renamedPresentation(draft.presentation ?? {}, new Map([...plan.createdAt.keys()].map(key => [key, idOf(key)])));
+        const seen = cleanVisibility(Object.fromEntries(Object.entries(draft.visibility ?? {}).map(([key, value]) => [idOf(key), value])));
+        if (inAgenda) await saveAgenda(list, shown, seen);
+        else await saveOption({ [keys.table]: draft.tableId, [keys.mapping]: cleanMapping(draft.mapping), [keys.attributes]: list, [keys.presentation]: Object.keys(shown).length ? shown : null });
         await reload();
         return [...plan.createdAt.keys()].map(idOf);
       };
@@ -83,7 +110,8 @@ export function setupGestures({ state, port, pending, reload, saveOption, saveAt
           if (createdIds.some(colId => !isColumnEmpty(now, colId))) throw new Error('écriture refusée : attribut rempli');
           const back = [...createdIds.map(colId => ['RemoveColumn', draft.tableId, colId]), ...plan.backward];
           if (back.length) await pending.track(port.apply(back));
-          if (inAgenda) await saveAttributes(beforeList); else await saveOption(before);
+          if (plan.restore.length) await pending.track(port.apply(plan.restore));
+          if (inAgenda) await saveAgenda(beforeList, beforeShown, beforeVisibility); else await saveOption(before);
           await reload();
         },
         redo: async () => { createdIds = await forward(); },

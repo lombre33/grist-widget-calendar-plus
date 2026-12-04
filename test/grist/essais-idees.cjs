@@ -1,4 +1,4 @@
-// Les idées d'Antoine du 02/12/2026 dans un VRAI Grist (labo.cjs) : les tâches de la description cochées dans la fiche, « Reporter », et « Exporter en .ics » depuis le cadre du
+// Les idées d'Antoine du 02/12/2026 dans un VRAI Grist (labo.cjs) : les tâches de la description cochées dans la fiche, « Reporter », et le .ics de « Exporter » depuis le cadre du
 // widget. Lancer Grist (`sh test/grist/lancer-grist.sh`), puis `node test/grist/essais-idees.cjs` (CAL_ESSAIS= filtre par nom).
 const path = require('node:path');
 const assert = require('node:assert/strict');
@@ -122,11 +122,15 @@ const taches = {
     assert.deepEqual([ligne.fields.Debut, ligne.fields.Fin], [paris(lundi + 2 * JOUR, 15), paris(lundi + 2 * JOUR, 16)]);
   });
 
-  await essai('« Exporter en .ics » : le téléchargement part depuis le cadre du widget de Grist ; les heures de Paris en UTC, la description reprise', async () => {
+  // Depuis la 0.60.0, le .ics part de la fenêtre « Exporter », sur une période (la semaine ici : les deux rendez-vous y sont, quel que soit le jour du mois).
+  await essai('« Exporter… › Semaine › Fichier .ics » : le téléchargement part depuis le cadre du widget de Grist ; les heures de Paris en UTC, la description reprise', async () => {
     const { doc, cadre } = await ouvrirRdv();
     await cadre.click('#app-settings');
-    const [telechargement] = await Promise.all([page.waitForEvent('download', { timeout: 8000 }), cadre.locator('#app-settings-menu [data-id="export"]').click()]);
-    assert.equal(telechargement.suggestedFilename(), 'Rdv.ics');
+    await cadre.locator('#app-settings-menu [data-id="export"]').click();
+    await cadre.locator('#app-export-window [data-period="semaine"]').click();
+    await cadre.locator('#app-export-window .export-count', { hasText: '2 événements sur cette période' }).waitFor();
+    const [telechargement] = await Promise.all([page.waitForEvent('download', { timeout: 8000 }), cadre.locator('#app-export-window .export-format[data-format="ics"]').click()]);
+    assert.match(telechargement.suggestedFilename(), /^Rdv-\d+-.*-S\d+\.ics$/);
     const texte = await readFile(await telechargement.path(), 'utf8');
     assert.equal((texte.match(/BEGIN:VEVENT/g) ?? []).length, 2);
     assert.ok(texte.includes(`DTSTART:${utc(paris(lundi + JOUR, 10))}\r\nDTEND:${utc(paris(lundi + JOUR, 11))}`), texte.slice(0, 600));

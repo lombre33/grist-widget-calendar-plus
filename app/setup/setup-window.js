@@ -6,8 +6,10 @@ import { openMenu } from '../menu.js';
 import { createValuesEditor } from '../attribute-values.js';
 import { refusalReason } from '../grist/entries.js';
 import { verify } from '../grist/mapping.js';
-import { parseValues } from '../grist/attribute-actions.js';
-import { addCreated, attributeCards, draftProblem, editAttribute, freeColumns, initialDraft, kindOf, moveAttribute, removeAttribute, roleCards, selectCard, setRole, useColumns } from './setup-model.js';
+import { directoryChoices, parseValues } from '../grist/attribute-actions.js';
+import { linkTargets, linkedRow } from './linked-values.js';
+import { FILTER_KINDS, addCreated, attributeCards, draftProblem, editAttribute, freeColumns, initialDraft, kindOf, moveAttribute, removeAttribute, roleCards, selectCard, setAttributeVisibility, setPresentation, setRole, useColumns } from './setup-model.js';
+import { withDisplay, withFilter } from '../grist/presentation.js';
 import { attributeCard, attributeDetail, newCard, newDetail, roleCard, roleDetail } from './setup-parts.js';
 import { previewBlock, sampleRow } from './setup-preview.js';
 import { newTableBlock } from './setup-new-table.js';
@@ -17,7 +19,8 @@ const failureKey = failure => /(attr|col)\.error\.\w+/.exec(String(failure?.mess
 
 // source : la source de Grist (state, tables(), columnsOf(), propose(), attributeOrder(), saveSetup(brouillon), createTable(), undoTable()) ; onSaved(fait) : { undo, redo } pour la
 // pile de la coquille.
-export function createSetupWindow({ I18n, source, onSaved = () => {} }) {
+// directories() : les annuaires que GFS dit (promesse, refusée hors de GFS) : proposés d'abord comme table de valeurs.
+export function createSetupWindow({ I18n, source, onSaved = () => {}, directories = async () => { throw new Error('GFS absent'); } }) {
   const t = (key, vars) => I18n.t(key, vars);
   const win = ModalBase.create({ id: 'app-setup-window', titleId: 'app-setup-title', size: 'lg' });
   const { cancel, ok } = win.addButtons();
@@ -26,8 +29,13 @@ export function createSetupWindow({ I18n, source, onSaved = () => {} }) {
   let tab = 'create';
   let picked = [];
   let busy = false;
+  // Les annuaires de GFS, lus à l'ouverture (linked-values.js) ; aucun hors de GFS.
+  let dirs = [];
   const errorLine = h('p', { class: 'attr-error', role: 'alert' });
   const say = key => { errorLine.textContent = key ? t(key) : ''; errorLine.hidden = !key; };
+  // La raison d'un choix grisé de la carte choisie (recette du 04/12 : elle s'écrivait au bas de la fenêtre, hors de la vue) : juste sous la carte, et amenée dans la vue.
+  const detailReason = h('p', { class: 'attr-error setup-detail-reason', role: 'status', hidden: true });
+  const refuse = text => { detailReason.textContent = text ?? ''; detailReason.hidden = !text; if (text) detailReason.scrollIntoView?.({ block: 'nearest' }); };
   const values = createValuesEditor({ t, onChange: text => change({ values: parseValues(text) }), onEnter: () => {} });
 
   const columns = () => source.columnsOf(draft.tableId);
@@ -63,7 +71,8 @@ export function createSetupWindow({ I18n, source, onSaved = () => {} }) {
   const fresh = tableId => {
     const mapping = source.propose(tableId).mapping;
     const order = source.attributeOrder(tableId, mapping);
-    return initialDraft({ tableId, mapping, attributes: order.ids, saved: order.saved });
+    const same = tableId === source.state.tableId;
+    return initialDraft({ tableId, mapping, attributes: order.ids, saved: order.saved, presentation: same ? source.state.presentation : {}, visibility: same ? source.visibility?.() ?? {} : {} });
   };
   async function createTable() {
     try {
@@ -103,15 +112,25 @@ export function createSetupWindow({ I18n, source, onSaved = () => {} }) {
     if (!info) return [];
     if (info.role) {
       const readOnly = verify(draft.mapping, columns()).readOnly.some(r => r.role === info.role);
-      return roleDetail(info, { t, columns: columns(), mapping: draft.mapping, readOnly, onRole: (role, colId) => update(setRole(draft, role, colId)), onRefused: text => { errorLine.textContent = text; errorLine.hidden = false; } });
+      return roleDetail(info, { t, columns: columns(), mapping: draft.mapping, readOnly, onRole: (role, colId) => update(setRole(draft, role, colId)), onRefused: refuse });
     }
     if (info.values) values.set(info.values.join(', '));
-    return attributeDetail(info, { t, table: draft.tableId, rows: rows(), isType: Boolean(info.colId) && draft.mapping.color === info.colId, values: info.values ? values : null,
-      onRename: name => { change({ label: name }); fill(); }, onType: on => update(setRole(draft, 'color', on ? info.colId : null)), onRemove: () => update(removeAttribute(draft, key)) });
+    // Les filtres (presentation.js) : la liste enregistrée, sinon tous les attributs qui peuvent l'être, dans l'ordre de la fiche.
+    const filterable = [...cardsByKey.values()].filter(card => !card.role && FILTER_KINDS.includes(card.kind)).map(card => card.colId ?? card.key);
+    const id = info.colId ?? info.key;
+    const filtered = Array.isArray(draft.presentation.side) ? draft.presentation.side.includes(id) : filterable.includes(id);
+    return attributeDetail(info, { t, table: draft.tableId, inAgenda: Boolean(source.state.scope), rows: rows(), isType: Boolean(info.colId) && draft.mapping.color === info.colId, values: info.values ? values : null,
+      presentation: draft.presentation, filtered,
+      linking: typed => linkedRow({ t, linked: info.linked, typed, tables: source.state.model?.tables ?? {}, onRefused: refuse, onLink: linked => { change({ linked }); fill(); },
+        targets: linkTargets({ tables: source.state.model?.tables ?? {}, eventsTable: draft.tableId, directories: dirs }) }),
+      visibility: draft.visibility, rights: source.rights?.() ?? null, onVisibility: value => update(setAttributeVisibility(draft, id, value)),
+      onRename: name => { change({ label: name }); fill(); }, onType: on => update(setRole(draft, 'color', on ? info.colId : null)), onRemove: () => update(removeAttribute(draft, key)),
+      onKind: kind => update(editAttribute(draft, key, { kind })), onFilter: on => update(setPresentation(draft, withFilter(draft.presentation, id, on, filterable))),
+      onDisplay: mode => update(setPresentation(draft, withDisplay(draft.presentation, id, mode))), onRefused: refuse });
   }
 
   function refreshOk() {
-    const problem = draftProblem(draft, columns());
+    const problem = draftProblem(draft, columns(), rows());
     ok.setAttribute('aria-disabled', String(Boolean(problem) || busy));
     ok.title = problem ? t(problem) : '';
   }
@@ -128,6 +147,7 @@ export function createSetupWindow({ I18n, source, onSaved = () => {} }) {
     const table = h('button', { type: 'button', class: 'app-chip setup-table', id: 'setup-table', dataset: { table: draft.tableId ?? '' }, 'aria-haspopup': 'menu', title: source.state.scope ? t('setup.tableAgenda') : t('setup.tableTip'), 'aria-disabled': source.state.scope ? 'true' : undefined },
       source.state.scope ? t('setup.tableOfAgenda', { name: source.state.agenda?.name ?? '' }) : draft.tableId ? t('setup.table', { table: draft.tableId }) : t('setup.tableNone'));
     tableWhy.hidden = true;
+    refuse('');
     table.addEventListener('click', () => chooseTable(table));
     const row = sampleRow(rows(), draft.mapping.title, attributes.map(a => a.colId).filter(Boolean));
     win.body.replaceChildren(
@@ -136,7 +156,7 @@ export function createSetupWindow({ I18n, source, onSaved = () => {} }) {
       h('div', { class: 'attr-grid setup-grid', role: 'group', 'aria-label': t('setup.essentials') }, roles.map(info => roleCard(info, { t, selected: draft.selected, onPick: pick }))),
       h('h3', { class: 'setup-heading' }, t('setup.attributes')),
       h('div', { class: 'attr-grid setup-grid', role: 'group', 'aria-label': t('setup.attributes') }, attributes.map(info => attributeCard(info, { t, selected: draft.selected, onPick: pick, typeId: draft.mapping.color })), newCard({ t, selected: draft.selected, onPick: pick })),
-      h('div', { class: 'setup-detail' }, ...detail(byKey)),
+      h('div', { class: 'setup-detail' }, ...detail(byKey), detailReason),
       h('h3', { class: 'setup-heading' }, t('setup.preview')),
       previewBlock({ t, cards: attributes, row, titleId: draft.mapping.title, onMove: (key, to, keyboard) => { update(moveAttribute(draft, key, to)); if (keyboard) win.body.querySelector(`.setup-preview-row[data-key="${key}"]`)?.focus(); } }),
       errorLine);
@@ -145,7 +165,7 @@ export function createSetupWindow({ I18n, source, onSaved = () => {} }) {
 
   async function save() {
     if (busy) return;
-    const problem = draftProblem(draft, columns());
+    const problem = draftProblem(draft, columns(), rows());
     if (problem) { say(problem); return; }
     busy = true;
     refreshOk();
@@ -171,6 +191,7 @@ export function createSetupWindow({ I18n, source, onSaved = () => {} }) {
       picked = [];
       created = null;
       note = null;
+      directories().then(list => { dirs = directoryChoices(list, source.state.model?.tables ?? {}); if (win.isOpen()) fill(); }).catch(() => { dirs = []; });
       say(null);
       fill();
       win.show();

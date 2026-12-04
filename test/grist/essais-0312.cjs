@@ -25,6 +25,7 @@ const evenements = {
   colonnes: [
     { id: 'Titre', type: 'Text' }, { id: 'Debut', type: 'DateTime:Europe/Paris' }, { id: 'Fin', type: 'DateTime:Europe/Paris' },
     { id: 'Type', type: 'Choice', widgetOptions: CHOIX }, { id: 'Etiquette', type: 'Choice' },
+    { id: 'Public', type: 'ChoiceList', widgetOptions: { choices: ['Élèves', 'Parents'] } },
   ],
   lignes: {
     Titre: ['Hier passé', 'Atelier', 'Revue', 'Sans type'],
@@ -32,6 +33,7 @@ const evenements = {
     Fin: [paris(minuit - JOUR, 10), paris(minuit + JOUR, 11, 30), paris(minuit + JOUR, 15), paris(minuit + 2 * JOUR, 9, 45)],
     Type: ['Réunion', 'Projet', 'Réunion', null],
     Etiquette: [null, null, null, null],
+    Public: [null, ['L', 'Élèves', 'Parents'], ['L', 'Parents'], null],
   },
 };
 const taches = { id: 'Taches', colonnes: [{ id: 'Tache', type: 'Text' }, { id: 'Echeance', type: 'Date' }], lignes: { Tache: ['Relire'], Echeance: [minuit + JOUR] } };
@@ -144,7 +146,7 @@ const taches = { id: 'Taches', colonnes: [{ id: 'Tache', type: 'Text' }, { id: '
     await cadre.click('.side-recap');
     const fenetre = cadre.locator('#app-recap-window .pp-modal-box');
     await fenetre.waitFor();
-    await fenetre.locator('.recap-table, .attr-note').first().waitFor().catch(async e => { await shot('recap-vide'); throw e; });
+    await fenetre.locator('.recap-table, .attr-note:not([hidden])').first().waitFor().catch(async e => { await shot('recap-vide'); throw e; });
     // La semaine qui contient demain et après-demain : au bord d'une semaine, on avance.
     const lignes = async () => (await fenetre.locator('tbody tr').allInnerTexts()).map(x => x.replace(/\s+/g, ' '));
     let texte = await lignes();
@@ -154,6 +156,34 @@ const taches = { id: 'Taches', colonnes: [{ id: 'Tache', type: 'Text' }, { id: '
     await shot('temps-passe');
     await fenetre.locator('[data-scope="mois"]').click();
     await fenetre.locator('thead th', { hasText: /^S\d+$/ }).first().waitFor();
+    await cadre.click('#app-recap-window .pp-modal-actions button');
+  });
+
+  // Retour d'Antoine du 04/12 : « Pour "temps passé" il faut pouvoir définir sur quel(s) attribut se fait la mesure. On laisse libre choix. »
+  await essai('Temps passé, « Mesurer par » : Public (Choix multiple) ajouté au type ; Parents 2 h 30, Élèves 1 h 30, le reste Sans valeur ; total compté une fois ; le type retiré, Public reste', async () => {
+    await ouvrirVolet();
+    await cadre.click('.side-recap');
+    const fenetre = cadre.locator('#app-recap-window .pp-modal-box');
+    await fenetre.waitFor();
+    const public_ = fenetre.locator('.recap-measure[data-measure="Public"]');
+    await public_.waitFor().catch(async e => { await shot('recap-mesures'); throw e; });
+    assert.equal(await fenetre.locator('.recap-measure[data-measure="type"]').getAttribute('aria-pressed'), 'true');
+    await public_.click();
+    const section = fenetre.locator('.recap-section[data-measure="Public"]');
+    const lignes = async () => (await section.locator('tbody tr').allInnerTexts()).map(x => x.replace(/\s+/g, ' '));
+    let texte = await lignes();
+    if (!texte.some(x => x.startsWith('Parents'))) { await fenetre.locator('[data-shift="1"]').click(); texte = await lignes(); }
+    assert.ok(texte.some(x => /^Parents .*2 h 30$/.test(x)), `récap : ${texte.join(' / ')}`);
+    assert.ok(texte.some(x => /^Élèves .*1 h 30$/.test(x)), `récap : ${texte.join(' / ')}`);
+    assert.ok(texte.some(x => /^Sans valeur /.test(x)), `récap : ${texte.join(' / ')}`);
+    assert.equal(await fenetre.locator('.recap-section').count(), 2);
+    const total = await section.locator('tfoot .recap-total').innerText();
+    assert.equal(total, await fenetre.locator('.recap-section[data-measure="type"] tfoot .recap-total').innerText(), 'le total compte les heures une fois');
+    await shot('temps-passe-mesures');
+    await fenetre.locator('.recap-measure[data-measure="type"]').click();
+    await public_.click();
+    assert.equal(await public_.getAttribute('aria-pressed'), 'true', 'le dernier attribut reste');
+    assert.match(await fenetre.locator('.recap-measure-why').innerText(), /Gardez au moins un attribut/);
     await cadre.click('#app-recap-window .pp-modal-actions button');
   });
 

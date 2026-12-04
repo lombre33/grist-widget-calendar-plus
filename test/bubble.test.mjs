@@ -104,10 +104,12 @@ test('details : la fiche montre la table, la valeur de la couleur, puis chaque a
   const row = { id: 3, Type: 'Réunion', Tags: ['L', 'budget', 'arbitrage'], Lieu: 4, Visio: true, Vide: null };
   const details = eventDetails({ table: 'Evenements', row, attributes, labels: new Map([['Lieu', new Map([[4, 'Salle Turing']])]]), colorColumn: typeCol, words: { yes: 'Oui', no: 'Non' } });
   assert.deepEqual(details, { agenda: 'Evenements', kind: 'Réunion', rows: [
-    { id: 'Tags', label: 'Mots-clés', value: 'budget, arbitrage', kind: 'tag', href: null }, { id: 'Lieu', label: 'Salle', value: 'Salle Turing', kind: 'tag', href: null },
-    { id: 'Visio', label: 'Visio', value: 'Oui', kind: 'tag', href: null }], notes: null, items: [
+    { id: 'Tags', label: 'Mots-clés', value: 'budget, arbitrage', kind: 'tag', href: null },
+    { id: 'Visio', label: 'Visio', value: 'Oui', kind: 'tag', href: null }], notes: null,
+  // Une Référence vers une autre table se remplit comme un Tag (règle d'interopérabilité du 04/12) : ses choix sont les lignes de la table visée.
+  tags: [{ colId: 'Lieu', label: 'Salle', multi: false, values: [4], choices: [{ value: 4, label: 'Salle Turing', on: true, fill: null, text: null }], display: 'buttons' }], items: [
     { type: 'row', id: 'Tags', label: 'Mots-clés', value: 'budget, arbitrage', kind: 'tag', href: null, colId: 'Tags', edit: 'locked', raw: '' },
-    { type: 'row', id: 'Lieu', label: 'Salle', value: 'Salle Turing', kind: 'tag', href: null, colId: 'Lieu', edit: 'locked', raw: '' },
+    { type: 'tag', colId: 'Lieu', label: 'Salle', multi: false, values: [4], choices: [{ value: 4, label: 'Salle Turing', on: true, fill: null, text: null }], display: 'buttons' },
     { type: 'row', id: 'Visio', label: 'Visio', value: 'Oui', kind: 'tag', href: null, colId: 'Visio', edit: 'bool', raw: true },
     { type: 'row', id: 'Vide', label: 'Vide', value: '', kind: 'tag', href: null, colId: 'Vide', edit: 'locked', raw: '' }] });
 });

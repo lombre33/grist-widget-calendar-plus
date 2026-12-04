@@ -10,12 +10,12 @@ export const MINE_KEY = 'cal_ui_me';
 
 // Les éléments qu'on peut masquer, rangés par endroit (l'ordre de la fenêtre).
 export const ELEMENTS = Object.freeze([
-  { key: 'search', group: 'bar' }, { key: 'undo', group: 'bar' }, { key: 'mode', group: 'bar' }, { key: 'past', group: 'bar' }, { key: 'undated', group: 'bar' }, { key: 'create', group: 'bar' },
+  { key: 'search', group: 'bar' }, { key: 'undo', group: 'bar' }, { key: 'mode', group: 'bar' }, { key: 'past', group: 'bar' }, { key: 'undated', group: 'bar' }, { key: 'create', group: 'bar' }, { key: 'export', group: 'bar' },
   { key: 'view-jour', group: 'views' }, { key: 'view-semaine', group: 'views' }, { key: 'view-personnalisee', group: 'views' }, { key: 'view-mois', group: 'views' }, { key: 'view-annee', group: 'views' }, { key: 'view-liste', group: 'views' },
   { key: 'view-gantt', group: 'views' },
   { key: 'side', group: 'side' }, { key: 'month', group: 'side' }, { key: 'rubrics', group: 'side' },
   { key: 'recap', group: 'side' },
-  { key: 'export', group: 'gear' }, { key: 'trashBin', group: 'gear' },
+  { key: 'trashBin', group: 'gear' },
   { key: 'postpone', group: 'card' }, { key: 'person', group: 'card' }, { key: 'trash', group: 'card' }, { key: 'repeat', group: 'card' }, { key: 'times', group: 'card' },
 ]);
 export const GROUPS = Object.freeze(['bar', 'views', 'side', 'gear', 'card']);

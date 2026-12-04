@@ -1,8 +1,8 @@
 // La roue des Réglages : un petit menu (lot A2, maquette v4.1), plus de fenêtre. Ce que lit le calendrier (Colonnes et attributs), « Ajouter un attribut », la langue, le thème et les
 // crédits. Dans GFS, la langue se choisit chez GFS : le choix est grisé avec sa raison, jamais masqué (guide des apps, 1.2 point 8 ; consigne 019). Hors de Grist (démonstration),
 // les trois premières lignes sont grisées avec la leur.
-// host : { openColumns(), addAttribute: { open(), problem() -> clé de texte | null }, exportIcs: { run(), problem() }, simplify: { open() }, trash: { open(), problem() }, keys: { open() },
-// ui : le profil d'interface } dans Grist ; { exportIcs, simplify, ui } dans la démonstration.
+// host : { openColumns(), addAttribute: { open(), problem() -> clé de texte | null }, exportWindow: { open() }, simplify: { open() }, trash: { open(), problem() }, keys: { open() },
+// ui : le profil d'interface } dans Grist ; { exportWindow, simplify, ui } dans la démonstration.
 // « Simplifier l'affichage… » ne se masque jamais (on peut toujours revenir en arrière) ; les lignes que le profil masque ne sont pas dans le menu.
 import { h } from '../kit/js/dom.js';
 import { closeMenu, isMenuOpen, openMenu } from './menu.js';
@@ -18,10 +18,9 @@ function columnsItem(host, t) {
   return { id: 'columns', label: t('menu.columns'), sub: t('menu.columnsSub'), disabled: Boolean(problem), reason: problem ? t(problem) : '', onPick: () => host.openColumns() };
 }
 
-// « Exporter en .ics » : grisé avec sa raison quand il n'y a rien à exporter.
+// « Exporter… » : la fenêtre des formats (app/export/export-window.js), la même que le bouton de la barre ; chaque format y dit lui-même s'il est grisé, et pourquoi.
 function exportItem(host, t) {
-  const problem = host.exportIcs ? host.exportIcs.problem() : 'menu.gristOnly';
-  return { id: 'export', label: t('menu.export'), sub: t('menu.exportSub'), disabled: Boolean(problem), reason: problem ? t(problem) : '', onPick: () => host.exportIcs.run() };
+  return { id: 'export', label: t('menu.export'), sub: t('menu.exportSub'), disabled: !host.exportWindow, reason: t('menu.gristOnly'), onPick: () => host.exportWindow.open() };
 }
 
 

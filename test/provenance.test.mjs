@@ -131,7 +131,7 @@ function applyOne(doc, [kind, tableId, a, b], newRef) {
 const AGENDAS = { columns: [{ id: 'Name', type: 'Text' }, { id: 'Kind', type: 'Text' }], rows: [{ id: 1, Name: 'Équipe', Kind: 'agenda' }] };
 const EVENT_COLUMNS = [{ id: 'Agenda', type: `Ref:${AGENDAS_TABLE}` }, { id: 'Title', type: 'Text' }, { id: 'Start', type: 'DateTime:UTC' }, { id: 'End', type: 'DateTime:UTC' }];
 const ROWS = [{ id: 1, Agenda: 1, Title: 'Point', Start: Date.UTC(2026, 11, 4, 9) / 1000 }, { id: 2, Agenda: 1, Title: 'Revue', Start: Date.UTC(2026, 11, 7, 9) / 1000 }];
-// Un agenda d'avant la 0.58.0 : Calendrier_Events sans « Créé par » ; `more` : des colonnes de plus (la corbeille…).
+// Un agenda d'avant la 0.65.0 : Calendrier_Events sans « Créé par » ; `more` : des colonnes de plus (la corbeille…).
 const oldAgenda = (more = []) => ({ [AGENDAS_TABLE]: AGENDAS, [EVENTS_TABLE]: { columns: [...EVENT_COLUMNS, ...more], rows: structuredClone(ROWS) } });
 const OUTSIDE = { me: () => null, known: () => false, learn: () => {}, hosted: () => false, who: () => null };
 const IN_GFS = { me: () => 'ana@ex.fr', known: () => true, learn: () => {}, hosted: () => true, who: () => 'Ana Martin <ana@ex.fr>' };

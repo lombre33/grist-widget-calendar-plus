@@ -56,6 +56,11 @@
 .recap-scopes { margin: 0 8px 0 0; }
 .recap-range { font-size: 14px; }
 .recap-scroll { max-width: 100%; overflow-x: auto; }
+/* « Mesurer par » (retour du 04/12) : le type ou les attributs choisis, en pastilles ; un tableau par attribut choisi. */
+.recap-measures { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; }
+.recap-measures-label { color: var(--text-muted); font-size: 12px; margin-right: 2px; }
+.recap-section + .recap-section { margin-top: 10px; }
+.recap-section h3 { margin: 0 0 4px; }
 .recap-table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .recap-table th, .recap-table td { padding: 5px 8px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
 .recap-table th:first-child { text-align: left; font-weight: 600; }
@@ -66,3 +71,22 @@
 /* « Temps passé… » sous les rubriques : l'horloge au trait. */
 .side-recap { margin-top: 2px; }
 .side-icon-clock { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E"); -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-size: contain; mask-size: contain; }
+
+/* La fenêtre « Exporter » (app/export/export-window.js) : la période et ses flèches (ou ses deux dates), le compte, puis les formats en cartes ; un format grisé reste lisible. */
+.export-period { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 6px; }
+.export-periods { margin: 0; }
+.export-nav { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.export-range { font-size: 14px; }
+.export-date { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.export-date input { padding: 3px 6px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm, 7px); background: var(--surface); color: var(--text); font: inherit; }
+.export-count { margin: 0 0 10px; font-size: 13px; font-weight: 600; }
+.export-group { margin: 10px 0 6px; color: var(--text-muted); font-size: 11.5px; font-weight: 650; text-transform: uppercase; letter-spacing: .03em; }
+.export-formats { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+.export-format { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-md, 10px); background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.export-format:hover:not([aria-disabled="true"]) { border-color: var(--accent); background: var(--accent-soft); }
+.export-format[aria-disabled="true"] { opacity: .55; cursor: default; }
+.export-format strong { font-size: 13px; }
+.export-format span { color: var(--text-muted); font-size: 11.5px; }
+.export-pp-note { margin: 6px 0 0; }
+/* Après un clic sur un format grisé : sa raison mise en valeur, comme celle d'un grisé de la fiche. */
+.export-pp-note[data-said] { padding: 6px 8px; border-radius: var(--radius-sm, 7px); background: var(--surface-sunken); color: var(--text); }

@@ -5,7 +5,8 @@ import { readChecklist } from '../grist/checklist.js';
 import { BLANK, cellKeys } from '../side/attributes.js';
 import { fieldRow, fieldRows } from './fields.js';
 import { editRaw, fieldKind } from '../grist/create-cells.js';
-import { isTagColumn, tagBlock } from '../grist/tags.js';
+import { isRefTagColumn, isTagColumn, refTagBlock, tagBlock } from '../grist/tags.js';
+import { displayOf } from '../grist/presentation.js';
 import { unnamed } from '../grist/unnamed.js';
 
 const isRef = column => ['Ref', 'RefList'].includes(baseType(column.type));
@@ -23,17 +24,25 @@ export function cellText(value, column, { labels = null, words = {} } = {}) {
 // tags : les attributs Choix et Choix multiple de données (tags.js), remplis ou non : la fiche les fait remplir (retour du 03/12) ; les autres attributs restent des lignes, remplies seulement.
 // items : l'encadré de la fiche (maquette D, choix du porteur du 03/12) : les attributs dans l'ordre de « Colonnes et attributs » ({ type: 'tag', ...tagBlock } ou { type: 'row', ... }),
 // puis les champs remplis ; links : les champs Lien remplis ({ id, label, href }), en boutons dans le pied de la fiche, à côté des Actions.
+// presentation : l'affichage des choix d'un Tag (boutons ou liste avec recherche, presentation.js), dit par `display`.
 // roleColumns : { title, place } : les colonnes du titre et du lieu ; avec la Description, elles donnent `roles` ({ title, place, description } : { colId, edit, raw }), pour les
 // modifier sur place dans la fiche (retour du 04/12). Absente : la partie se lit seulement.
 // createdBy : { name, email } de qui a créé l'événement, pour l'administration de l'agenda seule (app/provenance/), ou null.
-export function eventDetails({ table, row, attributes = [], fields = [], labels = new Map(), colorColumn = null, descriptionColumn = null, roleColumns = {}, words = {}, answers = [], createdBy = null }) {
+export function eventDetails({ table, row, attributes = [], fields = [], labels = new Map(), colorColumn = null, descriptionColumn = null, roleColumns = {}, words = {}, answers = [], presentation = null,
+  createdBy = null }) {
   const text = column => cellText(row?.[column.id], column, { labels: labels.get(column.id) ?? null, words });
   const kind = colorColumn && row ? text(colorColumn) : '';
   const shown = column => column.id !== colorColumn?.id && column.id !== descriptionColumn?.id;
   // Chaque ligne de l'encadré se modifie dans la fiche (retour du 04/12) : remplie ou vide, avec sa sorte de saisie (`edit`, create-cells.js) et son texte de départ (`raw`).
-  const editable = column => ({ colId: column.id, edit: fieldKind(column), raw: editRaw(column, row?.[column.id]) });
-  const items = row ? attributes.filter(shown).map(column => (isTagColumn(column) ? { type: 'tag', ...tagBlock(row, column) }
-    : { type: 'row', id: column.id, label: column.label, value: text(column), kind: 'tag', href: null, ...editable(column) })) : [];
+  // Une Référence dont la table visée ne se lit pas se lit seulement (ses choix manquent).
+  const editable = column => ({ colId: column.id, edit: ['ref', 'refs'].includes(fieldKind(column)) ? 'locked' : fieldKind(column), raw: editRaw(column, row?.[column.id]) });
+  // Un attribut à Référence (tags.js) se remplit comme un Tag, ses choix étant les lignes de la table visée ; illisible, il se lit seulement.
+  const tagOf = column => (isTagColumn(column) ? tagBlock(row, column) : isRefTagColumn(column) ? refTagBlock(row, column, labels.get(column.id)) : null);
+  const items = row ? attributes.filter(shown).map(column => {
+    const tag = tagOf(column);
+    return tag ? { type: 'tag', ...tag, display: displayOf(column.id, tag.choices.length, presentation) }
+      : { type: 'row', id: column.id, label: column.label, value: text(column), kind: 'tag', href: null, ...editable(column) };
+  }) : [];
   const tags = items.filter(item => item.type === 'tag').map(({ type, ...tag }) => tag);
   const rows = items.filter(item => item.type === 'row' && item.value).map(({ type, colId, edit, raw, ...r }) => r);
   const language = words.language ?? 'fr';

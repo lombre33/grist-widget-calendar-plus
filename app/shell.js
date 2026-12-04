@@ -149,7 +149,7 @@ async function create(ctx, request, anchor, point = null) {
     try {
       const steps = await adapter.create(demand, { select });
       // Dans un agenda modéré, l'événement naît « Proposé » : l'avis le dit (app/moderation/).
-      // La première fois dans un agenda d'avant la 0.58.0, l'avis dit aussi la colonne « Créé par » ajoutée (app/provenance/).
+      // La première fois dans un agenda d'avant la 0.65.0, l'avis dit aussi la colonne « Créé par » ajoutée (app/provenance/).
       const key = steps?.createdColumn ? 'done.createAgendaNew' : adapter.inAgenda?.() ? 'done.createAgenda' : 'done.create';
       if (steps?.undo) record(ctx, { key, vars: { title: demand.titre.trim(), table: adapter.tableName() ?? '', column: steps.createdColumn ?? '' }, undo: steps.undo, redo: steps.redo,
         hint: adapter.moderation?.().shown ? 'mod.proposedHint' : null });
@@ -314,8 +314,10 @@ export async function toggleTask(ctx, line, task) {
 // Un choix d'un Tag cliqué dans la fiche (retour du 03/12) : le geste entre dans la pile ; un refus de Grist le dit.
 export async function setTag(ctx, line, colId, value) {
   try {
+    // Le nom montré du choix : une Référence a pour valeur un numéro de ligne, son nom vient de la fiche (tags.js).
+    const shown = ctx.adapter.detailsOf(line.id)?.tags?.find(tag => tag.colId === colId)?.choices.find(choice => choice.value === value)?.label ?? value;
     const steps = await ctx.adapter.setTag(line.id, colId, value);
-    if (steps?.undo) record(ctx, { key: 'done.tag', vars: { title: line.titre || ctx.t('card.untitled'), value }, undo: steps.undo, redo: steps.redo });
+    if (steps?.undo) record(ctx, { key: 'done.tag', vars: { title: line.titre || ctx.t('card.untitled'), value: shown }, undo: steps.undo, redo: steps.redo });
   } catch (error) {
     ctx.flash(ctx.adapter.refusal(error));
   }
@@ -504,6 +506,8 @@ export function createShell({ root, I18n, storage, side, flash, adapter, redraw,
     record: entry => record(ctx, entry),
     recordMove: (line, moved, steps) => recordMove(ctx, line, moved, steps),
     get barEnd() { return ctx.bar?.end ?? null; },
+    // Ce que montre le calendrier (la fenêtre « Exporter » en part) : son jour courant, ses bornes, le premier jour de la semaine.
+    shown: () => ({ jourCourant: ctx.state?.jourCourant, debut: ctx.state?.debut, fin: ctx.state?.fin, firstDay: ctx.display.firstDay }),
     attach: created => attach(ctx, created),
     // Les options du module qui viennent de la coquille : les choix d'affichage, la barre et la création laissées à l'hôte, le fuseau du coin de l'en-tête des jours.
     options: () => ({ ...moduleOptions(ctx.display), barre: false, saisie: 'hote', fuseau: utcLabel(adapter.timeZone?.() ?? browserZone()) }),

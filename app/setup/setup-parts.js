@@ -3,7 +3,10 @@
 import { h } from '../../kit/js/dom.js';
 import { TEMPLATES } from '../grist/attribute-actions.js';
 import { choicesFor } from '../grist/mapping.js';
-import { editsValues, usedValue } from './setup-model.js';
+import { FILTER_KINDS, VALUE_KINDS, usedValue } from './setup-model.js';
+import { kindChoices } from './attribute-kinds.js';
+import { displayOf } from '../grist/presentation.js';
+import { VISIBILITY_CHOICES, choiceOf, visibilityProblem, visibilityValue } from '../rights/visibility.js';
 
 const ROLE_ICONS = { title: 'text', start: 'date', end: 'date', color: 'tag', place: 'text', person: 'person', description: 'text' };
 
@@ -59,20 +62,65 @@ export function roleDetail(info, { t, columns, mapping, readOnly, onRole, onRefu
   ];
 }
 
-// Le détail d'un attribut : son nom, ses valeurs pour un Tag (une valeur portée par un événement ne se retire pas), « sert de type », et Supprimer ou Retirer.
-export function attributeDetail(info, { t, table, rows, isType, values, onRename, onType, onRemove }) {
+// Une case à cocher de la fiche de réglage (sert de type, filtre à gauche) : grisée avec sa raison, jamais masquée.
+function check({ cls, on, label, sub, reason, onToggle }) {
+  return h('button', { type: 'button', class: `app-menu-check ${cls}`, role: 'checkbox', 'aria-checked': String(on), 'aria-disabled': reason ? 'true' : undefined, title: reason ?? sub,
+    on: { click: () => { if (!reason) onToggle(!on); } } }, h('span', { class: 'app-menu-box', 'aria-hidden': 'true' }), h('span', { class: 'app-menu-text' }, h('span', { class: 'app-menu-label' }, label), h('small', { class: 'app-menu-sub' }, reason ?? sub)));
+}
+
+// Le type d'un attribut existant (retour d'Antoine du 04/12, point 4) : le sien et ceux où il peut passer sans rien perdre (attribute-kinds.js), en pastilles ; une pastille
+// grisée dit pourquoi au clic.
+function kindRow(info, { t, rows, isType, onKind, onRefused }) {
+  if (info.isNew || !info.column) return null;
+  const items = kindChoices(info.column, info.from, rows, { isType }).map(choice => ({ value: choice.kind, label: t(`attr.tpl.${choice.kind}`), disabled: Boolean(choice.problem), title: choice.problem ? t(choice.problem) : t(`attr.tpl.${choice.kind}.desc`) }));
+  return h('div', { class: 'attr-row setup-kind' }, h('span', null, t('setup.kind')), items.length > 1 ? chips({ items, pressed: [info.kind], label: t('setup.kind'), onPick: onKind, onRefused })
+    : h('span', { class: 'attr-note', title: t('setup.kindNone') }, t(`attr.tpl.${info.kind === 'ref' ? 'macro' : info.kind}`)));
+}
+
+// L'affichage des choix (point 8) : automatique (des boutons jusqu'à 5 choix, une liste avec recherche au-delà), des boutons, ou une liste avec recherche.
+function displayRow(info, { t, presentation, onDisplay, onRefused }) {
+  // Les attributs à choix, et ceux dont les choix sont les lignes d'une autre table (une Référence, une Personne).
+  const usable = [...VALUE_KINDS, 'ref', 'person'].includes(info.kind);
+  const chosen = presentation?.display?.[info.colId ?? info.key] ?? 'auto';
+  const reason = usable ? null : t('setup.displayKind');
+  const items = ['auto', 'buttons', 'list'].map(mode => ({ value: mode, label: t(`setup.display.${mode}`), disabled: !usable, title: reason ?? t(`setup.display.${mode}Sub`) }));
+  return h('div', { class: 'attr-row setup-display' }, h('span', null, t('setup.display')), chips({ items, pressed: [chosen], label: t('setup.display'), onPick: mode => onDisplay(mode === 'auto' ? null : mode), onRefused: () => onRefused(reason) }));
+}
+
+// « Visible par » (point 4, droits par agenda : app/rights/) : tout le monde, l'administration de l'agenda, ou un groupe de GFS ; un choix grisé dit pourquoi au clic. Hors d'un agenda,
+// seul « Tout le monde » a un sens. Un confort d'affichage, pas une protection : la note le dit.
+function visibilityRow(info, { t, inAgenda, visibility, rights, onVisibility, onRefused }) {
+  const chosen = choiceOf(visibility?.[info.colId ?? info.key]);
+  const problem = choice => (choice === 'all' ? null : inAgenda ? visibilityProblem(choice, rights, null) : 'setup.visibilityAgenda');
+  const items = VISIBILITY_CHOICES.map(choice => ({ value: choice, label: t(`visibility.${choice}`), disabled: Boolean(problem(choice)), title: problem(choice) ? t(problem(choice)) : t('visibility.note') }));
+  const row = h('div', { class: 'attr-row setup-visibility' }, h('span', null, t('visibility.label')), chips({ items, pressed: [chosen], label: t('visibility.label'), onPick: choice => onVisibility(visibilityValue(choice)), onRefused }));
+  return chosen === 'all' ? row : [row, h('p', { class: 'attr-note setup-visibility-note' }, t('visibility.note'))];
+}
+
+const typedRow = (info, values, t) => (values && VALUE_KINDS.includes(info.kind) ? h('div', { class: 'attr-row attr-row-values' }, h('span', null, t('attr.values')), values.element) : null);
+
+// Le détail d'un attribut : son nom, son type, ses valeurs (une valeur portée par un événement ne se retire pas), filtre à gauche, affichage des choix, « sert de type », et
+// Supprimer ou Retirer. `inAgenda` : la colonne est commune aux événements de tous les agendas (aucun nom de table technique à l'écran).
+export function attributeDetail(info, { t, table, inAgenda = false, rows, isType, values, presentation = {}, filtered = false, linking = null, visibility = {}, rights = null, onVisibility = () => {}, onRename, onType, onKind = () => {}, onFilter = () => {}, onDisplay = () => {}, onRefused = () => {}, onRemove }) {
   const name = h('input', { type: 'text', id: 'setup-name', class: 'attr-input', value: info.label ?? '' });
   name.addEventListener('change', () => onRename(name.value));
   const lost = info.column && info.values ? usedValue(info.column, info.values, rows) : null;
-  const canType = info.column ? info.column.type === 'Choice' : info.created?.template.type === 'Choice';
+  const canType = info.kind === 'one' && !info.isNew ? info.from === 'one' : info.created?.template.type === 'Choice';
   const remove = info.isNew ? ['setup.dropNew', null] : info.empty ? ['setup.delete', 'setup.deleteSub'] : ['setup.detach', 'setup.detachSub'];
+  const where = inAgenda ? (info.isNew ? t('setup.columnNewAgenda') : t('setup.columnAgenda', { column: info.label ?? info.colId })) : info.isNew ? t('setup.columnNew', { table }) : t('setup.column', { column: info.label ?? info.colId, table });
   return [
-    h('p', { class: 'attr-note' }, info.isNew ? t('setup.columnNew', { table }) : t('setup.column', { column: info.label ?? info.colId, table })),
+    h('p', { class: 'attr-note' }, where),
     h('label', { class: 'attr-row', for: 'setup-name' }, h('span', null, t('attr.name')), name),
-    values && (info.isNew ? info.created.template.withValues : editsValues(info.column)) ? h('div', { class: 'attr-row attr-row-values' }, h('span', null, t('attr.values')), values.element) : null,
+    kindRow(info, { t, rows, isType, onKind, onRefused }),
+    info.kind !== info.from && !info.isNew ? h('p', { class: 'attr-note', role: 'status' }, t('setup.kindNote')) : null,
+    // Un attribut à créer : ses valeurs tapées ici, ou prises dans une table (`linking`, linked-values.js, règle d'interopérabilité du 04/12).
+    ...(info.isNew && linking && VALUE_KINDS.includes(info.kind) ? linking(typedRow(info, values, t)) : [typedRow(info, values, t)]),
     lost ? h('p', { class: 'attr-error', role: 'status' }, t('setup.valueUsed', { value: lost })) : null,
+    check({ cls: 'setup-filter', on: filtered && FILTER_KINDS.includes(info.kind), label: t('setup.filter'), sub: t('setup.filterSub'), reason: FILTER_KINDS.includes(info.kind) ? null : t('setup.filterKind'), onToggle: onFilter }),
+    displayRow(info, { t, presentation, onDisplay, onRefused }),
+    ...[visibilityRow(info, { t, inAgenda, visibility, rights, onVisibility, onRefused })].flat(),
     h('button', { type: 'button', class: 'app-menu-check setup-type', role: 'checkbox', 'aria-checked': String(isType), 'aria-disabled': canType ? undefined : 'true', title: canType ? t('setup.typeSub') : t('setup.typeOnlyChoice'),
-      on: { click: () => { if (canType) onType(!isType); } } }, h('span', { class: 'app-menu-box', 'aria-hidden': 'true' }), h('span', { class: 'app-menu-text' }, h('span', { class: 'app-menu-label' }, t('setup.type')), h('small', { class: 'app-menu-sub' }, t('setup.typeSub')))),
+      on: { click: () => (canType ? onType(!isType) : onRefused(t('setup.typeOnlyChoice'))) } }, h('span', { class: 'app-menu-box', 'aria-hidden': 'true' }), h('span', { class: 'app-menu-text' }, h('span', { class: 'app-menu-label' }, t('setup.type')), h('small', { class: 'app-menu-sub' }, t('setup.typeSub')))),
     h('div', { class: 'setup-remove' }, h('button', { type: 'button', class: 'app-link-button', id: 'setup-remove', on: { click: onRemove } }, t(remove[0])), remove[1] ? h('small', { class: 'attr-note' }, t(remove[1])) : null),
   ];
 }

@@ -39,7 +39,7 @@ export const UI_TEXTS = {
   'ui.el.month': { fr: 'Mini-calendrier', en: 'Mini calendar' },
   'ui.el.rubrics': { fr: 'Rubriques des attributs', en: 'Attribute sections' },
   'ui.el.recap': { fr: 'Temps passé', en: 'Time spent' },
-  'ui.el.export': { fr: 'Exporter en .ics', en: 'Export as .ics' },
+  'ui.el.export': { fr: 'Exporter (et sa ligne de la roue)', en: 'Export (and its settings menu line)' },
   'ui.el.postpone': { fr: 'Reporter', en: 'Postpone' },
   'ui.el.person': { fr: 'Ajouter une personne de l\'annuaire', en: 'Add a person from the directory' },
   'ui.el.trash': { fr: 'Mettre à la corbeille (et la touche Suppr)', en: 'Move to trash (and the Delete key)' },

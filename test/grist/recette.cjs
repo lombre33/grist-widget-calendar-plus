@@ -32,6 +32,9 @@ const DESTRUCTIFS = [
   [/^(Créer l'agenda|Create the calendar)$/i, 'essais-modeles.cjs (« Nouvel agenda… »)'],
 ];
 
+// Les grisés dont la raison reste écrite sous eux : un clic de plus n'a rien à montrer.
+const RAISON_ECRITE = [/^Filtre dans la colonne de gauche|^Filter in the left column/i];
+
 const JOUR = 86400;
 const auj = new Date();
 const minuit = Date.UTC(auj.getFullYear(), auj.getMonth(), auj.getDate()) / 1000;
@@ -130,24 +133,36 @@ const noter = (zone, regle, detail, extra = {}) => { constats.push({ zone, regle
   // force : une ligne grisée entre-temps (« Exporter en .ics » quand la période ne montre rien) se clique aussi, elle doit dire sa raison (Playwright attend sinon qu'elle
   // ne soit plus grisée : constat du 04/12, un vendredi après-midi, la semaine sans événement à venir).
   const menuRoue = async id => { await cadre.click('#app-settings'); await cadre.locator(`#app-settings-menu [data-id="${id}"]`).click({ force: true }); };
-  // La fiche : un événement montré ; quand la période n'en montre aucun (un vendredi après-midi, ceux de la semaine sont passés), la vue Liste, qui montre ceux à venir.
-  const EVENEMENT = '#calendar .cal-carte:visible, #calendar .cal-evt:visible, #calendar .cal-bloc:visible, #calendar .cal-agenda-ligne:visible, #calendar .cal-agenda-carte:visible';
-  const ouvrirFiche = async () => {
-    if (!(await cadre.locator(EVENEMENT).count())) { await cadre.click('#app-views'); await cadre.locator('.app-menu [data-id="view-liste"]').click(); }
-    await cadre.locator(EVENEMENT).first().click();
-  };
   const fenetre = sel => `${sel} .pp-modal-box`;
+  // Le cadre étroit montre un jour à la fois (onglets) : le premier événement peut être un autre jour qu'aujourd'hui. On passe les onglets jusqu'à en voir un (la fiche
+  // ne s'ouvrait pas le vendredi 4 décembre, jour sans événement dans l'agenda du modèle PUI).
+  const premierEvenement = async () => {
+    const carte = () => cadre.locator('#calendar .cal-carte:visible, #calendar .cal-evt:visible').first();
+    const onglets = cadre.locator('.cal-onglet[data-jour]');
+    for (let i = 0, n = await onglets.count(); i < n && !(await carte().count()); i++) await onglets.nth(i).click();
+    await carte().click();
+  };
   const zones = [
     { nom: 'barre', ouvrir: async () => {}, portee: '#app-bar' },
     { nom: 'volet', ouvrir: volet, portee: '#side' },
     { nom: 'roue', ouvrir: async () => cadre.click('#app-settings'), portee: '#app-settings-menu' },
     { nom: 'menu des vues', ouvrir: async () => cadre.click('#app-views'), portee: '.app-menu' },
     { nom: 'Ajouter un agenda', ouvrir: async () => { await agendas(); await cadre.click('.side-add-agenda'); }, portee: '#side-add-agenda-menu' },
-    { nom: 'fiche d\'un événement', ouvrir: ouvrirFiche, portee: '.app-bubble[role="dialog"]' },
+    { nom: 'fiche d\'un événement', ouvrir: premierEvenement, portee: '.app-bubble[role="dialog"]' },
     { nom: 'bulle de création', ouvrir: async () => cadre.click('#app-create'), portee: '.app-create' },
     { nom: 'À modérer', ouvrir: async () => cadre.click('#app-moderate'), portee: fenetre('#app-moderation-window') },
     { nom: 'Nouvel agenda', ouvrir: async () => { await agendas(); await cadre.click('.side-add-agenda'); await cadre.locator('#side-add-agenda-menu [data-id="new"]').click(); }, portee: fenetre('#app-agenda-window') },
   ];
+  // L'éditeur d'un attribut (0.58.0 : type, filtre à gauche, affichage des choix) ne paraît qu'une carte choisie : une zone par sorte de colonne du modèle PUI.
+  for (const [col, nom] of [['Category', 'Catégorie, le type'], ['Themes', 'Thématiques, choix multiple'], ['Organizer', 'Organisateur'], ['Seats', 'Places, un nombre']]) {
+    zones.push({ nom: `Colonnes et attributs › ${nom}`, ouvrir: async () => { await menuRoue('columns'); await cadre.locator(`#app-setup-window .setup-card[data-col="${col}"]`).click(); }, portee: '#app-setup-window .setup-detail' });
+  }
+  // « Nouvel attribut » dans « Colonnes et attributs » : un Choix unique, valeurs tapées puis prises dans une table (0.62.0).
+  const nouvelAttribut = async () => { await menuRoue('columns'); await cadre.locator('#app-setup-window .setup-card[data-card="new"]').click(); await cadre.locator('#app-setup-window [data-kind="one"]').click(); };
+  zones.push({ nom: 'Colonnes et attributs › Nouvel attribut, Choix unique', ouvrir: nouvelAttribut, portee: '#app-setup-window .setup-detail' });
+  zones.push({ nom: 'Colonnes et attributs › Nouvel attribut, valeurs prises dans une table', ouvrir: async () => { await nouvelAttribut(); await cadre.locator('#app-setup-window .setup-linked button', { hasText: /Prises dans une table|From a table/ }).click(); }, portee: '#app-setup-window .setup-detail' });
+  // « Temps passé… » s'ouvre du volet (bouton `.side-recap`) : mesurer par le type ou par les attributs (0.63.0).
+  zones.push({ nom: 'Temps passé', ouvrir: async () => { await volet(); await cadre.click('#side .side-recap'); await cadre.locator('#app-recap-window .pp-modal-box').waitFor(); }, portee: '#app-recap-window .pp-modal-box' });
   // Chaque ligne de la roue qui ouvre une fenêtre est une zone ; chaque vue du menu des vues aussi.
   await cadre.click('#app-settings');
   const lignesRoue = await cadre.locator('#app-settings-menu [role^="menuitem"]').evaluateAll(els => els.map(e => ({ id: e.dataset.id, texte: e.innerText.split('\n')[0], grise: e.getAttribute('aria-disabled') === 'true' })));
@@ -175,7 +190,8 @@ const noter = (zone, regle, detail, extra = {}) => { constats.push({ zone, regle
   // Un champ grisé (« Jusqu'au » d'un événement à heures) se clique aussi : il doit dire sa raison.
   const BOUTONS = 'button, [role^="menuitem"], [role="button"], [role="tab"], a[href], input[type="checkbox"], input[type="radio"], input[aria-disabled="true"]';
   // Un choix déjà fait (la vue en cours, la langue choisie) n'a rien à changer quand on le reclique : il n'est pas compté.
-  const DEJA_CHOISI = '[aria-current="true"], [role="menuitemradio"][aria-checked="true"], [role="tab"][aria-selected="true"]';
+  // La période choisie de « Exporter » (un groupe de boutons, un seul enfoncé) aussi.
+  const DEJA_CHOISI = '[aria-current="true"], [role="menuitemradio"][aria-checked="true"], [role="tab"][aria-selected="true"], .export-periods [aria-pressed="true"], .setup-chips .setup-chip[aria-pressed="true"]';
   const bilanZones = [];
 
   for (const zone of zones) {
@@ -247,6 +263,8 @@ const noter = (zone, regle, detail, extra = {}) => { constats.push({ zone, regle
         const apres = await page.screenshot();
         resume.cliques++;
         if (avant.equals(apres) && effetsHors === hors) {
+          // Un grisé dont la raison est écrite dessous en permanence (« Seuls les attributs à valeurs… se filtrent ») n'a rien à montrer de plus au clic.
+          if (b.grise && RAISON_ECRITE.some(re => re.test(b.texte))) continue;
           resume.sansEffet.push(nomB);
           noter(zone.nom, 'clic sans effet visible', nomB);
           fs.writeFileSync(path.join(sortie, `sans-effet-${zone.nom.replace(/[^\p{L}\p{N}]+/gu, '-')}-${b.i}.png`), apres);

@@ -9,6 +9,7 @@ import { createMacroBanner } from './macro/banner.js';
 import { createFlash, createNotice } from './notice.js';
 import { browserZone } from './bar/zone.js';
 import { createIcsExport } from './export/export-host.js';
+import { createExportWindow } from './export/export-window.js';
 import { createRecapWindow } from './recap/recap-window.js';
 import { createShell } from './shell.js';
 import { attachSide } from './side/attach.js';
@@ -68,10 +69,12 @@ export function startDemo({ root, main, slot, I18n, storage, creerCalendrier }) 
   const labels = new Map([[DEMO_MACRO_COLUMN.id, new Map(macros[0].items.map(item => [item.id, item.name]))]]);
   const shownLines = () => side.shown(demo.rows, { columns: sideColumns }).map(demoLine);
   const draw = () => calendar.definir({ lignes: vividLines(shownLines(), themeColors(root)), options: { ...shell.options(), langue: I18n.language } });
-  // « Exporter en .ics » marche aussi sur la démonstration : un vrai fichier, de ses lignes en mémoire.
+  // Le fichier .ics de « Exporter » marche aussi sur la démonstration : un vrai fichier, de ses lignes en mémoire.
   const exportIcs = createIcsExport({ lines: shownLines, zone: browserZone, source: () => t('app.demoTable'), flash: flasher.flash });
   const recapWindow = createRecapWindow({ I18n, lines: shownLines, today: () => side.today() });
   side.panel.setRecap({ open: () => recapWindow.open() });
+  // « Exporter » marche aussi sur la démonstration ; `shell` n'existe qu'un peu plus bas, d'où la flèche.
+  const exportWindow = createExportWindow({ I18n, lines: shownLines, shown: () => shell.shown(), today: () => side.today(), ics: exportIcs });
   const refresh = () => {
     draw();
     side.panel.update({ table: t('app.demoTable'), rowCount: demo.rows.length, attributes: sideColumns, rows: demo.rows, labels, today: side.today() });
@@ -138,9 +141,9 @@ export function startDemo({ root, main, slot, I18n, storage, creerCalendrier }) 
     banner.hidden = Boolean(flasher.current);
   }
   return {
-    menu: { exportIcs, simplify: { open: () => uiWindow.open() }, keys: { open: () => shell.openKeys() }, ui },
+    menu: { exportWindow, simplify: { open: () => uiWindow.open() }, keys: { open: () => shell.openKeys() }, ui },
     barEnd: shell.barEnd,
     redraw: () => draw(),
-    refresh() { refresh(); recapWindow.retranslate(); uiWindow.retranslate(); side.retranslate(); banner.textContent = t('app.demo'); showNotice(); shell.refresh(); },
+    refresh() { refresh(); recapWindow.retranslate(); exportWindow.retranslate(); uiWindow.retranslate(); side.retranslate(); banner.textContent = t('app.demo'); showNotice(); shell.refresh(); },
   };
 }

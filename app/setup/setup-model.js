@@ -8,15 +8,21 @@ import { MACROS_TABLE } from '../grist/macros.js';
 import { attributeProblem, columnIdFor, isColumnEmpty, parseValues } from '../grist/attribute-actions.js';
 import { isActionColumn } from '../grist/responses.js';
 import { isProvenanceColumn } from '../provenance/provenance.js';
+import { convertibleKind, distinctValues, kindProblem } from './attribute-kinds.js';
+import { cleanPresentation } from '../grist/presentation.js';
+import { cleanVisibility, withVisibility } from '../rights/visibility.js';
 
 // La sorte d'une colonne, telle qu'une carte la montre (les sortes de « Nouvel attribut ») ; « ref » pour une Référence qui n'est ni un annuaire ni un macro-événement.
 export function kindOf(column) {
   const base = baseType(column?.type);
-  if (base === 'Choice' || base === 'ChoiceList') return 'tag';
+  // Choix unique et Choix multiple sont deux types (retour d'Antoine du 04/12, point 4).
+  if (base === 'Choice') return 'one';
+  if (base === 'ChoiceList') return 'tag';
   if (base === 'Numeric' || base === 'Int') return 'ind';
   if (base === 'Text') return column.widget === 'HyperLink' ? 'link' : 'text';
   if (base === 'Date' || base === 'DateTime') return 'date';
   if (base === 'Bool') return 'bool';
+  if (base === 'Attachments') return 'image';
   if (base === 'RefList') return 'person';
   if (base === 'Ref') return column.target === MACROS_TABLE ? 'macro' : 'ref';
   return 'text';
@@ -24,6 +30,10 @@ export function kindOf(column) {
 
 // Les valeurs d'une colonne se changent ici : Choix et Choix multiple seulement.
 export const editsValues = column => ['Choice', 'ChoiceList'].includes(baseType(column?.type));
+// Les types qui portent une liste de valeurs : on règle leurs valeurs, leur affichage (boutons ou liste) et ils peuvent être des filtres.
+export const VALUE_KINDS = Object.freeze(['one', 'tag']);
+// Les types qui peuvent être un filtre de la colonne de gauche (une rubrique).
+export const FILTER_KINDS = Object.freeze(['one', 'tag', 'bool', 'person', 'macro', 'ref']);
 // Une colonne peut-elle être un attribut (une rubrique ou un champ de la fiche) ?
 export const canBeAttribute = column => Boolean(column) && !column.isFormula && !String(column.id).startsWith('GFS_') && !isAgendaLink(column) && !isActionColumn(column) && !isProvenanceColumn(column)
   && (isAttributeType(column) || isFieldType(column));
@@ -33,9 +43,10 @@ const roleColumns = mapping => new Set(ROLES.map(role => mapping?.[role]).filter
 // Le brouillon de départ : la table lue, ses rôles, ses attributs dans leur ordre (rubriques puis champs, ou la liste enregistrée). `attributes` : les identifiants de colonnes ;
 // `saved` : la liste vient des réglages de la vue (sinon de la reconnaissance, qui reste vivante tant que la personne ne touche pas aux attributs, voir attributesToSave).
 // Le type (la couleur) est toujours parmi les attributs, puisque c'est là qu'il se règle.
-export function initialDraft({ tableId, mapping, attributes = [], saved = false }) {
+// `presentation` : les filtres, l'affichage des choix et le logo (presentation.js), réglés ici avec le reste ; `visibility` : qui voit chaque attribut d'un agenda (app/rights/visibility.js).
+export function initialDraft({ tableId, mapping, attributes = [], saved = false, presentation = {}, visibility = {} }) {
   const list = mapping?.color && !attributes.includes(mapping.color) ? [mapping.color, ...attributes] : [...attributes];
-  return { tableId, mapping: { ...mapping }, attributes: list, recognized: saved ? null : [...list], edits: {}, deleted: [], created: [], selected: null };
+  return { tableId, mapping: { ...mapping }, attributes: list, recognized: saved ? null : [...list], edits: {}, deleted: [], created: [], selected: null, presentation: cleanPresentation(presentation), visibility: cleanVisibility(visibility) };
 }
 
 // La liste des attributs à écrire dans les réglages, ou undefined quand elle n'a pas bougé d'une reconnaissance : une colonne à liste ajoutée plus tard dans Grist apparaîtra
@@ -57,11 +68,15 @@ export function roleCards(draft, columns) {
 }
 
 // La carte d'un attribut : sa colonne existante (avec ses modifications du brouillon) ou la colonne à créer.
+// `kind` : le type choisi (un changement de type du brouillon), `from` : celui de la colonne ; un Texte qui devient un Choix prend ses valeurs écrites pour choix.
 function existingCard(draft, column, rows) {
   const edit = draft.edits[column.id] ?? {};
+  const from = kindOf(column);
+  const kind = edit.kind ?? from;
+  const start = editsValues(column) ? column.choices.map(c => c.value) : VALUE_KINDS.includes(kind) ? distinctValues(rows, column.id) : null;
   return {
-    key: `col:${column.id}`, colId: column.id, isNew: false, kind: kindOf(column), label: edit.label ?? column.label,
-    values: edit.values ?? (editsValues(column) ? column.choices.map(c => c.value) : null), empty: isColumnEmpty(rows, column.id), column,
+    key: `col:${column.id}`, colId: column.id, isNew: false, kind, from, label: edit.label ?? column.label,
+    values: VALUE_KINDS.includes(kind) ? edit.values ?? start : null, empty: isColumnEmpty(rows, column.id), column,
   };
 }
 
@@ -69,7 +84,7 @@ function existingCard(draft, column, rows) {
 export function attributeCards(draft, columns, rows = []) {
   return draft.attributes.map(key => {
     const created = draft.created.find(c => c.key === key);
-    if (created) return { key, colId: null, isNew: true, kind: created.template.id, label: created.name, values: created.template.withValues ? parseValues(created.values) : null, empty: true, created };
+    if (created) return { key, colId: null, isNew: true, kind: created.template.id, label: created.name, values: created.template.withValues && !created.linked ? parseValues(created.values) : null, linked: created.linked ?? null, empty: true, created };
     const column = columns.find(c => c.id === key);
     return column && !draft.deleted.includes(key) ? existingCard(draft, column, rows) : null;
   }).filter(Boolean);
@@ -100,7 +115,7 @@ export function moveAttribute(draft, cardKey, to) {
 export function editAttribute(draft, cardKey, change) {
   const key = idOf(cardKey);
   const created = draft.created.find(c => c.key === key);
-  if (created) return { ...draft, created: draft.created.map(c => (c.key === key ? { ...c, ...('label' in change ? { name: change.label } : {}), ...('values' in change ? { values: change.values.join(', ') } : {}) } : c)) };
+  if (created) return { ...draft, created: draft.created.map(c => (c.key === key ? { ...c, ...('label' in change ? { name: change.label } : {}), ...('values' in change ? { values: change.values.join(', ') } : {}), ...('linked' in change ? { linked: change.linked } : {}) } : c)) };
   return { ...draft, edits: { ...draft.edits, [key]: { ...(draft.edits[key] ?? {}), ...change } } };
 }
 
@@ -113,13 +128,22 @@ export function removeAttribute(draft, cardKey) {
 
 let made = 0;
 // Ajouter une colonne à créer (« Nouvel attribut › Créer une colonne ») : elle a une clé à elle jusqu'à « Enregistrer ».
+// Un attribut à créer qui peut être un filtre y entre (quand la liste des filtres est enregistrée, sinon il y est déjà).
 export function addCreated(draft, template, { name, values = '', directory = null }) {
   const key = `new:${++made}`;
-  return { ...draft, created: [...draft.created, { key, template, name, values, directory }], attributes: [...draft.attributes, key], selected: key };
+  const side = draft.presentation?.side;
+  const presentation = Array.isArray(side) && FILTER_KINDS.includes(template.id) ? { ...draft.presentation, side: [...side, key] } : draft.presentation;
+  return { ...draft, created: [...draft.created, { key, template, name, values, directory }], attributes: [...draft.attributes, key], selected: key, presentation };
 }
 
+// La présentation du brouillon (presentation.js : filtres, affichage des choix, logo).
+export const setPresentation = (draft, presentation) => ({ ...draft, presentation: cleanPresentation(presentation) });
+// « Visible par » d'un attribut (`value` : 'admins', 'group:<clé>', ou null pour tout le monde).
+export const setAttributeVisibility = (draft, colId, value) => ({ ...draft, visibility: withVisibility(draft.visibility, colId, value) });
+
 // Ce qui empêche d'enregistrer (une clé de texte), ou null : l'essentiel d'abord, puis chaque colonne à créer (nom, valeurs), puis chaque nom changé (vide, déjà pris).
-export function draftProblem(draft, columns) {
+// `rows` : les lignes de la table, pour un changement de type (un Choix multiple qui porte deux valeurs ne devient pas un Choix unique).
+export function draftProblem(draft, columns, rows = []) {
   const check = verify(draft.mapping, columns);
   if (!check.ok) return `col.error.${check.errors[0].reason}`;
   const taken = [...columns];
@@ -132,6 +156,12 @@ export function draftProblem(draft, columns) {
     if ('label' in edit && !String(edit.label).trim()) return 'attr.error.name';
     if ('label' in edit && columns.some(c => c.id !== colId && String(c.label).toLowerCase() === String(edit.label).trim().toLowerCase())) return 'attr.error.exists';
     if ('values' in edit && !edit.values.length) return 'attr.error.values';
+    const column = columns.find(c => c.id === colId);
+    if ('kind' in edit && column && !draft.deleted.includes(colId)) {
+      const problem = kindProblem(column, kindOf(column), edit.kind, rows, { isType: draft.mapping.color === colId });
+      if (problem) return problem;
+      if (VALUE_KINDS.includes(edit.kind) && !VALUE_KINDS.includes(kindOf(column)) && !(edit.values ?? distinctValues(rows, colId)).length) return 'attr.error.values';
+    }
   }
   return null;
 }

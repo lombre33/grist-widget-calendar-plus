@@ -19,7 +19,8 @@ const depart = () => initialDraft({ tableId: 'Rdv', mapping: { title: 'Titre', s
 
 test('la sorte d\'une colonne, comme les cartes de « Nouvel attribut »', () => {
   assert.deepEqual(['Choice', 'ChoiceList', 'Numeric', 'Int', 'Text', 'Date', 'DateTime:UTC', 'Bool', 'RefList:Gens', 'Ref:Calendrier_Macros', 'Ref:Salles'].map(type => kindOf({ type, target: type.split(':')[1] })),
-    ['tag', 'tag', 'ind', 'ind', 'text', 'date', 'date', 'bool', 'person', 'macro', 'ref']);
+    ['one', 'tag', 'ind', 'ind', 'text', 'date', 'date', 'bool', 'person', 'macro', 'ref'], 'Choix unique et Choix multiple sont deux types (retour du 04/12)');
+  assert.equal(kindOf({ type: 'Attachments' }), 'image');
   assert.equal(kindOf({ type: 'Text', widget: 'HyperLink' }), 'link');
 });
 
@@ -126,7 +127,7 @@ function banc({ scope = null, filled = false, agendaList = undefined, withAgenda
   };
   const gestes = setupGestures({
     state: { scope, tableId: 'Rdv' }, port, pending: { track: p => p }, reload: async () => {}, columnsOf: () => columns,
-    ...(scope && withAgenda ? { saveAttributes: async list => { agendaSaves.push(list); fields = list; }, savedAttributes: () => fields } : {}),
+    ...(scope && withAgenda ? { saveAgenda: async list => { agendaSaves.push(list); fields = list; }, savedAttributes: () => fields } : {}),
     saveOption: async changes => { options = { ...options, ...changes }; }, currentOptions: () => ({ ...options }), keys: { table: 'cal_table', mapping: 'cal_mapping', attributes: 'cal_attributes' },
   });
   return { gestes, lots, options: () => options, fields: () => fields, agendaSaves };

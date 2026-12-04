@@ -153,13 +153,14 @@ test('une rubrique se replie, et le reste à la visite suivante', async () => {
   await contexte.close();
 });
 
-test('1200 × 700 : le volet est ouvert et pousse le calendrier ; fermé par la personne, il le reste à la visite suivante', async () => {
-  const contexte = await banc.nouveauContexte({ viewport: { width: 1200, height: 700 }, locale: 'fr' });
+// 1240 px (1200 avant la 0.60.0) : la recherche de la barre part sous 1226 px depuis le bouton « Exporter ».
+test('1240 × 700 : le volet est ouvert et pousse le calendrier ; fermé par la personne, il le reste à la visite suivante', async () => {
+  const contexte = await banc.nouveauContexte({ viewport: { width: 1240, height: 700 }, locale: 'fr' });
   const page = await ouvrir({ contexte });
   assert.deepEqual(await etat(page), { side: 'open', mode: 'push' });
   assert.equal(Math.round((await page.locator('#side').boundingBox()).width), 240);
   assert.equal(Math.round((await page.locator('.cal').boundingBox()).x), 240);
-  // La recherche est dans la barre de l'app ; celle du volet s'efface (elle revient sous 1190 px).
+  // La recherche est dans la barre de l'app ; celle du volet s'efface (elle revient sous 1226 px).
   assert.equal(await page.locator('.side-search').isVisible(), false);
   assert.equal(await page.locator('#app-search').isVisible(), true);
   await page.locator('#app-side-toggle').click();

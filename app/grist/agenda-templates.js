@@ -13,6 +13,7 @@ import { columnLabel } from './column-labels.js';
 import { actionColumns } from './responses.js';
 import { parseModeration } from '../moderation/moderation-model.js';
 import { cleanVisibility } from '../rights/visibility.js';
+import { cleanPresentation } from './presentation.js';
 import { ajouterJours, aujourdhui, debutDeSemaine } from '../../kit/js/calendrier/noyau/dates.js';
 
 const VIEWS = ['jour', 'semaine', 'mois', 'annee', 'liste', 'gantt'];
@@ -34,6 +35,10 @@ export function parseSettings(raw) {
   const settings = {};
   if (strings(value.fields)) settings.fields = strings(value.fields);
   if (strings(value.side)) settings.side = strings(value.side);
+  // L'affichage des choix et le logo de la fiche (presentation.js, retour du 04/12).
+  const shown = cleanPresentation(value);
+  if (shown.display) settings.display = shown.display;
+  if (shown.logo) settings.logo = shown.logo;
   if (strings(value.ui)) settings.ui = strings(value.ui);
   if (strings(value.uiVisitors)) settings.uiVisitors = strings(value.uiVisitors);
   if (Object.keys(cleanVisibility(value.visibility)).length) settings.visibility = cleanVisibility(value.visibility);

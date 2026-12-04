@@ -37,8 +37,9 @@ async function start() {
     : startDemo({ root, main, slot, I18n, storage, creerCalendrier });
 
   const settings = createSettings({ I18n, Theme, hosted, host: host.menu ?? {} });
-  // La roue et le logo : au bout de la barre de l'hôte quand elle est là (lot C), sinon dans le coin du cadre.
-  const corner = mountCorner(host.barEnd ?? root, { t: I18n.t, openSettings: gear => settings.open(gear) });
+  // « Exporter », la roue et le logo : au bout de la barre de l'hôte quand elle est là (lot C), sinon la roue et le logo dans le coin du cadre.
+  const exportWindow = host.barEnd ? host.menu?.exportWindow : null;
+  const corner = mountCorner(host.barEnd ?? root, { t: I18n.t, openSettings: gear => settings.open(gear), openExport: exportWindow ? () => exportWindow.open() : null });
   I18n.onChange(() => { host.refresh(); corner.retranslate(); settings.retranslate(); });
   Theme.onChange(() => host.redraw?.());
   onThemeShift(() => host.redraw?.());

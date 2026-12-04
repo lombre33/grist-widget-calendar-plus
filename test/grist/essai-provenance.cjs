@@ -1,6 +1,6 @@
 // « Créé par » et « Mis à la corbeille par » (app/provenance/, demande d'Antoine du 04/12/2026, choix « Oui, partout ») dans un VRAI Grist, seul (sans GFS), avec deux personnes :
 // la propriétaire (administration de l'agenda) et un éditeur (contributeur). Grist remplit les colonnes par leurs formules déclenchées ; la fiche et la corbeille ne les montrent
-// qu'à la propriétaire. Un agenda d'avant la 0.58.0 (Calendrier_Events sans « Créé par ») : la colonne naît au premier « Créer », Annuler la retire, Rétablir la recrée.
+// qu'à la propriétaire. Un agenda d'avant la 0.65.0 (Calendrier_Events sans « Créé par ») : la colonne naît au premier « Créer », Annuler la retire, Rétablir la recrée.
 // Le Grist à deux personnes du labo des droits (port 8485, voir test/grist/essai-droits.cjs pour le lancer), puis `node test/grist/essai-provenance.cjs`.
 process.env.CAL_GRIST ||= 'http://localhost:8485';
 process.env.CAL_CSP_GRIST = '1';
@@ -144,7 +144,7 @@ async function personne(navigateur, widget, email) {
     await proprio.page.keyboard.press('Escape');
   });
 
-  await essai('un agenda d\'avant la 0.58.0 : « Créé par » naît au premier « Créer », avec le nom ; Annuler retire la ligne et la colonne ; Rétablir les recrée', async () => {
+  await essai('un agenda d\'avant la 0.65.0 : « Créé par » naît au premier « Créer », avec le nom ; Annuler retire la ligne et la colonne ; Rétablir les recrée', async () => {
     await doc.api.actions(doc.id, [['RemoveColumn', 'Calendrier_Events', 'CreatedBy']]);
     const cadre = await ouvrir(proprio, doc);
     await evt(cadre, 'Comité').waitFor().catch(() => {});

@@ -71,7 +71,7 @@ export function creationInfoOf(state, hosted = false, tables = []) {
   // Les attributs de la fiche, dans son ordre (fiche D) ; jamais la Personne (sa ligne à elle), la Description, ni le statut d'un agenda modéré (l'événement naît « Proposé »).
   const color = (state.attributes ?? []).find(column => column.id === state.mapping?.color) ?? columnFor(state, 'color');
   const fields = creationFields({ colorColumn: color, attributes, fields: state.fields ?? [],
-    skip: [state.mapping?.person, state.mapping?.description, moderationOf(state)?.column] });
+    skip: [state.mapping?.person, state.mapping?.description, moderationOf(state)?.column], presentation: state.presentation, labels: state.attributeLabels ?? new Map() });
   return {
     table: state.tableId,
     agenda: state.agenda?.name ?? state.tableId,
@@ -98,7 +98,7 @@ export function detailsOf(state, id, words, me = null) {
   // Dans un agenda ouvert, son nom plutôt que la table commune Calendrier_Events.
   return eventDetails({ table: state.agenda?.name ?? state.tableId, row: state.rows.find(r => r.id === id) ?? null, attributes: state.attributes, fields: state.fields ?? [], labels: state.attributeLabels, colorColumn: columnFor(state, 'color'),
     descriptionColumn: columnFor(state, 'description'), roleColumns: { title: columnFor(state, 'title'), place: columnFor(state, 'place') }, words, answers: answerBlocks(state.actions, state.rows.find(r => r.id === id) ?? null, me),
-    createdBy: provenanceOf(state, state.rows.find(r => r.id === id) ?? null, 'created') });
+    presentation: state.presentation, createdBy: provenanceOf(state, state.rows.find(r => r.id === id) ?? null, 'created') });
 }
 
 // Pourquoi on ne peut pas répondre à une Action (une clé de texte), ou null : la lecture seule, une table des réponses illisible, une ligne d'ailleurs.

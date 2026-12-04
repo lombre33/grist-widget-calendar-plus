@@ -47,6 +47,7 @@ export function markStatus(lines, rows, moderation, labels) {
   return lines.map(line => {
     const value = status.get(line.id);
     const label = value === moderation.proposed ? labels.proposed : value === moderation.refused ? labels.refused : null;
-    return label ? { ...line, categorie: line.categorie ? `${label} · ${line.categorie}` : label } : line;
+    // `categorieSeule` : la catégorie sans le statut, pour ce qui compte par type (« Temps passé », recette du 04/12 : « Proposé · Atelier » comptait à part d'« Atelier »).
+    return label ? { ...line, categorie: line.categorie ? `${label} · ${line.categorie}` : label, categorieSeule: line.categorie ?? '' } : line;
   });
 }
