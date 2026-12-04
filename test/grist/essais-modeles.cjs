@@ -106,6 +106,25 @@ const CATALOGUE = JSON.parse(fs.readFileSync(path.join(root, 'modeles/modeles.js
     await shot('pui');
   });
 
+  await essai('intitulés (retour du 04/12, « FR et anglais, aucune harmonisation ») : un agenda né avant la 0.36.0 garde dans Grist « Category », « Organizer », « Registration » ; le volet et la fiche les disent en français, sans rien écrire', async () => {
+    const cols = await doc.api.colonnes(doc.id, 'Calendrier_Events');
+    const ids = ['Category', 'Organizer', 'Partners', 'Audience', 'Status', 'Themes', 'Seats', 'Registration'];
+    await doc.api.actions(doc.id, ids.map(id => ['ModifyColumn', 'Calendrier_Events', id, { label: id, untieColIdFromLabel: true }]));
+    assert.ok(await attendre(async () => (await cadre.locator('.side-section[data-key="attr:Organizer"] .side-head-title').innerText()).trim() === 'Organisateur'), 'le volet');
+    await cadre.locator('#calendar .cal-carte:visible').first().click();
+    const fiche = cadre.locator('.app-bubble[role="dialog"]');
+    await fiche.waitFor();
+    const etiquettes = (await fiche.locator('.app-panel-label').allInnerTexts()).map(x => x.trim().toLowerCase());
+    for (const anglais of ['category', 'organizer', 'partners', 'audience', 'status', 'themes', 'seats']) assert.ok(!etiquettes.includes(anglais), JSON.stringify(etiquettes));
+    const liens = await fiche.locator('.app-foot-link').allInnerTexts();
+    assert.ok(liens.every(x => !/Registration/.test(x)), JSON.stringify(liens));
+    await shot('intitules-fr');
+    await fiche.locator('[data-tool="x"]').click();
+    const apres = await doc.api.colonnes(doc.id, 'Calendrier_Events');
+    assert.equal(apres.find(c => c.id === 'Organizer').fields.label, 'Organizer', 'rien n\'est écrit dans Grist');
+    await doc.api.actions(doc.id, ids.map(id => ['ModifyColumn', 'Calendrier_Events', id, { label: cols.find(c => c.id === id).fields.label }]));
+  });
+
   await essai('l\'Action « Participation » du modèle (retour du porteur du 03/12) : ses colonnes dans Calendrier_Events, l\'aide déclenchée ; la fiche compte les réponses d\'exemple ; « Je participe » écrit mon adresse que Grist a dite', async () => {
     const cols = await doc.api.colonnes(doc.id, 'Calendrier_Events');
     assert.deepEqual(['Participation_Going', 'Participation_Maybe', 'Participation_By'].map(id => colonne(cols, id).fields.label), ['Participation · Je participe', 'Participation · Peut-être', 'Participation · par']);

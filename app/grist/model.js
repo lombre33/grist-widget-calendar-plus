@@ -1,6 +1,7 @@
 // Les tables et colonnes du document, lues dans `_grist_Tables` et `_grist_Tables_column` (accès complet) : type, choix et leurs couleurs, colonne affichée d'une Référence, formule ou non.
 // `fetchTable` rend des colonnes ({ id: [...], colId: [...] }) ; `rowsOf` les remet en lignes. Pur : aucun Grist, aucun DOM.
 import { baseType } from './dates.js';
+import { ownLabel } from './column-labels.js';
 
 export function rowsOf(table) {
   if (Array.isArray(table)) return table;
@@ -36,7 +37,7 @@ function columnFrom(meta, byId) {
   return {
     // trigger : une colonne de données à formule déclenchée (remplie par Grist à la création ou à un changement).
     // ref : le numéro de la colonne dans `_grist_Tables_column` (`visibleCol` d'une Référence vers elle).
-    id: meta.colId, ref: meta.id, label: meta.label || meta.colId, type: meta.type || 'Any', isFormula: Boolean(meta.isFormula) && Boolean(meta.formula), trigger: !meta.isFormula && Boolean(meta.formula),
+    id: meta.colId, ref: meta.id, label: meta.label || meta.colId, gristLabel: meta.label || meta.colId, type: meta.type || 'Any', isFormula: Boolean(meta.isFormula) && Boolean(meta.formula), trigger: !meta.isFormula && Boolean(meta.formula),
     choices: ['Choice', 'ChoiceList'].includes(baseType(meta.type)) ? choicesOf(parseOptions(meta.widgetOptions)) : [],
     target: targetTable(meta.type), visible: visible ? visible.colId : null, position: meta.parentPos ?? 0,
     // widget : le widget de cellule (« HyperLink » pour un Lien), ou null.
@@ -64,6 +65,16 @@ export function docModel(tablesMeta, columnsMeta) {
   }
   for (const t of Object.values(tables)) t.columns.sort((a, b) => a.position - b.position);
   return { tables };
+}
+
+// Les tables que Calendrier+ crée (Calendrier_Events, Calendrier_Agendas, Calendrier_Macros…) : leurs colonnes à lui prennent l'intitulé de la langue de l'app (column-labels.js).
+// Les colonnes sont changées sur place : les attributs et les champs lus en gardent les mêmes objets.
+export function relabel(model, lang) {
+  for (const table of Object.values(model?.tables ?? {})) {
+    if (!/^Calendrier_/.test(table.id)) continue;
+    for (const column of table.columns) column.label = ownLabel(column.id, column.gristLabel ?? column.label, lang);
+  }
+  return model;
 }
 
 export const columnOf = (model, tableId, colId) => model?.tables?.[tableId]?.columns.find(c => c.id === colId) ?? null;

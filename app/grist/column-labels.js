@@ -16,3 +16,8 @@ const FR = Object.freeze({
 // Le libellé d'une colonne créée par Calendrier+ dans la langue `lang` ('fr' ou 'en' ; toute autre : l'identifiant).
 export const columnLabel = (id, lang = 'en') => (lang === 'fr' ? FR[id] ?? id : id);
 export const FR_LABELS = FR;
+
+// L'intitulé montré d'une colonne que Calendrier+ a créée, dans la langue de l'app (retour du porteur du 04/12 : « FR et anglais, aucune harmonisation ») : un agenda créé avant
+// la 0.36.0, ou en anglais, garde dans Grist « Category », « Organizer »… L'intitulé suit la langue tant qu'il est l'un des deux que Calendrier+ pose (l'identifiant ou sa
+// traduction) ; un intitulé que la personne a changé dans Grist est le sien, montré tel quel. Rien n'est écrit dans Grist.
+export const ownLabel = (id, label, lang) => (FR[id] && (label === id || label === FR[id]) ? columnLabel(id, lang) : label);

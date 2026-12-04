@@ -124,7 +124,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   const flash = flasher.flash;
 
   const source = createSource(createGristPort(grist, { hosted: GfsLink.hosted === true || GfsLink.context?.() != null }), { onChange: next => { state = next; render(); }, identity: identityOf(GfsLink, storage),
-    keepAgenda: !(GfsLink.hosted === true || GfsLink.context?.() != null) });
+    keepAgenda: !(GfsLink.hosted === true || GfsLink.context?.() != null), language: () => I18n.language });
   // Grist garde les réglages posés par le widget en attente, avec son propre bouton « Enregistrer » sur la vue (mesuré dans Grist 1.7.19) : on le dit.
   // La fenêtre unique de l'agenda (retours d'Antoine du 03/12) : elle remplace « Table et colonnes ».
   const columns = createSetupWindow({ I18n, source,
@@ -273,6 +273,6 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
     barEnd: shell.barEnd,
     // Le thème a changé : la couleur des tables superposées suit.
     redraw: () => drawCalendar(),
-    refresh() { render(); columns.retranslate(); side.retranslate(); attributes.window.retranslate(); linked.window.retranslate(); recapWindow.retranslate(); uiWindow.retranslate(); agendaFiles.window.retranslate(); trash.window.retranslate(); moderation.window.retranslate(); shell.refresh(); },
+    refresh() { source.relabel(); render(); columns.retranslate(); side.retranslate(); attributes.window.retranslate(); linked.window.retranslate(); recapWindow.retranslate(); uiWindow.retranslate(); agendaFiles.window.retranslate(); trash.window.retranslate(); moderation.window.retranslate(); shell.refresh(); },
   };
 }

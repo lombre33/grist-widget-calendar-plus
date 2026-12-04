@@ -1,6 +1,6 @@
 // La source du calendrier dans Grist : quelle table, quelle correspondance, quelles lignes, et les gestes écrits. Elle ne connaît Grist que par son port (port.js) et le DOM pas du tout.
 // États : 'loading' (premier chargement), 'access' (l'accès complet n'est pas donné), 'setup' (aucune correspondance valable enregistrée), 'ready', 'error'.
-import { columnOf, docModel, rowsOf } from './model.js';
+import { columnOf, docModel, relabel, rowsOf } from './model.js';
 import { abilities, cleanMapping, recognize, verify } from './mapping.js';
 import { nestCreatedPages } from './pages.js';
 import { setupGestures } from './setup-source.js';
@@ -384,7 +384,7 @@ function calendarGestures({ state, port, columns, write }) {
 // identity : { me() → mon adresse ou null, known() → GFS l'a dite (l'app l'écrit), learn(adresse) } (les réponses aux Actions) ; sans elle, l'app ne sait jamais qui répond.
 const NO_IDENTITY = Object.freeze({ me: () => null, known: () => false, learn: () => {} });
 // keepAgenda : la page retient son agenda dans ses réglages (`cal_agenda`), c'est-à-dire hors de GFS.
-export function createSource(port, { onChange = () => {}, wait = ms => new Promise(r => setTimeout(r, ms)), identity = NO_IDENTITY, keepAgenda = false } = {}) {
+export function createSource(port, { onChange = () => {}, wait = ms => new Promise(r => setTimeout(r, ms)), identity = NO_IDENTITY, keepAgenda = false, language = null } = {}) {
   const pending = createPending();
   const state = { status: 'loading', model: { tables: {} }, sectionTable: null, tableId: null, mapping: cleanMapping(null), lines: [], unreadable: 0, error: null, saved: false, rows: [], attributes: [], attributeLabels: new Map(),
     overlays: [], scope: null, agenda: null, trash: emptyTrash() };
@@ -403,6 +403,7 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
   async function readMetadata() {
     const { tables, columns: meta } = await port.metadata();
     state.model = docModel(tables, meta);
+    if (language) relabel(state.model, language());
   }
 
   async function reload() {
@@ -457,6 +458,8 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
       port.subscribe(() => { if (!pending.count) reload(); });
     },
     reload,
+    // La langue a changé : les intitulés des colonnes de Calendrier+ la suivent, sans relire Grist.
+    relabel() { if (language) { relabel(state.model, language()); changed(); } },
     columnsOf: tableId => state.model.tables[tableId]?.columns ?? [],
     tables: () => Object.keys(state.model.tables),
     // Le modèle des tables du document (model.js) : les annuaires de GFS s'y retrouvent par leur table (« Nouvel attribut › Personne »).
