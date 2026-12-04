@@ -30,6 +30,8 @@ const DESTRUCTIFS = [
   [/^(Publier|Publish|Refuser|Reject|Decline|Valider|Approve)$/i, 'essais-modeles.cjs, essai-circuit.cjs (« À modérer »)'],
   // « Créer l'agenda » ouvre un second agenda, vide : la suite de la recette ne trouverait plus les exemples du modèle PUI.
   [/^(Créer l'agenda|Create the calendar)$/i, 'essais-modeles.cjs (« Nouvel agenda… »)'],
+  // Poser ou retirer les règles d'accès recharge la page de chacun (Grist) : à trois personnes, dans essai-admins.cjs.
+  [/^(Poser les règles|Set the rules|Retirer les règles|Remove the rules)/i, 'essai-admins.cjs (« Qui administre cet agenda ? »)'],
 ];
 
 // Les grisés dont la raison reste écrite sous eux : un clic de plus n'a rien à montrer.
@@ -160,6 +162,10 @@ const noter = (zone, regle, detail, extra = {}) => { constats.push({ zone, regle
     { nom: 'bulle de création', ouvrir: async () => cadre.click('#app-create'), portee: '.app-create' },
     { nom: 'À modérer', ouvrir: async () => cadre.click('#app-moderate'), portee: fenetre('#app-moderation-window') },
     { nom: 'Nouvel agenda', ouvrir: async () => { await agendas(); await cadre.click('.side-add-agenda'); await cadre.locator('#side-add-agenda-menu [data-id="new"]').click(); }, portee: fenetre('#app-agenda-window') },
+    // Le menu « … » de l'agenda ouvert, et « Qui administre cet agenda ? » (0.75.0 ; le document du labo n'a pas d'attribut d'utilisateur : la fenêtre le dit).
+    { nom: 'menu de l\'agenda', ouvrir: async () => { await agendas(); await cadre.locator('.side-agenda-line .side-more').first().click(); }, portee: '#side-agenda-menu' },
+    { nom: 'Qui administre cet agenda', ouvrir: async () => { await agendas(); await cadre.locator('.side-agenda-line .side-more').first().click(); await cadre.locator('#side-agenda-menu [data-id="admins"]').click();
+      await cadre.locator('#app-admins-window .admins-blocker, #app-admins-window .admins-group').first().waitFor(); }, portee: fenetre('#app-admins-window') },
   ];
   // L'éditeur d'un attribut (0.58.0 : type, filtre à gauche, affichage des choix) ne paraît qu'une carte choisie : une zone par sorte de colonne du modèle PUI.
   for (const [col, nom] of [['Category', 'Catégorie, le type'], ['Themes', 'Thématiques, choix multiple'], ['Organizer', 'Organisateur'], ['Seats', 'Places, un nombre'], ['Macro', 'Macro-événement, une Référence']]) {

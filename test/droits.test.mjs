@@ -281,3 +281,41 @@ test('la preuve du propriétaire : rien ne part vers un Grist que la politique n
   assert.equal(await createOwnerProof({ grist: fakeGrist('https://docs.getgrist.com/api/docs/abc'), doc: pageWith(POLICY), fetcher })(), true);
   assert.equal(fetched, 1);
 });
+
+// Les groupes que les propriétaires cochent pour un agenda (« Qui administre cet agenda ? », app/rights/groups.js) : la cellule `Admins` que Grist montre ou cache.
+const BY_GROUP = { role: 'admin', source: 'groups' };
+const NOT_IN_GROUP = { role: 'contributor', source: 'groups' };
+
+test('rightsOf : une cellule Admins montrée dit l\'administration, cachée dit « contributeur » ; le propriétaire prouvé et le partage de GFS passent avant', () => {
+  assert.deepEqual(rightsOf({ agendaId: 7, admins: 'listed' }), BY_GROUP, 'sans preuve du propriétaire (un autre hôte que la DINUM) : la cellule suffit');
+  assert.deepEqual(rightsOf({ agendaId: 7, admins: 'hidden' }), NOT_IN_GROUP);
+  assert.deepEqual(rightsOf({ agendaId: 7, owner: false, admins: 'listed' }), BY_GROUP, 'un éditeur membre d\'un groupe coché');
+  assert.deepEqual(rightsOf({ agendaId: 7, owner: false, admins: 'hidden' }), NOT_IN_GROUP);
+  assert.deepEqual(rightsOf({ agendaId: 7, owner: true, admins: 'listed' }), OWNER);
+  assert.deepEqual(rightsOf({ agendaId: 7, owner: false, admins: null }), EDITOR, 'un agenda sans groupe : les propriétaires, comme avant');
+  assert.deepEqual(rightsOf({ origins: shared('lecture'), agendaId: 7, admins: 'listed' }), VISITOR);
+  assert.equal(rightsOf({ agendaId: null, admins: 'listed' }), NO_RIGHTS);
+  assert.equal(adminRefusal(NOT_IN_GROUP), 'rights.groupsOnly');
+  assert.equal(adminRefusal(BY_GROUP), null);
+  assert.equal(byRoles(BY_GROUP), false, 'une seule colonne « Pour tous »');
+  assert.ok(TEXTS['rights.groupsOnly'].fr.includes('Qui administre cet agenda ?'));
+});
+
+test('l\'hôte des droits suit la cellule Admins de l\'agenda ouvert, relue à chaque lecture, sans rien redemander ; un autre agenda l\'oublie', async () => {
+  const host = createRightsHost({ GfsLink: fakeLink({ withOrigins: false, hosted: false }), doc: fakeDoc() });
+  await host.follow(7, 'hidden');
+  assert.deepEqual(host.current(), NOT_IN_GROUP);
+  assert.equal(host.owner(), null);
+  assert.equal(host.follow(7, 'listed'), null, 'le même agenda : rien n\'est redemandé');
+  assert.deepEqual(host.current(), BY_GROUP, 'un propriétaire a coché le groupe de la personne');
+  host.follow(7, null);
+  assert.equal(host.current(), NO_RIGHTS, 'plus de colonne : rien de sûr');
+  await host.follow(8, 'hidden');
+  assert.deepEqual(host.current(), NOT_IN_GROUP);
+  host.follow(null, 'listed');
+  assert.equal(host.current(), NO_RIGHTS, 'hors agenda, la cellule ne compte pas');
+  const owner = createRightsHost({ GfsLink: { hosted: false, context: () => null }, ownerProof: async () => true, doc: fakeDoc() });
+  await owner.follow(7, 'hidden');
+  assert.equal(owner.owner(), true);
+  assert.deepEqual(owner.current(), OWNER);
+});

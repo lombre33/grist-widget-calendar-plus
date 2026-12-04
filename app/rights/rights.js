@@ -8,6 +8,8 @@
 // - dans GFS dont le partage couvre les agendas, des trois droits de « Partager… » (lecture, écriture, administration), que dit `GfsLink.origins()` (consigne 008 de GFS) ;
 // - sinon (seul, ou GFS sans partage), des propriétaires du document (réponse d'Antoine du 04/12 : « Owner du document peut faire les modifs et éditeur non ») : un propriétaire
 //   prouvé administre, une personne prouvée non propriétaire contribue ;
+// - et des groupes que les propriétaires ont cochés pour l'agenda (« Qui administre cet agenda ? », app/rights/groups.js) : la cellule `Admins` que Grist montre dit
+//   l'administration, celle qu'il cache dit « contributeur » ;
 // - rien de sûr : `role` vaut null et tout reste comme avant (rien de grisé). Une indication, jamais une décision : Grist reste seul à refuser.
 // Pur : aucun Grist, aucun DOM.
 
@@ -22,12 +24,15 @@ function fileOf(origins, agendaId) {
 }
 
 // origins : la réponse de `GfsLink.origins()` ({ partage, fichiers }), ou null ; agendaId : l'agenda ouvert (numéro de ligne), ou null hors agenda ; owner : true ou false quand
-// le propriétaire est prouvé (GFS, `contexte.role.proprietaire` ; seul, la preuve de Grist), null sinon. Rend { role, source } : `source` vaut 'gfs' (les droits de « Partager… »),
-// 'owner' (les propriétaires du document) ou null.
-export function rightsOf({ origins = null, agendaId = null, owner = null } = {}) {
+// le propriétaire est prouvé (GFS, `contexte.role.proprietaire` ; seul, la preuve de Grist), null sinon ; admins : ce que la cellule `Admins` de l'agenda dit ('listed', 'hidden'
+// ou null, groups.js `adminsState`). Rend { role, source } : `source` vaut 'gfs' (les droits de « Partager… »), 'owner' (les propriétaires du document), 'groups' (les groupes
+// cochés pour l'agenda) ou null.
+export function rightsOf({ origins = null, agendaId = null, owner = null, admins = null } = {}) {
   if (!Number.isInteger(agendaId) || agendaId <= 0) return NO_RIGHTS;
   if (origins?.partage === true && Array.isArray(origins.fichiers)) return { role: BY_RIGHT[fileOf(origins, agendaId)?.droit] ?? null, source: 'gfs' };
   if (owner === true) return { role: 'admin', source: 'owner' };
+  if (admins === 'listed') return { role: 'admin', source: 'groups' };
+  if (admins === 'hidden') return { role: 'contributor', source: 'groups' };
   if (owner === false) return { role: 'contributor', source: 'owner' };
   return NO_RIGHTS;
 }
@@ -35,6 +40,7 @@ export function rightsOf({ origins = null, agendaId = null, owner = null } = {})
 // Pourquoi un réglage de l'agenda est grisé pour cette personne (une clé de texte), ou null : il n'est réservé qu'à un rôle connu qui n'est pas l'administration.
 export function adminRefusal(rights) {
   if (!rights?.role || rights.role === 'admin') return null;
+  if (rights.source === 'groups') return 'rights.groupsOnly';
   return rights.source === 'gfs' ? 'rights.adminOnly' : 'rights.ownerOnly';
 }
 

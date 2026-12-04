@@ -34,6 +34,7 @@ import { repeatGestures } from '../repeat/repeat-source.js';
 import { refReads, typedLogos } from './ref-labels.js';
 import { NO_RIGHTS } from '../rights/rights.js';
 import { provenanceGestures } from '../provenance/provenance-source.js';
+import { adminsGestures } from '../rights/admins-source.js';
 import { OPTION_PRESENTATION, cleanPresentation } from './presentation.js';
 
 export const OPTION_TABLE = 'cal_table';
@@ -569,6 +570,7 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
     ...moderationGestures({ state, port, pending, write, reload, provenance, settings: moderation => agendaFiles.setAgendaModeration(moderation) }),
     ...repeatGestures({ state, port, pending, write, reload }),
     ...responseGestures({ state, port, pending, write, identity }),
+    ...adminsGestures({ state, port, pending, reload, lang: () => (String(language?.() ?? 'en').startsWith('fr') ? 'fr' : 'en') }),
     ...agendaFiles,
   };
 }

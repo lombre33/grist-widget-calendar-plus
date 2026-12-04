@@ -6,6 +6,7 @@ import { withVisibility } from '../rights/visibility.js';
 import { rowsOf } from './model.js';
 import { recognize, verify } from './mapping.js';
 import { nestCreatedPages } from './pages.js';
+import { adminsState } from '../rights/groups.js';
 import { AGENDAS_TABLE, AGENDA_COLUMNS, EVENTS_TABLE, agendaEvents, agendaRow, agendaTablesProblem, newAgendaActions } from './agenda-files.js';
 import { helperFormulas } from './responses.js';
 import { exampleEventsAction, exampleMacrosAction, parseSettings, settingsText, templateColumnActions, templateDisplayActions, templateSettings } from './agenda-templates.js';
@@ -29,8 +30,8 @@ export function chooseAgendaTable(state, id, port) {
 }
 
 // Lit la ligne de l'agenda ouvert : state.agenda = { id, name, problem, settings }. `problem` (une clé de texte) : des tables qui ne sont pas celles de Calendrier+, ou un agenda que
-// Grist ne donne pas (supprimé, ou que son partage ne vous ouvre pas : la brique « refus », contrats 11.6). `settings` : ses réglages (parseSettings), ou null. Rend vrai quand
-// l'agenda se lit.
+// Grist ne donne pas (supprimé, ou que son partage ne vous ouvre pas : la brique « refus », contrats 11.6). `settings` : ses réglages (parseSettings), ou null. `admins` : ce que
+// sa cellule `Admins` dit de la personne ('listed', 'hidden' ou null, app/rights/groups.js). Rend vrai quand l'agenda se lit.
 export async function readAgenda(state, port, id) {
   const tables = state.model.tables;
   const fail = problem => { state.agenda = { id, name: '', problem, settings: null }; return false; };
@@ -41,7 +42,7 @@ export async function readAgenda(state, port, id) {
   if (!verify(state.mapping, tables[EVENTS_TABLE].columns).ok) return fail('agenda.badEvents');
   const row = agendaRow(rowsOf(await port.fetchTable(AGENDAS_TABLE)), id);
   if (!row) return fail('agenda.missing');
-  state.agenda = { id, name: String(row[AGENDA_COLUMNS.name] ?? '').trim() || unnamedAgenda(id), problem: null, settings: parseSettings(row[SETTINGS]) };
+  state.agenda = { id, name: String(row[AGENDA_COLUMNS.name] ?? '').trim() || unnamedAgenda(id), problem: null, settings: parseSettings(row[SETTINGS]), admins: adminsState(row) };
   return true;
 }
 
