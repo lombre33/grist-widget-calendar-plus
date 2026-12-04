@@ -122,7 +122,7 @@ export function createSetupWindow({ I18n, source, onSaved = () => {}, directorie
     const id = info.colId ?? info.key;
     const filtered = Array.isArray(draft.presentation.side) ? draft.presentation.side.includes(id) : filterable.includes(id);
     return attributeDetail(info, { t, table: draft.tableId, inAgenda: Boolean(source.state.scope), rows: rows(), isType: Boolean(info.colId) && draft.mapping.color === info.colId, values: info.values ? values : null,
-      presentation: draft.presentation, typeId: draft.mapping.color ?? null, tables: source.state.model?.tables ?? {}, filtered,
+      presentation: draft.presentation, typeId: draft.mapping.color ?? null, typeLabel: [...cardsByKey.values()].find(card => card.colId && card.colId === draft.mapping.color)?.label ?? null, tables: source.state.model?.tables ?? {}, filtered,
       typedLogos: typedLogosRow(info, { t, current: source.state.attributeLogos?.get(id) ?? new Map(), chosen: draft.valueLogos?.[id] ?? {}, images, onRefused: refuse,
         onLogo: (value, file) => update(setValueLogo(draft, id, value, file)) }),
       linking: typed => linkedRow({ t, linked: info.linked, typed, tables: source.state.model?.tables ?? {}, onRefused: refuse, onLink: linked => { change({ linked }); fill(); },

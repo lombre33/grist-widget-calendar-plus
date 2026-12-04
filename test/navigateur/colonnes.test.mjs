@@ -143,3 +143,33 @@ test('l\'aperçu de la fiche : Alt + flèche haut déplace un attribut ; renomme
     await page.contexte.close();
   }
 });
+
+// Retour d'Antoine du 04/12 midi : « pourquoi "sert de type" est grisé sur mes attributs ? ». Chips passé de Choix multiple à Choix unique restait grisé jusqu'à « Enregistrer » ;
+// la case s'ouvre au même geste, la note nomme l'attribut qui sert de type aujourd'hui, et « Enregistrer » envoie le nouveau type avec la nouvelle sorte.
+test('« Sert de type » : Chips passé en Choix unique peut servir de type sans enregistrer d\'abord ; la note nomme « Catégorie »', async () => {
+  const page = await banc.ouvrir({ largeur: 700, hauteur: 400 });
+  try {
+    const tables = { Notes: { columns: [colonne('Titre', 'Text'), colonne('Debut', 'DateTime:UTC'), { ...colonne('Categorie', 'Choice'), label: 'Catégorie', choices: [{ value: 'Réunion' }] },
+      { ...colonne('Chips', 'ChoiceList'), choices: [{ value: 'IA' }, { value: 'Climat' }] }] } };
+    const win = await fenetre(page, tables, { attributs: ['Categorie', 'Chips'], lignes: [{ id: 1, Titre: 'A', Debut: 1, Chips: ['L', 'IA'] }, { id: 2, Titre: 'B', Debut: 2, Chips: ['L', 'Climat'] }] });
+    await win.locator('[data-card="col:Chips"]').click();
+    const caseType = win.locator('.setup-type');
+    assert.equal(await caseType.getAttribute('aria-disabled'), 'true', 'en Choix multiple, grisée');
+    assert.equal(await win.locator('.setup-type-other').innerText(), '« Catégorie » sert de type aujourd\'hui.');
+    await win.locator('.setup-kind .setup-chip[data-value="one"]').click();
+    assert.equal(await caseType.getAttribute('aria-disabled'), null, 'passée en Choix unique, la case s\'ouvre sans enregistrer');
+    assert.match(await win.locator('.setup-type-other').innerText(), /« Catégorie » sert de type aujourd'hui : un seul attribut le peut, le cocher ici le remplace\./);
+    await caseType.click();
+    assert.equal(await caseType.getAttribute('aria-checked'), 'true');
+    assert.equal(await win.locator('.setup-type-other').count(), 0, 'la note part quand il sert de type');
+    await win.locator('.pp-modal-primary').click();
+    await win.locator('.pp-modal-box').waitFor({ state: 'hidden' });
+    const [[nom, brouillon]] = await page.evaluate(() => globalThis.appels);
+    assert.equal(nom, 'saveSetup');
+    assert.equal(brouillon.mapping.color, 'Chips');
+    assert.equal(brouillon.edits.Chips.kind, 'one');
+    assert.deepEqual(page.erreurs, []);
+  } finally {
+    await page.contexte.close();
+  }
+});

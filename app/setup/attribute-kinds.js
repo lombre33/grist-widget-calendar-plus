@@ -8,6 +8,8 @@ import { baseType } from '../grist/dates.js';
 // Les types vers lesquels un attribut peut passer. Un Choix multiple ne devient pas un Texte (« a, b » ne se relirait pas en deux valeurs).
 export const CONVERSIONS = Object.freeze({ text: ['link', 'one', 'tag'], link: ['text'], one: ['tag', 'text'], tag: ['one'] });
 const TARGET = { text: 'Text', link: 'Text', one: 'Choice', tag: 'ChoiceList' };
+// Le type de Grist d'une sorte (attribute-kinds), ou null.
+export const kindType = kind => TARGET[kind] ?? null;
 // Au-delà, une liste de choix tirée d'un Texte n'aurait plus de sens (une description, des noms…).
 export const CHOICES_MAX = 50;
 
@@ -25,7 +27,8 @@ export function kindProblem(column, from, to, rows, { isType = false } = {}) {
   if (from === to) return null;
   if (!(CONVERSIONS[from] ?? []).includes(to)) return 'setup.kindNo';
   if (column?.isFormula) return 'setup.kindFormula';
-  if (isType) return 'setup.kindIsType';
+  // Ce qui sert de type reste un Choix unique (retour du 04/12 : un Choix multiple qui passe en Choix unique peut devenir le type au même « Enregistrer »).
+  if (isType && to !== 'one') return 'setup.kindIsType';
   if (from === 'tag' && to === 'one' && (rows ?? []).some(row => listOf(row[column.id]).length > 1)) return 'setup.kindMulti';
   if (from === 'text' && ['one', 'tag'].includes(to) && distinctValues(rows, column.id).length > CHOICES_MAX) return 'setup.kindTooMany';
   return null;

@@ -8,7 +8,7 @@ import { MACROS_TABLE } from '../grist/macros.js';
 import { attributeProblem, columnIdFor, isColumnEmpty, parseValues } from '../grist/attribute-actions.js';
 import { isActionColumn } from '../grist/responses.js';
 import { isProvenanceColumn } from '../provenance/provenance.js';
-import { convertibleKind, distinctValues, kindProblem } from './attribute-kinds.js';
+import { convertibleKind, distinctValues, kindProblem, kindType } from './attribute-kinds.js';
 import { cleanPresentation } from '../grist/presentation.js';
 import { cleanVisibility, withVisibility } from '../rights/visibility.js';
 
@@ -150,11 +150,26 @@ export const setPresentation = (draft, presentation) => ({ ...draft, presentatio
 // « Visible par » d'un attribut (`value` : 'admins', 'group:<clé>', ou null pour tout le monde).
 export const setAttributeVisibility = (draft, colId, value) => ({ ...draft, visibility: withVisibility(draft.visibility, colId, value) });
 
+// Les colonnes telles qu'elles seront après « Enregistrer » : une colonne dont le brouillon change la sorte prend son nouveau type (un Choix multiple passé en Choix unique peut
+// servir de type au même geste, retour du 04/12). Pour vérifier l'essentiel.
+export function draftedColumns(columns, draft) {
+  return columns.map(column => {
+    const type = 'kind' in (draft.edits?.[column.id] ?? {}) ? kindType(draft.edits[column.id].kind) : null;
+    return type ? { ...column, type } : column;
+  });
+}
+
 // Ce qui empêche d'enregistrer (une clé de texte), ou null : l'essentiel d'abord, puis chaque colonne à créer (nom, valeurs), puis chaque nom changé (vide, déjà pris).
 // `rows` : les lignes de la table, pour un changement de type (un Choix multiple qui porte deux valeurs ne devient pas un Choix unique).
 export function draftProblem(draft, columns, rows = []) {
-  const check = verify(draft.mapping, columns);
-  if (!check.ok) return `col.error.${check.errors[0].reason}`;
+  // Le type qui changerait de sorte : sa raison à lui (setup.kindIsType) vient avec les changements de sorte, plus bas.
+  const changes = colId => {
+    const column = columns.find(c => c.id === colId);
+    return Boolean(column) && 'kind' in (draft.edits?.[colId] ?? {}) && draft.edits[colId].kind !== kindOf(column);
+  };
+  const later = error => error.role === 'color' && changes(error.colId);
+  const first = verify(draft.mapping, draftedColumns(columns, draft)).errors.find(error => !later(error));
+  if (first) return `col.error.${first.reason}`;
   const taken = [...columns];
   for (const created of draft.created) {
     const problem = attributeProblem(created.template, created, taken);

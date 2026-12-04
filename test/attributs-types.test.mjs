@@ -100,3 +100,30 @@ test('les textes des types, des filtres et de l\'affichage sont en français et 
   }
   assert.equal(TEXTS['attr.tpl.tag'].fr, 'Choix multiple');
 });
+
+// Retour d'Antoine du 04/12 midi : « pourquoi "sert de type" est grisé sur mes attributs ? ». Chips, passé de Choix multiple à Choix unique dans le même brouillon, était jugé sur
+// son ancienne sorte : la case restait grisée jusqu'à « Enregistrer ». Le brouillon compte désormais la sorte choisie.
+test('« Sert de type » : un Choix multiple passé en Choix unique dans le brouillon peut servir de type dans le même « Enregistrer »', async () => {
+  const { draftedColumns, setRole } = await import('../app/setup/setup-model.js');
+  const columns = [col('Titre', 'Text'), col('Debut', 'Date'), col('Categorie', 'Choice'), col('Chips', 'ChoiceList', { options: { choices: ['IA', 'Climat'] } })];
+  const rows = [{ id: 1, Chips: ['L', 'IA'] }, { id: 2, Chips: ['L', 'Climat'] }];
+  let draft = initialDraft({ tableId: 'Rdv', mapping: { title: 'Titre', start: 'Debut', color: 'Categorie' }, attributes: ['Categorie', 'Chips'] });
+  draft = editAttribute(draft, 'col:Chips', { kind: 'one' });
+  assert.equal(draftedColumns(columns, draft).find(c => c.id === 'Chips').type, 'Choice', 'la colonne vue avec sa sorte du brouillon');
+  assert.equal(draftedColumns(columns, draft).find(c => c.id === 'Categorie').type, 'Choice', 'les autres ne changent pas');
+  draft = setRole(draft, 'color', 'Chips');
+  assert.equal(draftProblem(draft, columns, rows), null, 'avant : col.error.type (« Seul un Choix unique peut servir de type »)');
+  const plan = setupPlan(draft, columns, rows);
+  assert.equal(plan.forward.find(a => a[0] === 'ModifyColumn')[3].type, 'Choice');
+  assert.equal(kindProblem(col('Chips', 'ChoiceList'), 'tag', 'one', rows, { isType: true }), null, 'la colonne du type peut toujours devenir un Choix unique');
+  assert.equal(kindProblem(col('Statut', 'Choice'), 'one', 'tag', rows, { isType: true }), 'setup.kindIsType');
+  const back = setRole(editAttribute(draft, 'col:Chips', { kind: 'tag' }), 'color', 'Chips');
+  assert.notEqual(draftProblem(back, columns, rows), null, 'repassé en Choix multiple, il ne peut plus servir de type');
+});
+
+test('la note sous « Sert de type » nomme l\'attribut qui sert de type aujourd\'hui, en français et en anglais', async () => {
+  const { SETUP_TEXTS: texts } = await import('../app/setup/setup-texts.js');
+  for (const key of ['setup.typeOther', 'setup.typeOtherOnly']) {
+    assert.ok(texts[key]?.fr?.includes('{name}') && texts[key]?.en?.includes('{name}'), key);
+  }
+});

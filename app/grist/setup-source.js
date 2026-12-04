@@ -4,7 +4,7 @@
 import { rowsOf } from './model.js';
 import { addAttributeAction, displayAction, isColumnEmpty } from './attribute-actions.js';
 import { cleanMapping, verify } from './mapping.js';
-import { attributesToSave, kindOf, usedValue } from '../setup/setup-model.js';
+import { attributesToSave, draftedColumns, kindOf, usedValue } from '../setup/setup-model.js';
 import { kindPlan } from '../setup/attribute-kinds.js';
 import { renamedPresentation } from './presentation.js';
 import { cleanVisibility } from '../rights/visibility.js';
@@ -82,7 +82,7 @@ export function setupGestures({ state, port, pending, reload, saveOption, saveAg
       const inAgenda = Boolean(state.scope);
       if (inAgenda && (draft.tableId !== state.tableId || !saveAgenda)) throw new Error('écriture refusée : agenda.columns');
       const columns = columnsOf(draft.tableId);
-      const check = verify(draft.mapping, columns);
+      const check = verify(draft.mapping, draftedColumns(columns, draft));
       if (!check.ok) throw new Error(`écriture refusée : col.error.${check.errors[0].reason}`);
       const rows = rowsOf(await port.fetchTable(draft.tableId));
       const plan = setupPlan(draft, columns, rows);
