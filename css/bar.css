@@ -239,6 +239,13 @@
 .app-create { width: 480px; gap: 10px; padding: 8px 18px 12px; }
 .app-create .app-bubble-band { margin-top: -8px; }
 .app-create-fields { padding: 0 10px; }
+/* La ligne « Agenda » de la bulle (plusieurs agendas affichés) ; l'encadré des champs change avec l'agenda choisi, dans sa place. */
+.app-create-fields-slot { display: contents; }
+.app-create-agenda { flex-wrap: wrap; align-items: center; }
+.app-create-agenda-label { color: var(--text-muted); font-size: 12px; }
+.app-create-agenda .app-chips { gap: 4px 6px; }
+.app-create-agenda .app-chip { height: 24px; }
+.app-create-agenda .app-chip[aria-disabled="true"] { opacity: .55; color: var(--text-muted); cursor: not-allowed; }
 .app-create-fields .app-panel-row { grid-template-columns: 120px minmax(0, 1fr); min-height: 28px; padding: 2px 0; }
 .app-create-fields .app-chip { height: 24px; }
 .app-create-fields .app-chips { gap: 4px 6px; }

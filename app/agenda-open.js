@@ -4,6 +4,7 @@
 import { createAgendaWindow } from './agenda-window.js';
 import { browserZone } from './bar/zone.js';
 import { agendaOpening, agendaTablesProblem } from './grist/agenda-files.js';
+import { severalShown } from './grist/agenda-views.js';
 import { refusalDetail, refusalReason } from './grist/entries.js';
 import { templateById } from './templates/catalog.js';
 import { withPlaces } from './templates/rooms.js';
@@ -67,11 +68,12 @@ let shownAgenda = null;
 export function openingView(state, memory = { get: () => shownAgenda, set: id => { shownAgenda = id; } }) {
   // Un état qui n'est pas prêt (chargement, agenda illisible) ne change rien : la vue d'ouverture ne revient pas à chaque relecture.
   if (state?.status !== 'ready') return null;
-  const agenda = state.agenda ?? null;
-  const id = agenda?.id ?? null;
+  const id = state.agenda?.id ?? null;
   if (id === memory.get()) return null;
   memory.set(id);
+  // Avec d'autres agendas affichés (l'agenda passé en tête depuis le volet), la vue de la personne reste : la vue d'ouverture ne joue que pour un agenda qui s'ouvre seul.
+  if (severalShown(state)) return null;
   // Un agenda sans affichage d'ouverture, ou plus d'agenda : `mode` null rend à la personne l'affichage qu'elle a retenu.
-  const { view = null, mode = null } = agenda?.settings ?? {};
+  const { view = null, mode = null } = state.agenda?.settings ?? {};
   return { view, mode };
 }

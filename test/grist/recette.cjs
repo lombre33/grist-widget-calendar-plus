@@ -228,6 +228,10 @@ const noter = (zone, regle, detail, extra = {}) => { constats.push({ zone, regle
     process.stdout.write(`\n— ${zone.nom}\n`);
     const resume = { zone: zone.nom, boutons: 0, cliques: 0, sansEffet: [], destructifs: [], textes: 0 };
     try {
+      // Chaque zone part d'une page neuve, les agendas tous montrés : la case de l'agenda ouvert, cliquée dans le volet, cache ses événements et la personne le garde (hors de
+      // GFS, dans le navigateur, comme avant le lot 1) ; la zone suivante n'aurait plus d'événement à ouvrir (la fiche).
+      await cadre.evaluate(() => { try { localStorage.removeItem('cal_side_agendas'); } catch (error) { /* sans stockage : rien à rendre */ } });
+      await recharger();
       await retour(zone);
     } catch (e) {
       noter(zone.nom, 'ouverture', `la zone ne s'ouvre pas : ${String(e.message).split('\n')[0]}`);

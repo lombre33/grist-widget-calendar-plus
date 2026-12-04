@@ -17,7 +17,9 @@ import { OPTION_FEEDS, cleanFeeds, withFeed, withoutFeed } from '../feeds/feeds.
 import { OPTION_COLORS, cleanColors, withColor } from '../side/agendas.js';
 import { OPTION_UI, cleanHidden, sameList } from '../ui/profile.js';
 import { OPTION_OVERLAYS, cleanOverlays, overlayMapping, overlayProblem, readOverlay, withOverlay } from './overlay.js';
-import { agendaEvents, scopedAction } from './agenda-files.js';
+import { scopedAction } from './agenda-files.js';
+import { agendaOfRow, displayedIds, eventsOfAgendas, stateFor, stateOfEvent } from './agenda-views.js';
+import { cachedPort, readViews, shownGestures } from './agenda-views-source.js';
 import { isRefTagColumn, isTagColumn, refTagAction, tagAction } from './tags.js';
 import { editCell } from './create-cells.js';
 import { agendaGestures, chooseAgendaTable, readAgenda } from './agenda-source.js';
@@ -63,17 +65,18 @@ function chooseTable(state, options, port) {
 async function readLines(state, port, savedAttributes) {
   const columns = columnsOfState(state);
   const all = rowsOf(await port.fetchTable(state.tableId));
-  // Un agenda ouvert (consigne 007) : ses seuls événements, ceux dont la Référence `Agenda` le désigne.
+  // Un agenda ouvert (consigne 007) : ses seuls événements, ceux dont la Référence `Agenda` le désigne ; avec les autres agendas affichés, les leurs (agenda-views.js).
   // La corbeille (app/trash/) : les lignes dont la colonne « Supprimé le » est remplie ne se montrent pas ; la fenêtre Corbeille les reprend.
   const trash = trashColumnOf(columns);
   // La corbeille garde les événements de tous les agendas de la table : la fenêtre les montre par agenda.
-  const { live: rows } = splitTrash(state.scope ? agendaEvents(all, state.scope.id) : all, trash.column?.id);
+  const { live: rows } = splitTrash(state.scope ? eventsOfAgendas(all, state.scope.ids ?? [state.scope.id]) : all, trash.column?.id);
   const { trashed } = splitTrash(all, trash.column?.id);
+  const reader = cachedPort(port);
   const [person, place] = ['person', 'place'].map(role => (state.mapping[role] ? columnOf(state.model, state.tableId, state.mapping[role]) : null));
   const attributes = attributeColumns(columns, state.mapping, savedAttributes);
   // Les logos des valeurs (ref-labels.js) : ceux des attributs à Référence vers une autre table (tags.js).
   // Les choix limités d'un agenda (les salles de la table des lieux, consigne 017 : agenda-templates.js `choices`).
-  const { labels, logos, allowed } = await refReads(state, port, [person, place, ...attributes], new Set(attributes.filter(isRefTagColumn).map(c => c.id)), state.agenda?.settings?.choices);
+  const { labels, logos, allowed } = await refReads(state, reader, [person, place, ...attributes], new Set(attributes.filter(isRefTagColumn).map(c => c.id)), state.agenda?.settings?.choices);
   // Les logos des valeurs tapées (value-logos.js) : ceux des attributs à choix.
   const typed = await typedLogos(state, port);
   for (const column of attributes.filter(isTagColumn)) if (typed.logos.has(column.id)) logos.set(column.id, typed.logos.get(column.id));
@@ -83,6 +86,12 @@ async function readLines(state, port, savedAttributes) {
   state.rows = rows;
   // Les événements périodiques (app/repeat/) : chaque ligne garde sa répétition ; l'hôte déplie les occurrences sur la fenêtre montrée.
   state.lines = withRepeat(result.lines, seriesOf(rows, repeatColumnsOf(columns)));
+  // Dans un agenda, chaque événement dit le sien (sa couleur, sa fiche, ses droits : agenda-views.js), et chaque agenda affiché a sa vue, lue d'après ses réglages.
+  if (state.scope) {
+    const agendaOf = new Map(rows.map(row => [row.id, agendaOfRow(row)]));
+    for (const line of state.lines) line.agenda = agendaOf.get(line.id) ?? null;
+  }
+  state.views = state.scope ? await readViews(state, reader, columns, typed, [person, place]) : null;
   state.trash = { ...trash, rows: trashed, lines: trashed.length ? toLines(trashed, { mapping: state.mapping, columns, refLabels: labelsOfRole(person), placeLabels: labelsOfRole(place) }).lines : [],
     agendas: await trashAgendas(port, columns, trashed) };
   state.unreadable = result.unreadable;
@@ -304,6 +313,13 @@ function responseGestures({ state, port, pending, write, identity }) {
 // write(action) : écrire par le port, puis relire ; provenance : « Créé par » dans un agenda (app/provenance/).
 function calendarGestures({ state, port, columns, write, provenance }) {
   const context = () => ({ mapping: state.mapping, columns: columns(), attributes: state.attributes ?? [] });
+  // L'agenda où une ligne neuve s'écrit : celui demandé s'il est affiché, sinon l'agenda ouvert ; un agenda qui n'est pas (ou plus) affiché est refusé.
+  const targetOf = request => {
+    const id = request?.agenda;
+    if (!state.scope || !Number.isInteger(id) || id === state.scope.id) return state;
+    if (!state.views?.has(id)) throw new Error('écriture refusée : agenda.missing');
+    return stateFor(state, id);
+  };
   // Une ligne neuve : Grist rend son identifiant, qui sert à la retirer (Annuler) puis à la rajouter telle quelle (Rétablir).
   // Dans un agenda d'avant la 0.58.0, la colonne « Créé par » naît avec la ligne (`steps` : Annuler la retire aussi).
   async function created(action) {
@@ -347,7 +363,7 @@ function calendarGestures({ state, port, columns, write, provenance }) {
     },
     // Un choix d'un Tag cliqué dans la fiche (tags.js) : la ligne relue juste avant, puis la valeur posée ou retirée. Rend { undo, redo }.
     async setTag(id, colId, value) {
-      const column = (state.attributes ?? []).find(c => c.id === colId);
+      const column = (stateOfEvent(state, id).attributes ?? []).find(c => c.id === colId);
       if (!isTagColumn(column) && !isRefTagColumn(column)) throw new Error('écriture refusée : attribut absente');
       const tableId = state.tableId;
       const previous = rowsOf(await port.fetchTable(tableId)).find(r => r.id === id);
@@ -360,7 +376,8 @@ function calendarGestures({ state, port, columns, write, provenance }) {
     async setCell(id, colId, value) {
       // Le titre, le lieu et la description aussi (retour du 04/12) : les colonnes de leur rôle ; le titre ne se vide jamais.
       const roles = ['title', 'place', 'description'].map(role => (state.mapping?.[role] ? columnOf(state.model, state.tableId, state.mapping[role]) : null));
-      const column = [...(state.attributes ?? []), ...(state.fields ?? []), ...roles].find(c => c?.id === colId);
+      const own = stateOfEvent(state, id);
+      const column = [...(own.attributes ?? []), ...(own.fields ?? []), ...roles].find(c => c?.id === colId);
       if (!column) throw new Error(`écriture refusée : ${colId} (colonne absente)`);
       if (colId === state.mapping?.title && !String(value ?? '').trim()) throw new Error(`écriture refusée : ${colId} (titre vide)`);
       const tableId = state.tableId;
@@ -378,10 +395,14 @@ function calendarGestures({ state, port, columns, write, provenance }) {
       const [ids] = await write(made.action);
       return { ...made, ...(Array.isArray(ids) ? importSteps(made.action, ids) : { undo: null, redo: null }) };
     },
-    // Dans un agenda (consigne 007), toute ligne neuve porte sa Référence `Agenda` ; dans un agenda modéré, elle naît « Proposé » (app/moderation/).
-    add: request => created(proposedAction(scopedAction(addAction(state.tableId, request, context()), state.scope), moderationOf(state))),
+    // Dans un agenda (consigne 007), toute ligne neuve porte sa Référence `Agenda` ; dans un agenda modéré, elle naît « Proposé » (app/moderation/). `request.agenda` : l'agenda
+    // affiché choisi dans la bulle (agenda-views.js), sinon l'agenda ouvert.
+    add: async request => { const target = targetOf(request); return created(proposedAction(scopedAction(addAction(state.tableId, request, context()), target.scope), moderationOf(target))); },
     // Dans un agenda modéré, la bulle n'écrit jamais le statut : l'événement naît « Proposé ».
-    create: request => created(proposedAction(scopedAction(createAction(state.tableId, withoutStatus(request, moderationOf(state)), context()), state.scope), moderationOf(state))),
+    create: async request => {
+      const target = targetOf(request);
+      return created(proposedAction(scopedAction(createAction(state.tableId, withoutStatus(request, moderationOf(target)), context()), target.scope), moderationOf(target)));
+    },
     // Annuler ou Rétablir : l'action gardée, seulement si la ligne est encore telle que le geste l'a laissée (`opposite`, relue dans Grist juste avant) ; sinon rien ne s'écrit et
     // l'hôte dit pourquoi. Grist refuse le reste (droits, colonne disparue), l'hôte le dit aussi.
     async replay(action, opposite = null) {
@@ -410,6 +431,9 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
   // undefined tant que rien ne l'a choisi : hors de GFS, celui que la page retient (`cal_agenda`) ; null : la table de la vue.
   let chosenAgenda;
   const agendaNow = () => (chosenAgenda !== undefined ? chosenAgenda : keepAgenda ? agendaOption(options?.[OPTION_AGENDA]) : null);
+  // Les agendas du document que la personne a cochés dans le volet (un Set de numéros), ou null : l'agenda ouvert, seul. Pour la séance : un agenda qui s'ouvre (GFS, « Nouvel
+  // agenda », « Fermer l'agenda ») s'affiche seul (conception du 04/12 : « L'agenda double-cliqué s'affiche seul »).
+  let checked = null;
   let gotOptions;
   const optionsReady = new Promise(resolve => { gotOptions = resolve; });
   port.onOptions(next => { options = next ?? {}; gotOptions(); if (state.status !== 'loading') reload(); });
@@ -427,12 +451,14 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
     try {
       await readMetadata();
       const agendaId = agendaNow();
-      if (agendaId) chooseAgendaTable(state, agendaId, port); else { chooseTable(state, options, port); state.agenda = null; }
+      if (agendaId) chooseAgendaTable(state, agendaId, port); else { chooseTable(state, options, port); state.agenda = null; state.agendas = []; }
       const ok = agendaId ? await readAgenda(state, port, agendaId) : state.tableId && state.saved && verify(state.mapping, columns()).ok;
+      // Les agendas affichés (agenda-views.js) : l'agenda ouvert et ceux que la personne a cochés.
+      if (agendaId) state.scope.ids = ok ? displayedIds(agendaId, checked, state.agendas) : [agendaId];
       state.status = ok ? 'ready' : agendaId ? 'agenda' : 'setup';
       state.presentation = ok ? savedPresentation() : {};
       if (ok) await readLines(state, port, savedAttributes());
-      if (ok) await readOverlays(state, port, savedOverlays()); else { state.overlays = []; state.trash = emptyTrash(); }
+      if (ok) await readOverlays(state, port, savedOverlays()); else { state.overlays = []; state.trash = emptyTrash(); state.views = null; }
       state.error = null;
     } catch (error) {
       state.status = isAccessError(error) ? 'access' : 'error';
@@ -462,7 +488,7 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
   const provenance = provenanceGestures({ state, port, pending, reload, identity, lang: () => (String(language?.() ?? 'en').startsWith('fr') ? 'fr' : 'en') });
   // Les filtres, l'affichage des choix et le logo (presentation.js) : ceux de l'agenda ouvert, sinon le réglage de la vue.
   const savedPresentation = () => cleanPresentation(agendaNow() ? state.agenda?.settings : options?.[OPTION_PRESENTATION]);
-  const agendaFiles = agendaGestures({ state, port, pending, reload, identity, current: { get: agendaNow, set: id => { chosenAgenda = id ?? null; } },
+  const agendaFiles = agendaGestures({ state, port, pending, reload, identity, current: { get: agendaNow, set: id => { chosenAgenda = id ?? null; checked = null; } },
     remember: keepAgenda ? async id => { await saveOption({ [OPTION_AGENDA]: id ?? null }); } : null });
   // La liste des attributs, au geste de la personne : dans un agenda, ses réglages (`Settings.fields` : un admin fait évoluer l'agenda né d'un modèle, retour du porteur du 03/12),
   // sinon le réglage `cal_attributes` de la vue.
@@ -562,6 +588,7 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
       return { undo: put(before), redo: put(after) };
     },
     ...attributes,
+    ...shownGestures({ state, reload, set: next => { checked = next; }, lead: id => { chosenAgenda = id; } }),
     // La fenêtre unique d'un agenda (app/setup/) : l'ordre des attributs sur la fiche, et son « Enregistrer ».
     // L'ordre des attributs d'une table pour la fenêtre unique : { ids, saved } ; la liste enregistrée pour la table lue, sinon la reconnaissance (avec la correspondance donnée).
     // Les lignes d'une table, pour l'aperçu de la fenêtre unique et pour savoir si une colonne est vide (lecture seule).
@@ -580,7 +607,7 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
     ...tableGestures({ state, port, pending, reload }),
     ...calendarGestures({ state, port, columns, write, provenance }),
     ...trashGestures({ state, port, pending, write, reload, provenance }),
-    ...moderationGestures({ state, port, pending, write, reload, provenance, settings: moderation => agendaFiles.setAgendaModeration(moderation) }),
+    ...moderationGestures({ state, port, pending, write, reload, provenance, settings: moderation => agendaFiles.setAgendaModeration(moderation), scopeOf: id => stateOfEvent(state, id) }),
     ...repeatGestures({ state, port, pending, write, reload }),
     ...responseGestures({ state, port, pending, write, identity }),
     ...adminsGestures({ state, port, pending, reload, lang: () => (String(language?.() ?? 'en').startsWith('fr') ? 'fr' : 'en') }),

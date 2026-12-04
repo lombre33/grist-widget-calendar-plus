@@ -48,6 +48,9 @@
 .side-agenda.side-row-color[aria-checked="true"] .side-check::after { background-color: var(--side-tick, var(--on-accent)); }
 .side-agenda[aria-checked="false"] .side-label { color: var(--text-muted); }
 .side-agenda-add .side-add { padding-left: 4px; }
+/* Les groupes d'agendas du document (consigne 008 de GFS) : « Mes agendas », « Partagés avec moi », « De l'Espace X ». */
+.side-agenda-group { margin: 8px 4px 2px; color: var(--text-muted); font-size: 12px; font-weight: 600; }
+.side-agenda-group:first-child { margin-top: 2px; }
 .side-empty-rubrics { font-style: italic; }
 .app-menu .cp-body, .app-menu .cp-grid { margin: 4px; }
 

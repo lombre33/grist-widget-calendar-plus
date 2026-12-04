@@ -142,6 +142,15 @@ function openViews(ctx, anchor) {
   });
 }
 
+// L'avis d'un événement créé, avec Annuler. Dans un agenda modéré, l'événement naît « Proposé » : l'avis le dit (app/moderation/). La première fois dans un agenda d'avant la
+// 0.67.0, l'avis dit aussi la colonne « Créé par » ajoutée (app/provenance/). Plusieurs agendas affichés : l'avis dit l'agenda choisi dans la bulle, et son circuit
+// (`steps.agenda`, `steps.moderation`).
+function createdEntry(adapter, demand, steps) {
+  const key = steps.createdColumn ? 'done.createAgendaNew' : adapter.inAgenda?.() ? 'done.createAgenda' : 'done.create';
+  return { key, vars: { title: demand.titre.trim(), table: steps.agenda ?? adapter.tableName() ?? '', column: steps.createdColumn ?? '' }, undo: steps.undo, redo: steps.redo,
+    hint: proposedHint(steps.moderation ?? adapter.moderation?.()) };
+}
+
 // La bulle de création : « Enregistrer » (ou « Plus d'options », qui sélectionne la ligne neuve dans Grist) écrit par l'hôte, et le geste entre dans la pile.
 async function create(ctx, request, anchor, point = null) {
   const { adapter, t } = ctx;
@@ -151,11 +160,7 @@ async function create(ctx, request, anchor, point = null) {
   const save = select => async demand => {
     try {
       const steps = await adapter.create(demand, { select });
-      // Dans un agenda modéré, l'événement naît « Proposé » : l'avis le dit (app/moderation/).
-      // La première fois dans un agenda d'avant la 0.67.0, l'avis dit aussi la colonne « Créé par » ajoutée (app/provenance/).
-      const key = steps?.createdColumn ? 'done.createAgendaNew' : adapter.inAgenda?.() ? 'done.createAgenda' : 'done.create';
-      if (steps?.undo) record(ctx, { key, vars: { title: demand.titre.trim(), table: adapter.tableName() ?? '', column: steps.createdColumn ?? '' }, undo: steps.undo, redo: steps.redo,
-        hint: proposedHint(adapter.moderation?.()) });
+      if (steps?.undo) record(ctx, createdEntry(adapter, demand, steps));
       // « Plus d'options » : la fiche de l'événement neuf s'ouvre une fois la bulle fermée, ses valeurs à remplir (retour du 04/12).
       if (select && steps?.id != null) setTimeout(() => showNew(ctx, steps.id, anchor), 0);
     } catch (error) {

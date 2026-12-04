@@ -132,13 +132,15 @@ async function fermerVisite(page) {
   }
 }
 
-// Une ligne du menu « ⋯ » de l'agenda principal (le premier du volet), menu ouvert : « Colonnes et attributs… » y est depuis la 0.78.0 (règle d'Antoine du 04/12 : la roue
+// Une ligne du menu « ⋯ » de l'agenda principal (l'agenda ouvert, sinon le premier du volet), menu ouvert : « Colonnes et attributs… » y est depuis la 0.78.0 (règle d'Antoine du 04/12 : la roue
 // porte les réglages de tous les agendas, le « ⋯ » ce qui ne touche qu'un agenda). La rubrique « Agendas » est dépliée si elle est repliée.
 async function menuAgenda(cadre, id) {
   if (!(await cadre.locator('#side').isVisible())) await cadre.click('#app-side-toggle');
   const tete = cadre.locator('.side-section[data-key="agendas"] .side-head[aria-expanded="false"]');
   if (await tete.count()) await tete.click();
-  await cadre.locator('.side-agenda-line .side-more').first().click();
+  // Plusieurs agendas dans le document (0.82.0) : celui de l'agenda ouvert, pas le premier de la liste.
+  const ouvert = cadre.locator('.side-agenda-line[data-open="true"] .side-more');
+  await (await ouvert.count() ? ouvert : cadre.locator('.side-agenda-line .side-more').first()).click();
   return cadre.locator(`#side-agenda-menu [data-id="${id}"]`);
 }
 

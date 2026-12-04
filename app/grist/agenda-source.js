@@ -12,6 +12,7 @@ import { helperFormulas } from './responses.js';
 import { exampleEventsAction, exampleMacrosAction, parseSettings, settingsText, templateColumnActions, templateDisplayActions, templateSettings } from './agenda-templates.js';
 import { MACROS_TABLE } from './macros.js';
 import { unnamedAgenda } from './unnamed.js';
+import { agendasOf } from './agenda-views.js';
 import { roomExamples } from '../templates/rooms.js';
 
 const SETTINGS = AGENDA_COLUMNS.settings;
@@ -35,12 +36,16 @@ export function chooseAgendaTable(state, id, port) {
 export async function readAgenda(state, port, id) {
   const tables = state.model.tables;
   const fail = problem => { state.agenda = { id, name: '', problem, settings: null }; return false; };
+  state.agendas = [];
   if (!id) return fail('agenda.missing');
   const problem = agendaTablesProblem(tables);
   if (problem) return fail(problem);
   if (!tables[AGENDAS_TABLE] || !tables[EVENTS_TABLE]) return fail('agenda.missing');
   if (!verify(state.mapping, tables[EVENTS_TABLE].columns).ok) return fail('agenda.badEvents');
-  const row = agendaRow(rowsOf(await port.fetchTable(AGENDAS_TABLE)), id);
+  const rows = rowsOf(await port.fetchTable(AGENDAS_TABLE));
+  // Les agendas du document que la personne lit : le volet en fait une case chacun (agenda-views.js).
+  state.agendas = agendasOf(rows);
+  const row = agendaRow(rows, id);
   if (!row) return fail('agenda.missing');
   state.agenda = { id, name: String(row[AGENDA_COLUMNS.name] ?? '').trim() || unnamedAgenda(id), problem: null, settings: parseSettings(row[SETTINGS]), admins: adminsState(row) };
   return true;

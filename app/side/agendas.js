@@ -2,6 +2,7 @@
 // agendas ») : la table lue, les tables superposées et les agendas en lien (.ics), chacun avec sa case (le montrer ou le cacher, pour soi) et sa couleur (pour la vue).
 // Un événement qui a sa propre couleur (le choix de sa colonne Couleur, son type) la garde ; les autres prennent celle de leur agenda. Pur : aucun Grist, aucun DOM.
 import { ColorMath } from '../../kit/js/color-math.js';
+import { COLOR_ROWS } from '../../kit/js/color-palette.js';
 
 // La couleur de chaque agenda : un réglage de la vue, { clé: '#rrggbb' }, écrit au seul geste.
 export const OPTION_COLORS = 'cal_colors';
@@ -14,11 +15,13 @@ const FILL_SHARE = 0.22;
 
 export const tableKey = tableId => `table:${tableId}`;
 export const feedKey = url => `feed:${url}`;
+// Un agenda du document (une ligne de `Calendrier_Agendas`, app/grist/agenda-views.js), par son numéro de ligne.
+export const agendaKey = id => `agenda:${id}`;
 
-// Garde d'un réglage lu ce qui a un sens : des clés « table:… » ou « feed:… » et des couleurs « #rrggbb ».
+// Garde d'un réglage lu ce qui a un sens : des clés « table:… », « feed:… » ou « agenda:<numéro> » et des couleurs « #rrggbb ».
 export function cleanColors(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
-  const entries = Object.entries(raw).filter(([key]) => /^(table|feed):./.test(key)).map(([key, value]) => [key, typeof value === 'string' ? ColorMath.parseHex(value) : null]);
+  const entries = Object.entries(raw).filter(([key]) => /^(table|feed):./.test(key) || /^agenda:[1-9]\d*$/.test(key)).map(([key, value]) => [key, typeof value === 'string' ? ColorMath.parseHex(value) : null]);
   return Object.fromEntries(entries.filter(([, value]) => value).slice(0, MAX_COLORS));
 }
 
@@ -30,17 +33,45 @@ export function withColor(colors, key, color) {
   return next;
 }
 
-// La liste de la colonne de gauche : la table lue d'abord, puis les tables superposées, puis les agendas en lien. `overlays` : [{ tableId, lines, problem }] ;
-// `feeds` : [{ url, name, lines, problem, loading }] (les résultats de lecture) ; `hidden` : les clés cachées.
-export function agendaList({ table, label = null, rowCount = 0, overlays = [], feeds = [], colors = {}, hidden = [] }) {
+// La couleur d'un agenda du document que personne n'a choisie, quand plusieurs sont affichés : une teinte vive de la palette du kit, d'après son numéro (la même d'une séance à
+// l'autre), pour les distinguer d'emblée. L'ordre commence loin du bleu de l'accent.
+const HUE_ORDER = [3, 1, 7, 9, 4, 2, 0, 5, 8, 6];
+export const defaultAgendaColor = id => COLOR_ROWS[2][HUE_ORDER[(Math.max(1, id) - 1) % HUE_ORDER.length]];
+
+// Les couleurs des agendas du document ({ « agenda:<numéro> » : '#rrggbb' }) : celle choisie, sinon, pour l'agenda ouvert, celle que la page lui donnait avant (sa table,
+// `table:Calendrier_Events`), sinon, quand plusieurs sont affichés, sa teinte par défaut. `agendas` : [{ id, open }] ; `several` : plusieurs agendas affichés.
+export function agendaColors(colors, { table = null, agendas = [], several = false } = {}) {
+  const clean = cleanColors(colors);
+  const out = {};
+  for (const agenda of agendas) {
+    const key = agendaKey(agenda.id);
+    const color = clean[key] ?? (agenda.open && table ? clean[tableKey(table)] : null) ?? (several ? defaultAgendaColor(agenda.id) : null);
+    if (color) out[key] = color;
+  }
+  return out;
+}
+
+// La liste de la colonne de gauche : la table lue d'abord (ou les agendas du document quand un agenda est ouvert), puis les tables superposées, puis les agendas en lien.
+// `overlays` : [{ tableId, lines, problem }] ; `feeds` : [{ url, name, lines, problem, loading }] (les résultats de lecture) ; `hidden` : les clés cachées.
+// `agendas` : null hors agenda ; sinon { groups: [{ key, space, agendas: [{ id, name }] }] (agenda-views.js `agendaGroups`), shown: [numéros affichés], open: numéro de
+// l'agenda ouvert } : une ligne par agenda (sa case dit s'il est affiché), rangée dans son groupe.
+export function agendaList({ table, label = null, rowCount = 0, overlays = [], feeds = [], colors = {}, hidden = [], agendas = null }) {
   if (!table) return [];
   const clean = cleanColors(colors);
   const make = (kind, key, name, count, problem = null) => ({ kind, key, name, count, problem, color: clean[key] ?? null, shown: !hidden.includes(key) });
   return [
-    make('main', tableKey(table), label || table, rowCount),
+    ...(agendas?.groups?.length ? documentAgendas(agendas, colors, table, hidden) : [make('main', tableKey(table), label || table, rowCount)]),
     ...overlays.map(o => make('table', tableKey(o.tableId), o.tableId, o.lines?.length ?? 0, o.problem ?? null)),
     ...feeds.map(f => make('feed', feedKey(f.url), f.name || f.url, f.lines?.length ?? 0, f.problem ?? null)),
   ];
+}
+
+// Les agendas du document, groupe après groupe : { kind: 'agenda', key, id, name, color, shown, open, group }. Coché : affiché, et ses événements pas cachés par la case.
+function documentAgendas({ groups, shown = [], open = null }, colors, table, hidden = []) {
+  const all = groups.flatMap(group => group.agendas.map(agenda => ({ ...agenda, group })));
+  const tints = agendaColors(colors, { table, agendas: all.map(agenda => ({ id: agenda.id, open: agenda.id === open })), several: shown.length > 1 });
+  return all.map(({ id, name, group }) => ({ kind: 'agenda', key: agendaKey(id), id, name, count: 0, problem: null, color: tints[agendaKey(id)] ?? null, shown: shown.includes(id) && !hidden.includes(agendaKey(id)), open: id === open,
+    group: { key: group.key, space: group.space } }));
 }
 
 // Mêler deux couleurs #rrggbb : `share` de la première.
@@ -63,9 +94,10 @@ export function agendaTint(hex, { surface, text }) {
   return { fond, texte: ink };
 }
 
-// L'agenda d'une ligne montrée : sa table superposée (`source` est l'identifiant de la table), son agenda en lien (`source` est « ics:N », retrouvé par `feedUrls`), sinon la table lue.
+// L'agenda d'une ligne montrée : sa table superposée (`source` est l'identifiant de la table), son agenda en lien (`source` est « ics:N », retrouvé par `feedUrls`), son agenda du
+// document (`agenda`, son numéro), sinon la table lue.
 export function keyOfLine(line, { table, feedUrls = new Map() }) {
-  if (typeof line?.source !== 'string') return tableKey(table);
+  if (typeof line?.source !== 'string') return Number.isInteger(line?.agenda) ? agendaKey(line.agenda) : tableKey(table);
   if (line.source.startsWith('ics:')) return feedUrls.has(line.source) ? feedKey(feedUrls.get(line.source)) : `feed:?${line.source}`;
   return tableKey(line.source);
 }

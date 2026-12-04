@@ -5,7 +5,7 @@ import { ColorDialog } from '../kit/js/color-dialog.js';
 import { ColorMath } from '../kit/js/color-math.js';
 import { createColorPalette } from '../kit/js/color-palette.js';
 import { closeMenu, openMenu } from './menu.js';
-import { agendaTint, fadePast, keyOfLine, paintLines } from './side/agendas.js';
+import { agendaColors, agendaKey, agendaTint, fadePast, keyOfLine, paintLines } from './side/agendas.js';
 import { vividLines } from './side/vivid.js';
 
 // Les rangées de la palette proposées pour un agenda : les tons foncé, vif et clair (ni les gris, ni le pastel, trop pâle pour se distinguer).
@@ -27,8 +27,19 @@ export function themeColors(element) {
 // getState() : l'état de la source ; source : la source de Grist (colors, setColor) ; linked : les agendas en lien (feeds-attach.js) ; toggleOverlay(tableId, on) ; openOverlays(ancre) ;
 // record(entrée) : la pile de la coquille ; flash, refusal : l'avis et la raison d'un refus.
 // files : les agendas-fichiers (agenda-open.js) : { create(), close(), isOpen() }, ou rien.
-export function createAgendaHost({ t, getState, source, linked, toggleOverlay, openOverlays, record, flash, refusal, files = null }) {
+// documentAgendas() : les agendas du document quand un agenda est ouvert ({ groups, shown, open }, grist-host.js `documentAgendasOf`), ou null : le volet en fait une case chacun.
+export function createAgendaHost({ t, getState, source, linked, toggleOverlay, openOverlays, record, flash, refusal, files = null, documentAgendas = () => null }) {
   const ready = () => getState()?.status === 'ready';
+  // Les couleurs des agendas du document (choisies, celle d'avant de l'agenda ouvert, ou par défaut quand plusieurs sont affichés), avec celles des tables et des liens.
+  function colors() {
+    const own = source.colors();
+    const listed = documentAgendas();
+    if (!listed) return own;
+    const agendas = listed.groups.flatMap(group => group.agendas).map(agenda => ({ id: agenda.id, open: agenda.id === listed.open }));
+    return { ...own, ...agendaColors(own, { table: getState()?.tableId ?? null, agendas, several: listed.shown.length > 1 }) };
+  }
+  // Afficher un agenda du document, ou le retirer de l'affichage (pour la séance) ; le mettre en tête de la page avant d'ouvrir un de ses réglages.
+  const guarded = gesture => async (...args) => { try { return await gesture(...args); } catch (error) { flash(refusal(error)); return false; } };
 
   async function setColor(agenda, color) {
     try {
@@ -60,16 +71,20 @@ export function createAgendaHost({ t, getState, source, linked, toggleOverlay, o
       // « Fermer l'agenda » : proposé seulement quand un agenda-fichier est ouvert (consigne 007, `agendaOpen`).
       closeAgenda: files ? () => files.close().catch(error => flash(refusal(error))) : null,
       agendaOpen: () => Boolean(files?.isOpen()),
+      show: guarded((id, on) => source.showAgenda(id, on)),
+      lead: guarded(id => source.leadAgenda(id)),
     },
+    // La couleur d'un agenda du document (la pastille de la bulle de création), ou null.
+    colorOf: id => colors()[agendaKey(id)] ?? null,
     // Ce que la colonne de gauche montre des agendas, à côté de la table lue.
-    source: () => (ready() ? { overlays: getState().overlays ?? [], feeds: linked.feeds.results(), colors: source.colors(), label: getState().agenda?.name ?? null } : {}),
+    source: () => (ready() ? { overlays: getState().overlays ?? [], feeds: linked.feeds.results(), colors: source.colors(), label: getState().agenda?.name ?? null, agendas: documentAgendas() } : {}),
     // Les lignes données au module. `hidden` : les clés cachées par la personne ; `fallback` : la teinte des agendas superposés sans couleur choisie (le gris de la charte).
     // `now` : « AAAA-MM-JJTHH:mm » quand les événements passés s'estompent (« Masquer ce qui est passé » décochée), null sinon.
     paint(lines, { hidden, element, fallback, now = null }) {
       const state = getState();
       const theme = themeColors(element);
       const tints = new Map();
-      if (theme) for (const [key, color] of Object.entries(source.colors())) { const tint = agendaTint(color, theme); if (tint) tints.set(key, tint); }
+      if (theme) for (const [key, color] of Object.entries(colors())) { const tint = agendaTint(color, theme); if (tint) tints.set(key, tint); }
       const feedUrls = new Map(linked.feeds.results().map(result => [result.feedId, result.url]));
       const painted = vividLines(paintLines(lines, { hidden, tints, keyOf: line => keyOfLine(line, { table: state.tableId, feedUrls }), fallback: line => (line.source ? fallback : null) }), theme);
       return now ? fadePast(painted, now, theme) : painted;

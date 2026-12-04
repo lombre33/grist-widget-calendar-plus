@@ -15,6 +15,7 @@ import { repeatProblem } from '../repeat/repeat-source.js';
 import { writeRefusal } from '../rights/rights.js';
 import { provenanceOf } from '../provenance/provenance.js';
 import { reviewsOf } from '../moderation/review.js';
+import { bubbleAgendas, creationAgenda, severalShown, stateFor, stateOfEvent } from './agenda-views.js';
 
 const ready = state => state?.status === 'ready';
 const columnFor = (state, role) => {
@@ -159,57 +160,81 @@ export function repeatRefusal(state, line, which = 'rule') {
   return repeatProblem(columns, which === 'until' ? { until: null } : { key: null });
 }
 
+// Plusieurs agendas affichés : ce que l'avis d'un événement créé dit de l'agenda choisi dans la bulle, son nom et son circuit (« Proposé » d'un agenda modéré) ; rien sinon.
+function chosenAgendaNotice(state, agenda) {
+  if (!severalShown(state) || !Number.isInteger(agenda)) return {};
+  const target = stateFor(state, agenda);
+  const moderation = moderationOf(target);
+  return { agenda: target.agenda?.name ?? null, moderation: { shown: Boolean(moderation), steps: moderation?.validated ? 2 : 1 } };
+}
+
 // getState() : l'état de la source ; side : le volet (sa recherche) ; select(id) : sélectionner une ligne dans Grist ; directory : { hosted() : GFS héberge l'app,
 // choose(titre) : la fenêtre de l'annuaire de GFS, qui rend la personne ou null ; tables() : les tables des annuaires que GFS a dites, [] tant qu'il n'a rien dit }.
-// images : les images des Pièces jointes (attachment-images.js), pour le logo de la fiche.
-export function gristShellAdapter({ getState, source, side, select, t, today, feeds = null, images = null, language = () => 'fr', directory = { hosted: () => false, choose: null, tables: () => [] } }) {
+// images : les images des Pièces jointes (attachment-images.js), pour le logo de la fiche. agendaColor(numéro) : la couleur d'un agenda du document (la pastille de la bulle).
+// Plusieurs agendas affichés (app/grist/agenda-views.js) : la fiche, les refus et la bulle suivent l'agenda de l'événement, ou celui choisi dans la bulle (le dernier choisi
+// revient d'une bulle à l'autre, pour la séance).
+export function gristShellAdapter({ getState, source, side, select, t, today, feeds = null, images = null, language = () => 'fr', directory = { hosted: () => false, choose: null, tables: () => [] },
+  agendaColor = () => null }) {
   const directoryTables = () => directory.tables?.() ?? [];
   const words = () => ({ yes: t('side.yes'), no: t('side.no'), language: language() });
   // Un geste écrit par la source ({ undo, redo } : des actions de Grist) en de quoi Annuler et Rétablir ; null quand rien n'a été écrit.
   const stepsOf = made => (made ? { undo: () => source.replay(made.undo, made.redo), redo: () => source.replay(made.redo, made.undo) } : null);
+  // L'état vu depuis l'agenda d'un événement (une occurrence : celui de sa série) ; l'état tel quel pour une ligne d'ailleurs, ou hors agenda.
+  const stateOfLine = line => (line ? stateOfEvent(getState(), seriesIdOf(line.id)) : getState());
+  let lastAgenda = null;
+  const creationTarget = () => creationAgenda(getState(), lastAgenda);
+  function creationInfoFor(id) {
+    const state = getState();
+    const info = creationInfoOf(stateFor(state, id), directory.hosted(), directoryTables());
+    if (!Number.isInteger(id)) return info;
+    return { ...info, agendaId: id, agendas: bubbleAgendas(state).map(agenda => ({ ...agenda, color: agendaColor(agenda.id), refused: agenda.refused ? t(agenda.refused) : null })), infoFor: next => creationInfoFor(next) };
+  }
   return {
     demo: false,
-    readOnly: () => createRefusal(getState()),
+    readOnly: () => createRefusal(Number.isInteger(creationTarget()) ? stateFor(getState(), creationTarget()) : getState()),
     // Un agenda de GFS ouvert se dit par son nom, pas par sa table.
     tableName: () => (ready(getState()) ? getState().agenda?.name ?? getState().tableId : null),
     inAgenda: () => Boolean(getState()?.agenda),
     // Le fuseau de la colonne Début quand elle a des heures ; une colonne Date n'en a pas : celui du navigateur.
     timeZone: () => (ready(getState()) ? timeZoneOf(columnFor(getState(), 'start')?.type) : null),
     lineOf: id => (feeds?.isFeed(id) ? (ready(getState()) ? feeds.lineOf(id) : null) : lineOf(getState(), id)),
-    detailsOf: id => (feeds?.isFeed(id) ? feeds.detailsOf(id) : detailsOf(getState(), seriesIdOf(id), words(), source.me?.() ?? null)),
-    answerRefusal: line => answerRefusal(getState(), line),
+    detailsOf: id => (feeds?.isFeed(id) ? feeds.detailsOf(id) : detailsOf(stateOfEvent(getState(), seriesIdOf(id)), seriesIdOf(id), words(), source.me?.() ?? null)),
+    answerRefusal: line => answerRefusal(stateOfLine(line), line),
     // Le logo de la fiche : l'image d'une Pièce jointe en `data:`, ou null.
     image: id => images?.load(id) ?? Promise.resolve(null),
     async respond(id, colId, value) { return stepsOf(await source.respond(seriesIdOf(id), colId, value)); },
     // Grist ne place le curseur que dans la table de la vue : une ligne superposée ne s'y montre pas.
     showRefusal: line => (foreign(line) ? 'overlay.noShow' : null),
-    creationInfo: () => creationInfoOf(getState(), directory.hosted(), directoryTables()),
-    personRefusal: line => personRefusal(getState(), directory.hosted(), directoryTables(), { line }),
+    creationInfo: () => creationInfoFor(creationTarget()),
+    // L'agenda où « Créer » écrit sans bulle (la saisie rapide du calendrier) : celui que la bulle prendrait.
+    creationAgenda: () => creationTarget(),
+    personRefusal: line => personRefusal(stateOfLine(line), directory.hosted(), directoryTables(), { line }),
     choosePerson: titre => directory.choose(titre),
     personReason: personRefusalReason,
-    taskRefusal: line => taskRefusal(getState(), line),
-    tagRefusal: line => tagRefusal(getState(), line),
+    taskRefusal: line => taskRefusal(stateOfLine(line), line),
+    tagRefusal: line => tagRefusal(stateOfLine(line), line),
     async setTag(id, colId, value) { return stepsOf(await source.setTag(seriesIdOf(id), colId, value)); },
     // Une valeur de l'encadré de la fiche (retour du 04/12) : un attribut ou un champ, vérifié (create-cells.js) ; vide, la cellule se vide.
     async setCell(id, colId, value) { return stepsOf(await source.setCell(seriesIdOf(id), colId, value)); },
     async toggleTask(id, task) { return stepsOf(await source.toggleTask(seriesIdOf(id), task)); },
-    moveRefusal: line => moveRefusal(getState(), line),
+    moveRefusal: line => moveRefusal(stateOfLine(line), line),
     // « Mettre à la corbeille » (app/trash/) : la colonne neuve, s'il faut la créer, prend le fuseau de la colonne Début (celui du navigateur pour une colonne Date).
-    trashRefusal: line => trashRefusal(getState(), line),
+    trashRefusal: line => trashRefusal(stateOfLine(line), line),
     trash: id => source.trash(seriesIdOf(id), { language: language(), zone: (ready(getState()) ? timeZoneOf(columnFor(getState(), 'start')?.type) : null) ?? browserZone() }),
     // Une occurrence déplace sa série : les dates reviennent au jour de la série (seriesMove), l'écart d'heure reste.
     async move(id, dates) { return stepsOf(await source.move(seriesIdOf(id), seriesMove(lineOf(getState(), id), dates))); },
-    timeRefusal: line => timeRefusal(getState(), line),
+    timeRefusal: line => timeRefusal(stateOfLine(line), line),
     async addPerson(id, person) { return stepsOf(await source.addPerson(seriesIdOf(id), person)); },
     // « Répéter » (app/repeat/) : la série, même ouverte depuis une de ses occurrences ; rend { undo, redo, createdColumn? }, ou null quand rien ne change.
-    repeatRefusal: (line, which) => repeatRefusal(getState(), line, which),
+    repeatRefusal: (line, which) => repeatRefusal(stateOfLine(line), line, which),
     setRepeat: (id, change) => source.setRepeat(seriesIdOf(id), change, { language: language() }),
     // « Plus d'options » (`select`) : la ligne est créée et sélectionnée dans Grist ; la coquille ouvre ensuite sa fiche (retour du 04/12 : sélectionner seul ne se voyait pas).
     async create(demand, { select: andSelect = false } = {}) {
       const made = await source.create(demand);
       if (andSelect && made.id) select(made.id);
+      if (Number.isInteger(demand?.agenda)) lastAgenda = demand.agenda;
       // `steps` : la colonne « Créé par » est née avec la ligne (app/provenance/) ; Annuler la retire aussi.
-      return made.undo ? { id: made.id, createdColumn: made.createdColumn ?? null, ...(made.steps ?? stepsOf(made)) } : null;
+      return made.undo ? { id: made.id, createdColumn: made.createdColumn ?? null, ...chosenAgendaNotice(getState(), demand?.agenda), ...(made.steps ?? stepsOf(made)) } : null;
     },
     refusal: refusalReason,
     query: () => side.panel.query,

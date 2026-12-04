@@ -39,6 +39,7 @@ import { createModerationHost } from './moderation/moderation-host.js';
 import { markStatus, moderationOf } from './moderation/moderation-model.js';
 import { expandAll, needsRecenter, repeatWindow, seriesIdOf, seriesMove } from './repeat/repeat-model.js';
 import { filterColumns } from './grist/presentation.js';
+import { agendaGroups, creationAgendas, perAgenda, severalShown, stateFor } from './grist/agenda-views.js';
 
 const VIEW_KEY = 'cal_view';
 
@@ -77,9 +78,22 @@ export function sideDataOf(state, today) {
 
 // L'état de la source vu par la personne : son rôle (`rights`) et, hors administration, sans les attributs que l'agenda restreint (Settings.visibility) : ni rubrique, ni fiche,
 // ni champ de création. Un confort d'affichage, pas une protection : la donnée reste lisible dans Grist (les règles d'accès protègent, voir GFS-ETAT).
-export function withRights(raw, rights) {
+// Plusieurs agendas affichés (app/grist/agenda-views.js) : chaque vue d'agenda reçoit les droits de la personne sur lui (`rightsFor(numéro, cellule Admins)`) et perd, de même, les
+// attributs qu'il restreint.
+export function withRights(raw, rights, rightsFor = null) {
   const visibility = raw.agenda?.settings?.visibility;
-  return { ...raw, rights, attributes: visibleColumns(raw.attributes, visibility, rights), fields: visibleColumns(raw.fields, visibility, rights) };
+  const views = raw.views ? new Map([...raw.views].map(([id, view]) => {
+    const own = id === raw.scope?.id ? rights : rightsFor?.(id, view.agenda?.admins ?? null) ?? rights;
+    const hidden = view.agenda?.settings?.visibility;
+    return [id, { ...view, rights: own, attributes: visibleColumns(view.attributes, hidden, own), fields: visibleColumns(view.fields, hidden, own) }];
+  })) : raw.views;
+  return { ...raw, rights, attributes: visibleColumns(raw.attributes, visibility, rights), fields: visibleColumns(raw.fields, visibility, rights), ...(views ? { views } : {}) };
+}
+
+// Ce que le volet montre des agendas du document quand un agenda est ouvert : leurs groupes par origine (consigne 008), ceux affichés et l'agenda ouvert ; null hors agenda.
+export function documentAgendasOf(state, origins) {
+  if (state?.status !== 'ready' || !state.scope) return null;
+  return { groups: agendaGroups(state.agendas ?? [], origins, state.scope.id), shown: state.scope.ids ?? [state.scope.id], open: state.scope.id };
 }
 
 // L'annuaire de GFS (contrats de GFS 5.4, points 16 et 17) : seulement quand GFS héberge l'app et a répondu ; la fenêtre est la sienne, l'app ne reçoit que la personne choisie.
@@ -197,7 +211,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   const linked = attachFeeds({ I18n, source, getState: () => state, record: entry => shell.record(entry), zone: () => adapter.timeZone() ?? browserZone(), today: () => side.today(),
     onChange: () => render() });
   const adapter = gristShellAdapter({ getState: () => state, source, side, select, t, today: () => side.today(), language: () => I18n.language, directory, feeds: linked.feeds,
-    images });
+    images, agendaColor: id => agendas.colorOf(id) });
   // Le profil d'interface : « Pour tous » est le réglage `cal_ui` de la vue, « Pour moi » reste dans le navigateur (app/ui/).
   const ui = createUiProfile({ root, storage });
   const shell = createShell({ root, I18n, storage, side, flash, redraw: () => drawCalendar(), adapter, ui });
@@ -205,7 +219,8 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   const trash = createTrashHost({ I18n, source, getState: () => state, record: entry => shell.record(entry), flash, refusal: refusalReason, tableName: () => adapter.tableName(),
     rightsFor: (id, cell) => rights.forAgenda(id, cell) });
   // « À modérer » (agenda modéré, app/moderation/) : le bouton de la barre lit l'adaptateur ; « Voir » va au jour de l'événement et ouvre sa fiche.
-  const moderation = createModerationHost({ I18n, source, getState: () => state, record: entry => shell.record(entry), flash, refusal: refusalReason, show: id => showEvent(id) });
+  // « À modérer » porte sur l'agenda ouvert, même quand d'autres sont affichés (leurs événements gardent leur statut sur l'étiquette) : jamais la décision d'un agenda pour un autre.
+  const moderation = createModerationHost({ I18n, source, getState: () => stateFor(state, state?.scope?.id), record: entry => shell.record(entry), flash, refusal: refusalReason, show: id => showEvent(id) });
   adapter.moderation = () => moderation.bar();
   adapter.openModeration = () => moderation.window.open();
   function showEvent(id) {
@@ -260,17 +275,19 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   };
   // Les agendas de la colonne de gauche : leur couleur, « Retirer », « Ajouter un agenda ».
   const agendas = createAgendaHost({ t, getState: () => state, source, linked, toggleOverlay, openOverlays: anchor => overlays.open(anchor, 'start'), record: entry => shell.record(entry), flash, refusal: refusalReason,
-    files: { create: () => agendaFiles.window.open(), close: () => agendaFiles.close(), isOpen: () => Boolean(source.agenda()) } });
+    files: { create: () => agendaFiles.window.open(), close: () => agendaFiles.close(), isOpen: () => Boolean(source.agenda()) }, documentAgendas: () => documentAgendasOf(state, rights.origins()) });
   // « Qui administre cet agenda ? » (hors de GFS) : des groupes de Grist administrent l'agenda avec les propriétaires (app/rights/groups.js).
   const admins = createAdminsHost({ I18n, source, getState: () => state, record: entry => shell.record(entry), flash, refusal: refusalReason,
     hosted: () => GfsLink.hosted === true || GfsLink.context?.() != null, owner: () => rights.owner() });
-  side.panel.setAgendaActions({ ...agendas.actions, admins: admins.action });
+  side.panel.setAgendaActions({ ...agendas.actions, admins: admins.action,
+    // Un autre agenda du document : ses réglages sont grisés d'avance pour qui ne l'administre pas (ses propres droits).
+    agendaProblem: id => adminRefusal(state?.views?.get(id)?.rights ?? rights.forAgenda(id, (state?.agendas ?? []).find(agenda => agenda.id === id)?.admins ?? null)) });
   const calendar = creerCalendrier({
     onOuvrir: (id, details) => { select(id); shell.openEvent(id, details?.ancre); },
     // Une occurrence glissée déplace toute sa série du même écart (repeat-model.js).
     onDeplacer: guarded(async ({ id, debut, fin }) => { const line = lineOf(id); shell.recordMove(line, { debut, fin }, toSteps(await source.move(seriesIdOf(id), seriesMove(line, { debut, fin })))); }),
     onAjouter: guarded(async request => {
-      const made = await source.add(request);
+      const made = await source.add({ ...request, agenda: adapter.creationAgenda() ?? undefined });
       if (made.undo) shell.record({ key: made.createdColumn ? 'done.createAgendaNew' : 'done.create', vars: { title: request.titre.trim(), table: adapter.tableName() ?? '', column: made.createdColumn ?? '' }, ...toSteps(made) });
     }),
     onCreer: request => shell.create(request),
@@ -297,22 +314,29 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   function applyState() {
     rights.follow(raw?.scope?.id ?? null, raw?.agenda?.admins ?? null);
     source.setRights(rights.current());
-    state = raw ? withRights(raw, rights.current()) : raw;
+    state = raw ? withRights(raw, rights.current(), (id, cell) => rights.forAgenda(id, cell)) : raw;
     render();
   }
 
   // Les lignes montrées : celles de la table lue passées par les filtres du volet, puis les superposées et celles des agendas en lien (recherche et « Masquer ce qui est passé » seulement :
   // les cases des rubriques portent sur la table lue) ; sans les agendas cachés, chacune de la couleur de son agenda quand elle n'a pas la sienne (gris de la charte par défaut).
   // L'étiquette d'un événement en attente : la valeur du statut elle-même (« Proposé », « Refusé »), telle que Grist la garde.
-  const statusLabels = () => { const m = moderationOf(state); return { proposed: m?.proposed, validated: m?.validated, refused: m?.refused }; };
+  // Plusieurs agendas affichés : chacun avec son circuit, et les rubriques qu'il a (agenda-views.js `perAgenda`) ; les événements d'un agenda qu'on lit seulement ne se glissent pas.
+  const statusLabels = own => { const m = moderationOf(own); return { proposed: m?.proposed, validated: m?.validated, refused: m?.refused }; };
+  const agendaLines = (own, rubrics) => {
+    const lines = side.shown(expandAll(markStatus(own.lines, own.rows, moderationOf(own), statusLabels(own)), repeatWindow(repeatCenter ??= side.today())), { rows: own.rows, columns: rubrics });
+    return severalShown(state) && writeRefusal(own.rights) ? lines.map(line => ({ ...line, modifiable: false })) : lines;
+  };
+  // Le calendrier se lit seulement quand on ne peut écrire dans aucun agenda affiché (ou, seul, dans l'agenda ouvert).
+  const readOnlyPage = () => (severalShown(state) ? !creationAgendas(state).length : Boolean(writeRefusal(state?.rights)));
   function drawCalendar() {
     const ready = state?.status === 'ready';
     const lines = ready ? agendas.paint([
-      ...side.shown(expandAll(markStatus(state.lines, state.rows, moderationOf(state), statusLabels()), repeatWindow(repeatCenter ??= side.today())), { rows: state.rows, columns: state.attributes }),
+      ...perAgenda(state, agendaLines),
       ...side.shown([...(state.overlays ?? []).flatMap(o => o.lines), ...linked.feeds.lines()], { rows: [], columns: [] }),
     ], { hidden: side.panel.hiddenAgendas(), element: root, fallback: overlayTint(root), now: side.panel.filters.upcoming ? null : nowIn(adapter.timeZone() ?? browserZone()) }) : [];
     shownLines = lines;
-    calendar.definir({ lignes: lines, options: { ...shell.options(), langue: I18n.language, lectureSeule: !(ready && state.abilities.move) || Boolean(writeRefusal(state?.rights)), vue: view } });
+    calendar.definir({ lignes: lines, options: { ...shell.options(), langue: I18n.language, lectureSeule: !(ready && state.abilities.move) || readOnlyPage(), vue: view } });
   }
 
   function render() {

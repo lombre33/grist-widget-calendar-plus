@@ -5,7 +5,7 @@ import { h } from '../../kit/js/dom.js';
 import { reasonLine } from '../reason.js';
 import { activeCount, emptyFilters, keepColumns } from './filters.js';
 import { shiftMonth } from './month.js';
-import { addAgendaLine, agendaRow } from './agenda-lines.js';
+import { addAgendaLine, agendaGroupTitle, agendaRow } from './agenda-lines.js';
 import { HIDDEN_AGENDAS_KEY, agendaList } from './agendas.js';
 import { hasValue } from './attributes.js';
 import { emptyLine, hiddenLine, rubricMore, rubricRows } from './rubrics.js';
@@ -38,14 +38,29 @@ function section(panel, key, title, rows, { badge = 0, openByDefault = true, mor
   return sectionView({ key, title, rows, badge, open, more, onToggle });
 }
 
-// Les agendas : la table lue, les tables superposées, les agendas en lien ; chacun se cache pour soi (sa case) et prend sa couleur (son menu). Le badge compte les agendas cachés.
+// Les agendas : la table lue (ou les agendas du document, rangés par origine dans GFS), les tables superposées, les agendas en lien ; chacun se cache pour soi (sa case) et prend sa
+// couleur (son menu). Un agenda du document s'affiche ou se retire de l'affichage par sa case (`actions.agendas.show`). Le badge compte les agendas cachés (pas les agendas du
+// document qu'on n'a pas cochés : ne pas les afficher est l'habitude).
 function agendaSection(panel) {
   const { known, t } = panel;
   if (!known.table) return null;
   const list = agendaList({ table: known.table, rowCount: known.rowCount, ...known.agendaSource, hidden: [...panel.hiddenAgendas] });
   const actions = { ...(panel.actions.agendas ?? {}), columns: panel.onOpenColumns, columnsProblem: panel.actions.columnsProblem ?? null, card: panel.actions.card ?? null };
-  const rows = [...list.map(agenda => agendaRow({ agenda, t, actions, onToggle: key => panel.toggleAgenda(key) })), addAgendaLine({ t, actions })];
-  return section(panel, 'agendas', t('side.agendas'), rows, { badge: list.filter(agenda => !agenda.shown).length });
+  // La case d'un agenda : l'agenda ouvert (celui que la page règle) reste affiché, sa case cache ou montre ses événements, comme avant le lot 1 ; un autre agenda du document
+  // s'affiche ou se retire (pour la visite), et perd d'abord le « caché » qu'il avait quand il était l'agenda ouvert.
+  const toggle = agenda => {
+    if (agenda.kind !== 'agenda' || agenda.open) return panel.toggleAgenda(agenda.key);
+    if (panel.hiddenAgendas.has(agenda.key)) panel.toggleAgenda(agenda.key);
+    return actions.show?.(agenda.id, !agenda.shown);
+  };
+  const titled = new Set(list.filter(agenda => agenda.kind === 'agenda').map(agenda => agenda.group.key)).size > 1;
+  const rows = list.flatMap((agenda, i) => {
+    const row = agendaRow({ agenda, t, actions, onToggle: () => toggle(agenda) });
+    const starts = titled && agenda.kind === 'agenda' && list[i - 1]?.group?.key !== agenda.group.key;
+    return starts ? [agendaGroupTitle({ group: agenda.group, t }), row] : [row];
+  });
+  const badge = list.filter(agenda => !agenda.shown && (agenda.kind !== 'agenda' || agenda.open)).length;
+  return section(panel, 'agendas', t('side.agendas'), [...rows, addAgendaLine({ t, actions })], { badge });
 }
 
 // « Masquer ce qui est passé » : une case seule, sans rubrique (l'ancienne rubrique « Période » n'avait qu'elle et son nom ne disait rien, retour du 03/12).

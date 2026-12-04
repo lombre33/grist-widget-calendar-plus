@@ -11,8 +11,9 @@ const refused = reason => new Error(`écriture refusée : ${reason}`);
 const DECISIONS = ['validated', 'published', 'refused'];
 const NO_PROVENANCE = Object.freeze({ reviewed: () => ({ add: null, colId: null, label: null, values: {}, used: null }), decline: () => {} });
 
-// settings(moderation) : écrit la modération dans les réglages de l'agenda ouvert (agenda-source.js), rend { undo, redo } ou null.
-export function moderationGestures({ state, port, pending, write, reload, provenance = NO_PROVENANCE, settings = async () => null }) {
+// settings(moderation) : écrit la modération dans les réglages de l'agenda ouvert (agenda-source.js), rend { undo, redo } ou null. scopeOf(id) : l'état vu depuis l'agenda de
+// l'événement `id` (plusieurs agendas affichés, app/grist/agenda-views.js) ; l'état entier par défaut.
+export function moderationGestures({ state, port, pending, write, reload, provenance = NO_PROVENANCE, settings = async () => null, scopeOf = () => state }) {
   const columns = tableId => state.model.tables[tableId]?.columns ?? [];
   const fresh = async tableId => rowsOf(await port.fetchTable(tableId));
   async function checked(action, opposite) {
@@ -43,9 +44,10 @@ export function moderationGestures({ state, port, pending, write, reload, proven
     // `decision` : 'validated' (étape de l'établissement), 'published' ou 'refused'. Refusé hors d'un agenda modéré, pour une ligne qui n'est pas (ou plus) de l'agenda ouvert, ou
     // qui n'attend plus cette décision (une autre personne l'a prise entre-temps).
     async moderate(id, decision) {
-      const moderation = moderationOf(state);
+      const scoped = scopeOf(id);
+      const moderation = moderationOf(scoped);
       if (!moderation || !DECISIONS.includes(decision)) throw refused('moderation.none');
-      if (!(state.rows ?? []).some(row => row.id === id)) throw refused('ligne changée');
+      if (!(scoped.rows ?? []).some(row => row.id === id)) throw refused('ligne changée');
       const rows = await fresh(state.tableId);
       const previous = rows.find(row => row.id === id);
       if (!previous) throw refused('ligne changée');

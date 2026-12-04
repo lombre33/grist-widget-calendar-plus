@@ -67,9 +67,29 @@ function personRow({ t, refused, explain, pickPerson }) {
   return { element: h('div', { class: 'app-bubble-row' }, icon('person'), slot), chosen: () => chosen };
 }
 
+// La ligne « Agenda » (lot 1 des agendas multiples) : quand plusieurs agendas sont affichés, une pastille par agenda (le point de sa couleur) ; le choix change l'agenda où
+// l'événement s'écrit, et les champs de la bulle suivent les siens. Un agenda où l'on ne peut pas écrire reste, grisé avec sa raison (`refused`, déjà traduite), dite au clic.
+function agendaRow({ t, info, onPick, explain }) {
+  const box = h('span', { class: 'app-chips' });
+  const element = h('div', { class: 'app-bubble-row app-create-agenda', title: t('create.agendaTip') }, icon('calendar'), h('span', { class: 'app-create-agenda-label' }, t('create.agenda')), box);
+  const draw = chosen => box.replaceChildren(...(info.agendas ?? []).map(agenda => {
+    const chip = h('button', { type: 'button', class: 'app-chip app-create-choice', 'aria-pressed': String(agenda.id === chosen), 'aria-disabled': agenda.refused ? 'true' : 'false',
+      title: agenda.refused ?? agenda.name, dataset: { agenda: String(agenda.id) },
+      on: { click: () => { if (agenda.refused) explain(agenda.refused); else if (agenda.id !== chosen) onPick(agenda.id); } } },
+    agenda.color ? h('span', { class: 'app-chip-dot', 'aria-hidden': 'true' }) : null, agenda.name);
+    if (agenda.color) chip.style.setProperty('--chip-dot', agenda.color);
+    return chip;
+  }));
+  draw(info.agendaId);
+  return { element: info.agendas?.length > 1 ? element : null, draw };
+}
+
 // info : { table, agenda, timed, withEnd, fields, person, demo } (`fields` : les attributs de la fiche, create-cells.js) (`person` : la clé de la raison de griser l'annuaire, ou null) ; save(demande) et more(demande) : des promesses (refusées :
 // la bulle reste ouverte, avec la raison) ; pickPerson() : la fenêtre de l'annuaire de GFS, qui rend la personne choisie ({ name, table, ligne }) ou null.
-export function createBubbleContent({ t, language, request, info, save, more, close, pickPerson = async () => null }) {
+// Plusieurs agendas affichés : `agendas` ([{ id, name, color }]), `agendaId` (celui choisi d'emblée) et `infoFor(numéro)`, ce que la bulle devient pour un autre agenda ; la
+// demande porte alors `agenda`, le numéro de celui choisi.
+export function createBubbleContent({ t, language, request, info: given, save, more, close, pickPerson = async () => null }) {
+  let info = given;
   let draft = draftFrom(request, { timed: info.timed });
   const title = h('input', { type: 'text', class: 'app-create-title', 'aria-label': t('create.titleLabel'), placeholder: t('create.title'), autocomplete: 'off' });
   const dated = (next, refusal) => { if (next) draft = next; explain(next ? '' : t(refusal)); render(); return Boolean(next); };
@@ -80,14 +100,20 @@ export function createBubbleContent({ t, language, request, info, save, more, cl
   // Une durée demande une colonne Début qui garde l'heure et une colonne Fin ; « Journée » marche toujours.
   const durationReason = !info.timed ? t('create.dateOnly') : (!info.withEnd ? t('create.noEnd') : null);
   const person = personRow({ t, refused: info.person === null ? null : t(info.person ?? 'person.notGfs'), explain, pickPerson });
-  const fields = createFields(info.fields, { t, onEnter: () => submit(save) });
+  let fields = createFields(info.fields, { t, onEnter: () => submit(save) });
+  const fieldsSlot = h('div', { class: 'app-create-fields-slot' }, fields.element);
+  // Un autre agenda : ses champs, son nom dans le bandeau et la note ; le titre, le jour et les heures restent.
+  const agendas = agendaRow({ t, info, explain, onPick: id => {
+    info = { ...info.infoFor(id), agendas: given.agendas, infoFor: given.infoFor };
+    fields = createFields(info.fields, { t, onEnter: () => submit(save) });
+    fieldsSlot.replaceChildren(...[fields.element].filter(Boolean));
+    agendas.draw(info.agendaId);
+    kindText.textContent = [t('create.kind'), info.agenda].filter(Boolean).join(' · ');
+    note.textContent = noteText();
+    explain('');
+  } });
   // Les heures tapées : le début garde la durée, la fin la change. Une heure illisible, ou une fin qui ne vient pas après le début, est refusée, dite, et l'heure d'avant revient.
-  const typed = (minutes, next, refusal) => {
-    if (next) draft = next;
-    explain(next ? '' : t(minutes === null ? 'create.timeUnreadable' : refusal));
-    render();
-    return Boolean(next);
-  };
+  const typed = (minutes, next, refusal) => dated(next, minutes === null ? 'create.timeUnreadable' : refusal);
   const times = timeFields({
     t, explain, onEnter: () => submit(save), startReason: info.timed ? null : t('create.dateOnly'), endReason: durationReason,
     onStart: minutes => typed(minutes, setStart(draft, minutes)),
@@ -111,7 +137,7 @@ export function createBubbleContent({ t, language, request, info, save, more, cl
     if (filled.problem) { explain(filled.problem); filled.input?.focus(); return; }
     explain('');
     try {
-      await run({ titre: title.value, ...requestOf(draft), values: filled.values, person: person.chosen() });
+      await run({ titre: title.value, ...requestOf(draft), values: filled.values, person: person.chosen(), ...(Number.isInteger(info.agendaId) ? { agenda: info.agendaId } : {}) });
       close();
     } catch (error) {
       explain(error?.reasonText ?? t('refusal.other'));
@@ -120,8 +146,11 @@ export function createBubbleContent({ t, language, request, info, save, more, cl
 
   title.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); submit(save); } });
   render();
-  const kind = h('div', { class: 'app-bubble-band app-create-head' }, h('span', { class: 'app-bubble-band-text app-create-kind' }, [t('create.kind'), info.agenda].filter(Boolean).join(' · ')),
+  const kindText = h('span', { class: 'app-bubble-band-text app-create-kind' }, [t('create.kind'), info.agenda].filter(Boolean).join(' · '));
+  const kind = h('div', { class: 'app-bubble-band app-create-head' }, kindText,
     h('button', { type: 'button', class: 'app-bubble-tool', 'aria-label': t('card.close'), title: t('card.close'), dataset: { tool: 'x' }, on: { click: () => close({ focusAnchor: true }) } }, icon('x')));
+  const noteText = () => (info.demo ? t('create.noteDemo') : info.inAgenda ? t('create.noteAgenda', { agenda: info.agenda }) : t('create.note', { table: info.table }));
+  const note = h('p', { class: 'app-create-note' }, noteText());
   // « Plus d'options » crée l'événement et ouvre sa fiche, démonstration comprise (recette du 04/12 : grisé en démonstration alors que la fiche y existe).
   const moreButton = h('button', { type: 'button', class: 'app-link-button', title: t('create.moreTip'), on: { click: () => submit(more) } }, t('create.more'));
   // La raison d'un refus vit dans le pied, qui reste visible quand la bulle défile (retour du 04/12/2026 : sans titre, « Plus d'options » semblait ne rien faire).
@@ -132,8 +161,7 @@ export function createBubbleContent({ t, language, request, info, save, more, cl
     content: [kind, title,
       h('div', { class: 'app-create-when' }, h('div', { class: 'app-bubble-row' }, icon('clock'), day.element, times.element),
         h('div', { class: 'app-bubble-row app-create-until' }, h('span', { class: 'app-create-until-label' }, t('create.until')), until.element), durations),
-      fields.element, person.element,
-      h('p', { class: 'app-create-note' }, info.demo ? t('create.noteDemo') : info.inAgenda ? t('create.noteAgenda', { agenda: info.agenda }) : t('create.note', { table: info.table })), foot].filter(Boolean),
+      agendas.element, fieldsSlot, person.element, note, foot].filter(Boolean),
   };
 }
 

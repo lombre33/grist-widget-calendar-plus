@@ -219,6 +219,12 @@ export const TEXTS = {
   'agenda.more': { fr: 'Agenda « {name} » : options', en: 'Calendar "{name}": options' },
   'agenda.show': { fr: 'Montrer cet agenda', en: 'Show this calendar' },
   'agenda.hide': { fr: 'Cacher cet agenda (pour vous seulement)', en: 'Hide this calendar (for you only)' },
+  // Les agendas du document (lot 1 des agendas multiples) : la case les affiche avec les autres, pour vous et pour cette visite.
+  'agenda.showIt': { fr: 'Afficher cet agenda avec les autres (pour vous, le temps de cette visite)', en: 'Show this calendar with the others (for you, during this visit)' },
+  'agenda.unshow': { fr: 'Retirer cet agenda de l\'affichage (pour vous, le temps de cette visite)', en: 'Remove this calendar from the display (for you, during this visit)' },
+  'agenda.groupMine': { fr: 'Mes agendas', en: 'My calendars' },
+  'agenda.groupShared': { fr: 'Partagés avec moi', en: 'Shared with me' },
+  'agenda.groupSpace': { fr: 'De l\'Espace {space}', en: 'From the {space} Space' },
   'agenda.problem': { fr: 'ne se lit pas (survolez pour la raison)', en: 'cannot be read (hover for the reason)' },
   'agenda.color': { fr: 'Couleur…', en: 'Colour…' },
   'agenda.colorSub': { fr: 'Pour les événements sans couleur à eux', en: 'For events without a colour of their own' },
@@ -332,6 +338,8 @@ export const TEXTS = {
   'card.demoGrist': { fr: 'Dans Grist seulement : la démonstration n\'a pas de table.', en: 'In Grist only: the demonstration has no table.' },
   // La bulle de création (app/bubble/create-bubble.js), maquette v4.1, capture 29.
   'create.kind': { fr: 'Événement', en: 'Event' },
+  'create.agenda': { fr: 'Agenda', en: 'Calendar' },
+  'create.agendaTip': { fr: 'L\'agenda où l\'événement s\'écrit : ceux qui sont affichés et où vous pouvez écrire', en: 'The calendar the event is written to: those shown in which you can write' },
   'create.yes': { fr: 'Oui', en: 'Yes' },
   'create.fillInCard': { fr: 'Se remplit dans la fiche', en: 'Filled in on the card' },
   'create.fillInCardTip': { fr: 'Cette colonne se remplit dans la fiche, une fois l\'événement créé (Plus d\'options).', en: 'This column is filled in on the card once the event exists (More options).' },
