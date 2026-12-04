@@ -136,6 +136,15 @@ export function addCreated(draft, template, { name, values = '', directory = nul
   return { ...draft, created: [...draft.created, { key, template, name, values, directory }], attributes: [...draft.attributes, key], selected: key, presentation };
 }
 
+// Le logo d'une valeur tapée (value-logos-row.js) : un fichier choisi, null pour retirer celui de Grist, undefined pour revenir à ce qui est dans Grist.
+export function setValueLogo(draft, key, value, file) {
+  const all = { ...(draft.valueLogos ?? {}) };
+  const mine = { ...(all[key] ?? {}) };
+  if (file === undefined) delete mine[value]; else mine[value] = file;
+  if (Object.keys(mine).length) all[key] = mine; else delete all[key];
+  return { ...draft, valueLogos: all };
+}
+
 // La présentation du brouillon (presentation.js : filtres, affichage des choix, logo).
 export const setPresentation = (draft, presentation) => ({ ...draft, presentation: cleanPresentation(presentation) });
 // « Visible par » d'un attribut (`value` : 'admins', 'group:<clé>', ou null pour tout le monde).

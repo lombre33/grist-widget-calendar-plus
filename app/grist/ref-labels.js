@@ -4,6 +4,7 @@
 import { rowsOf } from './model.js';
 import { baseType } from './dates.js';
 import { unnamed } from './unnamed.js';
+import { VALUES_TABLE, readValueLogos, valuesInfo } from './value-logos.js';
 
 // La colonne affichée d'une Référence, ou la première colonne de texte de la table visée.
 export function shownColumn(model, column) {
@@ -64,4 +65,17 @@ export async function refReads(state, port, columns, withLogos = new Set()) {
     if (rows && logo) logos.set(column.id, logosOf(rows, logo));
   }
   return { labels, logos };
+}
+
+// Les logos des valeurs tapées (value-logos.js), lus dans la table des valeurs quand elle existe et qu'elle est la nôtre : { rows, logos: Map(colId → Map(valeur → pièce jointe)) }.
+// Illisible ou absente : rien, sans erreur.
+export async function typedLogos(state, port) {
+  const info = valuesInfo(state.model?.tables);
+  if (!info.exists || info.refusal) return { rows: [], logos: new Map() };
+  try {
+    const rows = rowsOf(await port.fetchTable(VALUES_TABLE));
+    return { rows, logos: readValueLogos(rows) };
+  } catch (error) {
+    return { rows: [], logos: new Map() };
+  }
 }

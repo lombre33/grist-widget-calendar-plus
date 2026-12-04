@@ -31,7 +31,7 @@ import { repeatColumnsOf, seriesOf, withRepeat } from '../repeat/repeat-model.js
 const withoutStatus = (request, moderation) => (moderation && request?.values && moderation.column in request.values
   ? { ...request, values: Object.fromEntries(Object.entries(request.values).filter(([colId]) => colId !== moderation.column)) } : request);
 import { repeatGestures } from '../repeat/repeat-source.js';
-import { refReads } from './ref-labels.js';
+import { refReads, typedLogos } from './ref-labels.js';
 import { NO_RIGHTS } from '../rights/rights.js';
 import { provenanceGestures } from '../provenance/provenance-source.js';
 import { OPTION_PRESENTATION, cleanPresentation } from './presentation.js';
@@ -70,6 +70,10 @@ async function readLines(state, port, savedAttributes) {
   const attributes = attributeColumns(columns, state.mapping, savedAttributes);
   // Les logos des valeurs (ref-labels.js) : ceux des attributs à Référence vers une autre table (tags.js).
   const { labels, logos } = await refReads(state, port, [person, place, ...attributes], new Set(attributes.filter(isRefTagColumn).map(c => c.id)));
+  // Les logos des valeurs tapées (value-logos.js) : ceux des attributs à choix.
+  const typed = await typedLogos(state, port);
+  for (const column of attributes.filter(isTagColumn)) if (typed.logos.has(column.id)) logos.set(column.id, typed.logos.get(column.id));
+  state.valueLogoRows = typed.rows;
   const labelsOfRole = column => (column ? labels.get(column.id) ?? null : null);
   const result = toLines(rows, { mapping: state.mapping, columns, refLabels: labelsOfRole(person), placeLabels: labelsOfRole(place), canMove: abilities(state.mapping, columns).move });
   state.rows = rows;
@@ -380,7 +384,8 @@ const uiLists = lists => Object.fromEntries(Object.entries(lists ?? {}).filter((
 // identity : { me() → mon adresse ou null, known() → GFS l'a dite (l'app l'écrit), learn(adresse) } (les réponses aux Actions) ; sans elle, l'app ne sait jamais qui répond.
 const NO_IDENTITY = Object.freeze({ me: () => null, known: () => false, learn: () => {} });
 // keepAgenda : la page retient son agenda dans ses réglages (`cal_agenda`), c'est-à-dire hors de GFS.
-export function createSource(port, { onChange = () => {}, wait = ms => new Promise(r => setTimeout(r, ms)), identity = NO_IDENTITY, keepAgenda = false, language = null } = {}) {
+// upload(fichier) → numéro de pièce jointe : envoyer une image à Grist (attachment-images.js), pour les logos des valeurs tapées.
+export function createSource(port, { onChange = () => {}, wait = ms => new Promise(r => setTimeout(r, ms)), identity = NO_IDENTITY, keepAgenda = false, language = null, upload = null } = {}) {
   const pending = createPending();
   const state = { status: 'loading', model: { tables: {} }, sectionTable: null, tableId: null, mapping: cleanMapping(null), lines: [], unreadable: 0, error: null, saved: false, rows: [], attributes: [], attributeLabels: new Map(), attributeLogos: new Map(),
     overlays: [], scope: null, agenda: null, trash: emptyTrash() };
@@ -554,7 +559,8 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
     },
     ...setupGestures({ state, port, pending, reload, saveOption, saveAgenda: (list, shown, seen) => agendaFiles.setAgendaSetup(list, shown, seen), savedAttributes, savedPresentation,
       currentOptions: () => ({ [OPTION_PRESENTATION]: options?.[OPTION_PRESENTATION] ?? null, [OPTION_TABLE]: options?.[OPTION_TABLE], [OPTION_MAPPING]: options?.[OPTION_MAPPING], [OPTION_ATTRIBUTES]: options?.[OPTION_ATTRIBUTES] }),
-      columnsOf: tableId => state.model.tables[tableId]?.columns ?? [], keys: { table: OPTION_TABLE, mapping: OPTION_MAPPING, attributes: OPTION_ATTRIBUTES, presentation: OPTION_PRESENTATION } }),
+      columnsOf: tableId => state.model.tables[tableId]?.columns ?? [], keys: { table: OPTION_TABLE, mapping: OPTION_MAPPING, attributes: OPTION_ATTRIBUTES, presentation: OPTION_PRESENTATION },
+      upload, lang: () => (String(language?.() ?? 'en').startsWith('fr') ? 'fr' : 'en') }),
     ...tableGestures({ state, port, pending, reload }),
     ...calendarGestures({ state, port, columns, write, provenance }),
     ...trashGestures({ state, port, pending, write, reload, provenance }),

@@ -67,8 +67,9 @@ const TABLE = { Evenements: { columns: [colonne('Titre', 'Text'), colonne('Debut
   Etablissements: { columns: [colonne('Nom', 'Text', { ref: 21 }), colonne('Logo', 'Attachments'), colonne('Photo', 'Attachments')] },
   Salles: { columns: [colonne('Nom', 'Text', { ref: 31 })] } };
 
-async function reglages(page) {
-  await page.evaluate(async tables => {
+// avecImages : la fenêtre reçoit de quoi lire et prévoir les images (attachment-images.js), et « Élèves » a déjà son logo dans Grist (pièce jointe 7).
+async function reglages(page, { avecImages = false } = {}) {
+  await page.evaluate(async ({ tables, avecImages }) => {
     const { createSetupWindow } = await import('/app/setup/setup-window.js');
     const { I18n } = await import('/kit/js/i18n.js');
     const { recognize } = await import('/app/grist/mapping.js');
@@ -77,7 +78,8 @@ async function reglages(page) {
     // La Ville sert de type (la colonne des couleurs).
     const propose = id => { const found = recognize(modele.tables[id]?.columns ?? []); return { ...found, mapping: { ...found.mapping, color: 'Ville' } }; };
     const source = {
-      state: { status: 'ready', model: modele, sectionTable: 'Evenements', tableId: 'Evenements', mapping: propose('Evenements').mapping, saved: true, rows: [], presentation: {} },
+      state: { status: 'ready', model: modele, sectionTable: 'Evenements', tableId: 'Evenements', mapping: propose('Evenements').mapping, saved: true, rows: [], presentation: {},
+        attributeLogos: new Map([['Public', new Map([['Élèves', 7]])]]) },
       attributeOrder: () => ({ ids: ['Ville', 'Public', 'Affiche', 'Etab', 'Salle'], saved: true }),
       tableRows: async () => [],
       async saveSetup(brouillon) { globalThis.appels.push(JSON.parse(JSON.stringify(brouillon))); return { undo: async () => {}, redo: async () => {} }; },
@@ -86,8 +88,11 @@ async function reglages(page) {
       propose,
       save: async () => ({ ok: true }),
     };
-    createSetupWindow({ I18n, source, onSaved: () => {} }).open();
-  }, TABLE);
+    const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    globalThis.lues = [];
+    const images = avecImages ? { load: async id => { globalThis.lues.push(id); return PNG; }, preview: async () => PNG } : null;
+    createSetupWindow({ I18n, source, onSaved: () => {}, images }).open();
+  }, { tables: TABLE, avecImages });
   return page.locator('#app-setup-window');
 }
 
@@ -128,7 +133,7 @@ test('« Logos des valeurs » d\'un attribut pris dans une table : la première 
     const win = await reglages(page);
     const ligne = win.locator('.setup-value-logos');
     await win.locator('[data-card="col:Public"]').click();
-    assert.equal(await ligne.count(), 0, 'des valeurs tapées : pas encore de logo');
+    assert.equal(await ligne.count(), 0, 'des valeurs tapées : leurs logos sont dans « Valeurs », pas dans une colonne');
     await win.locator('[data-card="col:Etab"]').click();
     assert.deepEqual(await ligne.locator('.setup-chip').allInnerTexts(), ['Logo', 'Photo', 'Sans logo']);
     assert.equal(await ligne.locator('.setup-chip[aria-pressed="true"]').innerText(), 'Logo');
@@ -213,6 +218,60 @@ test('« Sert de type » sur un attribut à créer : grisé avec sa raison (vale
     await win.locator('.pp-modal-primary').click();
     await page.waitForFunction(() => globalThis.appels.length === 1);
     assert.equal(await page.evaluate(() => globalThis.appels[0].mapping.color), 'Ville', 'le type d\'avant n\'est pas vidé');
+    assert.deepEqual(page.erreurs, []);
+  } finally {
+    await page.contexte.close();
+  }
+});
+
+test('« Logos des valeurs » tapées : une ligne par valeur, « Choisir une image… » la montre « envoyée à l\'enregistrement », un fichier qui n\'est pas une image est refusé avec sa raison, « Retirer » revient ou retire ; Enregistrer porte les fichiers', async () => {
+  const page = await banc.ouvrir({ largeur: 700, hauteur: 400 });
+  try {
+    const win = await reglages(page, { avecImages: true });
+    const ligne = valeur => win.locator(`.setup-logo-line[data-value="${valeur}"]`);
+    await win.locator('[data-card="col:Ville"]').click();
+    assert.match(await win.locator('.setup-typed-logos-note').innerText(), /table « Valeurs »/);
+    assert.equal(await ligne('Bordeaux').locator('.setup-logo-choose').innerText(), 'Choisir une image…');
+    assert.equal(await ligne('Bordeaux').locator('.setup-logo-remove').count(), 0);
+    await ligne('Bordeaux').locator('.setup-logo-file').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('bonjour') });
+    assert.equal(await win.locator('.setup-detail-reason').innerText(), 'Ce fichier n\'est pas une image PNG, JPEG, GIF, WebP ou SVG.');
+    assert.equal(await ligne('Bordeaux').locator('.setup-logo-state').count(), 0);
+    const png = Buffer.from(PNG.split(',')[1], 'base64');
+    await ligne('Bordeaux').locator('.setup-logo-file').setInputFiles({ name: 'bordeaux.png', mimeType: 'image/png', buffer: png });
+    assert.equal(await ligne('Bordeaux').locator('.setup-logo-state').innerText(), 'envoyée à l\'enregistrement');
+    assert.equal(await ligne('Bordeaux').locator('.setup-logo-choose').innerText(), 'Changer…');
+    await ligne('Bordeaux').locator('.setup-logo-thumb:not([hidden])').waitFor();
+    await ligne('Bordeaux').locator('.setup-logo-remove').click();
+    assert.equal(await ligne('Bordeaux').locator('.setup-logo-state').count(), 0, 'Retirer un fichier pas encore envoyé revient à rien');
+    assert.equal(await ligne('Bordeaux').locator('.setup-logo-thumb:not([hidden])').count(), 0);
+    await ligne('Bordeaux').locator('.setup-logo-file').setInputFiles({ name: 'bordeaux.png', mimeType: 'image/png', buffer: png });
+    await win.locator('[data-card="col:Public"]').click();
+    await ligne('Élèves').locator('.setup-logo-thumb:not([hidden])').waitFor();
+    assert.deepEqual(await page.evaluate(() => globalThis.lues), [7]);
+    await ligne('Élèves').locator('.setup-logo-remove').click();
+    assert.equal(await ligne('Élèves').locator('.setup-logo-state').innerText(), 'retirée à l\'enregistrement');
+    assert.equal(await ligne('Élèves').locator('.setup-logo-choose').innerText(), 'Choisir une image…');
+    const bord = await win.boundingBox();
+    const lignes = await win.locator('.setup-logo-line').boundingBox();
+    assert.ok(lignes.x + lignes.width <= bord.x + bord.width + 1, 'la ligne tient dans la fenêtre');
+    await win.locator('.pp-modal-primary').click();
+    await page.waitForFunction(() => globalThis.appels.length === 1);
+    assert.deepEqual(await page.evaluate(() => globalThis.appels[0].valueLogos), { Ville: { Bordeaux: {} }, Public: { 'Élèves': null } }, 'un fichier, puis un retrait');
+    assert.deepEqual(page.erreurs, []);
+  } finally {
+    await page.contexte.close();
+  }
+});
+
+test('« Logos des valeurs » tapées hors de Grist : « Choisir une image… » est grisé avec sa raison', async () => {
+  const page = await banc.ouvrir({ largeur: 700, hauteur: 400 });
+  try {
+    const win = await reglages(page);
+    await win.locator('[data-card="col:Ville"]').click();
+    const choisir = win.locator('.setup-logo-line[data-value="Bordeaux"] .setup-logo-choose');
+    assert.equal(await choisir.getAttribute('aria-disabled'), 'true');
+    await choisir.click({ force: true });
+    assert.equal(await win.locator('.setup-detail-reason').innerText(), 'Dans Grist seulement : les images vont dans le document.');
     assert.deepEqual(page.erreurs, []);
   } finally {
     await page.contexte.close();

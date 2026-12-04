@@ -8,19 +8,21 @@ import { refusalReason } from '../grist/entries.js';
 import { verify } from '../grist/mapping.js';
 import { directoryChoices, parseValues } from '../grist/attribute-actions.js';
 import { linkTargets, linkedRow } from './linked-values.js';
-import { FILTER_KINDS, addCreated, attributeCards, draftProblem, editAttribute, freeColumns, initialDraft, kindOf, moveAttribute, removeAttribute, roleCards, selectCard, setAttributeVisibility, setPresentation, setRole, useColumns } from './setup-model.js';
+import { FILTER_KINDS, addCreated, attributeCards, draftProblem, editAttribute, freeColumns, initialDraft, kindOf, moveAttribute, removeAttribute, roleCards, selectCard, setAttributeVisibility, setPresentation, setRole, setValueLogo, useColumns } from './setup-model.js';
 import { withDisplay, withFilter, withPlace, withValueLogos } from '../grist/presentation.js';
+import { typedLogosRow } from './value-logos-row.js';
 import { attributeCard, attributeDetail, newCard, newDetail, roleCard, roleDetail } from './setup-parts.js';
 import { previewBlock, sampleRow } from './setup-preview.js';
 import { newTableBlock } from './setup-new-table.js';
 import { browserZone } from '../bar/zone.js';
 
-const failureKey = failure => /(attr|col)\.error\.\w+/.exec(String(failure?.message ?? ''))?.[0] ?? refusalReason(failure);
+const failureKey = failure => /(attr|col)\.error\.\w+|valueLogo\.\w+/.exec(String(failure?.message ?? ''))?.[0] ?? refusalReason(failure);
 
 // source : la source de Grist (state, tables(), columnsOf(), propose(), attributeOrder(), saveSetup(brouillon), createTable(), undoTable()) ; onSaved(fait) : { undo, redo } pour la
 // pile de la coquille.
 // directories() : les annuaires que GFS dit (promesse, refusée hors de GFS) : proposés d'abord comme table de valeurs.
-export function createSetupWindow({ I18n, source, onSaved = () => {}, directories = async () => { throw new Error('GFS absent'); } }) {
+// images : { load(id), preview(fichier) } (attachment-images.js) pour les logos des valeurs tapées ; null hors de Grist.
+export function createSetupWindow({ I18n, source, onSaved = () => {}, directories = async () => { throw new Error('GFS absent'); }, images = null }) {
   const t = (key, vars) => I18n.t(key, vars);
   const win = ModalBase.create({ id: 'app-setup-window', titleId: 'app-setup-title', size: 'lg' });
   const { cancel, ok } = win.addButtons();
@@ -121,6 +123,8 @@ export function createSetupWindow({ I18n, source, onSaved = () => {}, directorie
     const filtered = Array.isArray(draft.presentation.side) ? draft.presentation.side.includes(id) : filterable.includes(id);
     return attributeDetail(info, { t, table: draft.tableId, inAgenda: Boolean(source.state.scope), rows: rows(), isType: Boolean(info.colId) && draft.mapping.color === info.colId, values: info.values ? values : null,
       presentation: draft.presentation, typeId: draft.mapping.color ?? null, tables: source.state.model?.tables ?? {}, filtered,
+      typedLogos: typedLogosRow(info, { t, current: source.state.attributeLogos?.get(id) ?? new Map(), chosen: draft.valueLogos?.[id] ?? {}, images, onRefused: refuse,
+        onLogo: (value, file) => update(setValueLogo(draft, id, value, file)) }),
       linking: typed => linkedRow({ t, linked: info.linked, typed, tables: source.state.model?.tables ?? {}, onRefused: refuse, onLink: linked => { change({ linked }); fill(); },
         targets: linkTargets({ tables: source.state.model?.tables ?? {}, eventsTable: draft.tableId, directories: dirs }) }),
       visibility: draft.visibility, rights: source.rights?.() ?? null, onVisibility: value => update(setAttributeVisibility(draft, id, value)),

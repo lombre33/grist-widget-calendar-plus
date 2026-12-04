@@ -36,6 +36,9 @@ const etablissements = { id: 'Etablissements', colonnes: [{ id: 'Nom', type: 'Te
 (async () => {
   const labo = await demarrer({ largeur: 1100, hauteur: 700 });
   const { page } = labo;
+  const journal = [];
+  page.on('console', m => { if (m.type() === 'error') journal.push(m.text().replace(/auth=[^&' ]+/, "auth=…").slice(0, 400)); });
+  page.on('pageerror', e => journal.push(String(e).slice(0, 300)));
   const shot = nom => page.screenshot({ path: path.join(sortie, `grist-emplacements-${nom}.png`) });
   const options = async doc => {
     const r = await doc.api.appeler(`/docs/${doc.id}/tables/_grist_Views_section/records`);
@@ -165,6 +168,50 @@ const etablissements = { id: 'Etablissements', colonnes: [{ id: 'Nom', type: 'Te
     await shot('nouvel-attribut');
     await fenetre.locator('.pp-modal-actions button', { hasText: /Annuler|Cancel/ }).click();
     await page.setViewportSize({ width: 1100, height: 700 });
+  });
+
+  await essai('logos des valeurs tapées (choix d\'Antoine du 04/12 : une table « Valeurs » pour tous) : un logo pour « Pessac » dans « Colonnes et attributs » ; à l\'enregistrement, l\'image part dans Grist, la table naît avec sa ligne, sa page rangée sous celle du widget ; la fiche montre le logo dans la pastille ; Annuler retire la ligne et la table', async () => {
+    const tables = async () => (await doc.api.appeler(`/docs/${doc.id}/tables`)).corps.tables.map(t => t.id);
+    assert.equal((await tables()).includes('Calendrier_Valeurs'), false, 'pas de table avant le premier logo');
+    await cadre.evaluate(() => document.querySelector('#app-settings')?.click());
+    await cadre.locator('[data-id="columns"]').first().click();
+    const fenetre = cadre.locator('#app-setup-window');
+    await fenetre.locator('.pp-modal-box').waitFor();
+    await fenetre.locator('[data-card="col:Ville"]').click();
+    // Ville revient dans l'encadré, pour montrer sa pastille.
+    await fenetre.locator('.setup-place .setup-chip[data-value="panel"]').click();
+    const ligne = fenetre.locator('.setup-logo-line[data-value="Pessac"]');
+    const png = await page.evaluate(async () => {
+      const toile = Object.assign(document.createElement('canvas'), { width: 20, height: 20 });
+      const ctx = toile.getContext('2d');
+      ctx.fillStyle = '#b91c1c';
+      ctx.fillRect(0, 0, 20, 20);
+      return toile.toDataURL('image/png').split(',')[1];
+    });
+    await ligne.locator('.setup-logo-file').setInputFiles({ name: 'pessac.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+    assert.equal(await ligne.locator('.setup-logo-state').innerText(), 'envoyée à l\'enregistrement');
+    await ligne.locator('.setup-logo-thumb:not([hidden])').waitFor();
+    await shot('logos-valeurs-reglage');
+    await fenetre.locator('.pp-modal-primary').click();
+    await fenetre.locator('.pp-modal-box').waitFor({ state: 'hidden', timeout: 15000 }).catch(async e => {
+      throw new Error(`${await fenetre.locator('.setup-detail-reason, .pp-modal-error, [role="alert"]').allInnerTexts()} ${journal.join(" / ")} ${e.message.slice(0, 80)}`);
+    });
+    assert.equal((await tables()).includes('Calendrier_Valeurs'), true, 'la table naît au premier logo');
+    const lignes = await doc.api.table(doc.id, 'Calendrier_Valeurs');
+    assert.deepEqual(lignes.map(r => [r.fields.Attribute, r.fields.Value, r.fields.Logo?.[0], r.fields.Logo?.length]), [['Ville', 'Pessac', 'L', 2]]);
+    const pages = (await doc.api.table(doc.id, '_grist_Pages')).sort((a, b) => a.fields.pagePos - b.fields.pagePos).map(r => r.fields.indentation);
+    assert.deepEqual(pages.slice(-1), [1], `la page de la table est rangée sous une autre : ${JSON.stringify(pages)}`);
+    await cadre.locator('.cal-evt, .cal-bloc', { hasText: 'Forum des métiers' }).first().click();
+    const fiche = cadre.locator('.app-bubble[role="dialog"]');
+    await fiche.waitFor();
+    const petit = fiche.locator('.app-bubble-tag[data-col="Ville"] .app-panel-chip .app-value-logo');
+    await petit.waitFor({ timeout: 8000 });
+    assert.deepEqual(await petit.evaluate(img => [img.src.slice(0, 22), img.naturalWidth]), ['data:image/png;base64,', 20]);
+    await shot('logos-valeurs-fiche');
+    await page.keyboard.press('Escape');
+    await fiche.waitFor({ state: 'detached' });
+    await cadre.click('#app-undo');
+    await page.waitForFunction(async id => !(await (await fetch(`/o/docs/api/docs/${id}/tables`)).json()).tables.some(t => t.id === 'Calendrier_Valeurs'), doc.id, { timeout: 10000 });
   });
 
   await essai('aucune violation de la politique de sécurité, aucune erreur de page', async () => {

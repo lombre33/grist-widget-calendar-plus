@@ -12,9 +12,11 @@ export function cellValues(value, column) {
 }
 
 // Ce que la fiche montre d'un Tag : { colId, label, multi, values, choices: [{ value, on, fill, text }] } ; une valeur écrite hors de la liste vient après les choix.
-export function tagBlock(row, column) {
+// `logos` : Map(valeur → pièce jointe) des logos des valeurs tapées (value-logos.js) ; un choix qui en a un le porte (`logo`).
+export function tagBlock(row, column, logos = null) {
   const values = cellValues(row?.[column.id], column);
-  const listed = column.choices.map(c => ({ value: c.value, on: values.includes(c.value), fill: c.fill ?? null, text: c.text ?? null }));
+  const logoOf = value => (logos instanceof Map && logos.has(value) ? { logo: logos.get(value) } : {});
+  const listed = column.choices.map(c => ({ value: c.value, on: values.includes(c.value), fill: c.fill ?? null, text: c.text ?? null, ...logoOf(c.value) }));
   const extra = values.filter(v => !column.choices.some(c => c.value === v)).map(value => ({ value, on: true, fill: null, text: null }));
   return { colId: column.id, label: column.label, multi: isMulti(column), values, choices: [...listed, ...extra] };
 }

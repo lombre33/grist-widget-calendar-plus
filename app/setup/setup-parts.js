@@ -129,7 +129,7 @@ const typedRow = (info, values, t) => (values && VALUE_KINDS.includes(info.kind)
 
 // Le détail d'un attribut : son nom, son type, ses valeurs (une valeur portée par un événement ne se retire pas), filtre à gauche, affichage des choix, « sert de type », et
 // Supprimer ou Retirer. `inAgenda` : la colonne est commune aux événements de tous les agendas (aucun nom de table technique à l'écran).
-export function attributeDetail(info, { t, table, inAgenda = false, rows, isType, values, presentation = {}, typeId = null, tables = {}, filtered = false, linking = null, visibility = {}, rights = null, onVisibility = () => {}, onRename, onType, onKind = () => {}, onFilter = () => {}, onDisplay = () => {}, onPlace = () => {}, onValueLogos = () => {}, onRefused = () => {}, onRemove }) {
+export function attributeDetail(info, { t, table, inAgenda = false, rows, isType, values, presentation = {}, typeId = null, tables = {}, typedLogos = [], filtered = false, linking = null, visibility = {}, rights = null, onVisibility = () => {}, onRename, onType, onKind = () => {}, onFilter = () => {}, onDisplay = () => {}, onPlace = () => {}, onValueLogos = () => {}, onRefused = () => {}, onRemove }) {
   const name = h('input', { type: 'text', id: 'setup-name', class: 'attr-input', value: info.label ?? '' });
   name.addEventListener('change', () => onRename(name.value));
   const lost = info.column && info.values ? usedValue(info.column, info.values, rows) : null;
@@ -147,6 +147,8 @@ export function attributeDetail(info, { t, table, inAgenda = false, rows, isType
     // Un attribut à créer : ses valeurs tapées ici, ou prises dans une table (`linking`, linked-values.js, règle d'interopérabilité du 04/12).
     ...(info.isNew && linking && VALUE_KINDS.includes(info.kind) ? linking(typedRow(info, values, t)) : [typedRow(info, values, t)]),
     lost ? h('p', { class: 'attr-error', role: 'status' }, t('setup.valueUsed', { value: lost })) : null,
+    // Les logos des valeurs tapées (value-logos-row.js), sous leurs valeurs.
+    ...typedLogos,
     check({ cls: 'setup-filter', on: filtered && FILTER_KINDS.includes(info.kind), label: t('setup.filter'), sub: t('setup.filterSub'), reason: FILTER_KINDS.includes(info.kind) ? null : t('setup.filterKind'), onToggle: onFilter }),
     displayRow(info, { t, presentation, onDisplay, onRefused }),
     ...placeRow(info, { t, presentation, typeId, onPlace, onRefused }),
