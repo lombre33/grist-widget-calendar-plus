@@ -12,7 +12,7 @@ import { installApp } from './lab-gestes.mjs';
 import { dockRect, placeBar } from './barre-lab.mjs';
 
 const require = createRequire(import.meta.url);
-const { balayer, aides, cadreSuivi, donneesDesTables } = require(join(process.cwd(), '../apps/calendrier/test/grist/recette-balayage.cjs'));
+const { balayer, aides, cadreSuivi, donneesDesTables, recouvert } = require(join(process.cwd(), '../apps/calendrier/test/grist/recette-balayage.cjs'));
 
 const lang = process.env.LAB_LANG === 'en' ? 'en' : 'fr';
 const sortie = process.env.CAL_BILAN || '/tmp/calendrier-recette-gfs';
@@ -62,7 +62,6 @@ await lab.settle(frame);
 await page.keyboard.press('Escape');
 await frame.locator('.mod').waitFor({ state: 'hidden' });
 await redemarrer();
-if (bord) await placeBar(lab, frame, bord, lang);
 await frame.locator('.ex').waitFor({ state: 'visible' });
 const gallery = frame.locator('.mod.tp');
 await frame.locator('.btn.primary').click();
@@ -88,6 +87,8 @@ const rouvrir = async () => {
   courant = await lab.appFrame(APP_URL);
   await courant.locator('#app-bar').waitFor({ timeout: 30000 });
   await courant.locator('#calendar *').first().waitFor({ timeout: 30000 });
+  // La barre de GFS n'est là que fichier ouvert, et GFS la remet à sa place d'origine à chaque rechargement : on la repose à chaque réouverture.
+  if (bord) await placeBar(lab, frame, bord, lang);
 };
 await rouvrir();
 
@@ -126,25 +127,7 @@ const MARGE = 4;
 const mesuresZone = async () => {
   const barre = await dockRect(frame);
   const zone = { x: barre.x - MARGE, y: barre.y - MARGE, largeur: barre.largeur + 2 * MARGE, hauteur: barre.hauteur + 2 * MARGE };
-  const sous = await courant.evaluate(z => {
-    const droite = z.x + z.largeur;
-    const bas = z.y + z.hauteur;
-    const coupe = r => r.width >= 1 && r.height >= 1 && Math.min(r.right, droite) - Math.max(r.left, z.x) > 1 && Math.min(r.bottom, bas) - Math.max(r.top, z.y) > 1;
-    const montre = e => e.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) ?? true;
-    const nom = (e, texte) => `${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : ''} « ${(texte || e.getAttribute('aria-label') || e.title || '').replace(/\s+/g, ' ').trim().slice(0, 28)} »`;
-    const trouves = [];
-    for (const e of document.body.querySelectorAll('*')) {
-      if (['SCRIPT', 'STYLE', 'TEMPLATE'].includes(e.tagName) || !montre(e)) continue;
-      for (const n of e.childNodes) {
-        if (n.nodeType !== 3 || !n.textContent.trim()) continue;
-        const gamme = document.createRange();
-        gamme.selectNodeContents(n);
-        if (coupe(gamme.getBoundingClientRect())) trouves.push(nom(e, n.textContent));
-      }
-      if (e.matches('svg, img, input, select, textarea') && coupe(e.getBoundingClientRect())) trouves.push(nom(e));
-    }
-    return [...new Set(trouves)];
-  }, zone);
+  const sous = await recouvert(courant, zone);
   if (!sous.length) return [];
   return [{ regle: 'sous la barre de GFS', detail: `${sous.length} élément(s) recouvert(s) : ${sous.slice(0, 8).join(' ; ')}${sous.length > 8 ? ' …' : ''} (barre à ${Math.round(barre.x)}, ${Math.round(barre.y)}, ${Math.round(barre.largeur)} × ${Math.round(barre.hauteur)})` }];
 };

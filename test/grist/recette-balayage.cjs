@@ -196,6 +196,48 @@ const geometrie = (cadre, zone) => cadre.evaluate(({ portee, boutons }) => {
   return Object.entries(trouves).filter(([, liste]) => liste.length).map(([regle, liste]) => [regle, `${liste.length} : ${[...new Set(liste)].slice(0, 6).join(' ; ')}${liste.length > 6 ? ' …' : ''}`]);
 }, { portee: zone.portee, boutons: BOUTONS });
 
+// Ce qu'une zone de l'écran { x, y, largeur, hauteur } recouvre dans l'app (la barre de GFS, recette-gfs.mjs) : un texte (mesuré à ses lettres), une icône, un champ dont la zone recouvre un
+// pixel ne se lit ni ne se touche à la main. Ce qu'un parent qui coupe ou qui défile cache déjà (une carte sous le pli d'une liste) n'est pas recouvert par la zone : on ne mesure que ce qui se voit.
+const recouvert = (cadre, zone) => cadre.evaluate(z => {
+  const droite = z.x + z.largeur;
+  const bas = z.y + z.hauteur;
+  const montre = e => e.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) ?? true;
+  // Le rectangle que l'on voit : celui du contrôle, rogné par chaque parent qui n'est pas en `overflow: visible` dans ce sens.
+  // Un élément fixe n'est rogné par aucun parent ; un élément absolu, par son bloc conteneur (le premier parent positionné) et ceux d'au-dessus.
+  const vu = (e, r) => {
+    const v = { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+    let place = getComputedStyle(e).position;
+    for (let p = e.parentElement; p; p = p.parentElement) {
+      const s = getComputedStyle(p);
+      if (place === 'fixed') break;
+      if (place === 'absolute' && s.position === 'static') continue;
+      place = s.position;
+      const pr = p.getBoundingClientRect();
+      if (s.overflowX !== 'visible') { v.left = Math.max(v.left, pr.left); v.right = Math.min(v.right, pr.right); }
+      if (s.overflowY !== 'visible') { v.top = Math.max(v.top, pr.top); v.bottom = Math.min(v.bottom, pr.bottom); }
+    }
+    return v;
+  };
+  const coupe = (e, r) => {
+    if (r.width < 1 || r.height < 1) return false;
+    const v = vu(e, r);
+    return Math.min(v.right, droite) - Math.max(v.left, z.x) > 1 && Math.min(v.bottom, bas) - Math.max(v.top, z.y) > 1;
+  };
+  const nom = (e, texte) => `${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : ''} « ${(texte || e.getAttribute('aria-label') || e.title || '').replace(/\s+/g, ' ').trim().slice(0, 28)} »`;
+  const trouves = [];
+  for (const e of document.body.querySelectorAll('*')) {
+    if (['SCRIPT', 'STYLE', 'TEMPLATE'].includes(e.tagName) || !montre(e)) continue;
+    for (const n of e.childNodes) {
+      if (n.nodeType !== 3 || !n.textContent.trim()) continue;
+      const gamme = document.createRange();
+      gamme.selectNodeContents(n);
+      if (coupe(e, gamme.getBoundingClientRect())) trouves.push(nom(e, n.textContent));
+    }
+    if (e.matches('svg, img, input, select, textarea') && coupe(e, e.getBoundingClientRect())) trouves.push(nom(e));
+  }
+  return [...new Set(trouves)];
+}, zone);
+
 const signatureDe = cadre => cadre.evaluate(() => JSON.stringify({
   vue: document.querySelector('#app-views .app-bar-view-label')?.textContent, periode: document.querySelector('#app-period')?.textContent,
   ouverts: [...document.querySelectorAll('.pp-modal-box, .app-menu, .app-bubble, .app-create')].filter(e => e.checkVisibility?.()).length,
@@ -352,4 +394,4 @@ function donneesDesTables({ colonnes, lignes }) {
   return donnees;
 }
 
-module.exports = { balayer, aides, cadreSuivi, donneesDesTables, geometrie, PERMIS };
+module.exports = { balayer, aides, cadreSuivi, donneesDesTables, geometrie, recouvert, PERMIS };
