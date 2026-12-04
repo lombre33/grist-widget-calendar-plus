@@ -5,7 +5,6 @@ import { abilities, cleanMapping, recognize, verify } from './mapping.js';
 import { nestCreatedPages } from './pages.js';
 import { setupGestures } from './setup-source.js';
 import { addAction, createAction, creationSteps, moveAction, replayConflict, taskAction, toLines, undoOfUpdate } from './entries.js';
-import { baseType } from './dates.js';
 import { createPending } from './pending.js';
 import { OPTION_ATTRIBUTES, attributeColumns, cleanAttributes, fieldColumns } from '../side/attributes.js';
 import { addAttributeAction, attributeProblem, columnIdFor, displayAction, isColumnEmpty, parseValues, withAttribute, withoutAttribute } from './attribute-actions.js';
@@ -32,7 +31,7 @@ import { repeatColumnsOf, seriesOf, withRepeat } from '../repeat/repeat-model.js
 const withoutStatus = (request, moderation) => (moderation && request?.values && moderation.column in request.values
   ? { ...request, values: Object.fromEntries(Object.entries(request.values).filter(([colId]) => colId !== moderation.column)) } : request);
 import { repeatGestures } from '../repeat/repeat-source.js';
-import { unnamed } from './unnamed.js';
+import { refReads } from './ref-labels.js';
 import { NO_RIGHTS } from '../rights/rights.js';
 import { OPTION_PRESENTATION, cleanPresentation } from './presentation.js';
 
@@ -45,22 +44,7 @@ const OPTIONS_WAIT_MS = 3000;
 
 const isAccessError = error => /access|permission|denied/i.test(String(error?.message ?? error ?? ''));
 
-// La colonne affichée d'une Référence, ou la première colonne de texte de la table visée.
-function shownColumn(model, column) {
-  const target = model.tables[column.target];
-  if (!target) return null;
-  if (column.visible && target.columns.some(c => c.id === column.visible)) return column.visible;
-  return target.columns.find(c => baseType(c.type) === 'Text')?.id ?? null;
-}
-
-export function labelsOf(rows, colId) {
-  const labels = new Map();
-  for (const row of rows) {
-    const value = colId ? row[colId] : null;
-    labels.set(row.id, value === null || value === undefined || value === '' ? unnamed(row.id) : String(value));
-  }
-  return labels;
-}
+export { labelsOf } from './ref-labels.js';
 
 const columnsOfState = state => state.model.tables[state.tableId]?.columns ?? [];
 
@@ -74,22 +58,6 @@ function chooseTable(state, options, port) {
   port.watchOtherTable?.(Boolean(state.tableId && state.tableId !== state.sectionTable));
 }
 
-// Le texte des lignes citées par chaque colonne Référence donnée (Personne, attributs) : une lecture par table visée et par colonne affichée. Une table illisible donne « #id ».
-async function refLabelsFor(state, port, columns) {
-  const byTarget = new Map();
-  const labels = new Map();
-  for (const column of columns) {
-    if (!column?.target) continue;
-    const shown = shownColumn(state.model, column);
-    const key = `${column.target}\u0000${shown}`;
-    if (!byTarget.has(key)) {
-      try { byTarget.set(key, labelsOf(rowsOf(await port.fetchTable(column.target)), shown)); } catch (error) { byTarget.set(key, null); }
-    }
-    labels.set(column.id, byTarget.get(key));
-  }
-  return labels;
-}
-
 async function readLines(state, port, savedAttributes) {
   const columns = columnsOfState(state);
   const all = rowsOf(await port.fetchTable(state.tableId));
@@ -99,7 +67,8 @@ async function readLines(state, port, savedAttributes) {
   const { live: rows, trashed } = splitTrash(state.scope ? agendaEvents(all, state.scope.id) : all, trash.column?.id);
   const [person, place] = ['person', 'place'].map(role => (state.mapping[role] ? columnOf(state.model, state.tableId, state.mapping[role]) : null));
   const attributes = attributeColumns(columns, state.mapping, savedAttributes);
-  const labels = await refLabelsFor(state, port, [person, place, ...attributes]);
+  // Les logos des valeurs (ref-labels.js) : ceux des attributs à Référence vers une autre table (tags.js).
+  const { labels, logos } = await refReads(state, port, [person, place, ...attributes], new Set(attributes.filter(isRefTagColumn).map(c => c.id)));
   const labelsOfRole = column => (column ? labels.get(column.id) ?? null : null);
   const result = toLines(rows, { mapping: state.mapping, columns, refLabels: labelsOfRole(person), placeLabels: labelsOfRole(place), canMove: abilities(state.mapping, columns).move });
   state.rows = rows;
@@ -110,6 +79,7 @@ async function readLines(state, port, savedAttributes) {
   state.attributes = attributes;
   state.fields = fieldColumns(columns, state.mapping, savedAttributes);
   state.attributeLabels = labels;
+  state.attributeLogos = logos;
   // Les Actions : des colonnes de la table lue (responses.js), lues avec ses lignes.
   state.actions = actionsOf(columns);
   state.macros = await readMacros(state, port, columns, all);
@@ -142,7 +112,7 @@ async function readOverlays(state, port, chosen) {
       const rows = rowsOf(await port.fetchTable(tableId));
       const mapping = overlayMapping(columns);
       const [person, place] = ['person', 'place'].map(role => (mapping[role] ? columnOf(state.model, tableId, mapping[role]) : null));
-      const labels = await refLabelsFor(state, port, [person, place]);
+      const { labels } = await refReads(state, port, [person, place]);
       overlays.push(readOverlay(splitTrash(rows, trashColumnOf(columns).column?.id).live, { tableId, columns, refLabels: person ? labels.get(person.id) : null, placeLabels: place ? labels.get(place.id) : null }));
     } catch (error) {
       overlays.push({ tableId, mapping: null, rows: [], lines: [], unreadable: 0, problem: 'overlay.unreadable' });
@@ -407,7 +377,7 @@ const NO_IDENTITY = Object.freeze({ me: () => null, known: () => false, learn: (
 // keepAgenda : la page retient son agenda dans ses réglages (`cal_agenda`), c'est-à-dire hors de GFS.
 export function createSource(port, { onChange = () => {}, wait = ms => new Promise(r => setTimeout(r, ms)), identity = NO_IDENTITY, keepAgenda = false, language = null } = {}) {
   const pending = createPending();
-  const state = { status: 'loading', model: { tables: {} }, sectionTable: null, tableId: null, mapping: cleanMapping(null), lines: [], unreadable: 0, error: null, saved: false, rows: [], attributes: [], attributeLabels: new Map(),
+  const state = { status: 'loading', model: { tables: {} }, sectionTable: null, tableId: null, mapping: cleanMapping(null), lines: [], unreadable: 0, error: null, saved: false, rows: [], attributes: [], attributeLabels: new Map(), attributeLogos: new Map(),
     overlays: [], scope: null, agenda: null, trash: emptyTrash() };
   let options = null;
   // Les droits de la personne sur l'agenda ouvert (app/rights/), posés par l'hôte ; rien ne s'écrit d'après eux : Grist décide.

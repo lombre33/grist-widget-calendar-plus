@@ -7,6 +7,8 @@ import { FILTER_KINDS, VALUE_KINDS, usedValue } from './setup-model.js';
 import { kindChoices } from './attribute-kinds.js';
 import { PLACES, displayOf, placeOf } from '../grist/presentation.js';
 import { VISIBILITY_CHOICES, choiceOf, visibilityProblem, visibilityValue } from '../rights/visibility.js';
+import { imageColumns } from '../grist/ref-labels.js';
+import { isRefTagColumn } from '../grist/tags.js';
 
 const ROLE_ICONS = { title: 'text', start: 'date', end: 'date', color: 'tag', place: 'text', person: 'person', description: 'text' };
 
@@ -27,7 +29,7 @@ export function roleCard(info, { t, selected, onPick }) {
 export function attributeCard(info, { t, selected, onPick, typeId }) {
   const isType = Boolean(info.colId) && info.colId === typeId;
   const badge = info.isNew ? t('setup.newBadge') : isType ? t('setup.typeBadge') : null;
-  return card({ key: info.key, icon: info.kind === 'ref' ? 'macro' : info.kind, name: info.label || '…', sub: t(`attr.tpl.${info.kind === 'ref' ? 'macro' : info.kind}`), badge, pressed: selected === info.key, colId: info.colId, isType, t, onPick });
+  return card({ key: info.key, icon: info.kind === 'ref' ? 'one' : info.kind, name: info.label || '…', sub: t(`attr.tpl.${info.kind}`), badge, pressed: selected === info.key, colId: info.colId, isType, t, onPick });
 }
 
 export const newCard = ({ t, selected, onPick }) => card({ key: 'new', icon: 'plus', name: t('setup.new'), pressed: selected === 'new', t, onPick });
@@ -74,7 +76,7 @@ function kindRow(info, { t, rows, isType, onKind, onRefused }) {
   if (info.isNew || !info.column) return null;
   const items = kindChoices(info.column, info.from, rows, { isType }).map(choice => ({ value: choice.kind, label: t(`attr.tpl.${choice.kind}`), disabled: Boolean(choice.problem), title: choice.problem ? t(choice.problem) : t(`attr.tpl.${choice.kind}.desc`) }));
   return h('div', { class: 'attr-row setup-kind' }, h('span', null, t('setup.kind')), items.length > 1 ? chips({ items, pressed: [info.kind], label: t('setup.kind'), onPick: onKind, onRefused })
-    : h('span', { class: 'attr-note', title: t('setup.kindNone') }, t(`attr.tpl.${info.kind === 'ref' ? 'macro' : info.kind}`)));
+    : h('span', { class: 'attr-note', title: t('setup.kindNone') }, t(`attr.tpl.${info.kind}`)));
 }
 
 // L'affichage des choix (point 8) : automatique (des boutons jusqu'à 5 choix, une liste avec recherche au-delà), des boutons, ou une liste avec recherche.
@@ -98,6 +100,21 @@ function placeRow(info, { t, presentation, typeId, onPlace, onRefused }) {
   return chosen === 'panel' ? [row] : [row, h('p', { class: 'attr-note setup-place-note' }, t('setup.place.note'))];
 }
 
+// Les logos des valeurs d'un attribut aux valeurs prises dans une table (point 6) : une colonne Image de cette table (la première par défaut), ou « Sans logo ». Sans colonne Image,
+// la ligne le dit. Les valeurs tapées à la main n'ont pas encore de logo (la table « Valeurs » viendra).
+function valueLogosRow(info, { t, tables, presentation, onValueLogos, onRefused }) {
+  const target = info.isNew ? info.linked?.table : isRefTagColumn(info.column) ? info.column.target : null;
+  if (!target) return [];
+  const id = info.colId ?? info.key;
+  const images = imageColumns({ tables }, target);
+  const chosen = presentation?.logos?.[id];
+  const pressed = chosen === '' ? '' : images.find(c => c.id === chosen)?.id ?? images[0]?.id ?? '';
+  const items = [...images.map(c => ({ value: c.id, label: c.label ?? c.id, title: t('setup.valueLogosSub') })), { value: '', label: t('setup.valueLogosNone'), title: t('setup.valueLogosNoneSub') }];
+  const row = h('div', { class: 'attr-row setup-value-logos' }, h('span', null, t('setup.valueLogos')), chips({ items, pressed: [pressed], label: t('setup.valueLogos'),
+    onPick: value => onValueLogos(value === (images[0]?.id ?? '') ? null : value), onRefused }));
+  return images.length ? [row] : [row, h('p', { class: 'attr-note setup-value-logos-note' }, t('setup.valueLogosNoImage', { table: target }))];
+}
+
 // « Visible par » (point 4, droits par agenda : app/rights/) : tout le monde, l'administration de l'agenda, ou un groupe de GFS ; un choix grisé dit pourquoi au clic. Hors d'un agenda,
 // seul « Tout le monde » a un sens. Un confort d'affichage, pas une protection : la note le dit.
 function visibilityRow(info, { t, inAgenda, visibility, rights, onVisibility, onRefused }) {
@@ -112,7 +129,7 @@ const typedRow = (info, values, t) => (values && VALUE_KINDS.includes(info.kind)
 
 // Le détail d'un attribut : son nom, son type, ses valeurs (une valeur portée par un événement ne se retire pas), filtre à gauche, affichage des choix, « sert de type », et
 // Supprimer ou Retirer. `inAgenda` : la colonne est commune aux événements de tous les agendas (aucun nom de table technique à l'écran).
-export function attributeDetail(info, { t, table, inAgenda = false, rows, isType, values, presentation = {}, typeId = null, filtered = false, linking = null, visibility = {}, rights = null, onVisibility = () => {}, onRename, onType, onKind = () => {}, onFilter = () => {}, onDisplay = () => {}, onPlace = () => {}, onRefused = () => {}, onRemove }) {
+export function attributeDetail(info, { t, table, inAgenda = false, rows, isType, values, presentation = {}, typeId = null, tables = {}, filtered = false, linking = null, visibility = {}, rights = null, onVisibility = () => {}, onRename, onType, onKind = () => {}, onFilter = () => {}, onDisplay = () => {}, onPlace = () => {}, onValueLogos = () => {}, onRefused = () => {}, onRemove }) {
   const name = h('input', { type: 'text', id: 'setup-name', class: 'attr-input', value: info.label ?? '' });
   name.addEventListener('change', () => onRename(name.value));
   const lost = info.column && info.values ? usedValue(info.column, info.values, rows) : null;
@@ -130,6 +147,7 @@ export function attributeDetail(info, { t, table, inAgenda = false, rows, isType
     check({ cls: 'setup-filter', on: filtered && FILTER_KINDS.includes(info.kind), label: t('setup.filter'), sub: t('setup.filterSub'), reason: FILTER_KINDS.includes(info.kind) ? null : t('setup.filterKind'), onToggle: onFilter }),
     displayRow(info, { t, presentation, onDisplay, onRefused }),
     ...placeRow(info, { t, presentation, typeId, onPlace, onRefused }),
+    ...valueLogosRow(info, { t, tables, presentation, onValueLogos, onRefused }),
     ...[visibilityRow(info, { t, inAgenda, visibility, rights, onVisibility, onRefused })].flat(),
     h('button', { type: 'button', class: 'app-menu-check setup-type', role: 'checkbox', 'aria-checked': String(isType), 'aria-disabled': canType ? undefined : 'true', title: canType ? t('setup.typeSub') : t('setup.typeOnlyChoice'),
       on: { click: () => (canType ? onType(!isType) : onRefused(t('setup.typeOnlyChoice'))) } }, h('span', { class: 'app-menu-box', 'aria-hidden': 'true' }), h('span', { class: 'app-menu-text' }, h('span', { class: 'app-menu-label' }, t('setup.type')), h('small', { class: 'app-menu-sub' }, t('setup.typeSub')))),

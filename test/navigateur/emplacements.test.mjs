@@ -62,7 +62,10 @@ test('la fiche : une image illisible n\'est pas montrée, le titre garde toute l
 
 const colonne = (id, type, extra = {}) => ({ id, label: id, type, isFormula: false, choices: [], ...extra });
 const TABLE = { Evenements: { columns: [colonne('Titre', 'Text'), colonne('Debut', 'DateTime:Europe/Paris'), colonne('Ville', 'Choice', { choices: [{ value: 'Bordeaux' }] }),
-  colonne('Public', 'ChoiceList', { choices: [{ value: 'Élèves' }] }), colonne('Affiche', 'Attachments')] } };
+  colonne('Public', 'ChoiceList', { choices: [{ value: 'Élèves' }] }), colonne('Affiche', 'Attachments'),
+  colonne('Etab', 'Ref:Etablissements', { target: 'Etablissements' }), colonne('Salle', 'Ref:Salles', { target: 'Salles' })] },
+  Etablissements: { columns: [colonne('Nom', 'Text'), colonne('Logo', 'Attachments'), colonne('Photo', 'Attachments')] },
+  Salles: { columns: [colonne('Nom', 'Text')] } };
 
 async function reglages(page) {
   await page.evaluate(async tables => {
@@ -75,7 +78,7 @@ async function reglages(page) {
     const propose = id => { const found = recognize(modele.tables[id]?.columns ?? []); return { ...found, mapping: { ...found.mapping, color: 'Ville' } }; };
     const source = {
       state: { status: 'ready', model: modele, sectionTable: 'Evenements', tableId: 'Evenements', mapping: propose('Evenements').mapping, saved: true, rows: [], presentation: {} },
-      attributeOrder: () => ({ ids: ['Ville', 'Public', 'Affiche'], saved: true }),
+      attributeOrder: () => ({ ids: ['Ville', 'Public', 'Affiche', 'Etab', 'Salle'], saved: true }),
       tableRows: async () => [],
       async saveSetup(brouillon) { globalThis.appels.push(JSON.parse(JSON.stringify(brouillon))); return { undo: async () => {}, redo: async () => {} }; },
       tables: () => Object.keys(modele.tables),
@@ -113,6 +116,63 @@ test('« Dans la fiche » : le type est en en-tête ; Public en sous-titre, Affi
     await win.locator('.pp-modal-primary').click();
     await page.waitForFunction(() => globalThis.appels.length === 1);
     assert.deepEqual(await page.evaluate(() => globalThis.appels[0].presentation), { subtitle: 'Public', logo: 'Affiche' });
+    assert.deepEqual(page.erreurs, []);
+  } finally {
+    await page.contexte.close();
+  }
+});
+
+test('« Logos des valeurs » d\'un attribut pris dans une table : la première colonne Image par défaut, une autre, ou « Sans logo » ; sans colonne Image, la ligne le dit', async () => {
+  const page = await banc.ouvrir({ largeur: 700, hauteur: 400 });
+  try {
+    const win = await reglages(page);
+    const ligne = win.locator('.setup-value-logos');
+    await win.locator('[data-card="col:Public"]').click();
+    assert.equal(await ligne.count(), 0, 'des valeurs tapées : pas encore de logo');
+    await win.locator('[data-card="col:Etab"]').click();
+    assert.deepEqual(await ligne.locator('.setup-chip').allInnerTexts(), ['Logo', 'Photo', 'Sans logo']);
+    assert.equal(await ligne.locator('.setup-chip[aria-pressed="true"]').innerText(), 'Logo');
+    await ligne.locator('.setup-chip[data-value=""]').click();
+    assert.equal(await ligne.locator('.setup-chip[aria-pressed="true"]').innerText(), 'Sans logo');
+    await win.locator('[data-card="col:Salle"]').click();
+    assert.deepEqual(await ligne.locator('.setup-chip').allInnerTexts(), ['Sans logo']);
+    assert.match(await win.locator('.setup-value-logos-note').innerText(), /La table « Salles » n'a pas de colonne Image/);
+    await win.locator('.pp-modal-primary').click();
+    await page.waitForFunction(() => globalThis.appels.length === 1);
+    assert.deepEqual(await page.evaluate(() => globalThis.appels[0].presentation), { logos: { Etab: '' } });
+    assert.deepEqual(page.erreurs, []);
+  } finally {
+    await page.contexte.close();
+  }
+});
+
+test('la fiche : une valeur qui a un logo le montre dans sa pastille, dans les choix en boutons et dans la liste avec recherche', async () => {
+  const page = await banc.ouvrir({ largeur: 700, hauteur: 400 });
+  try {
+    await page.evaluate(async png => {
+      const { eventCardContent } = await import('/app/bubble/event-card.js');
+      const { I18n } = await import('/kit/js/i18n.js');
+      const choix = [{ value: 1, label: 'Lycée Montaigne', on: true, logo: 7 }, { value: 2, label: 'Collège Cheverus', on: false }];
+      const item = display => ({ type: 'tag', colId: display === 'list' ? 'EtabListe' : 'Etab', label: 'Établissement', multi: false, values: [1], choices: choix, display });
+      const boite = Object.assign(document.createElement('div'), { id: 'essai', className: 'app-bubble app-event-card' });
+      boite.style.cssText = 'position: fixed; left: 8px; top: 8px; z-index: 50; width: 400px; max-height: 380px; overflow: auto; background: var(--surface);';
+      const tag = { disabled: false, reason: '', set: async () => {}, latest: () => null };
+      boite.append(...eventCardContent({ t: (k, v) => I18n.t(k, v), language: 'fr', line: { id: 3, titre: 'Forum', debut: '2026-12-04T10:00', fin: '2026-12-04T11:00' },
+        details: { agenda: 'Agenda', kind: '', rows: [], notes: null, items: [item('buttons'), item('list')] }, image: async id => (id === 7 ? png : null), tag, close: () => {} }));
+      document.body.append(boite);
+    }, PNG);
+    const boutons = page.locator('#essai .app-bubble-tag[data-col="Etab"]');
+    await boutons.locator('.app-panel-chip .app-value-logo').waitFor();
+    await boutons.locator('.app-panel-value').click();
+    // Le bouton qui ouvre se cache : le focus va au premier choix, il ne se perd pas (vu dans le vrai Grist : Échap ne fermait plus la fiche).
+    assert.equal(await page.evaluate(() => document.activeElement?.classList.contains('app-tag')), true);
+    await boutons.locator('.app-tag[data-tag="1"] .app-value-logo').waitFor();
+    assert.equal(await boutons.locator('.app-tag[data-tag="2"] .app-value-logo').count(), 0, 'sans logo, rien devant le texte');
+    const liste = page.locator('#essai .app-bubble-tag[data-col="EtabListe"]');
+    await liste.locator('.app-panel-value').click();
+    await liste.locator('.app-choice-option[data-choice="1"] .app-value-logo').waitFor();
+    const [logo, texte] = [await liste.locator('.app-choice-option[data-choice="1"] .app-value-logo').boundingBox(), await liste.locator('.app-choice-option[data-choice="1"] .app-choice-text').boundingBox()];
+    assert.ok(logo.width === 16 && logo.x < texte.x, JSON.stringify({ logo, texte }));
     assert.deepEqual(page.erreurs, []);
   } finally {
     await page.contexte.close();

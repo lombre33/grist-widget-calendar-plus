@@ -4,10 +4,11 @@
 import { h } from '../../kit/js/dom.js';
 import { icon } from '../bar/bar.js';
 import { choiceList } from './choice-list.js';
+import { valueLogo } from './value-logo.js';
 
 // Une valeur de Tag en pastille, de la couleur de son choix dans Grist quand il en a une.
-function tagChip(choice) {
-  const chip = h('span', { class: 'app-panel-chip' }, choice.label ?? choice.value);
+function tagChip(choice, image) {
+  const chip = h('span', { class: 'app-panel-chip' }, valueLogo(choice, image), choice.label ?? choice.value);
   if (choice.fill) chip.style.setProperty('--tag-fill', choice.fill);
   if (choice.text) chip.style.setProperty('--tag-ink', choice.text);
   return chip;
@@ -16,27 +17,29 @@ function tagChip(choice) {
 // Un Tag de l'encadré : ses valeurs en pastilles (ou « à remplir ») ; un clic montre tous ses choix, un clic sur un choix le pose ou le retire. Réglé en liste (`display`,
 // presentation.js : par défaut au-delà de 5 choix), les choix s'ouvrent en liste avec recherche (choice-list.js).
 // tag : { disabled, reason, set(colId, valeur) → promesse, latest() → les Tags relus après l'écriture }.
-function tagRow(item, { t, tag, showReason }) {
+// image(id) : le logo d'une valeur (value-logo.js), ou null.
+function tagRow(item, { t, tag, showReason, image = null }) {
   const shown = h('span', { class: 'app-panel-values' });
   const editor = h('span', { class: 'app-chips app-panel-editor', role: 'group', 'aria-label': item.label });
   const toggle = h('button', { type: 'button', class: 'app-panel-value', 'aria-expanded': 'false', dataset: { edit: item.colId } }, shown);
-  const list = item.display === 'list' ? choiceList({ label: item.label, choices: item.choices, t, disabled: tag.disabled, reason: tag.reason, explain: showReason, onPick: value => pick(value) }) : null;
+  const list = item.display === 'list' ? choiceList({ label: item.label, choices: item.choices, t, disabled: tag.disabled, reason: tag.reason, explain: showReason, image, onPick: value => pick(value) }) : null;
   if (list) { editor.classList.add('is-list'); editor.append(list.element); }
   const draw = current => {
     const on = current.choices.filter(choice => choice.on);
-    shown.replaceChildren(...(on.length ? on.map(tagChip) : [h('span', { class: 'app-panel-empty' }, t('fold.empty'))]));
+    shown.replaceChildren(...(on.length ? on.map(choice => tagChip(choice, image)) : [h('span', { class: 'app-panel-empty' }, t('fold.empty'))]));
     if (list) { list.draw(current.choices); return; }
     editor.replaceChildren(...current.choices.map(choice => h('button', {
       type: 'button', class: 'app-chip app-tag', 'aria-pressed': String(choice.on), 'aria-disabled': tag.disabled ? 'true' : 'false', dataset: { tag: choice.value },
       title: tag.disabled ? tag.reason : t(choice.on ? 'tag.remove' : 'tag.add', { value: choice.label ?? choice.value }), on: { click: () => pick(choice.value) },
-    }, choice.label ?? choice.value)));
+    }, valueLogo(choice, image), choice.label ?? choice.value)));
   };
   async function pick(value) {
     if (tag.disabled) { showReason(tag.reason); return; }
     await tag.set(item.colId, value);
     draw(tag.latest()?.find(other => other.colId === item.colId) ?? item);
   }
-  const open = yes => { toggle.setAttribute('aria-expanded', String(yes)); editor.hidden = !yes; shown.hidden = yes; if (yes) list?.focus(); };
+  // Ouvert, le focus va aux choix (la recherche, ou le premier choix en boutons) : le bouton qui ouvre se cache, le focus ne doit pas se perdre (Échap ferme ensuite la fiche).
+  const open = yes => { toggle.setAttribute('aria-expanded', String(yes)); editor.hidden = !yes; shown.hidden = yes; if (yes) (list ?? { focus: () => editor.querySelector('.app-tag')?.focus() }).focus(); };
   toggle.addEventListener('click', () => open(true));
   draw(item);
   open(false);
@@ -91,10 +94,10 @@ function valueRow(item, { t, cell, showReason }) {
 }
 
 // items : details.items (details.js) ; tag et cell : comme ci-dessus, ou null (la fiche se lit sans se modifier).
-export function panelBlock(items, { t, tag, cell = null, showReason }) {
+export function panelBlock(items, { t, tag, cell = null, showReason, image = null }) {
   if (!items?.length) return null;
   const readOnly = { disabled: true, reason: '', set: async () => {}, latest: () => null };
-  return h('div', { class: 'app-bubble-panel' }, ...items.map(item => (item.type === 'tag' ? tagRow(item, { t, tag: tag ?? readOnly, showReason }) : valueRow(item, { t, cell: cell ?? readOnly, showReason }))));
+  return h('div', { class: 'app-bubble-panel' }, ...items.map(item => (item.type === 'tag' ? tagRow(item, { t, tag: tag ?? readOnly, showReason, image }) : valueRow(item, { t, cell: cell ?? readOnly, showReason }))));
 }
 
 const total = item => item.choices.reduce((sum, choice) => sum + choice.count, 0);

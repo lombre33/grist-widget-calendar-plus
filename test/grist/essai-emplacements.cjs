@@ -23,13 +23,15 @@ const evenements = {
     { id: 'Type', type: 'Choice', widgetOptions: { choices: ['Réunion', 'Atelier'] } },
     { id: 'Ville', type: 'Choice', widgetOptions: { choices: ['Bordeaux', 'Pessac'] } },
     { id: 'Public', type: 'ChoiceList', widgetOptions: { choices: ['Élèves', 'Parents'] } },
-    { id: 'Affiche', type: 'Attachments' },
+    { id: 'Affiche', type: 'Attachments' }, { id: 'Etab', type: 'Ref:Etablissements' },
   ],
   lignes: {
     Titre: ['Forum des métiers', 'Conseil'], Debut: [minuit + 9 * 3600, minuit + JOUR + 14 * 3600], Fin: [minuit + 10 * 3600, minuit + JOUR + 15 * 3600],
-    Type: ['Atelier', 'Réunion'], Ville: ['Pessac', null], Public: [['L', 'Élèves', 'Parents'], null], Affiche: [null, null],
+    Type: ['Atelier', 'Réunion'], Ville: ['Pessac', null], Public: [['L', 'Élèves', 'Parents'], null], Affiche: [null, null], Etab: [1, 2],
   },
 };
+// Logos des valeurs (point 6) : les établissements ont leur logo dans leur table (règle d'interopérabilité du 04/12) ; le second n'en a pas.
+const etablissements = { id: 'Etablissements', colonnes: [{ id: 'Nom', type: 'Text' }, { id: 'Logo', type: 'Attachments' }], lignes: { Nom: ['Lycée Montaigne', 'Collège Cheverus'], Logo: [null, null] } };
 
 (async () => {
   const labo = await demarrer({ largeur: 1100, hauteur: 700 });
@@ -43,23 +45,28 @@ const evenements = {
   let doc;
   let cadre;
 
-  await essai('une affiche en pièce jointe sur « Forum des métiers » (un carré bleu de 24 points, en PNG)', async () => {
-    doc = await creerDocument(labo, { tables: [evenements], tableWidget: 'Evenements' });
-    // Le PNG est dessiné dans le navigateur de Grist, puis envoyé par l'API des pièces jointes.
-    const envoi = await page.evaluate(async id => {
-      const toile = Object.assign(document.createElement('canvas'), { width: 24, height: 24 });
+  // Un PNG de `cote` points dessiné dans le navigateur de Grist, envoyé par l'API des pièces jointes : rend son numéro.
+  const envoyer = async (cote, couleur) => {
+    const envoi = await page.evaluate(async ([id, cote, couleur]) => {
+      const toile = Object.assign(document.createElement('canvas'), { width: cote, height: cote });
       const ctx = toile.getContext('2d');
-      ctx.fillStyle = '#1d4ed8';
-      ctx.fillRect(0, 0, 24, 24);
+      ctx.fillStyle = couleur;
+      ctx.fillRect(0, 0, cote, cote);
       const blob = await new Promise(r => toile.toBlob(r, 'image/png'));
       const form = new FormData();
       form.append('upload', blob, 'affiche.png');
       const x = await fetch(`/o/docs/api/docs/${id}/attachments`, { method: 'POST', body: form, headers: { 'X-Requested-With': 'XMLHttpRequest' } });
       return { statut: x.status, corps: await x.json() };
-    }, doc.id);
+    }, [doc.id, cote, couleur]);
     assert.equal(envoi.statut, 200, JSON.stringify(envoi));
-    const piece = envoi.corps[0];
-    const r = await doc.api.post(`/docs/${doc.id}/apply`, [['UpdateRecord', 'Evenements', 1, { Affiche: ['L', piece] }]]);
+    return envoi.corps[0];
+  };
+
+  await essai('une affiche en pièce jointe sur « Forum des métiers » (un carré bleu de 24 points, en PNG) ; un logo (16 points, vert) pour le Lycée Montaigne', async () => {
+    doc = await creerDocument(labo, { tables: [etablissements, evenements], tableWidget: 'Evenements' });
+    const affiche = await envoyer(24, '#1d4ed8');
+    const logo = await envoyer(16, '#15803d');
+    const r = await doc.api.post(`/docs/${doc.id}/apply`, [['UpdateRecord', 'Evenements', 1, { Affiche: ['L', affiche] }], ['UpdateRecord', 'Etablissements', 1, { Logo: ['L', logo] }]]);
     assert.equal(r.statut, 200, JSON.stringify(r));
   });
 
@@ -84,6 +91,10 @@ const evenements = {
     await placer('Public', 'subtitle');
     await placer('Affiche', 'logo');
     await shot('reglage');
+    // Etab : ses valeurs sont les établissements ; leurs logos viennent de la colonne Logo de leur table, par défaut.
+    await fenetre.locator('[data-card="col:Etab"]').click();
+    assert.equal(await fenetre.locator('.setup-value-logos .setup-chip[aria-pressed="true"]').getAttribute('data-value'), 'Logo');
+    assert.equal(await fenetre.locator('.setup-card[data-card="col:Etab"], [data-card="col:Etab"]').first().innerText().then(x => /Choix dans une table/.test(x)), true, 'le type de la carte');
     await fenetre.locator('.pp-modal-primary').click();
     await fenetre.locator('.pp-modal-box').waitFor({ state: 'hidden' });
     const presentation = (await options(doc))?.cal_presentation;
@@ -103,8 +114,18 @@ const evenements = {
     const [titre, boite] = [await fiche.locator('.app-bubble-title').boundingBox(), await logo.boundingBox()];
     assert.ok(boite.x > titre.x + titre.width - 1 && Math.abs(boite.y - titre.y) < 8, JSON.stringify({ titre, boite }));
     for (const col of ['Ville', 'Public', 'Affiche']) assert.equal(await fiche.locator(`[data-col="${col}"]`).count() - await fiche.locator(`.app-bubble-logo[data-col="${col}"]`).count(), 0, `${col} hors de l'encadré`);
+    // Le logo de la valeur « Lycée Montaigne », lu de Grist, devant son nom dans l'encadré, puis dans ses choix.
+    const etab = fiche.locator('.app-bubble-tag[data-col="Etab"]');
+    const petit = etab.locator('.app-panel-chip .app-value-logo');
+    await petit.waitFor({ timeout: 8000 });
+    assert.deepEqual(await petit.evaluate(img => [img.src.slice(0, 22), img.naturalWidth]), ['data:image/png;base64,', 16]);
+    await etab.locator('.app-panel-value').click();
+    await etab.locator('.app-tag .app-value-logo').first().waitFor();
+    assert.equal(await etab.locator('.app-tag .app-value-logo').count(), 1, 'le Collège Cheverus n\'a pas de logo');
     await shot('fiche');
-    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape'); // les choix
+    await page.keyboard.press('Escape'); // la fiche
+    await fiche.waitFor({ state: 'detached' });
   });
 
   await essai('une ligne sans affiche : pas de logo, et rien ne part vers Grist pour elle', async () => {

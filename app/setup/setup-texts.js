@@ -87,6 +87,12 @@ export const SETUP_TEXTS = {
   'setup.place.logoSub': { fr: 'L\'image en haut à droite, près du titre ; un seul attribut à la fois', en: 'The image at the top right, next to the title; one attribute at a time' },
   'setup.place.logoKind': { fr: 'Seule une Image peut servir de logo.', en: 'Only an Image can be the logo.' },
   'setup.place.imageText': { fr: 'Une image ne se lit pas en texte : elle peut servir de logo.', en: 'An image cannot be read as text: it can be the logo.' },
+  // Logos des valeurs (point 6 d'Antoine, 04/12) : une valeur prise dans une table a son logo dans une colonne Image de cette table.
+  'setup.valueLogos': { fr: 'Logos des valeurs', en: 'Value logos' },
+  'setup.valueLogosNone': { fr: 'Sans logo', en: 'No logo' },
+  'setup.valueLogosNoneSub': { fr: 'Les valeurs se montrent sans image', en: 'Values are shown without an image' },
+  'setup.valueLogosSub': { fr: 'Chaque valeur prend l\'image de sa ligne dans cette colonne', en: 'Each value takes the image of its row in this column' },
+  'setup.valueLogosNoImage': { fr: 'La table « {table} » n\'a pas de colonne Image : ajoutez-en une dans Grist pour donner un logo à chaque valeur.', en: 'Table “{table}” has no Image column: add one in Grist to give each value a logo.' },
   'setup.place.note': { fr: 'Placé hors de l\'encadré, il se lit dans la fiche mais se modifie dans Grist.', en: 'Placed outside the box, it is read in the card but edited in Grist.' },
   'setup.save': { fr: 'Enregistrer', en: 'Save' },
   'setup.saved': { fr: 'Agenda enregistré', en: 'Calendar saved' },
