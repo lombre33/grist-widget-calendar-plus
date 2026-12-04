@@ -89,6 +89,32 @@ async function personne(navigateur, widget, email) {
     assert.deepEqual(proprio.violations, []);
   });
 
+  // Point 4 d'Antoine (04/12) : « Visible par » dans « Colonnes et attributs ». Un attribut neuf, « Niveau », réservé à l'administration, enregistré avec la colonne qu'il crée.
+  await essai('la propriétaire crée « Niveau » réservé à l\'administration : Settings.visibility le garde sous son identifiant ; « Un groupe… » grisé sans GFS', async () => {
+    const cadre = await ouvrir(proprio, doc);
+    await (await roue(cadre, 'columns')).click();
+    const fenetre = cadre.locator('#app-setup-window');
+    await fenetre.locator('.pp-modal-box').waitFor();
+    await fenetre.locator('[data-card="new"]').click();
+    await fenetre.locator('.attr-card[data-kind="tag"]').click();
+    const groupe = fenetre.locator('.setup-visibility [data-value="group"]');
+    assert.equal(await groupe.getAttribute('aria-disabled'), 'true');
+    await groupe.click({ force: true });
+    await fenetre.locator('.setup-visibility [data-value="admins"]').click();
+    assert.equal(await fenetre.locator('.setup-visibility [aria-pressed="true"]').getAttribute('data-value'), 'admins');
+    assert.match(await fenetre.locator('.setup-visibility-note').innerText(), /pas une protection/, 'la note dit que ce n\'est pas une protection');
+    await proprio.page.screenshot({ path: path.join(sortie, 'grist-droits-visible-par.png') });
+    await fenetre.locator('.pp-modal-primary').click();
+    await fenetre.locator('.pp-modal-box').waitFor({ state: 'hidden', timeout: 15000 });
+    const reglages = await attendre(proprio.page, async () => { const r = JSON.parse((await doc.api.table(doc.id, 'Calendrier_Agendas'))[0].fields.Settings || '{}'); return r.visibility ? r : null; });
+    const [colId, valeur] = Object.entries(reglages?.visibility ?? {})[0] ?? [];
+    assert.equal(valeur, 'admins', JSON.stringify(reglages));
+    assert.ok(reglages.fields.includes(colId), 'l\'identifiant que Grist a donné à la colonne');
+    await cadre.click('#app-create');
+    assert.ok((await cadre.locator('.app-create .app-panel-label').allTextContents()).includes('Niveau'), 'l\'administration le voit');
+    await proprio.page.keyboard.press('Escape');
+  });
+
   await essai('l\'éditeur ouvre le même agenda : la preuve rend 403, il contribue (« Pour tous », « Ajouter un attribut », « Colonnes et attributs » grisés avec la raison ; « Pour moi » et « Créer » permis)', async () => {
     const partage = await api(proprio.page).appeler(`/docs/${doc.id}/access`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ delta: { users: { 'editeur@example.test': 'editors' } } }) });
@@ -116,8 +142,12 @@ async function personne(navigateur, widget, email) {
     await editeur.page.screenshot({ path: path.join(sortie, 'grist-droits-editeur.png') });
     await editeur.page.keyboard.press('Escape');
     assert.notEqual(await cadre.locator('#app-create').getAttribute('aria-disabled'), 'true', 'un éditeur crée des événements');
+    await cadre.click('#app-create');
+    assert.ok(!(await cadre.locator('.app-create .app-panel-label').allTextContents()).includes('Niveau'), '« Niveau », réservé à l\'administration, n\'est pas dans la création');
+    await editeur.page.keyboard.press('Escape');
     const reglages = JSON.parse((await doc.api.table(doc.id, 'Calendrier_Agendas'))[0].fields.Settings || '{}');
     assert.deepEqual(reglages.ui, ['search'], 'rien n\'a été écrit par l\'éditeur');
+    assert.equal(Object.values(reglages.visibility ?? {})[0], 'admins');
     assert.deepEqual(editeur.violations, []);
   });
 

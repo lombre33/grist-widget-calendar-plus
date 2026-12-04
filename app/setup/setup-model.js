@@ -9,6 +9,7 @@ import { attributeProblem, columnIdFor, isColumnEmpty, parseValues } from '../gr
 import { isActionColumn } from '../grist/responses.js';
 import { convertibleKind, distinctValues, kindProblem } from './attribute-kinds.js';
 import { cleanPresentation } from '../grist/presentation.js';
+import { cleanVisibility, withVisibility } from '../rights/visibility.js';
 
 // La sorte d'une colonne, telle qu'une carte la montre (les sortes de « Nouvel attribut ») ; « ref » pour une Référence qui n'est ni un annuaire ni un macro-événement.
 export function kindOf(column) {
@@ -40,10 +41,10 @@ const roleColumns = mapping => new Set(ROLES.map(role => mapping?.[role]).filter
 // Le brouillon de départ : la table lue, ses rôles, ses attributs dans leur ordre (rubriques puis champs, ou la liste enregistrée). `attributes` : les identifiants de colonnes ;
 // `saved` : la liste vient des réglages de la vue (sinon de la reconnaissance, qui reste vivante tant que la personne ne touche pas aux attributs, voir attributesToSave).
 // Le type (la couleur) est toujours parmi les attributs, puisque c'est là qu'il se règle.
-// `presentation` : les filtres, l'affichage des choix et le logo (presentation.js), réglés ici avec le reste.
-export function initialDraft({ tableId, mapping, attributes = [], saved = false, presentation = {} }) {
+// `presentation` : les filtres, l'affichage des choix et le logo (presentation.js), réglés ici avec le reste ; `visibility` : qui voit chaque attribut d'un agenda (app/rights/visibility.js).
+export function initialDraft({ tableId, mapping, attributes = [], saved = false, presentation = {}, visibility = {} }) {
   const list = mapping?.color && !attributes.includes(mapping.color) ? [mapping.color, ...attributes] : [...attributes];
-  return { tableId, mapping: { ...mapping }, attributes: list, recognized: saved ? null : [...list], edits: {}, deleted: [], created: [], selected: null, presentation: cleanPresentation(presentation) };
+  return { tableId, mapping: { ...mapping }, attributes: list, recognized: saved ? null : [...list], edits: {}, deleted: [], created: [], selected: null, presentation: cleanPresentation(presentation), visibility: cleanVisibility(visibility) };
 }
 
 // La liste des attributs à écrire dans les réglages, ou undefined quand elle n'a pas bougé d'une reconnaissance : une colonne à liste ajoutée plus tard dans Grist apparaîtra
@@ -135,6 +136,8 @@ export function addCreated(draft, template, { name, values = '', directory = nul
 
 // La présentation du brouillon (presentation.js : filtres, affichage des choix, logo).
 export const setPresentation = (draft, presentation) => ({ ...draft, presentation: cleanPresentation(presentation) });
+// « Visible par » d'un attribut (`value` : 'admins', 'group:<clé>', ou null pour tout le monde).
+export const setAttributeVisibility = (draft, colId, value) => ({ ...draft, visibility: withVisibility(draft.visibility, colId, value) });
 
 // Ce qui empêche d'enregistrer (une clé de texte), ou null : l'essentiel d'abord, puis chaque colonne à créer (nom, valeurs), puis chaque nom changé (vide, déjà pris).
 // `rows` : les lignes de la table, pour un changement de type (un Choix multiple qui porte deux valeurs ne devient pas un Choix unique).

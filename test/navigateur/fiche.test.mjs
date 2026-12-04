@@ -67,7 +67,7 @@ test('« Reporter » : trois pastilles et un jour au choix ; « +1 semaine » d�
   });
 });
 
-// Le .ics part maintenant de la fenêtre « Exporter » (0.59.0), sur une période : son téléchargement se mesure dans test/navigateur/export.test.mjs, à une date fixée.
+// Le .ics part maintenant de la fenêtre « Exporter » (0.60.0), sur une période : son téléchargement se mesure dans test/navigateur/export.test.mjs, à une date fixée.
 test('« Exporter… » (roue) : la fenêtre « Exporter » s\'ouvre, avec le fichier .ics actif sur la démonstration', async () => {
   await avecLaPage({ largeur: 1440, hauteur: 850 }, async page => {
     await page.locator('#app-settings').click();

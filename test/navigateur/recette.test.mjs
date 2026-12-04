@@ -35,7 +35,7 @@ const ZONES = [
   { nom: 'volet', ouvrir: async page => { if (!(await page.locator('#side').isVisible())) await page.click('#app-side-toggle'); }, portee: '#side' },
   { nom: 'fiche', ouvrir: async page => { await fermerVolet(page); await page.locator('#calendar .cal-carte:visible, #calendar .cal-evt:visible, #calendar .cal-bloc:visible').first().click(); }, portee: '.app-bubble[role="dialog"]' },
   { nom: 'bulle de création', ouvrir: async page => { await fermerVolet(page); await page.click('#app-create'); }, portee: '.app-create' },
-  // « Exporter » (0.59.0) : à 700 × 400, le bouton laisse sa place à la période ; la fenêtre s'ouvre par la roue.
+  // « Exporter » (0.60.0) : à 700 × 400, le bouton laisse sa place à la période ; la fenêtre s'ouvre par la roue.
   { nom: 'Exporter', ouvrir: async page => { await fermerVolet(page); await page.click('#app-settings'); await page.locator('#app-settings-menu [data-id="export"]').click(); }, portee: '#app-export-window .pp-modal-box' },
 ];
 

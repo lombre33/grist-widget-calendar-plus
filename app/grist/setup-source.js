@@ -7,6 +7,7 @@ import { cleanMapping, verify } from './mapping.js';
 import { attributesToSave, kindOf, usedValue } from '../setup/setup-model.js';
 import { kindPlan } from '../setup/attribute-kinds.js';
 import { renamedPresentation } from './presentation.js';
+import { cleanVisibility } from '../rights/visibility.js';
 
 // Les valeurs à écrire : celles du brouillon, plus celles qu'un événement porte encore (gardées, à la fin).
 export function keptValues(column, values, rows) {
@@ -82,6 +83,7 @@ export function setupGestures({ state, port, pending, reload, saveOption, saveAg
       const before = currentOptions();
       const beforeList = savedAttributes();
       const beforeShown = savedPresentation();
+      const beforeVisibility = cleanVisibility(state.agenda?.settings?.visibility);
       // Écrit le lot puis les réglages ; rend les identifiants que Grist a donnés aux colonnes créées (ils peuvent changer d'un Rétablir à l'autre).
       const forward = async () => {
         const answers = plan.forward.length ? await pending.track(port.apply(plan.forward)) : [];
@@ -89,7 +91,8 @@ export function setupGestures({ state, port, pending, reload, saveOption, saveAg
         const idOf = key => (plan.createdAt.has(key) ? answers?.[plan.createdAt.get(key)]?.colId ?? plan.forward[plan.createdAt.get(key)][2] : key);
         const list = attributesToSave(draft, draft.attributes.map(idOf));
         const shown = renamedPresentation(draft.presentation ?? {}, new Map([...plan.createdAt.keys()].map(key => [key, idOf(key)])));
-        if (inAgenda) await saveAgenda(list, shown);
+        const seen = cleanVisibility(Object.fromEntries(Object.entries(draft.visibility ?? {}).map(([key, value]) => [idOf(key), value])));
+        if (inAgenda) await saveAgenda(list, shown, seen);
         else await saveOption({ [keys.table]: draft.tableId, [keys.mapping]: cleanMapping(draft.mapping), [keys.attributes]: list, [keys.presentation]: Object.keys(shown).length ? shown : null });
         await reload();
         return [...plan.createdAt.keys()].map(idOf);
@@ -102,7 +105,7 @@ export function setupGestures({ state, port, pending, reload, saveOption, saveAg
           const back = [...createdIds.map(colId => ['RemoveColumn', draft.tableId, colId]), ...plan.backward];
           if (back.length) await pending.track(port.apply(back));
           if (plan.restore.length) await pending.track(port.apply(plan.restore));
-          if (inAgenda) await saveAgenda(beforeList, beforeShown); else await saveOption(before);
+          if (inAgenda) await saveAgenda(beforeList, beforeShown, beforeVisibility); else await saveOption(before);
           await reload();
         },
         redo: async () => { createdIds = await forward(); },

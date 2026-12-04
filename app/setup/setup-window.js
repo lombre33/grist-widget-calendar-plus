@@ -7,7 +7,7 @@ import { createValuesEditor } from '../attribute-values.js';
 import { refusalReason } from '../grist/entries.js';
 import { verify } from '../grist/mapping.js';
 import { parseValues } from '../grist/attribute-actions.js';
-import { FILTER_KINDS, addCreated, attributeCards, draftProblem, editAttribute, freeColumns, initialDraft, kindOf, moveAttribute, removeAttribute, roleCards, selectCard, setPresentation, setRole, useColumns } from './setup-model.js';
+import { FILTER_KINDS, addCreated, attributeCards, draftProblem, editAttribute, freeColumns, initialDraft, kindOf, moveAttribute, removeAttribute, roleCards, selectCard, setAttributeVisibility, setPresentation, setRole, useColumns } from './setup-model.js';
 import { withDisplay, withFilter } from '../grist/presentation.js';
 import { attributeCard, attributeDetail, newCard, newDetail, roleCard, roleDetail } from './setup-parts.js';
 import { previewBlock, sampleRow } from './setup-preview.js';
@@ -64,7 +64,8 @@ export function createSetupWindow({ I18n, source, onSaved = () => {} }) {
   const fresh = tableId => {
     const mapping = source.propose(tableId).mapping;
     const order = source.attributeOrder(tableId, mapping);
-    return initialDraft({ tableId, mapping, attributes: order.ids, saved: order.saved, presentation: tableId === source.state.tableId ? source.state.presentation : {} });
+    const same = tableId === source.state.tableId;
+    return initialDraft({ tableId, mapping, attributes: order.ids, saved: order.saved, presentation: same ? source.state.presentation : {}, visibility: same ? source.visibility?.() ?? {} : {} });
   };
   async function createTable() {
     try {
@@ -112,7 +113,7 @@ export function createSetupWindow({ I18n, source, onSaved = () => {} }) {
     const id = info.colId ?? info.key;
     const filtered = Array.isArray(draft.presentation.side) ? draft.presentation.side.includes(id) : filterable.includes(id);
     return attributeDetail(info, { t, table: draft.tableId, inAgenda: Boolean(source.state.scope), rows: rows(), isType: Boolean(info.colId) && draft.mapping.color === info.colId, values: info.values ? values : null,
-      presentation: draft.presentation, filtered,
+      presentation: draft.presentation, filtered, visibility: draft.visibility, rights: source.rights?.() ?? null, onVisibility: value => update(setAttributeVisibility(draft, id, value)),
       onRename: name => { change({ label: name }); fill(); }, onType: on => update(setRole(draft, 'color', on ? info.colId : null)), onRemove: () => update(removeAttribute(draft, key)),
       onKind: kind => update(editAttribute(draft, key, { kind })), onFilter: on => update(setPresentation(draft, withFilter(draft.presentation, id, on, filterable))),
       onDisplay: mode => update(setPresentation(draft, withDisplay(draft.presentation, id, mode))), onRefused: text => { errorLine.textContent = text; errorLine.hidden = !text; } });

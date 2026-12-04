@@ -6,6 +6,7 @@ import { choicesFor } from '../grist/mapping.js';
 import { FILTER_KINDS, VALUE_KINDS, usedValue } from './setup-model.js';
 import { kindChoices } from './attribute-kinds.js';
 import { displayOf } from '../grist/presentation.js';
+import { VISIBILITY_CHOICES, choiceOf, visibilityProblem, visibilityValue } from '../rights/visibility.js';
 
 const ROLE_ICONS = { title: 'text', start: 'date', end: 'date', color: 'tag', place: 'text', person: 'person', description: 'text' };
 
@@ -85,9 +86,19 @@ function displayRow(info, { t, presentation, onDisplay, onRefused }) {
   return h('div', { class: 'attr-row setup-display' }, h('span', null, t('setup.display')), chips({ items, pressed: [chosen], label: t('setup.display'), onPick: mode => onDisplay(mode === 'auto' ? null : mode), onRefused: () => onRefused(reason) }));
 }
 
+// « Visible par » (point 4, droits par agenda : app/rights/) : tout le monde, l'administration de l'agenda, ou un groupe de GFS ; un choix grisé dit pourquoi au clic. Hors d'un agenda,
+// seul « Tout le monde » a un sens. Un confort d'affichage, pas une protection : la note le dit.
+function visibilityRow(info, { t, inAgenda, visibility, rights, onVisibility, onRefused }) {
+  const chosen = choiceOf(visibility?.[info.colId ?? info.key]);
+  const problem = choice => (choice === 'all' ? null : inAgenda ? visibilityProblem(choice, rights, null) : 'setup.visibilityAgenda');
+  const items = VISIBILITY_CHOICES.map(choice => ({ value: choice, label: t(`visibility.${choice}`), disabled: Boolean(problem(choice)), title: problem(choice) ? t(problem(choice)) : t('visibility.note') }));
+  const row = h('div', { class: 'attr-row setup-visibility' }, h('span', null, t('visibility.label')), chips({ items, pressed: [chosen], label: t('visibility.label'), onPick: choice => onVisibility(visibilityValue(choice)), onRefused }));
+  return chosen === 'all' ? row : [row, h('p', { class: 'attr-note setup-visibility-note' }, t('visibility.note'))];
+}
+
 // Le détail d'un attribut : son nom, son type, ses valeurs (une valeur portée par un événement ne se retire pas), filtre à gauche, affichage des choix, « sert de type », et
 // Supprimer ou Retirer. `inAgenda` : la colonne est commune aux événements de tous les agendas (aucun nom de table technique à l'écran).
-export function attributeDetail(info, { t, table, inAgenda = false, rows, isType, values, presentation = {}, filtered = false, onRename, onType, onKind = () => {}, onFilter = () => {}, onDisplay = () => {}, onRefused = () => {}, onRemove }) {
+export function attributeDetail(info, { t, table, inAgenda = false, rows, isType, values, presentation = {}, filtered = false, visibility = {}, rights = null, onVisibility = () => {}, onRename, onType, onKind = () => {}, onFilter = () => {}, onDisplay = () => {}, onRefused = () => {}, onRemove }) {
   const name = h('input', { type: 'text', id: 'setup-name', class: 'attr-input', value: info.label ?? '' });
   name.addEventListener('change', () => onRename(name.value));
   const lost = info.column && info.values ? usedValue(info.column, info.values, rows) : null;
@@ -103,6 +114,7 @@ export function attributeDetail(info, { t, table, inAgenda = false, rows, isType
     lost ? h('p', { class: 'attr-error', role: 'status' }, t('setup.valueUsed', { value: lost })) : null,
     check({ cls: 'setup-filter', on: filtered && FILTER_KINDS.includes(info.kind), label: t('setup.filter'), sub: t('setup.filterSub'), reason: FILTER_KINDS.includes(info.kind) ? null : t('setup.filterKind'), onToggle: onFilter }),
     displayRow(info, { t, presentation, onDisplay, onRefused }),
+    ...[visibilityRow(info, { t, inAgenda, visibility, rights, onVisibility, onRefused })].flat(),
     h('button', { type: 'button', class: 'app-menu-check setup-type', role: 'checkbox', 'aria-checked': String(isType), 'aria-disabled': canType ? undefined : 'true', title: canType ? t('setup.typeSub') : t('setup.typeOnlyChoice'),
       on: { click: () => { if (canType) onType(!isType); } } }, h('span', { class: 'app-menu-box', 'aria-hidden': 'true' }), h('span', { class: 'app-menu-text' }, h('span', { class: 'app-menu-label' }, t('setup.type')), h('small', { class: 'app-menu-sub' }, t('setup.typeSub')))),
     h('div', { class: 'setup-remove' }, h('button', { type: 'button', class: 'app-link-button', id: 'setup-remove', on: { click: onRemove } }, t(remove[0])), remove[1] ? h('small', { class: 'attr-note' }, t(remove[1])) : null),
