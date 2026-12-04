@@ -53,6 +53,8 @@ const noter = (zone, regle, detail, extra = {}) => { constats.push({ zone, regle
   let effetsHors = 0;
   contexte.on('page', p => { effetsHors++; p.close().catch(() => {}); });
   page.on('download', () => { effetsHors++; });
+  // « Choisir une image… » ouvre le sélecteur de fichiers du système : c'est un effet, même si la page ne bouge pas.
+  page.on('filechooser', () => { effetsHors++; });
   const attendre = async (fn, ms = 10000) => { const fin = Date.now() + ms; let v; while (Date.now() < fin) { v = await fn().catch(() => null); if (v) return v; await page.waitForTimeout(200); } return v; };
 
   // 1. Le document et l'agenda du modèle PUI, comme la personne le crée.
