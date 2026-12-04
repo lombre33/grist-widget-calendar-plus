@@ -11,6 +11,7 @@ const politique = new Map(
     .map(d => { const [nom, ...valeurs] = d.split(/\s+/); return [nom, valeurs]; }),
 );
 
+const GRIST = ['https://grist.numerique.gouv.fr', 'https://docs.getgrist.com'];
 const AGENDAS = ['https://calendar.google.com', 'https://outlook.office365.com', 'https://outlook.office.com', 'https://outlook.live.com', 'https://*.icloud.com', 'https://calendar.proton.me'];
 
 test('S1 et S2 : une politique en balise, qui part de default-src \'none\' et ferme object, base et form', () => {
@@ -18,12 +19,13 @@ test('S1 et S2 : une politique en balise, qui part de default-src \'none\' et fe
   for (const d of ['object-src', 'base-uri', 'form-action', 'frame-src']) assert.deepEqual(politique.get(d), ["'none'"], d);
 });
 
-test('S3 : les appels sortants n\'ouvrent que \'self\' et les hôtes des agendas en lien (et data: pour les images), jamais * ni https:', () => {
+test('S3 : les appels sortants n\'ouvrent que \'self\', les deux Grist de la preuve du propriétaire et les hôtes des agendas en lien (et data: pour les images), jamais * ni https:', () => {
   for (const [nom, valeurs] of politique) {
     for (const v of valeurs) assert.ok(!['*', 'https:', 'http:'].includes(v), `${nom} ouvre ${v}`);
   }
   // Les agendas en lien (02/12/2026, choix du porteur : liens directs, sans relais) : les seuls hôtes des agendas courants, déclarés dans « Adresses que l'app appelle » de GFS-ETAT.
-  assert.deepEqual(politique.get('connect-src'), ["'self'", ...AGENDAS]);
+  // La preuve du propriétaire, seule (04/12/2026, choix du porteur : la DINUM et docs.getgrist.com seulement, app/rights/owner-proof.js) : la liste des webhooks du document.
+  assert.deepEqual(politique.get('connect-src'), ["'self'", ...GRIST, ...AGENDAS]);
   assert.deepEqual(politique.get('img-src'), ["'self'", 'data:']);
   for (const d of ['font-src', 'media-src', 'worker-src']) assert.equal(politique.has(d), false, `${d} reste fermé par default-src`);
 });

@@ -1,10 +1,16 @@
-// La fenêtre « Simplifier l'affichage » (roue) : chaque élément qu'on peut masquer, rangé par endroit, avec deux cases : « Pour tous » (le réglage de la vue, au geste de qui peut
-// modifier le document, avec Annuler) et « Pour moi » (le navigateur). Une case cochée = l'élément se voit. Le profil « agenda d'événements » coche d'un clic la maquette de
-// l'agenda PUI. Une case indisponible reste visible, grisée, avec sa raison (charte).
+// La fenêtre « Simplifier l'affichage » (roue) : chaque élément qu'on peut masquer, rangé par endroit, avec ses cases. Sans rôles connus : « Pour tous » (le réglage de la vue ou de
+// l'agenda, au geste de qui peut le régler, avec Annuler) et « Pour moi » (le navigateur). Dans un agenda dont GFS dit les droits (app/rights/, maquette du 03/12) : « Contributeurs »,
+// « Visiteurs » et « Pour moi » ; seule l'administration de l'agenda règle les deux premières. Une case cochée = l'élément se voit. Le profil « agenda d'événements » coche d'un clic la
+// maquette de l'agenda PUI. Une case indisponible reste visible, grisée, avec sa raison (charte).
 import { h } from '../../kit/js/dom.js';
 import { ModalBase } from '../../kit/js/modal-base.js';
 import { reasonLine } from '../reason.js';
 import { ELEMENTS, EVENTS_PROFILE, GROUPS, toggled } from './profile.js';
+
+// Les colonnes réglées pour d'autres que soi : une seule (« Pour tous ») sans rôles, deux (contributeurs, visiteurs) avec.
+// `focus` : le début de `data-focus` des cases (le clavier revient sur la même case après une écriture ; les essais les retrouvent).
+const COLUMNS_FOR_ALL = [{ key: 'ui', head: 'ui.forAll', of: 'ui.forAllOf', focus: 'all' }];
+const COLUMNS_BY_ROLE = [{ key: 'ui', head: 'ui.contributors', of: 'ui.contributorsOf', focus: 'contributors' }, { key: 'uiVisitors', head: 'ui.visitors', of: 'ui.visitorsOf', focus: 'visitors' }];
 
 // La case d'une ligne ; `disabled` : grisée, le clic dit pourquoi.
 function box({ on, label, disabled, reason, onToggle, focus, explain }) {
@@ -14,24 +20,26 @@ function box({ on, label, disabled, reason, onToggle, focus, explain }) {
   });
 }
 
-function rows({ t, profile, problem, setPage, explain }) {
-  const forAll = profile.page();
+// lists : { ui, uiVisitors? } (ce qui est masqué pour chaque colonne) ; columns : COLUMNS_FOR_ALL ou COLUMNS_BY_ROLE ; byRole : les rôles sont connus (la raison de « Pour moi »).
+function rows({ t, profile, problem, lists, columns, byRole, setLists, explain }) {
+  const forMe = profile.page();
   const mine = profile.mine();
   const hidden = profile.hidden();
   return GROUPS.flatMap(group => [
-    h('tr', { class: 'app-ui-group' }, h('th', { scope: 'colgroup', colspan: '3' }, t(`ui.group.${group}`))),
+    h('tr', { class: 'app-ui-group' }, h('th', { scope: 'colgroup', colspan: String(columns.length + 2) }, t(`ui.group.${group}`))),
     ...ELEMENTS.filter(element => element.group === group).map(({ key }) => {
       const label = t(`ui.el.${key}`);
-      const all = box({ on: !forAll.includes(key), label: t('ui.forAllOf', { label }), disabled: Boolean(problem), reason: problem ? t(problem) : '', onToggle: () => setPage(toggled(forAll, key)),
-        focus: `all:${key}`, explain });
-      const me = box({ on: !hidden.has(key), label: t('ui.forMeOf', { label }), disabled: forAll.includes(key), reason: t('ui.hiddenForAll'), onToggle: () => profile.setMine(toggled(mine, key)),
-        focus: `me:${key}`, explain });
-      return h('tr', null, h('th', { scope: 'row' }, label), h('td', null, all), h('td', null, me));
+      const others = columns.map(column => box({ on: !lists[column.key].includes(key), label: t(column.of, { label }), disabled: Boolean(problem), reason: problem ? t(problem) : '',
+        onToggle: () => setLists({ [column.key]: toggled(lists[column.key], key) }), focus: `${column.focus}:${key}`, explain }));
+      const me = box({ on: !hidden.has(key), label: t('ui.forMeOf', { label }), disabled: forMe.includes(key), reason: t(byRole ? 'ui.hiddenForRole' : 'ui.hiddenForAll'),
+        onToggle: () => profile.setMine(toggled(mine, key)), focus: `me:${key}`, explain });
+      return h('tr', null, h('th', { scope: 'row' }, label), ...others.map(cell => h('td', null, cell)), h('td', null, me));
     }),
   ]);
 }
 
-// profile : createUiProfile (apply.js) ; page : { problem() → clé | null, set(liste) → promesse (l'hôte écrit et entre le geste dans la pile), refusal(erreur) → clé }.
+// profile : createUiProfile (apply.js) ; page : { problem() → clé | null, set(liste | { ui, uiVisitors }) → promesse (l'hôte écrit et entre le geste dans la pile),
+// refusal(erreur) → clé, roles() → null, ou { role, byRole, lists: { ui, uiVisitors } } dans un agenda dont les rôles sont connus (app/rights/), intro() → la clé de l'introduction }.
 export function createUiWindow({ I18n, profile, page }) {
   const t = (key, vars) => I18n.t(key, vars);
   const win = ModalBase.create({ id: 'app-ui-window', titleId: 'app-ui-title', size: 'md' });
@@ -41,13 +49,14 @@ export function createUiWindow({ I18n, profile, page }) {
   const { element: why, show: explain } = reasonLine('attr-note app-ui-why');
   let busy = false;
 
-  async function setPage(list) {
+  // Une liste seule (« Pour tous » sans rôles) ou les deux colonnes par rôle, écrites en un geste.
+  async function setLists(changes) {
     const problem = page.problem();
     if (problem) { explain(t(problem)); return; }
     busy = true;
     fill();
     try {
-      await page.set(list);
+      await page.set(page.roles?.()?.byRole ? changes : changes.ui);
     } catch (error) {
       explain(t(page.refusal(error)));
     } finally {
@@ -56,28 +65,40 @@ export function createUiWindow({ I18n, profile, page }) {
     }
   }
 
+  function actionsRow(problem, lists, columns) {
+    const action = (label, run, disabled, focus) => h('button', { type: 'button', class: 'app-link-button app-ui-action', 'aria-disabled': disabled ? 'true' : undefined, title: disabled ? t(disabled) : undefined,
+      dataset: { focus }, on: { click: () => (disabled ? explain(t(disabled)) : run()) } }, label);
+    const all = value => Object.fromEntries(columns.map(column => [column.key, value]));
+    const anyHidden = columns.some(column => lists[column.key].length);
+    return h('div', { class: 'app-ui-actions' },
+      action(t('ui.events'), () => setLists(all(EVENTS_PROFILE)), problem, 'events'),
+      // Rien à réafficher : grisé, avec sa raison (recette du 04/12 : le clic ne changeait rien à l'écran).
+      action(t('ui.showAllForAll'), () => setLists(all([])), problem ?? (anyHidden ? null : 'ui.nothingForAll'), 'all'),
+      action(t('ui.showAllForMe'), () => profile.setMine([]), profile.mine().length ? null : 'ui.nothingForMe', 'mine'));
+  }
+
   function fill() {
     const active = win.body.contains(document.activeElement) ? document.activeElement.dataset?.focus : null;
     const problem = busy ? 'ui.busy' : page.problem();
+    const roles = page.roles?.() ?? null;
+    const columns = roles?.byRole ? COLUMNS_BY_ROLE : COLUMNS_FOR_ALL;
+    const lists = roles?.lists ?? { ui: profile.page() };
     win.title.textContent = t('ui.title');
     cancel.textContent = t('app.close');
-    const action = (label, run, disabled, focus) => h('button', { type: 'button', class: 'app-link-button app-ui-action', 'aria-disabled': disabled ? 'true' : undefined, title: disabled ? t(disabled) : undefined,
-      dataset: { focus }, on: { click: () => (disabled ? explain(t(disabled)) : run()) } }, label);
-    const actions = h('div', { class: 'app-ui-actions' },
-      action(t('ui.events'), () => setPage(EVENTS_PROFILE), problem, 'events'),
-      // Rien à réafficher : grisé, avec sa raison (recette du 04/12 : le clic ne changeait rien à l'écran).
-      action(t('ui.showAllForAll'), () => setPage([]), problem ?? (profile.page().length ? null : 'ui.nothingForAll'), 'all'),
-      action(t('ui.showAllForMe'), () => profile.setMine([]), profile.mine().length ? null : 'ui.nothingForMe', 'mine'));
-    const head = h('tr', null, h('th', { scope: 'col' }, t('ui.element')), h('th', { scope: 'col' }, t('ui.forAll')), h('th', { scope: 'col' }, t('ui.forMe')));
-    const table = h('div', { class: 'app-ui-scroll' }, h('table', { class: 'app-ui-table' }, h('thead', null, head), h('tbody', null, rows({ t, profile, problem, setPage, explain }))));
+    const head = h('tr', null, h('th', { scope: 'col' }, t('ui.element')), ...columns.map(column => h('th', { scope: 'col' }, t(column.head))), h('th', { scope: 'col' }, t('ui.forMe')));
+    const table = h('div', { class: 'app-ui-scroll' }, h('table', { class: 'app-ui-table' }, h('thead', null, head),
+      h('tbody', null, rows({ t, profile, problem, lists, columns, byRole: Boolean(roles?.byRole), setLists, explain }))));
+    const intro = h('p', { class: 'attr-intro' }, t(page.intro?.() ?? 'ui.intro'), roles?.role ? ` ${t('rights.yourRole', { role: t(`rights.role.${roles.role}`) })}` : '');
     // La raison d'un clic grisé se dit sous les boutons, visible sans défiler (recette du 04/12).
-    win.body.replaceChildren(h('p', { class: 'attr-intro' }, t('ui.intro')), actions, why, table);
+    win.body.replaceChildren(intro, actionsRow(problem, lists, columns), why, table);
     if (active) [...win.body.querySelectorAll('[data-focus]')].find(el => el.dataset.focus === active)?.focus();
   }
 
   profile.onChange(() => { if (win.isOpen()) fill(); });
   return {
     open() { fill(); win.show(); },
+    // Les droits ou les réglages ont changé pendant que la fenêtre est ouverte.
+    refresh() { if (win.isOpen() && !busy) fill(); },
     retranslate() { if (win.isOpen()) fill(); },
   };
 }

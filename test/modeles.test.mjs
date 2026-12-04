@@ -484,6 +484,39 @@ test('la source : les champs et le profil d\'un agenda d\'avant les modèles s\'
   assert.deepEqual(source.agendaFields(), ['Category']);
 });
 
+test('droits par agenda (04/12) : les deux listes par rôle s\'écrivent en un geste, celle des visiteurs retombe sur celle des contributeurs ; la visibilité d\'un attribut s\'écrit avec Annuler ; hors agenda, refusé', async () => {
+  const port = fakeDoc({ ...VUE,
+    [AGENDAS_TABLE]: { columns: [{ id: 'Name', type: 'Text' }, { id: 'Kind', type: 'Text' }, { id: 'Settings', type: 'Text' }], rows: [{ id: 1, Name: 'Équipe', Kind: 'agenda', Settings: '' }] },
+    [EVENTS_TABLE]: { columns: eventBaseColumns().map(c => ({ id: c.id, type: c.type })), rows: [] } });
+  port.options = { ...options };
+  const source = createSource(port, quick);
+  await source.start();
+  await assert.rejects(source.setUi({ ui: ['search'], uiVisitors: ['recap'] }), /agenda\.none/, 'deux listes hors agenda : refusé');
+  await assert.rejects(source.setVisibility('Category', 'admins'), /agenda\.none/);
+  assert.deepEqual(source.visibility(), {});
+  await source.openAgenda(1);
+  assert.deepEqual(source.ui('uiVisitors'), ['search'], 'sans liste : celle de la page');
+  const lists = await source.setUi({ ui: ['mode'], uiVisitors: ['mode', 'recap'], autre: ['search'] });
+  assert.deepEqual([source.ui(), source.ui('ui'), source.ui('uiVisitors')], [['mode'], ['mode'], ['mode', 'recap']]);
+  assert.deepEqual(JSON.parse(port.doc[AGENDAS_TABLE].rows[0].Settings), { ui: ['mode'], uiVisitors: ['mode', 'recap'] }, 'une autre clé est écartée');
+  const contributorsOnly = await source.setUi({ ui: ['search'] });
+  assert.deepEqual(source.ui('uiVisitors'), ['mode', 'recap'], 'la liste des visiteurs reste quand seule celle des contributeurs change');
+  await contributorsOnly.undo();
+  const shown = await source.setVisibility('Category', 'admins');
+  assert.deepEqual(source.visibility(), { Category: 'admins' });
+  assert.equal(await source.setVisibility('Category', 'admins'), null, 'rien ne change');
+  await source.setVisibility('Place', 'group:com');
+  assert.deepEqual(source.visibility(), { Category: 'admins', Place: 'group:com' });
+  await shown.undo();
+  assert.deepEqual(source.visibility(), {}, 'Annuler reprend le réglage d\'avant ce geste');
+  await shown.redo();
+  assert.deepEqual(source.visibility(), { Category: 'admins' });
+  await lists.undo();
+  assert.deepEqual(source.ui('uiVisitors'), ['search']);
+  await source.setVisibility('Category', null);
+  assert.equal('visibility' in (JSON.parse(port.doc[AGENDAS_TABLE].rows[0].Settings || '{}')), false, 'tout le monde : rien d\'écrit');
+});
+
 test('hors de GFS, la page retient l\'agenda créé (cal_agenda, au seul geste) et le rouvre ; « Fermer l\'agenda » ramène la table de la vue, avec Annuler ; dans GFS, rien n\'est retenu', async () => {
   const port = fakeDoc(VUE);
   port.options = { ...options };

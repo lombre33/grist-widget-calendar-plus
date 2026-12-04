@@ -2,6 +2,7 @@
 // Rétablir. La source (grist/source.js, moderation-source.js) écrit.
 import { moderationOf, pendingItems } from './moderation-model.js';
 import { createModerationWindow } from './moderation-window.js';
+import { adminRefusal } from '../rights/rights.js';
 
 // Ce que la fenêtre montre de l'agenda ouvert.
 export function moderationInfo(state) {
@@ -22,6 +23,8 @@ export function createModerationHost({ I18n, source, getState, record, flash, re
     I18n,
     info: () => moderationInfo(getState()),
     onView: id => show(id),
+    // Publier et Refuser : l'administration de l'agenda (maquette du 03/12) ; les autres voient la liste, grisée, avec la raison.
+    problem: () => adminRefusal(getState()?.rights),
     onDecide: async (id, decision) => {
       const title = getState()?.lines?.find(line => line.id === id)?.titre || I18n.t('card.untitled');
       try {

@@ -5,6 +5,7 @@ import { timeZoneOf } from '../grist/dates.js';
 import { emptyTrash } from './trash-source.js';
 import { trashColumnPlan, trashItems } from './trash-model.js';
 import { createTrashWindow } from './trash-window.js';
+import { writeRefusal } from '../rights/rights.js';
 
 // Pourquoi on ne peut pas mettre cet événement à la corbeille (une clé de texte), ou null : la source pas prête, une ligne d'ailleurs (agenda en lien, table superposée : lus
 // seulement), une colonne de corbeille à formule.
@@ -13,7 +14,8 @@ export function trashRefusal(state, line = null) {
   if (state?.status !== 'ready') return 'create.notReady';
   // Une occurrence d'un événement périodique (« 12@2026-12-10 ») part avec sa série (app/repeat/) : c'est une ligne de la table lue.
   if (line && typeof seriesIdOf(line.id) !== 'number') return String(line.id).startsWith('ics:') ? 'feeds.readOnly' : 'overlay.readOnly';
-  return state.trash?.problem ?? null;
+  // Un visiteur de l'agenda le lit seulement (app/rights/).
+  return writeRefusal(state.rights) ?? state.trash?.problem ?? null;
 }
 
 // Ce que la fenêtre montre : la table (ou le nom de l'agenda ouvert), la colonne (ou celle qui naîtra), les événements de la corbeille.
@@ -53,6 +55,7 @@ export function createTrashHost({ I18n, source, getState, record, flash, refusal
   return {
     window,
     // La ligne de la roue : grisée tant que la source n'est pas prête.
-    menu: { open: () => window.open(), problem: () => (getState()?.status === 'ready' ? null : 'menu.notReady') },
+    // Restaurer, supprimer, vider : des écritures, grisées pour un visiteur de l'agenda (app/rights/).
+    menu: { open: () => window.open(), problem: () => (getState()?.status === 'ready' ? writeRefusal(getState()?.rights) : 'menu.notReady') },
   };
 }

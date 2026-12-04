@@ -18,7 +18,11 @@ export function rubricRows({ column, data, filters, t, onFilters }) {
 }
 
 // Le bouton « … » d'une rubrique et son menu. onRemove : null hors de Grist (la ligne reste, grisée, avec sa raison).
-export function rubricMore({ column, t, onHide, onRemove }) {
+const removeItem = ({ column, t, onRemove, problem }) => ({ id: 'remove', label: t('side.remove'), sub: t('side.removeSub', { col: column.label ?? column.id }), disabled: Boolean(problem),
+  reason: problem ? t(problem) : '', onPick: () => onRemove(column) });
+
+// onRemove(column) : « Retirer l'attribut », ou null hors de Grist ; removeProblem() : la raison de le griser (l'agenda se règle par son administration), ou null.
+export function rubricMore({ column, t, onHide, onRemove, removeProblem = () => null }) {
   const name = t('side.more', { name: column.label });
   const button = h('button', { type: 'button', class: 'side-more', 'aria-label': name, title: name, 'aria-haspopup': 'menu', 'aria-expanded': 'false', dataset: { focus: `more:${column.id}` } },
     h('span', { class: 'side-icon side-icon-more', 'aria-hidden': 'true' }));
@@ -26,7 +30,7 @@ export function rubricMore({ column, t, onHide, onRemove }) {
     anchor: button, label: name, id: 'side-rubric-menu',
     items: [
       { id: 'hide', label: t('side.hide'), sub: t('side.hideSub'), onPick: () => onHide(column.id) },
-      { id: 'remove', label: t('side.remove'), sub: t('side.removeSub', { col: column.label ?? column.id }), disabled: !onRemove, reason: t('menu.gristOnly'), onPick: () => onRemove(column) },
+      removeItem({ column, t, onRemove, problem: onRemove ? removeProblem() : 'menu.gristOnly' }),
     ],
   }));
   return button;

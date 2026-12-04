@@ -33,6 +33,7 @@ const withoutStatus = (request, moderation) => (moderation && request?.values &&
   ? { ...request, values: Object.fromEntries(Object.entries(request.values).filter(([colId]) => colId !== moderation.column)) } : request);
 import { repeatGestures } from '../repeat/repeat-source.js';
 import { unnamed } from './unnamed.js';
+import { NO_RIGHTS } from '../rights/rights.js';
 
 export const OPTION_TABLE = 'cal_table';
 export const OPTION_MAPPING = 'cal_mapping';
@@ -397,6 +398,9 @@ function calendarGestures({ state, port, columns, write }) {
   };
 }
 
+// Les deux listes de « Simplifier l'affichage » par rôle ({ ui?, uiVisitors? }), nettoyées ; une autre clé est écartée.
+const uiLists = lists => Object.fromEntries(Object.entries(lists ?? {}).filter(([key]) => ['ui', 'uiVisitors'].includes(key)).map(([key, value]) => [key, cleanHidden(value)]));
+
 // identity : { me() → mon adresse ou null, known() → GFS l'a dite (l'app l'écrit), learn(adresse) } (les réponses aux Actions) ; sans elle, l'app ne sait jamais qui répond.
 const NO_IDENTITY = Object.freeze({ me: () => null, known: () => false, learn: () => {} });
 // keepAgenda : la page retient son agenda dans ses réglages (`cal_agenda`), c'est-à-dire hors de GFS.
@@ -405,6 +409,8 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
   const state = { status: 'loading', model: { tables: {} }, sectionTable: null, tableId: null, mapping: cleanMapping(null), lines: [], unreadable: 0, error: null, saved: false, rows: [], attributes: [], attributeLabels: new Map(),
     overlays: [], scope: null, agenda: null, trash: emptyTrash() };
   let options = null;
+  // Les droits de la personne sur l'agenda ouvert (app/rights/), posés par l'hôte ; rien ne s'écrit d'après eux : Grist décide.
+  let rights = NO_RIGHTS;
   // L'agenda de GFS ouvert (agenda-source.js), ou null : la table de la vue. Jamais écrit dans les réglages.
   // undefined tant que rien ne l'a choisi : hors de GFS, celui que la page retient (`cal_agenda`) ; null : la table de la vue.
   let chosenAgenda;
@@ -505,12 +511,28 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
       await put(after)();
       return { undo: put(before), redo: put(after) };
     },
-    // Le profil d'interface « Pour tous » : celui de l'agenda ouvert s'il en a un (`Settings.ui`, palier 2), sinon celui de cette vue (`cal_ui`).
-    ui: () => cleanHidden(agendaNow() && state.agenda?.settings?.ui ? state.agenda.settings.ui : options?.[OPTION_UI]),
-    // « Simplifier l'affichage › Pour tous » : rend { undo, redo }, ou null quand rien ne change. Dans un agenda ouvert, ses réglages ; sinon ceux de la vue.
+    // Les droits de la personne sur l'agenda ouvert (app/rights/rights.js : { role, source }) ; la fenêtre « Colonnes et attributs » les lit pour griser un choix de visibilité.
+    rights: () => rights,
+    setRights(next) { rights = next ?? NO_RIGHTS; },
+    // Qui voit chaque attribut de l'agenda ouvert (`Settings.visibility`, app/rights/visibility.js) ; {} hors agenda.
+    visibility: () => (agendaNow() ? state.agenda?.settings?.visibility ?? {} : {}),
+    // Réserver un attribut de l'agenda ouvert (ou le rendre à tous : `value` null) ; { undo, redo } pour la pile, ou null quand rien ne change. Hors agenda : refusé.
+    async setVisibility(colId, value) {
+      if (state.status !== 'ready' || !agendaNow()) throw new Error('écriture refusée : agenda.none');
+      return agendaFiles.setAgendaVisibility(colId, value);
+    },
+    // Le profil d'interface « Pour tous » : celui de l'agenda ouvert s'il en a un (`Settings.ui`, palier 2), sinon celui de cette vue (`cal_ui`). `key` : 'ui' (contributeurs, et tous
+    // quand les rôles ne sont pas connus) ou 'uiVisitors' (visiteurs : sans liste à eux, celle des contributeurs ; app/rights/rights.js). Hors agenda, une seule liste.
+    ui: (key = 'ui') => {
+      const settings = agendaNow() ? state.agenda?.settings : null;
+      return cleanHidden(settings?.[key] ?? settings?.ui ?? options?.[OPTION_UI]);
+    },
+    // « Simplifier l'affichage › Pour tous » : rend { undo, redo }, ou null quand rien ne change. Dans un agenda ouvert, ses réglages ; sinon ceux de la vue. `list` : une liste
+    // (`ui`), ou { ui?, uiVisitors? } dans un agenda dont les rôles sont connus (les deux colonnes de la fenêtre, en un geste).
     async setUi(list) {
       if (state.status !== 'ready') throw new Error('écriture refusée : source pas prête');
-      if (agendaNow()) return agendaFiles.setAgendaUi(cleanHidden(list));
+      if (agendaNow()) return agendaFiles.setAgendaUi(Array.isArray(list) ? cleanHidden(list) : uiLists(list));
+      if (!Array.isArray(list)) throw new Error('écriture refusée : agenda.none');
       const before = cleanHidden(options?.[OPTION_UI]);
       const after = cleanHidden(list);
       if (sameList(before, after)) return null;

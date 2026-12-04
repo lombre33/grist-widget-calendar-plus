@@ -25,6 +25,12 @@ function serveur() {
       const f = kit ? path.join(kit, decodeURIComponent(url.pathname).slice('/kit'.length)) : path.join(root, url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname));
       if (!f.startsWith(base) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end(); return; }
       res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' });
+      // CAL_CSP_GRIST=1 : la politique de la page permet ce Grist (connect-src), comme elle permet la DINUM et docs.getgrist.com en ligne : la preuve du propriétaire
+      // (app/rights/owner-proof.js) se mesure ici. Seule la page servie au labo change ; index.html du dépôt reste tel quel.
+      if (process.env.CAL_CSP_GRIST && !kit && path.basename(f) === 'index.html') {
+        res.end(fs.readFileSync(f, 'utf8').replace("connect-src 'self'", `connect-src 'self' ${new URL(GRIST).origin}`));
+        return;
+      }
       fs.createReadStream(f).pipe(res);
     }).listen(Number(process.env.CAL_PORT) || 0, () => resolve(s));
   });
@@ -116,4 +122,4 @@ async function fermerVisite(page) {
   }
 }
 
-module.exports = { demarrer, api, creerDocument, ouvrir, GRIST };
+module.exports = { demarrer, serveur, api, creerDocument, ouvrir, fermerVisite, GRIST };

@@ -29,6 +29,10 @@ Le modèle PUI masque des éléments pour tous (son profil d'interface) : « Heu
 
 Quelques lignes se passent aussi sur la démonstration (la page ouverte hors de Grist) : ce sont les états grisés « Dans Grist seulement ».
 
+### Les droits par agenda (0.56.0)
+
+Qui règle un agenda (son interface, ses attributs, la modération) : seule, les propriétaires du document (les éditeurs contribuent) ; dans GFS, l'administration de l'agenda que dit « Partager… » (contributeurs : écriture, visiteurs : lecture). Pour passer W-21, W-22, M-22 et S-26, il faut deux personnes dans un même Grist : `test/grist/essai-droits.cjs` lance le scénario sur un Grist de connexion d'essai (port 8485, commande en tête du fichier). À la main dans le Grist de la DINUM : la propriétaire ouvre l'agenda, puis une personne invitée comme éditrice. Ailleurs (un autre Grist), le rôle n'est pas connu et rien n'est grisé. Dans GFS, W-23 et B-20 attendent que GFS pose `origins()` (correctif du kit 0009).
+
 ### Ce qui est automatisé
 
 `test/grist/recette.cjs` (vrai Grist) et `test/navigateur/recette.test.mjs` (démonstration, 700 × 400, français puis anglais) ouvrent chaque zone tour à tour et appliquent les règles T-01 à T-04 à tout ce qu'ils voient ; les règles des libellés sont dans `test/grist/recette-libelles.cjs` (essais : `test/recette-libelles.test.mjs`).
@@ -85,6 +89,7 @@ La barre du haut, de gauche à droite (`#app-bar`).
 | B-17 | Réglages (Settings), la roue | `#app-settings` | Clic, puis second clic | Le menu de la roue s'ouvre (`#app-settings-menu`), le second clic le ferme. | `test/navigateur/app.test.mjs`, `test/grist/essais-idees.cjs` |
 | B-18 | Logo Grist Factory | `#app-logo` | Regarder | Le logo en haut à droite ; texte de remplacement « Grist Factory ». | `test/navigateur/app.test.mjs`, `test/navigateur/bar.test.mjs` |
 | B-19 | La barre entière | `#app-bar` | 700 × 400, puis 1200 px | Tout tient sur une ligne ; rien ne passe sous la roue ; rien n'est coupé sans infobulle. | `test/navigateur/bar.test.mjs` |
+| B-20 | Créer + pour un visiteur de l'agenda (0.56.0) | `#app-create` | Dans GFS, un agenda partagé en lecture : clic | Grisé, jamais masqué ; la raison : « Cet agenda est en lecture seule pour vous : la personne qui vous l'a partagé ne vous donne que la lecture. » Un contributeur et l'administration créent. Glisser un événement ne le déplace pas. | `test/droits.test.mjs`, `test/grist/essai-droits.cjs` (contributeur) |
 
 ## 3. Volet latéral
 
@@ -117,6 +122,8 @@ La colonne de gauche (`#side`), de haut en bas. Le modèle PUI masque la rubriqu
 | S-23 | Sans valeur pour l'instant : … (No value yet: …) | `.side-empty-rubrics` | Regarder | Les rubriques vides, nommées par leur libellé. | `test/grist/essais-0312.cjs` |
 | S-24 | Ajouter un attribut (Add an attribute) | `.side-add-line` | Clic | La fenêtre « Nouvel attribut » (`#app-attribute-window`). Jamais masqué : grisé, avec sa raison, pour qui ne peut pas modifier le document. | `test/navigateur/side.test.mjs`, `test/grist/essais-modeles.cjs` |
 | S-25 | Temps passé… (Time spent…) | `.side-recap` | Clic | La fenêtre « Temps passé » (`#app-recap-window`). | `test/navigateur/profil.test.mjs`, `test/navigateur/side.test.mjs` |
+| S-26 | Retirer l'attribut, sans le droit de régler l'agenda (0.56.0) | `#side-rubric-menu [data-id="remove"]` | Agenda ouvert par un éditeur qui n'est pas propriétaire (seule), ou un contributeur ou un visiteur (GFS) : clic | Grisé ; la raison sous le menu : « Réservé aux propriétaires du document : … » (seule) ou « Réservé à l'administration de cet agenda : … » (GFS). « Masquer cette rubrique » reste. | `test/navigateur/droits.test.mjs` |
+| S-27 | Rubrique d'un attribut réservé (0.56.0) | `.side-section[data-key="attr:…"]` | Un attribut dont `Settings.visibility` dit `admins`, vu par qui n'administre pas | La rubrique n'est pas dans le volet, ni le champ dans la fiche et la bulle de création ; l'administration (et tout le monde quand le rôle n'est pas connu) la voit. Un confort d'affichage : la valeur reste lisible dans Grist. | `test/droits.test.mjs` (withRights) ; le choix se règle dans « Colonnes et attributs » (fil des attributs) |
 
 ## 4. Vues
 
@@ -223,6 +230,10 @@ Les fenêtres de l'app (base `.pp-modal` du kit), dans l'ordre où on les ouvre.
 | W-18 | Simplifier l'affichage (Simplify the display) | `#app-ui-window` | Cocher « Pour tous » puis « Pour moi » sur une ligne ; « Tout réafficher pour tous » | L'élément disparaît (pour tous : réglage de la vue, avec Annuler ; pour moi : dans le navigateur) ; chaque case cochée masque vraiment quelque chose. | `test/navigateur/profil.test.mjs`, `test/grist/essais-modeles.cjs` |
 | W-19 | À modérer (To review) | `#app-moderation-window` | « Voir », « Publier », « Refuser » sur un événement proposé | Voir : la fenêtre se ferme et la fiche s'ouvre sur l'événement ; Publier, Refuser : le Statut s'écrit, l'avis propose Annuler. | `test/grist/essais-modeles.cjs` |
 | W-20 | Toute fenêtre | `.pp-modal` (fenêtre du kit) | Échap ; Tab ; 700 × 400 | Échap ferme ; le focus reste dans la fenêtre ; elle tient dans le cadre et défile au besoin. | `test/navigateur/profil.test.mjs`, `test/grist/essais-modeles.cjs` |
+| W-21 | Simplifier l'affichage, seule, propriétaire du document (0.56.0) | `#app-ui-window` | Agenda ouvert dans Grist sans GFS, par une propriétaire | L'introduction dit « … se règle par les propriétaires du document … Votre rôle dans cet agenda : Administration. » ; les cases « Pour tous » se cochent (réglage de l'agenda, avec Annuler). | `test/grist/essai-droits.cjs` |
+| W-22 | Simplifier l'affichage, seule, éditeur non propriétaire (0.56.0) | `#app-ui-window` | Même agenda, ouvert par un éditeur | « Votre rôle dans cet agenda : Contributeur. » ; « Pour tous » et les deux liens « Profil… », « Tout réafficher pour tous » grisés, la raison « Réservé aux propriétaires du document : les éditeurs utilisent l'agenda sans changer ses réglages. » sous les liens ; « Pour moi » marche ; un élément masqué pour tous a sa case « Pour moi » grisée. Rien n'est écrit. | `test/grist/essai-droits.cjs`, `test/navigateur/droits.test.mjs` |
+| W-23 | Simplifier l'affichage, dans GFS, par rôle (0.56.0) | `#app-ui-window` thead | Agenda partagé dans GFS (« Partager… » actif), ouvert par son administration | Colonnes « Contributeurs », « Visiteurs », « Pour moi » ; une case « Visiteurs » n'écrit que la liste des visiteurs ; « Tout réafficher pour tous » vide les deux. Un contributeur ou un visiteur : les deux colonnes grisées, « Réservé à l'administration de cet agenda : … » ; un visiteur voit le profil des visiteurs. Demande GFS 0009 (`origins()`) : sans elle, comme W-21 et W-22. | `test/navigateur/droits.test.mjs` ; dans GFS : à passer après 0009 |
+| W-24 | À modérer, sans le droit de régler l'agenda (0.56.0) | `#app-moderation-window [data-moderate]` | Un éditeur (seule) ou un contributeur (GFS) : « Publier », « Refuser » | Grisés, la raison sous l'introduction ; rien n'est décidé. « Voir » marche pour tous. | `test/navigateur/droits.test.mjs` |
 
 ## 8. Menus
 
@@ -251,6 +262,8 @@ La roue (`#app-settings-menu`), le menu des vues (`#app-views-menu`), le menu de
 | M-19 | Note du menu des vues | `#app-views-menu .app-menu-note` | Regarder | « Ces choix d'affichage restent dans votre navigateur. » | à couvrir |
 | M-20 | Une table par-dessus | `#app-overlay-menu [data-id^="overlay-"]` | Cocher une table | Ses lignes datées s'affichent par-dessus, en lecture seule ; la table lue et les tables illisibles sont grisées avec leur raison ; Annuler. | `test/grist/essais-idees.cjs`, `test/grist/essais-0312.cjs` |
 | M-21 | Tout menu | `.app-menu-list[role="menu"]` | ↑ ↓, Échap, clic dehors, clic sur une ligne grisée | Le focus passe d'une ligne à l'autre ; Échap et le clic dehors ferment ; une ligne grisée montre sa raison sous le menu (`.app-menu-reason`), entière et dans le cadre, même en 700 × 400. | `test/navigateur/accessibilite.test.mjs`, `test/navigateur/app.test.mjs` |
+| M-22 | Colonnes et attributs…, Ajouter un attribut…, sans le droit de régler l'agenda (0.56.0) | `#app-settings-menu [data-id="columns"]`, `[data-id="attribute"]` | Un éditeur qui n'est pas propriétaire (seule), ou un contributeur ou un visiteur (GFS) : clic | Grisés, jamais masqués ; « Réservé aux propriétaires du document : … » ou « Réservé à l'administration de cet agenda : … » sous le menu. La propriétaire, ou l'administration, les ouvre. Rôle inconnu (un autre Grist que la DINUM et docs.getgrist.com, GFS sans partage) : rien n'est grisé, comme avant. | `test/grist/essai-droits.cjs` |
+| M-23 | Corbeille…, pour un visiteur (0.56.0) | `#app-settings-menu [data-id="trash"]` | Dans GFS, agenda partagé en lecture : clic | Grisé, la phrase de lecture seule. | `test/droits.test.mjs` |
 
 ## 9. Raccourcis clavier
 

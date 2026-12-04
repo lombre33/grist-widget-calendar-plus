@@ -4,6 +4,7 @@ import { createAttributeWindow } from './attribute-window.js';
 import { directoryChoices } from './grist/attribute-actions.js';
 import { macrosInfo } from './grist/macros.js';
 import { refusalReason } from './grist/entries.js';
+import { adminRefusal } from './rights/rights.js';
 
 // La raison d'un « Annuler » refusé : la colonne a reçu des valeurs depuis (Calendrier+ ne les efface jamais), ou Grist refuse.
 export const undoRefusal = error => (/attribut rempli/.test(String(error?.message ?? '')) ? 'attr.filled' : refusalReason(error));
@@ -38,8 +39,13 @@ export function createAttributeHost({ I18n, source, getState, flash, directories
 
   return {
     window: win,
-    addAttribute: { open: () => win.open(), problem: () => (getState()?.status === 'ready' ? null : 'menu.notReady') },
+    // Les attributs d'un agenda se règlent par son administration (app/rights/) : grisé, avec sa raison, pour les autres rôles.
+    addAttribute: { open: () => win.open(), problem: () => (getState()?.status === 'ready' ? adminRefusal(getState()?.rights) : 'menu.notReady') },
+    // « Retirer l'attribut » du menu « … » d'une rubrique : la même règle.
+    removeProblem: () => adminRefusal(getState()?.rights),
     async removeAttribute(column) {
+      const refused = adminRefusal(getState()?.rights);
+      if (refused) { flash(refused); return; }
       try {
         await source.removeAttribute(column.id);
         flash(source.keptInView?.() ? 'attr.removedKept' : 'attr.removed', { vars: { name: column.label }, long: true });

@@ -12,6 +12,7 @@ import { creationFields } from './create-cells.js';
 import { moderationOf } from '../moderation/moderation-model.js';
 import { occurrenceLine, occurrenceOfId, repeatColumnsOf, seriesIdOf, seriesMove } from '../repeat/repeat-model.js';
 import { repeatProblem } from '../repeat/repeat-source.js';
+import { writeRefusal } from '../rights/rights.js';
 
 const ready = state => state?.status === 'ready';
 const columnFor = (state, role) => {
@@ -41,6 +42,8 @@ export function lineOf(state, id) {
 // Pourquoi on ne peut pas créer (une clé de texte), ou null.
 export function createRefusal(state) {
   if (state?.status === 'access') return 'status.access';
+  // Un visiteur de l'agenda le lit seulement (app/rights/) : tout ce qui écrit est grisé, avec la phrase de la consigne 008 de GFS.
+  if (writeRefusal(state?.rights)) return writeRefusal(state.rights);
   if (!ready(state)) return 'create.notReady';
   if (!state.abilities?.add) return 'create.readOnly';
   return null;
@@ -52,6 +55,7 @@ export function createRefusal(state) {
 export function personRefusal(state, hosted, tables = [], { roleOnly = false, line = null } = {}) {
   if (!hosted) return 'person.notGfs';
   if (foreign(line)) return foreignReason(line);
+  if (writeRefusal(state?.rights)) return writeRefusal(state.rights);
   if (!ready(state)) return 'create.notReady';
   const context = { mapping: state.mapping, columns: state.model.tables[state.tableId]?.columns ?? [], attributes: state.attributes ?? [] };
   return personRefusalOf(context, tables, { roleOnly });
@@ -99,6 +103,7 @@ export function detailsOf(state, id, words, me = null) {
 export function answerRefusal(state, line = null) {
   if (state?.status === 'access') return 'status.access';
   if (foreign(line)) return foreignReason(line);
+  if (writeRefusal(state?.rights)) return writeRefusal(state.rights);
   if (!ready(state)) return 'create.notReady';
   return null;
 }
@@ -107,6 +112,7 @@ export function answerRefusal(state, line = null) {
 export function tagRefusal(state, line = null) {
   if (state?.status === 'access') return 'status.access';
   if (foreign(line)) return foreignReason(line);
+  if (writeRefusal(state?.rights)) return writeRefusal(state.rights);
   return ready(state) ? null : 'create.notReady';
 }
 
@@ -114,6 +120,7 @@ export function tagRefusal(state, line = null) {
 export function taskRefusal(state, line = null) {
   if (state?.status === 'access') return 'status.access';
   if (foreign(line)) return foreignReason(line);
+  if (writeRefusal(state?.rights)) return writeRefusal(state.rights);
   if (!ready(state)) return 'create.notReady';
   const column = columnFor(state, 'description');
   if (!column) return 'tasks.noColumn';
@@ -125,6 +132,7 @@ export function moveRefusal(state, line) {
   if (state?.status === 'access') return 'status.access';
   if (!ready(state)) return 'create.notReady';
   if (foreign(line)) return foreignReason(line);
+  if (writeRefusal(state.rights)) return writeRefusal(state.rights);
   if (!state.abilities?.move || line?.modifiable === false) return 'postpone.readOnly';
   return line?.occurrence ? 'repeat.postpone' : null;
 }
@@ -140,6 +148,7 @@ export function repeatRefusal(state, line, which = 'rule') {
   if (state?.status === 'access') return 'status.access';
   if (!ready(state)) return 'create.notReady';
   if (foreign(line) || String(line?.id ?? '').startsWith('ics:')) return foreignReason(line);
+  if (writeRefusal(state.rights)) return writeRefusal(state.rights);
   if (!line?.debut) return 'repeat.noDate';
   const columns = repeatColumnsOf(state.model.tables[state.tableId]?.columns ?? []);
   if (which === 'until' && !line.repetition?.rrule) return 'repeat.needRule';
