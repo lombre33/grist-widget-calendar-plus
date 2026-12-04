@@ -532,7 +532,7 @@ En 0.54.0, la sorte « Macro » se dit « Macro-événement », et dans un agend
 
 **Emplacements de la fiche (0.65.0) dans le vrai Grist** (`CAL_CSP_GRIST=1`) : les six zones de « Colonnes et attributs » et la fiche, aucun constat (les pastilles déjà choisies ne sont pas recliquées : 19/23, 24/28, 28/32, 10/13, 14/18, 11/15 ; fiche 15/16).
 
-**Logos des valeurs (0.68.0) dans le vrai Grist** : fiche 15/16, Macro-événement (Référence) 10/13, la note « n'a pas de colonne Image » se lit ; un défaut envoyé au fil des corrections : dans « Nouvel attribut », valeurs prises dans une table, la case « Sert de type » est active mais ne se coche pas et ne dit rien.
+**Logos des valeurs (0.68.0) dans le vrai Grist** : fiche 15/16, Macro-événement (Référence) 10/13, la note « n'a pas de colonne Image » se lit ; un défaut envoyé au fil des corrections : dans « Nouvel attribut », valeurs prises dans une table, la case « Sert de type » est active mais ne se coche pas et ne dit rien. **Corrigé en 0.70.0** (c'était pire : la cocher vidait le type d'avant) : grisée avec sa raison ; repassé dans le vrai Grist, « Nouvel attribut » 14/18 et 11/16, aucun constat.
 
 Restent ouverts de la partie 12 : textes en dur mais dans la bonne langue (25, 26, 28, 30) ; noms des Actions figés à la création (32) ; `setCursorPos` dans un agenda (5, à mesurer) ; « tâche » dans le kit (33, demandé à GFS).
 
