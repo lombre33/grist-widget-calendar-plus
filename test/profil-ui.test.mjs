@@ -202,3 +202,11 @@ test('recette du 04/12 : « Simplifier l\'affichage » ne propose plus « Superp
   assert.ok(!EVENTS_PROFILE.includes('overlay'));
   assert.deepEqual(cleanHidden(['overlay', 'showInGrist', 'postpone']), ['postpone']);
 });
+
+test('scoped : une fenêtre ne change que ses éléments, les autres restent', async () => {
+  const { scoped } = await import('../app/ui/profile.js');
+  assert.deepEqual(scoped(['search', 'repeat'], ['repeat', 'times'], ['times']), ['search', 'times']);
+  assert.deepEqual(scoped(['search', 'repeat'], ['repeat', 'times'], []), ['search']);
+  assert.deepEqual(scoped(['search'], ['repeat'], ['search', 'repeat']), ['search', 'repeat'], 'un élément hors de ses endroits ne vient pas de `next`');
+  assert.deepEqual(scoped(['search'], ['repeat'], ['postpone']), ['search'], 'ni un élément hors de ses endroits qui y entrerait');
+});

@@ -43,7 +43,7 @@ function agendaSection(panel) {
   const { known, t } = panel;
   if (!known.table) return null;
   const list = agendaList({ table: known.table, rowCount: known.rowCount, ...known.agendaSource, hidden: [...panel.hiddenAgendas] });
-  const actions = { ...(panel.actions.agendas ?? {}), columns: panel.onOpenColumns, columnsProblem: panel.actions.columnsProblem ?? null };
+  const actions = { ...(panel.actions.agendas ?? {}), columns: panel.onOpenColumns, columnsProblem: panel.actions.columnsProblem ?? null, card: panel.actions.card ?? null };
   const rows = [...list.map(agenda => agendaRow({ agenda, t, actions, onToggle: key => panel.toggleAgenda(key) })), addAgendaLine({ t, actions })];
   return section(panel, 'agendas', t('side.agendas'), rows, { badge: list.filter(agenda => !agenda.shown).length });
 }

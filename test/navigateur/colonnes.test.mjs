@@ -240,3 +240,23 @@ test('taper un nom puis cliquer directement une autre carte : le clic compte, et
     await page.contexte.close();
   }
 });
+
+// Défaut vu en recette (04/12) : « Enregistrer » avec un nom déjà pris écrivait sa raison au bas du corps qui défile, hors de la fenêtre : le clic paraissait mort.
+test('« Enregistrer » refusé (nom déjà pris) : la raison s\'amène dans la vue, à 700 × 400', async () => {
+  const page = await banc.ouvrir({ largeur: 700, hauteur: 400 });
+  try {
+    const win = await fenetre(page, rdv, { attributs: ['Theme', 'Budget'], lignes: lignesRdv });
+    await win.locator('[data-card="new"]').click();
+    await win.locator('.setup-detail .attr-card[data-kind="text"]').click();
+    await win.locator('#setup-name').fill('Budget');
+    await win.locator('#setup-name').press('Tab');
+    await win.locator('.pp-modal-primary').click({ force: true });
+    const raison = win.locator('.pp-modal-body > .attr-error');
+    assert.match(await raison.innerText(), /existe déjà/);
+    const [r, c] = [await raison.boundingBox(), await win.locator('.pp-modal-body').boundingBox()];
+    assert.ok(r.y >= c.y && r.y + r.height <= c.y + c.height + 1, JSON.stringify({ r, c }));
+    assert.deepEqual(page.erreurs, []);
+  } finally {
+    await page.contexte.close();
+  }
+});
