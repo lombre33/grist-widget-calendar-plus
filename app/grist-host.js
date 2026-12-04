@@ -231,7 +231,10 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   const exportIcs = createIcsExport({ lines: () => shownLines, zone: () => adapter.timeZone() ?? browserZone(), source: () => state?.tableId ?? '', name: () => adapter.tableName() ?? '', flash,
     refusal: () => (state?.status === 'ready' ? null : 'create.notReady') });
   const exportWindow = createExportWindow({ I18n, lines: () => shownLines, shown: () => shell.shown(), today: () => side.today(), ics: exportIcs,
-    pp: createPpExport({ GfsLink, table: () => state?.tableId ?? '', save: saveFile }), name: () => adapter.tableName() ?? '' });
+    pp: createPpExport({ GfsLink, table: () => state?.tableId ?? '', save: saveFile }), name: () => adapter.tableName() ?? '',
+    // Le macro-événement coché seul (le bandeau) et la table de sa Référence : son programme (fabrication-plan.js).
+    programme: () => ({ picked: banner.picked(), tableId: state?.tableId ?? null,
+      target: state?.model?.tables?.[state?.tableId]?.columns?.find(c => c.id === banner.picked()?.colId)?.target ?? null }) });
   const lineOf = id => adapter.lineOf(id);
   // « Temps passé… » (roue) : les heures par type, ou par les attributs choisis, des lignes montrées ; rien n'est écrit.
   // « Temps passé » mesure par le type, ou par les attributs que la personne choisit (measures.js, retour d'Antoine du 04/12).

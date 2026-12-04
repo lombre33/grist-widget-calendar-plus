@@ -9,8 +9,9 @@ import { DEFAULT_PERIOD, PERIODS, anchorDay, linesIn, periodName, periodRange, s
 import { createPpSection, formatButton } from './pp-section.js';
 
 // lines() : les lignes que montrent les filtres ; shown() : { jourCourant, debut, fin, firstDay } du calendrier ; today() ; ics : l'export .ics (export-host.js) ;
-// pp : l'export par Publipostage+ (fabrication.js), null dans la démonstration ; name() : l'agenda ou la table, au début du nom des fichiers.
-export function createExportWindow({ I18n, lines, shown, today, ics, pp = null, name = () => '' }) {
+// pp : l'export par Publipostage+ (fabrication.js), null dans la démonstration ; name() : l'agenda ou la table, au début du nom des fichiers ; programme() : le macro-événement
+// coché seul, { picked, tableId, target } (son programme), ou null.
+export function createExportWindow({ I18n, lines, shown, today, ics, pp = null, name = () => '', programme = () => null }) {
   const t = (key, vars) => I18n.t(key, vars);
   const win = ModalBase.create({ id: 'app-export-window', titleId: 'app-export-title', size: 'md' });
   const { cancel, ok } = win.addButtons();
@@ -43,7 +44,7 @@ export function createExportWindow({ I18n, lines, shown, today, ics, pp = null, 
     win.body.replaceChildren(
       h('p', { class: 'attr-intro' }, t('export.intro')),
       h('div', { class: 'export-period' }, periods, where), count,
-      h('h3', { class: 'export-group' }, t('export.forLinkedIn')), ...forLinkedIn.render({ kind, range: current, list, language, name: name() }),
+      h('h3', { class: 'export-group' }, t('export.forLinkedIn')), ...forLinkedIn.render({ kind, range: current, list, language, name: name(), programme: programme() }),
       h('h3', { class: 'export-group' }, t('export.forAgenda')), h('div', { class: 'export-formats' }, file),
       reason.element);
     if (focus) win.body.querySelector(focus)?.focus();

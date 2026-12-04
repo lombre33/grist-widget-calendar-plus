@@ -2,11 +2,13 @@
 // données : Publipostage+ lit la table elle-même), la période et son libellé. Un appel est un fichier : l'image d'un trimestre, d'une année ou de dates sur plusieurs mois part en un
 // appel par mois (le carrousel de LinkedIn) ; un PDF est toujours un seul appel (sa pagination est celle du modèle). Pur : aucun Grist, aucun DOM.
 import { ajouterMois, dernierDuMois, ecartEnJours, premierDuMois } from '../../kit/js/calendrier/noyau/dates.js';
+import { MACROS_TABLE, spanText } from '../grist/macros.js';
+import { EVENTS_TABLE } from '../grist/agenda-files.js';
 import { linesIn, periodName } from './period.js';
 
 export const PP_APP = 'publipostage';
 // Les modèles du catalogue de Publipostage+, écrits par cette app (docs/demandes-gfs/modeles-publipostage/).
-export const MODELS = Object.freeze({ semaine: 'agenda-linkedin-semaine', mois: 'agenda-linkedin-mois', detail: 'agenda-pdf-detaille' });
+export const MODELS = Object.freeze({ semaine: 'agenda-linkedin-semaine', mois: 'agenda-linkedin-mois', detail: 'agenda-pdf-detaille', programme: 'agenda-programme' });
 export const PP_FORMATS = Object.freeze(['image', 'pdf', 'detail']);
 const FILE_FORMAT = Object.freeze({ image: 'png', pdf: 'pdf', detail: 'pdf' });
 export const LINES_MAX = 5000; // ce que GFS accepte dans un appel
@@ -64,4 +66,22 @@ export function planProblem(calls) {
   if (calls.length > FILES_MAX) return 'export.ppTooLong';
   if (calls.some(one => one.lignes.length > LINES_MAX)) return 'export.ppTooMany';
   return null;
+}
+
+// Le programme d'un macro-événement (demande du coordinateur du 04/12 : « on ne laisse pas tomber une fonction ») : le modèle `agenda-programme` fait une page par ligne de
+// `Calendrier_Macros` et y met les événements publiés de `Calendrier_Events` dont la Référence `Macro` la désigne. L'appel porte donc la table des macros et la seule ligne de la
+// macro cochée (la période du calendrier n'y est pour rien) ; `periode` : ses dates. `picked` : { colId, item: { id, name, start, end } } (pickedMacro, grist/macros.js), ou null.
+export const PROGRAMME_COLUMN = 'Macro';
+
+// Pourquoi le programme ne peut pas partir (une clé de texte), ou null : aucune macro cochée seule, ou une macro que le modèle ne lit pas (une autre table que celles d'un agenda).
+export function programmeProblem(picked, { tableId, target }) {
+  if (!picked?.item) return 'export.programmeNone';
+  return tableId === EVENTS_TABLE && picked.colId === PROGRAMME_COLUMN && target === MACROS_TABLE ? null : 'export.programmeOther';
+}
+
+export function planProgramme(picked, { language, nom = '' } = {}) {
+  const item = picked?.item;
+  if (!item || !Number.isInteger(item.id) || item.id < 1) return [];
+  return [{ modele: MODELS.programme, format: 'pdf', table: MACROS_TABLE, lignes: [item.id],
+    periode: { du: item.start, au: item.end, libelle: spanText(item, language) }, nom: String(nom).trim().slice(0, 120).trim() }];
 }
