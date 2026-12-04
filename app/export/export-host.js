@@ -3,15 +3,18 @@
 import { h } from '../../kit/js/dom.js';
 import { Marque } from '../../kit/js/marque.js';
 
-// Le fichier, proposé au téléchargement par le navigateur (Grist le permet depuis le cadre du widget : mesuré dans le labo).
-function download(text, name) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/calendar;charset=utf-8' }));
+// Un fichier, proposé au téléchargement par le navigateur (Grist et GFS le permettent depuis le cadre de l'app : mesuré dans les labos) : le .ics, et les images et PDF que
+// Publipostage+ rend (un File).
+export function saveFile(file, name) {
+  const url = URL.createObjectURL(file);
   const link = h('a', { href: url, download: name, hidden: true });
   document.body.append(link);
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
+
+const download = (text, name) => saveFile(new Blob([text], { type: 'text/calendar;charset=utf-8' }), name);
 
 // lines() : les lignes du module après les filtres ; zone() : le fuseau des heures ; source() : la table (l'identifiant stable des événements) ; name() : le nom que la personne
 // voit (l'agenda ouvert, sinon la table : le nom de l'agenda dans le fichier et le nom du fichier) ; refusal() : une clé de texte quand l'export n'a pas de sens (rien à lire),

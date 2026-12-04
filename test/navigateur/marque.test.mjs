@@ -73,7 +73,7 @@ test('marque=0 : le fichier .ics de « Exporter » est signé « -//Calendrier+/
   await essai({ largeur: 1440, hauteur: 850 }, async page => {
     await page.locator('#app-export').click();
     // Consigne 015 : la raison des images et PDF nomme l'hôte par sa fonction, « Explorateur+ », jamais « GFS ».
-    assert.match(await page.locator('#app-export-window .export-pp-note').innerText(), /^Dans Explorateur\+ seulement, et bientôt : .* Explorateur\+ doit d'abord/);
+    assert.match(await page.locator('#app-export-window .export-pp-note').innerText(), /^Dans Explorateur\+ seulement : Publipostage\+ y fabrique/);
     assert.doesNotMatch(await toutLeTexte(page), /Grist Factory|grist-factory|\bGFS\b/i);
     const [telechargement] = await Promise.all([page.waitForEvent('download'), page.locator('#app-export-window .export-format[data-format="ics"]').click()]);
     const texte = await readFile(await telechargement.path(), 'utf8');
@@ -92,7 +92,7 @@ test('sans le paramètre, rien ne change : le logo après la roue, le titre, les
     assert.equal(await roue(page), 'Grist Factory · grist-factory.fr · Licence GNU GPL v3.0');
     await page.keyboard.press('Escape');
     await page.locator('#app-export').click();
-    assert.match(await page.locator('#app-export-window .export-pp-note').innerText(), /^Dans GFS seulement, et bientôt : .* GFS doit d'abord/, 'mot pour mot comme avant');
+    assert.match(await page.locator('#app-export-window .export-pp-note').innerText(), /^Dans GFS seulement : Publipostage\+ y fabrique/, 'le nom de la suite, comme avant');
     const [telechargement] = await Promise.all([page.waitForEvent('download'), page.locator('#app-export-window .export-format[data-format="ics"]').click()]);
     assert.match(await readFile(await telechargement.path(), 'utf8'), /\r\nPRODID:-\/\/Grist Factory\/\/Calendrier\+\/\/FR\r\n/);
   });

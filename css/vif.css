@@ -90,3 +90,7 @@
 .export-pp-note { margin: 6px 0 0; }
 /* Après un clic sur un format grisé : sa raison mise en valeur, comme celle d'un grisé de la fiche. */
 .export-pp-note[data-said] { padding: 6px 8px; border-radius: var(--radius-sm, 7px); background: var(--surface-sunken); color: var(--text); }
+/* Consigne 016 de GFS : le format que Publipostage+ fabrique reste lisible et bordé du bleu tant qu'il travaille ; « Modifier le modèle » en liens sous la ligne d'état. */
+.export-format[aria-busy="true"] { opacity: 1; border-color: var(--accent); cursor: progress; }
+.export-models { display: flex; flex-wrap: wrap; gap: 2px 6px; margin: 4px 0 0; }
+.export-models .app-link-button { padding: 4px 6px; }

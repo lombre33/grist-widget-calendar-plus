@@ -7,7 +7,8 @@ import { createRecapWindow } from './recap/recap-window.js';
 import { measuresOf } from './recap/measures.js';
 import { createAttributeHost } from './attribute-host.js';
 import { browserZone } from './bar/zone.js';
-import { createIcsExport } from './export/export-host.js';
+import { createIcsExport, saveFile } from './export/export-host.js';
+import { createPpExport } from './export/fabrication.js';
 import { createExportWindow } from './export/export-window.js';
 import { overlayChoices } from './grist/overlay.js';
 import { openOverlayMenu } from './overlay-menu.js';
@@ -30,6 +31,7 @@ import { adminRefusal, byRoles, uiKeyOf, writeRefusal } from './rights/rights.js
 import { createOwnerProof } from './rights/owner-proof.js';
 import { createAttachmentImages } from './grist/attachment-images.js';
 import { createRightsHost } from './rights/rights-host.js';
+import { createAdminsHost } from './rights/admins-host.js';
 import { whoText } from './provenance/provenance.js';
 import { visibleColumns } from './rights/visibility.js';
 import { createTrashHost } from './trash/trash-host.js';
@@ -219,7 +221,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
     refusal: refusalReason,
     // Les rôles connus : une colonne par rôle (d'après GFS) ; seule, le propriétaire règle pour tous.
     roles: () => (state?.rights?.role ? { role: state.rights.role, byRole: byRoles(state.rights), lists: { ui: source.ui('ui'), uiVisitors: source.ui('uiVisitors') } } : null),
-    intro: () => (byRoles(state?.rights) ? 'ui.introRoles' : state?.rights?.source === 'owner' ? 'ui.introOwners' : 'ui.intro'),
+    intro: () => (byRoles(state?.rights) ? 'ui.introRoles' : { owner: 'ui.introOwners', groups: 'ui.introAdmins' }[state?.rights?.source] ?? 'ui.intro'),
     async set(list) {
       const steps = await source.setUi(list);
       if (steps) shell.record({ key: 'done.ui', undo: steps.undo, redo: steps.redo, hint: source.keptInView() ? null : 'done.keepHint' });
@@ -228,7 +230,8 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   // « Exporter » (barre et roue) : la fenêtre des formats, sur une période ; le .ics prend les lignes que montrent les filtres, au fuseau de la colonne Début, au nom de l'agenda.
   const exportIcs = createIcsExport({ lines: () => shownLines, zone: () => adapter.timeZone() ?? browserZone(), source: () => state?.tableId ?? '', name: () => adapter.tableName() ?? '', flash,
     refusal: () => (state?.status === 'ready' ? null : 'create.notReady') });
-  const exportWindow = createExportWindow({ I18n, lines: () => shownLines, shown: () => shell.shown(), today: () => side.today(), ics: exportIcs, hosted: GfsLink.hosted === true || GfsLink.context?.() != null });
+  const exportWindow = createExportWindow({ I18n, lines: () => shownLines, shown: () => shell.shown(), today: () => side.today(), ics: exportIcs,
+    pp: createPpExport({ GfsLink, table: () => state?.tableId ?? '', save: saveFile }), name: () => adapter.tableName() ?? '' });
   const lineOf = id => adapter.lineOf(id);
   // « Temps passé… » (roue) : les heures par type, ou par les attributs choisis, des lignes montrées ; rien n'est écrit.
   // « Temps passé » mesure par le type, ou par les attributs que la personne choisit (measures.js, retour d'Antoine du 04/12).
@@ -251,7 +254,10 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   // Les agendas de la colonne de gauche : leur couleur, « Retirer », « Ajouter un agenda ».
   const agendas = createAgendaHost({ t, getState: () => state, source, linked, toggleOverlay, openOverlays: anchor => overlays.open(anchor, 'start'), record: entry => shell.record(entry), flash, refusal: refusalReason,
     files: { create: () => agendaFiles.window.open(), close: () => agendaFiles.close(), isOpen: () => Boolean(source.agenda()) } });
-  side.panel.setAgendaActions(agendas.actions);
+  // « Qui administre cet agenda ? » (hors de GFS) : des groupes de Grist administrent l'agenda avec les propriétaires (app/rights/groups.js).
+  const admins = createAdminsHost({ I18n, source, getState: () => state, record: entry => shell.record(entry), flash, refusal: refusalReason,
+    hosted: () => GfsLink.hosted === true || GfsLink.context?.() != null, owner: () => rights.owner() });
+  side.panel.setAgendaActions({ ...agendas.actions, admins: admins.action });
   const calendar = creerCalendrier({
     onOuvrir: (id, details) => { select(id); shell.openEvent(id, details?.ancre); },
     // Une occurrence glissée déplace toute sa série du même écart (repeat-model.js).
@@ -282,7 +288,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
 
   // L'état que l'app montre : celui de la source avec le rôle, sans les attributs qu'une restriction cache à la personne (Settings.visibility de l'agenda ; la source garde tout).
   function applyState() {
-    rights.follow(raw?.scope?.id ?? null);
+    rights.follow(raw?.scope?.id ?? null, raw?.agenda?.admins ?? null);
     source.setRights(rights.current());
     state = raw ? withRights(raw, rights.current()) : raw;
     render();
@@ -311,6 +317,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
     side.panel.update({ ...sideDataOf(state, side.today()), agendaSource: agendas.source() });
     trash.window.refresh();
     moderation.window.refresh();
+    admins.window.refresh();
     exportWindow.refresh();
     notice.show(flasher.current ?? noticeFor(state) ?? (state?.status === 'ready' ? feedNotice(linked.feeds.results()) : null));
     shell.onState();
@@ -338,6 +345,6 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
     barEnd: shell.barEnd,
     // Le thème a changé : la couleur des tables superposées suit.
     redraw: () => drawCalendar(),
-    refresh() { source.relabel(); render(); columns.retranslate(); side.retranslate(); attributes.window.retranslate(); linked.window.retranslate(); recapWindow.retranslate(); exportWindow.retranslate(); uiWindow.retranslate(); agendaFiles.window.retranslate(); trash.window.retranslate(); moderation.window.retranslate(); shell.refresh(); },
+    refresh() { source.relabel(); render(); columns.retranslate(); side.retranslate(); attributes.window.retranslate(); linked.window.retranslate(); recapWindow.retranslate(); exportWindow.retranslate(); uiWindow.retranslate(); agendaFiles.window.retranslate(); trash.window.retranslate(); moderation.window.retranslate(); admins.window.retranslate(); shell.refresh(); },
   };
 }

@@ -11,13 +11,14 @@ export function createRightsHost({ GfsLink, ownerProof = null, onChange = () => 
   let origins = null;
   let owner = null;
   let agendaId = null;
+  let admins = null; // ce que la cellule `Admins` de l'agenda ouvert dit (groups.js) : relu avec l'agenda, rien n'est demandé pour lui
   let current = NO_RIGHTS;
   let asking = null;
   const hosted = () => GfsLink?.hosted === true || GfsLink?.context?.() != null;
 
   // `quiet` : l'hôte relit lui-même les droits (il vient d'ouvrir un agenda) ; on ne le prévient pas.
   function update(quiet = false) {
-    const next = rightsOf({ origins, agendaId, owner });
+    const next = rightsOf({ origins, agendaId, owner, admins });
     if (sameRights(next, current)) return;
     current = next;
     if (!quiet) onChange(current);
@@ -46,9 +47,14 @@ export function createRightsHost({ GfsLink, ownerProof = null, onChange = () => 
 
   return {
     current: () => current,
-    // L'agenda ouvert (son numéro de ligne, ou null) : un autre agenda s'ouvre, ou un agenda vient d'être créé ; ses droits se redemandent.
-    follow(id) {
+    // Le propriétaire prouvé (true, false), ou null : « Qui administre cet agenda ? » est aux seuls propriétaires.
+    owner: () => owner,
+    // L'agenda ouvert (son numéro de ligne, ou null) : un autre agenda s'ouvre, ou un agenda vient d'être créé ; ses droits se redemandent. `cell` : ce que dit sa cellule `Admins`
+    // ('listed', 'hidden' ou null), relue à chaque lecture de l'agenda.
+    follow(id, cell = null) {
       const next = Number.isInteger(id) && id > 0 ? id : null;
+      const seen = next ? cell : null;
+      if (seen !== admins) { admins = seen; if (next === agendaId) update(true); }
       if (next === agendaId) return null;
       agendaId = next;
       update(true);

@@ -188,7 +188,7 @@ export function refusalReason(error) {
   const text = String(error?.message ?? error ?? '');
   const person = /personne \((person\.\w+)\)/.exec(text);
   if (person) return person[1];
-  const agenda = /écriture refusée : ((?:agenda|trash|repeat|answer|moderation)\.\w+)/.exec(text);
+  const agenda = /écriture refusée : ((?:agenda|trash|repeat|answer|moderation|admins)\.\w+)/.exec(text);
   if (agenda) return agenda[1];
   if (/ligne changée/i.test(text)) return 'refusal.changed';
   if (/formula|formule/i.test(text)) return 'refusal.formula';
