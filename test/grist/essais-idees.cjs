@@ -122,7 +122,7 @@ const taches = {
     assert.deepEqual([ligne.fields.Debut, ligne.fields.Fin], [paris(lundi + 2 * JOUR, 15), paris(lundi + 2 * JOUR, 16)]);
   });
 
-  // Depuis la 0.56.0, le .ics part de la fenêtre « Exporter », sur une période (la semaine ici : les deux rendez-vous y sont, quel que soit le jour du mois).
+  // Depuis la 0.57.0, le .ics part de la fenêtre « Exporter », sur une période (la semaine ici : les deux rendez-vous y sont, quel que soit le jour du mois).
   await essai('« Exporter… › Semaine › Fichier .ics » : le téléchargement part depuis le cadre du widget de Grist ; les heures de Paris en UTC, la description reprise', async () => {
     const { doc, cadre } = await ouvrirRdv();
     await cadre.click('#app-settings');

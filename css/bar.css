@@ -86,7 +86,7 @@
 #app[data-side-mode="over"] .app-bar #app-logo { margin: 0 4px; }
 /* Plus le cadre est étroit, plus la période passe avant le reste : Heures | Événements part sous 1416 px (le menu des vues le garde), la recherche sous 1226 px (le volet la reprend),
    le nom de la table sous 1096 px (le volet le montre ; « Sans date » y devient un bouton rond, le nombre en pastille), « Masquer ce qui est passé » sous 976 px (le menu des vues le garde).
-   Chaque seuil a pris 36 px avec le bouton « Exporter » de la 0.56.0 (avant : 1380, 1190, 1060 et 940 px). */
+   Chaque seuil a pris 36 px avec le bouton « Exporter » de la 0.57.0 (avant : 1380, 1190, 1060 et 940 px). */
 @media (max-width: 1415px) { #app[data-bar="on"] .app-bar-mode { display: none; } }
 @media (max-width: 975px) { #app[data-bar="on"] .app-bar-past { display: none; } }
 /* Sous 976 px (le panneau de 700 × 400 compris), même sans « Masquer ce qui est passé », la plus longue semaine (« 28 déc. 2026 – 3 janv. 2027 · S53 ») ne tiendrait pas :

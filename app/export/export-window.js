@@ -48,9 +48,11 @@ export function createExportWindow({ I18n, lines, shown, today, ics, hosted = fa
     const ppProblem = t(hosted ? 'export.ppSoon' : 'export.ppGfs');
     const refused = current && list.length ? ics.problem(list) : null;
     const icsProblem = !current ? t('export.noDates') : !list.length ? t('export.emptyPeriod') : refused ? t(refused) : null;
-    // La raison des formats de Publipostage+ est écrite sous eux en permanence : un clic la redit (lecteurs d'écran) et la montre, sans la doubler.
+    // La raison des formats de Publipostage+ est écrite sous eux en permanence : un clic sur l'un d'eux la met en valeur (encadrée, en texte plein), la redit aux
+    // lecteurs d'écran et la fait voir si elle était hors de vue, sans la doubler en bas de la fenêtre. Un clic grisé change toujours l'écran (recette du vrai Grist).
     const note = h('p', { class: 'attr-note export-pp-note', role: 'status' }, ppProblem);
     const sayAgain = () => {
+      note.dataset.said = 'true';
       note.textContent = '';
       requestAnimationFrame(() => { note.textContent = ppProblem; note.scrollIntoView({ block: 'nearest' }); });
     };

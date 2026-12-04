@@ -113,9 +113,14 @@ test('images et PDF : grisés, la raison écrite dans la fenêtre (hors de GFS :
     for (const nom of ['image', 'pdf', 'detail']) assert.equal(await format(page, nom).getAttribute('aria-disabled'), 'true', nom);
     const note = fenetre(page).locator('.export-pp-note');
     assert.match(await note.innerText(), /^Dans GFS seulement, et bientôt : Publipostage\+ fabriquera ces fichiers/);
+    const fond = () => note.evaluate(e => getComputedStyle(e).backgroundColor);
+    const avant = await fond();
+    assert.equal(await note.getAttribute('data-said'), null);
     await format(page, 'image').click({ force: true });
     await page.evaluate(() => new Promise(requestAnimationFrame));
     assert.match(await note.innerText(), /^Dans GFS seulement/, 'le clic redit la raison écrite sous les formats');
+    assert.equal(await note.getAttribute('data-said'), 'true');
+    assert.notEqual(await fond(), avant, 'et la met en valeur : le clic d\'un grisé change toujours l\'écran');
     assert.equal(await note.getAttribute('role'), 'status');
     assert.equal(await fenetre(page).locator('.export-reason').isVisible(), false, 'sans la doubler en bas de la fenêtre');
     assert.equal(await format(page, 'ics').getAttribute('aria-disabled'), 'false');
