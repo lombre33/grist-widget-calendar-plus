@@ -75,6 +75,11 @@ export function answerCells(action, row, value, me) {
   return cells;
 }
 
+// La colonne d'aide (formule `user.Email`) se pose-t-elle ? Jamais dans GFS, que GFS dise l'adresse ou pas encore (consigne 012 de GFS, points 1 et 2 : son courtier refuse une
+// colonne à formule, et tout le lot avec : l'agenda d'un modèle à Action ne se créait pas sans adresse connue). `identity` : { hosted() → GFS héberge l'app, known() → GFS a dit
+// l'adresse } ; hors de GFS, oui.
+export const helperFormulas = identity => !(identity?.hosted?.() || identity?.known?.());
+
 // Les colonnes d'une Action neuve dans la table `tableId` : une par choix, puis, hors de GFS (`trigger`), la colonne d'aide qui apprend à l'app qui répond. `label` : le nom de
 // l'Action ; `choices` : ses choix ; `taken` : les identifiants déjà pris (refusé : aucune colonne n'en remplace une autre) ; `byLabel` : le libellé de l'aide, dans la langue de l'app ;
 // `ids` et `byId` : des identifiants donnés (un modèle d'agenda garde des identifiants anglais quand les libellés suivent la langue), sinon tirés du nom et des choix.

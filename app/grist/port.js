@@ -64,6 +64,8 @@ export function createGristPort(grist, { doc = globalThis.document, hosted = fal
   };
 
   return {
+    // Dans GFS : l'app ne range pas les pages de ses tables (consigne 011, pages.js).
+    hosted,
     async metadata() {
       const [tables, columns] = await Promise.all([grist.docApi.fetchTable('_grist_Tables'), grist.docApi.fetchTable('_grist_Tables_column')]);
       return { tables, columns };

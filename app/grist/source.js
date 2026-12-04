@@ -11,7 +11,7 @@ import { addAttributeAction, attributeProblem, columnIdFor, displayAction, isCol
 import { MACROS_TABLE, MACRO_COLUMNS, macroActions, macroItems, macroSpecs, macrosInfo } from './macros.js';
 import { personAction } from './people.js';
 import { newTableAction } from './new-table.js';
-import { PROBE, actionColumns, actionsOf, answerCells, peopleIn } from './responses.js';
+import { PROBE, actionColumns, actionsOf, answerCells, helperFormulas, peopleIn } from './responses.js';
 import { importAction, importSteps } from '../feeds/import-action.js';
 import { OPTION_FEEDS, cleanFeeds, withFeed, withoutFeed } from '../feeds/feeds.js';
 import { OPTION_COLORS, cleanColors, withColor } from '../side/agendas.js';
@@ -147,7 +147,7 @@ function attributeGestures({ state, port, pending, columns, reload, saveAttribut
     if (problem) throw new Error(`écriture refusée : ${problem}`);
     const label = String(draft.name).trim();
     const choices = parseValues(draft.values);
-    const actions = actionColumns(tableId, { label, choices, taken: columns().map(c => c.id), trigger: !identity.known(), byLabel: draft.lang === 'en' ? 'by' : 'par' });
+    const actions = actionColumns(tableId, { label, choices, taken: columns().map(c => c.id), trigger: helperFormulas(identity), byLabel: draft.lang === 'en' ? 'by' : 'par' });
     const answers = await pending.track(port.apply(actions));
     const colIds = actions.map((action, i) => (typeof answers?.[i]?.colId === 'string' ? answers[i].colId : action[2]));
     await reload();

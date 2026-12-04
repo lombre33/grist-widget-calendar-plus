@@ -39,11 +39,11 @@ export function nestPagesAction(pages, parent, viewRefs) {
 export const createdViews = answers => (Array.isArray(answers) ? answers : []).flatMap(answer => (Array.isArray(answer?.views) ? answer.views.map(view => view?.id) : []))
   .filter(id => Number.isInteger(id) && id > 0);
 
-// Ranger, après coup, les pages des tables qu'un lot vient de créer (`answers` : ce que Grist a rendu pour ce lot). port : fetchTable, apply, ownSection() → numéro ou null.
-// Ne rejette jamais : dans GFS, ces tables de Grist peuvent ne pas être lisibles, et la table reste alors où Grist l'a mise.
+// Ranger, après coup, les pages des tables qu'un lot vient de créer (`answers` : ce que Grist a rendu pour ce lot). port : fetchTable, apply, ownSection() → numéro ou null,
+// hosted (GFS héberge l'app). Ne rejette jamais. Dans GFS, rien : GFS range lui-même les pages des tables d'une app (consigne 011 de GFS), et son courtier refuse ces lectures.
 export async function nestCreatedPages(port, answers) {
   const views = createdViews(answers);
-  if (!views.length) return false;
+  if (!views.length || port.hosted) return false;
   try {
     const [sections, tables, pages] = await Promise.all(['_grist_Views_section', '_grist_Tables', '_grist_Pages'].map(id => port.fetchTable(id).then(rowsOf)));
     const parent = parentView({ sections, tables, ownSection: await port.ownSection?.() ?? null });

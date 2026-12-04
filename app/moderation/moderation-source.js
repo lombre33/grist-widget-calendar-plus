@@ -55,6 +55,8 @@ export function moderationGestures({ state, port, pending, write, reload, proven
     // « Circuit de validation » : { steps: 1 | 2, establishment }. Rend { key (l'avis), undo, redo }, ou null quand rien ne change. Repasser à une étape attend qu'aucun
     // événement n'attende la publication ; deux étapes demandent la colonne de l'établissement.
     async setCircuit({ steps, establishment = null }) {
+      // Relire d'abord : la personne a pu ajouter la valeur aux choix dans Grist (ce que dit « moderation.noChoice »), ou une autre administration changer le circuit.
+      await reload();
       const moderation = moderationOf(state);
       const raw = state.agenda?.settings?.moderation;
       if (!moderation || !raw || ![1, 2].includes(steps)) throw refused('moderation.none');

@@ -42,3 +42,11 @@ test('nestCreatedPages : lit les pages, range sous la vue du widget ; une lectur
   assert.equal(await nestCreatedPages(refused, [{ views: [{ id: 4 }] }]), false);
   assert.equal(await nestCreatedPages(port, [7]), false, 'aucune table créée : rien à lire');
 });
+
+// Consigne 011 de GFS (mesuré dans le labo de GFS le 04/12 : lectures de `_grist_Views_section` et `_grist_Pages` refusées par le courtier) : dans GFS, l'app ne tente plus rien.
+test('nestCreatedPages dans GFS : aucune lecture ni écriture, GFS range lui-même les pages', async () => {
+  const touched = [];
+  const port = { hosted: true, fetchTable: async id => { touched.push(id); return {}; }, apply: async actions => { touched.push(actions); return []; }, ownSection: async () => 10 };
+  assert.equal(await nestCreatedPages(port, [{ id: 4, table_id: 'Calendrier_Events', views: [{ id: 3 }] }]), false);
+  assert.deepEqual(touched, []);
+});

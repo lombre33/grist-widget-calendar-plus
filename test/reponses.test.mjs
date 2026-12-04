@@ -173,6 +173,18 @@ test('la source : créer l\'Action ajoute ses colonnes à la table lue (aide hor
   assert.deepEqual(gfs.applied.map(a => a[2]), ['Presence_Oui'], 'dans GFS, sans colonne d\'aide');
 });
 
+// Consigne 012 de GFS, points 1 et 2 : dans GFS, jamais la colonne d'aide à formule, même quand GFS ne dit pas (encore) l'adresse ; répondre est alors refusé avec sa phrase.
+test('dans GFS sans adresse connue : « Nouvel attribut › Action » pose ses colonnes sans la colonne d\'aide (aucune formule) ; répondre est refusé, rien n\'est écrit', async () => {
+  const gfs = fakePort({ avecAction: false });
+  const source = await sourceOf(gfs, { me: () => null, known: () => false, learn: () => {}, hosted: () => true });
+  await source.addAttribute(templateOf('act'), { name: 'Présence', values: 'Oui, Non', lang: 'fr' });
+  assert.deepEqual(gfs.applied.map(a => a[2]), ['Presence_Oui', 'Presence_Non'], 'aucune colonne d\'aide');
+  assert.ok(gfs.applied.every(a => !a[3]?.formula), 'aucune formule');
+  const applied = gfs.applied.length;
+  await assert.rejects(source.respond(7, 'Présence', 'Oui'), /answer\.noIdentity/);
+  assert.equal(gfs.applied.length, applied, 'rien d\'écrit');
+});
+
 test('la source, dans GFS : l\'adresse est connue, la réponse s\'écrit d\'un coup, sans marque', async () => {
   const port = fakePort({ avecAide: false });
   const source = await sourceOf(port, { me: () => 'gfs@ex.fr', known: () => true, learn: () => {} });

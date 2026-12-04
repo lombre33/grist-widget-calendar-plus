@@ -7,6 +7,7 @@ import { rowsOf } from './model.js';
 import { recognize, verify } from './mapping.js';
 import { nestCreatedPages } from './pages.js';
 import { AGENDAS_TABLE, AGENDA_COLUMNS, EVENTS_TABLE, agendaEvents, agendaRow, agendaTablesProblem, newAgendaActions } from './agenda-files.js';
+import { helperFormulas } from './responses.js';
 import { exampleEventsAction, exampleMacrosAction, parseSettings, settingsText, templateColumnActions, templateDisplayActions, templateSettings } from './agenda-templates.js';
 import { MACROS_TABLE } from './macros.js';
 import { unnamedAgenda } from './unnamed.js';
@@ -91,8 +92,8 @@ export function agendaGestures({ state, port, pending, reload, identity, current
   }
   // La table des macros d'un modèle, seule dans son lot, puis relue : la Référence Macro la vise ensuite avec `visibleCol` (agenda-templates.js). Rend le plan à jour.
   async function macrosFirst(template, lang) {
-    // Hors de GFS, les Actions du modèle ont leur colonne d'aide (formule déclenchée) ; dans GFS, l'adresse vient de GfsLink.identity().
-    const options = { lang, trigger: !identity.known?.() };
+    // Hors de GFS, les Actions du modèle ont leur colonne d'aide (formule déclenchée) ; dans GFS jamais, adresse connue ou non (consigne 012) : elle vient de GfsLink.identity().
+    const options = { lang, trigger: helperFormulas(identity) };
     let plan = templateColumnActions(state.model.tables, template, options);
     if (!plan.tableActions.length) return plan;
     await pending.track(nestCreatedPages(port, await pending.track(port.apply(plan.tableActions))));

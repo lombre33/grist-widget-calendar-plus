@@ -446,6 +446,21 @@ test('la source, agenda modéré : un événement créé naît « Proposé » ; 
   assert.equal(port.doc[EVENTS_TABLE].rows.find(r => r.id === other.id).Status ?? null, null, 'un agenda sans modération n\'écrit pas de statut');
 });
 
+// Consigne 012 de GFS, points 1 et 2 (mesuré par GFS sur la 0.47.0) : sans adresse connue, le modèle à Action posait la colonne d'aide `user.Email`, le courtier refusait la formule
+// et tout le lot échouait. Dans GFS, aucune action ne porte de formule, adresse connue ou non ; l'agenda naît.
+test('dans GFS sans adresse connue : « Agenda d\'événements innovation » naît sans aucune formule (ni aide des Actions, ni « Créé par »)', async () => {
+  const port = fakeDoc(VUE);
+  port.options = { ...options };
+  const source = createSource(port, { ...quick, identity: { me: () => null, known: () => false, learn: () => {}, hosted: () => true, who: () => null } });
+  await source.start();
+  const made = await source.newAgenda({ name: 'PUI', zone: 'Europe/Paris', template: PUI, examples: true, lang: 'fr' });
+  assert.equal(typeof made.id, 'number', 'l\'agenda est créé');
+  const withFormula = port.applied.filter(a => JSON.stringify(a[3] ?? {}).includes('"formula"') || a[3]?.isFormula || (Array.isArray(a[2]) && a[2].some(c => c?.formula || c?.isFormula)));
+  assert.deepEqual(withFormula, [], 'aucune formule : le courtier de GFS les refuse');
+  assert.ok(!port.doc[EVENTS_TABLE].columns.some(c => c.id === 'Participation_By'), 'pas de colonne d\'aide');
+  assert.ok(port.doc[EVENTS_TABLE].columns.some(c => c.id === 'Participation_Going'), 'l\'Action est là');
+});
+
 test('dans GFS, dont le courtier refuse un ModifyColumn : le deuxième agenda naît quand même, ses colonnes et ses exemples aussi ; Category garde ses choix ; Annuler et Rétablir marchent', async () => {
   const port = fakeDoc(VUE);
   port.options = { ...options };

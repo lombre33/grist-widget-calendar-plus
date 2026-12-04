@@ -276,6 +276,12 @@ test('le courtier de GFS refuse d\'ajouter la valeur d\'étape : la personne lit
   port.refuse = 'ModifyColumn';
   await assert.rejects(source.setCircuit({ steps: 2, establishment: 'Organizer' }), /moderation\.noChoice/);
   assert.deepEqual(settings(), ONE);
+  // Mesuré dans le labo de GFS : « ajoutez ce choix dans Grist, puis réessayez » ; réessayer relit la colonne et n'envoie plus de ModifyColumn.
+  port.doc[EVENTS_TABLE].columns.find(c => c.id === 'Status').widgetOptions = choices([P, 'Publié', 'Refusé', VALIDATED]);
+  const made = await source.setCircuit({ steps: 2, establishment: 'Organizer' });
+  assert.equal(made.key, 'mod.circuitTwo');
+  assert.ok(!port.lots.at(-1).some(a => a[0] === 'ModifyColumn'));
+  assert.deepEqual(settings(), TWO);
 });
 
 test('la fiche : « Modéré par » se lit en une ligne par décision, pour l\'administration de l\'agenda seule', async () => {
