@@ -3,7 +3,7 @@
 // « Visiteurs » et « Pour moi » ; seule l'administration de l'agenda règle les deux premières. Une case cochée = l'élément se voit. Le profil « agenda d'événements » coche d'un clic la
 // maquette de l'agenda PUI. Une case indisponible reste visible, grisée, avec sa raison (charte).
 import { h } from '../../kit/js/dom.js';
-import { ModalBase } from '../../kit/js/modal-base.js';
+import { createFrame } from './frame.js';
 import { reasonLine } from '../reason.js';
 import { ELEMENTS, EVENTS_PROFILE, GROUPS, scoped, toggled } from './profile.js';
 
@@ -47,10 +47,10 @@ export function createUiWindow({ I18n, profile, page, scope = 'page' }) {
   const t = (key, vars) => I18n.t(key, vars);
   const groups = GROUPS.filter(group => (group === 'card') === (scope === 'card'));
   const keys = ELEMENTS.filter(element => groups.includes(element.group)).map(element => element.key);
-  const win = ModalBase.create({ id: scope === 'card' ? 'app-ui-card-window' : 'app-ui-window', titleId: scope === 'card' ? 'app-ui-card-title' : 'app-ui-title', size: 'md' });
+  const win = createFrame({ id: scope === 'card' ? 'app-ui-card-window' : 'app-ui-window', titleId: scope === 'card' ? 'app-ui-card-title' : 'app-ui-title', size: 'md' });
   const { cancel, ok } = win.addButtons();
   ok.remove(); // chaque case agit tout de suite : « Fermer » seul
-  cancel.addEventListener('click', () => win.hide());
+  cancel.addEventListener('click', () => win.requestClose());
   const { element: why, show: explain } = reasonLine('attr-note app-ui-why');
   let busy = false;
 
@@ -71,7 +71,7 @@ export function createUiWindow({ I18n, profile, page, scope = 'page' }) {
   }
 
   function actionsRow(problem, lists, columns) {
-    const action = (label, run, disabled, focus) => h('button', { type: 'button', class: 'app-link-button app-ui-action', 'aria-disabled': disabled ? 'true' : undefined, title: disabled ? t(disabled) : undefined,
+    const action = (label, run, disabled, focus) => h('button', { type: 'button', class: 'app-btn app-ui-action', 'aria-disabled': disabled ? 'true' : undefined, title: disabled ? t(disabled) : undefined,
       dataset: { focus }, on: { click: () => (disabled ? explain(t(disabled)) : run()) } }, label);
     // Une liste pour toutes les colonnes, pour les endroits de cette fenêtre seulement.
     const all = value => Object.fromEntries(columns.map(column => [column.key, scoped(lists[column.key], keys, value)]));
@@ -89,7 +89,7 @@ export function createUiWindow({ I18n, profile, page, scope = 'page' }) {
     const roles = page.roles?.() ?? null;
     const columns = roles?.byRole ? COLUMNS_BY_ROLE : COLUMNS_FOR_ALL;
     const lists = roles?.lists ?? { ui: profile.page() };
-    win.title.textContent = t(scope === 'card' ? 'ui.cardTitle' : 'ui.title');
+    win.setTexts({ title: t(scope === 'card' ? 'ui.cardTitle' : 'ui.title'), sub: t(scope === 'card' ? 'ui.cardSub' : 'ui.sub'), note: t('ui.note'), close: t('app.close') });
     cancel.textContent = t('app.close');
     const head = h('tr', null, h('th', { scope: 'col' }, t('ui.element')), ...columns.map(column => h('th', { scope: 'col' }, t(column.head))), h('th', { scope: 'col' }, t('ui.forMe')));
     const table = h('div', { class: 'app-ui-scroll' }, h('table', { class: 'app-ui-table' }, h('thead', null, head),

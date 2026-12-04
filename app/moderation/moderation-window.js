@@ -3,7 +3,7 @@
 // l'attribut qui dit l'établissement de l'événement (choix du porteur du 04/12, 11 h 42). La fenêtre n'écrit rien elle-même : l'hôte le fait (`onDecide`, `onCircuit`), et
 // chaque geste entre dans la pile Annuler / Rétablir.
 import { h } from '../../kit/js/dom.js';
-import { ModalBase } from '../../kit/js/modal-base.js';
+import { createFrame } from '../ui/frame.js';
 import { eventWhen } from '../bubble/when.js';
 import { reasonLine } from '../reason.js';
 
@@ -14,7 +14,7 @@ const DECIDE = { validate: 'validate', publish: 'publish' };
 // des promesses ; problem() : la raison de griser les décisions et le circuit (l'administration de l'agenda, app/rights/), ou null. « Voir » reste à tous.
 export function createModerationWindow({ I18n, info, onDecide, onView, onCircuit = async () => {}, problem = () => null }) {
   const t = (key, vars) => I18n.t(key, vars);
-  const win = ModalBase.create({ id: 'app-moderation-window', titleId: 'app-moderation-title', size: 'lg' });
+  const win = createFrame({ id: 'app-moderation-window', titleId: 'app-moderation-title', size: 'lg' });
   const { cancel, ok } = win.addButtons();
   ok.remove(); // une liste de décisions : pas de bouton principal, « Fermer » seul
   cancel.addEventListener('click', () => win.hide());
@@ -78,7 +78,7 @@ export function createModerationWindow({ I18n, info, onDecide, onView, onCircuit
 
   function fill() {
     const current = info();
-    win.title.textContent = t('mod.title');
+    win.setTexts({ title: t('mod.title'), sub: t('mod.sub'), note: t('mod.note'), close: t('app.close') });
     cancel.textContent = t('app.close');
     list.setAttribute('aria-label', t('mod.list'));
     list.replaceChildren(...current.items.map(item => itemRow(item, current)));

@@ -5,6 +5,7 @@ import { EXPORT_TEXTS } from './export/texts.js';
 import { AGENDA_TEXTS } from './grist/agenda-texts.js';
 import { SETUP_TEXTS } from './setup/setup-texts.js';
 import { RECAP_TEXTS } from './recap/recap-texts.js';
+import { FRAME_TEXTS } from './ui/frame-texts.js';
 import { TRASH_TEXTS } from './trash/trash-texts.js';
 import { MODERATION_TEXTS } from './moderation/moderation-texts.js';
 import { REPEAT_TEXTS } from './repeat/repeat-texts.js';
@@ -486,6 +487,7 @@ export const TEXTS = {
   ...AGENDA_TEXTS,
   ...SETUP_TEXTS,
   ...RECAP_TEXTS,
+  ...FRAME_TEXTS,
   ...TRASH_TEXTS,
   ...MODERATION_TEXTS,
   ...REPEAT_TEXTS,

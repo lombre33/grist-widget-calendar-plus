@@ -5,7 +5,7 @@ export const EXPORT_TEXTS = {
   'menu.export': { fr: 'Exporter…', en: 'Export…' },
   'menu.exportSub': { fr: 'Images et PDF pour LinkedIn, fichier .ics', en: 'Images and PDFs for LinkedIn, .ics file' },
   'export.title': { fr: 'Exporter', en: 'Export' },
-  'export.intro': { fr: 'Les événements que montrent les filtres, sur la période choisie. Vos événements ne sont pas modifiés.', en: 'The events the filters show, over the chosen period. Your events are not changed.' },
+  'export.intro': { fr: 'Les événements que montrent les filtres, sur la période choisie.', en: 'The events the filters show, over the chosen period.' },
   'export.period': { fr: 'Période', en: 'Period' },
   'export.p.semaine': { fr: 'Semaine', en: 'Week' },
   'export.p.mois': { fr: 'Mois', en: 'Month' },

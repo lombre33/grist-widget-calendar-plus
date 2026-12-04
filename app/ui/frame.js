@@ -7,8 +7,9 @@ import { ModalBase } from '../../kit/js/modal-base.js';
 import { icon } from '../bar/bar.js';
 
 // id, titleId, size : comme ModalBase ; wide : la grande fenêtre, qui prend le panneau entier (1240 px au plus) ; guard : { dirty() → vrai quand un changement serait perdu,
-// texts() → { question, back, discard, save }, save() → enregistre } pour demander avant de fermer.
-export function createFrame({ id, titleId, size = 'md', wide = false, boxClass = '', guard = null }) {
+// texts() → { question, back, discard, save }, save() → enregistre } pour demander avant de fermer ; closing() : ce que fermer fait (la fenêtre qui attend une réponse y rend la
+// sienne), par défaut la cacher.
+export function createFrame({ id, titleId, size = 'md', wide = false, boxClass = '', guard = null, closing = null }) {
   let frame = null;
   const win = ModalBase.create({ id, titleId, size, boxClass: [wide ? 'app-win-wide' : '', boxClass].filter(Boolean).join(' ') || undefined, onEscape: () => frame.requestClose() });
   const head = win.box.querySelector('.pp-modal-header');
@@ -35,7 +36,8 @@ export function createFrame({ id, titleId, size = 'md', wide = false, boxClass =
     if (yes) back.focus();
   };
   back.addEventListener('click', () => showAsk(false));
-  discard.addEventListener('click', () => { showAsk(false); win.hide(); });
+  const dismiss = () => (closing ? closing() : win.hide());
+  discard.addEventListener('click', () => { showAsk(false); dismiss(); });
   save.addEventListener('click', () => { showAsk(false); guard?.save(); });
 
   const hide = win.hide;
@@ -64,7 +66,7 @@ export function createFrame({ id, titleId, size = 'md', wide = false, boxClass =
     requestClose() {
       if (asking()) { showAsk(false); return; }
       if (guard?.dirty()) { showAsk(true); return; }
-      win.hide();
+      dismiss();
     },
     hide() { showAsk(false); hide(); },
   });

@@ -97,7 +97,9 @@ const etablissements = { id: 'Etablissements', colonnes: [{ id: 'Nom', type: 'Te
     // Etab : ses valeurs sont les établissements ; leurs logos viennent de la colonne Logo de leur table, par défaut.
     await fenetre.locator('[data-card="col:Etab"]').click();
     assert.equal(await fenetre.locator('.setup-value-logos .setup-chip[aria-pressed="true"]').getAttribute('data-value'), 'Logo');
-    assert.equal(await fenetre.locator('.setup-card[data-card="col:Etab"], [data-card="col:Etab"]').first().innerText().then(x => /Choix dans une table/.test(x)), true, 'le type de la carte');
+    const rangee = fenetre.locator('.setup-li[data-card="col:Etab"]');
+    assert.match(await rangee.getAttribute('title'), /Choix dans une table/, 'le type de la ligne, dans son infobulle');
+    assert.doesNotMatch(await rangee.getAttribute('title'), /Macro-événement/, 'jamais le nom d\'une autre sorte');
     await fenetre.locator('.pp-modal-primary').click();
     await fenetre.locator('.pp-modal-box').waitFor({ state: 'hidden' });
     const presentation = (await options(doc))?.cal_presentation;

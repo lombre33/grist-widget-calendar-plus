@@ -2,7 +2,7 @@
 // 03/12 : « s'inspirer de la vue template de GFS »), le nom de l'agenda, ses exemples si on les veut et la phrase qui dit exactement ce qui sera créé. Rien n'est écrit avant « Créer l'agenda » (contrats de GFS 5.4 : un fichier vierge naît à son premier
 // enregistrement) ; c'est l'hôte qui crée (onCreate). GFS range lui-même le nouvel agenda dans le dossier où la personne était.
 import { h } from '../kit/js/dom.js';
-import { ModalBase } from '../kit/js/modal-base.js';
+import { createFrame } from './ui/frame.js';
 import { AGENDAS_TABLE, EVENTS_TABLE, agendaName } from './grist/agenda-files.js';
 import { templateColumnActions, templateProblem } from './grist/agenda-templates.js';
 import { MACROS_TABLE } from './grist/macros.js';
@@ -59,7 +59,9 @@ function gallery({ I18n, chosen, onPick }) {
 // pourquoi et reste ouverte) ; refusal(erreur) → la clé de texte d'un refus ; detail(erreur) → le message brut à montrer dessous, ou null.
 export function createAgendaWindow({ I18n, context, onCreate, refusal, detail = () => null }) {
   const t = (key, vars) => I18n.t(key, vars);
-  const win = ModalBase.create({ id: 'app-agenda-window', titleId: 'app-agenda-title', size: 'lg', onEscape: () => close(false) });
+  // Un nom tapé et pas encore créé serait perdu à la fermeture : la fenêtre le demande d'abord ; fermer rend « faux » à celui qui attendait (close).
+  const win = createFrame({ id: 'app-agenda-window', titleId: 'app-agenda-title', size: 'lg', closing: () => close(false), guard: { dirty: () => name.value !== defaultName(template()),
+    texts: () => ({ question: t('agenda.askClose'), back: t('win.askBack'), discard: t('agenda.askDiscard'), save: t('agenda.create') }), save: () => create() } });
   const { cancel, ok } = win.addButtons();
   const name = h('input', { type: 'text', id: 'agenda-name', class: 'attr-input', maxlength: '120' });
   const heading = h('h3', { class: 'agenda-detail-title' });
@@ -111,7 +113,7 @@ export function createAgendaWindow({ I18n, context, onCreate, refusal, detail = 
     if (focus) picker.querySelector(`[data-template="${id}"]`)?.focus();
   }
   function fill() {
-    win.title.textContent = t('agenda.title');
+    win.setTexts({ title: t('agenda.title'), sub: t('agenda.sub'), note: t('agenda.note'), close: t('app.cancel') });
     cancel.textContent = t('app.cancel');
     ok.textContent = t('agenda.create');
     name.placeholder = t('agenda.namePlaceholder');
@@ -150,7 +152,7 @@ export function createAgendaWindow({ I18n, context, onCreate, refusal, detail = 
   examples.addEventListener('click', event => { if (examples.getAttribute('aria-disabled') === 'true') event.preventDefault(); });
   examples.addEventListener('change', refresh);
   name.addEventListener('keydown', event => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); create(); } });
-  cancel.addEventListener('click', () => close(false));
+  cancel.addEventListener('click', () => win.requestClose());
   ok.addEventListener('click', create);
 
   return {

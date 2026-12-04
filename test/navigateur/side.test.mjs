@@ -232,7 +232,7 @@ test('« Temps passé… » sous les rubriques (retour du 03/12) : la fenêtre s
   const fenetre = page.locator('#app-recap-window .pp-modal-box');
   await fenetre.waitFor();
   assert.equal(await fenetre.locator('h2').innerText(), 'Temps passé');
-  assert.equal(await fenetre.locator('[data-scope="semaine"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(await fenetre.locator('[data-scope="semaine"]').getAttribute('aria-checked'), 'true');
   await fenetre.locator('[data-scope="annee"]').click();
   assert.equal(await fenetre.locator('thead th').count() >= 14 || await fenetre.locator('.attr-note').count() > 0, true);
   await fenetre.locator('.pp-modal-actions button').click();

@@ -13,7 +13,7 @@ const resultats = [];
 // La couleur n'a pas de carte de l'essentiel : c'est l'attribut qui « sert de type » (badge « type »).
 const choisi = async (cadre, role) => {
   if (role === 'table') return cadre.locator('#setup-table').getAttribute('data-table');
-  if (role === 'color') return (await cadre.locator('.setup-card[data-type="true"]').count()) ? cadre.locator('.setup-card[data-type="true"]').getAttribute('data-col') : '';
+  if (role === 'color') return (await cadre.locator('.setup-li[data-type="true"]').count()) ? cadre.locator('.setup-li[data-type="true"]').getAttribute('data-col') : '';
   return cadre.locator(`[data-card="role:${role}"]`).getAttribute('data-col');
 };
 const innerWidthOf = largeur => (largeur >= 900 ? 'push' : 'over');
@@ -276,7 +276,7 @@ const agenda = {
     for (const sorte of ['person', 'place']) assert.equal(await fenetre.locator(`.setup-detail .attr-card[data-kind="${sorte}"]`).getAttribute('aria-disabled'), 'true', `${sorte} grisé sans GFS, jamais retiré`);
     await nouvelAttribut(cadre, { sorte: 'tag', nom: 'Type' });
     await fenetre.locator('.pp-modal-primary').click({ force: true });
-    assert.match(await fenetre.locator('.attr-error[role="alert"]').innerText(), /existe déjà/);
+    assert.match(await fenetre.locator('.app-win-note.is-error[role="alert"]').innerText(), /existe déjà/);
     await nouvelAttribut(cadre, { ici: true, nom: 'Public visé', valeurs: ['Étudiants', 'Chercheurs'] });
     await shot('attribut');
     await fenetre.locator('.pp-modal-primary').click();

@@ -5,7 +5,7 @@
 // (fenêtre du kit, jamais `confirm()`) ; Annuler sous le calendrier remet la ligne. La fenêtre n'écrit rien elle-même : l'hôte le fait (`onRestore`, `onPurge`).
 import { h } from '../../kit/js/dom.js';
 import { Dialogs } from '../../kit/js/dialogs.js';
-import { ModalBase } from '../../kit/js/modal-base.js';
+import { createFrame } from '../ui/frame.js';
 import { eventWhen } from '../bubble/when.js';
 import { reasonLine } from '../reason.js';
 import { createTrashFilters } from './trash-filters.js';
@@ -35,7 +35,7 @@ export function trashKey(event) {
 // clock() : { now, midnight } (les essais le fixent).
 export function createTrashWindow({ I18n, info, onRestore, onPurge, confirm = options => Dialogs.confirm(options), clock = () => ({ now: Date.now() }) }) {
   const t = (key, vars) => I18n.t(key, vars);
-  const win = ModalBase.create({ id: 'app-trash-window', titleId: 'app-trash-title', size: 'lg' });
+  const win = createFrame({ id: 'app-trash-window', titleId: 'app-trash-title', size: 'lg' });
   const { first: emptyButton, cancel, ok } = win.addButtons('app-trash-empty');
   ok.remove(); // « Vider la corbeille… » à gauche, « Fermer » à droite : pas de bouton principal
   const list = h('ul', { class: 'trash-list', role: 'list' });
@@ -147,7 +147,7 @@ export function createTrashWindow({ I18n, info, onRestore, onPurge, confirm = op
 
   function fill({ reset = false } = {}) {
     const current = info();
-    win.title.textContent = t('trash.title');
+    win.setTexts({ title: t('trash.title'), sub: t('trash.sub'), close: t('app.close') });
     cancel.textContent = t('app.close');
     const intros = current.byAgenda ? ['trash.introAgendas', 'trash.introNoneAgendas'] : ['trash.intro', 'trash.introNone'];
     intro.textContent = t(intros[current.known ? 0 : 1], { table: current.table, column: current.column });

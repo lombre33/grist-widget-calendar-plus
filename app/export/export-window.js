@@ -3,7 +3,7 @@
 // Le fichier .ics part tout de suite. Les images et les PDF pour LinkedIn sont fabriqués par Publipostage+ dans GFS, avec des modèles modifiables (choix du porteur du 30/11 ;
 // consigne 016 de GFS, pp-section.js) ; hors de GFS ils sont grisés, et la fenêtre dit pourquoi, en toutes lettres. Les événements ne sont pas modifiés.
 import { h } from '../../kit/js/dom.js';
-import { ModalBase } from '../../kit/js/modal-base.js';
+import { createFrame } from '../ui/frame.js';
 import { reasonLine } from '../reason.js';
 import { DEFAULT_PERIOD, PERIODS, anchorDay, linesIn, periodName, periodRange, shiftPeriod } from './period.js';
 import { createPpSection, formatButton } from './pp-section.js';
@@ -13,7 +13,7 @@ import { createPpSection, formatButton } from './pp-section.js';
 // coché seul, { picked, tableId, target } (son programme), ou null.
 export function createExportWindow({ I18n, lines, shown, today, ics, pp = null, name = () => '', programme = () => null }) {
   const t = (key, vars) => I18n.t(key, vars);
-  const win = ModalBase.create({ id: 'app-export-window', titleId: 'app-export-title', size: 'md' });
+  const win = createFrame({ id: 'app-export-window', titleId: 'app-export-title', size: 'md' });
   const { cancel, ok } = win.addButtons();
   ok.remove(); // chaque format a son bouton : « Fermer » seul en pied
   cancel.addEventListener('click', () => win.hide());
@@ -31,7 +31,7 @@ export function createExportWindow({ I18n, lines, shown, today, ics, pp = null, 
     const language = I18n.language;
     const current = range();
     const list = linesIn(lines(), current);
-    win.title.textContent = t('export.title');
+    win.setTexts({ title: t('export.title'), sub: t('export.sub'), note: t('export.note'), close: t('app.close') });
     cancel.textContent = t('app.close');
     reason.show('');
     const periods = h('span', { class: 'app-bar-mode export-periods', role: 'group', 'aria-label': t('export.period') }, PERIODS.map(p => h('button', {

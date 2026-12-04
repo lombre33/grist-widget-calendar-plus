@@ -37,12 +37,17 @@ export function versusText(versus, { t, scope, short = false }) {
   return t(`recap.${short ? 'versusShort' : 'versus'}.${versus.kind}`, { delta: formatMinutes(versus.minutes), percent: versus.percent, previous, compared: t(`recap.compared.${scope}`) });
 }
 
+// L'étiquette de la carte « Total » : « Cette semaine » seulement sur la période en cours ; sur une autre, le mot de la période (« Semaine »), qui ne ment pas.
+export function totalLabel({ t, scope, here }) {
+  return `${t('recap.cardTotal')} · ${t(here ? `recap.cardTotal.${scope}` : `recap.${scope}`)}`;
+}
+
 // Les trois cartes du haut : le total (et son écart), la moyenne, les événements comptés (et les journées entières laissées de côté).
-function summaryCards(summary, { t, scope }) {
+function summaryCards(summary, { t, scope, here }) {
   const versus = versusText(summary.versus, { t, scope });
   const card = (id, label, value, note, extra = '') => h('div', { class: `recap-card ${extra}`.trim(), dataset: { card: id } }, h('span', { class: 'recap-card-label' }, label), h('strong', { class: 'recap-card-value' }, value),
     note ? h('span', { class: 'recap-card-note' }, note) : null);
-  return h('div', { class: 'recap-cards', role: 'group', 'aria-label': t('recap.cardTotal') }, card('total', `${t('recap.cardTotal')} · ${t(`recap.cardTotal.${scope}`)}`, formatMinutes(summary.total), versus, `is-${summary.versus.kind}`),
+  return h('div', { class: 'recap-cards', role: 'group', 'aria-label': t('recap.cardTotal') }, card('total', totalLabel({ t, scope, here }), formatMinutes(summary.total), versus, `is-${summary.versus.kind}`),
     card('average', t(`recap.cardAverage.${summary.unit}`), formatMinutes(summary.average), ''),
     card('events', t('recap.cardEvents'), String(summary.events), summary.allDay ? t('recap.cardEventsAllDay', { n: summary.allDay }) : summary.events ? '' : t('recap.cardEventsNone')));
 }
@@ -119,7 +124,7 @@ export function createRecapWindow({ I18n, lines, today, measures = () => [] }) {
     }) : [h('p', { class: 'attr-note recap-empty' }, t('recap.empty'))];
     const several = shown.some(m => m.id !== 'type') ? h('p', { class: 'attr-note' }, t('recap.several')) : null;
     // replaceChildren écrirait « null » en texte (recette du 04/12) : seuls les éléments partent.
-    win.body.replaceChildren(...[navigation(recap, say), list.length > 1 ? measureChips(list, say) : null, why, recap.groups.length ? summaryCards(summaryOf(recap, previous, scope), { t, scope }) : null, ...sections, several].filter(Boolean));
+    win.body.replaceChildren(...[navigation(recap, say), list.length > 1 ? measureChips(list, say) : null, why, recap.groups.length ? summaryCards(summaryOf(recap, previous, scope), { t, scope, here: recap.from <= today() && today() <= recap.to }) : null, ...sections, several].filter(Boolean));
   }
 
   return {

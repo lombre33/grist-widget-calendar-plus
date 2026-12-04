@@ -221,7 +221,7 @@ html[data-marque="blanche"] #app-settings { right: calc(6px + var(--app-gutter-r
 #app[data-hide~="recap"] .side-recap { display: none; }
 /* La fenêtre : une ligne par élément, deux cases ; une case grisée reste visible, sa raison au clic. */
 .app-ui-actions { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 8px; }
-.app-ui-scroll { max-height: 230px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-sm, 7px); }
+.app-ui-scroll { max-height: clamp(140px, calc(100vh - 380px), 360px); overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-sm, 7px); }
 .app-ui-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .app-ui-table th, .app-ui-table td { padding: 4px 8px; border-bottom: 1px solid var(--border); text-align: center; }
 .app-ui-table th[scope="row"], .app-ui-table thead th:first-child { text-align: left; font-weight: 400; }

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { timeRecap, shiftRange } from '../app/recap/time.js';
 import { AVERAGE_UNITS, compare, distributionOf, summaryOf } from '../app/recap/summary.js';
-import { versusText } from '../app/recap/recap-window.js';
+import { totalLabel, versusText } from '../app/recap/recap-window.js';
 import { I18n } from '../kit/js/i18n.js';
 import { TEXTS } from '../app/texts.js';
 
@@ -64,5 +64,18 @@ test('les phrases d\'écart sont dites en français et en anglais, avec la péri
   I18n.setLanguage('en');
   assert.equal(dit({ kind: 'up', minutes: 120, percent: 29 }, 'semaine'), '+2 h (29%) compared with the previous week');
   assert.equal(dit({ kind: 'new', minutes: 60, percent: null }, 'annee'), 'No hours the previous year');
+  I18n.setLanguage('fr');
+});
+
+test('l\'étiquette de la carte « Total » ne dit « Cette semaine » que sur la période en cours : une autre période est nommée sans mentir', () => {
+  const dit = (scope, here) => totalLabel({ t: (key, vars) => I18n.t(key, vars), scope, here });
+  I18n.setLanguage('fr');
+  assert.equal(dit('semaine', true), 'Total · Cette semaine');
+  assert.equal(dit('mois', true), 'Total · Ce mois');
+  assert.equal(dit('semaine', false), 'Total · Semaine');
+  assert.equal(dit('annee', false), 'Total · Année');
+  I18n.setLanguage('en');
+  assert.equal(dit('mois', true), 'Total · This month');
+  assert.equal(dit('mois', false), 'Total · Month');
   I18n.setLanguage('fr');
 });

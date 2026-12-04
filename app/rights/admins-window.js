@@ -4,7 +4,7 @@
 // impossible reste visible, grisé, avec sa raison (charte). La fenêtre n'écrit rien elle-même : l'hôte le fait (`onPose`, `onRemove`, `onToggle`).
 import { h } from '../../kit/js/dom.js';
 import { Dialogs } from '../../kit/js/dialogs.js';
-import { ModalBase } from '../../kit/js/modal-base.js';
+import { createFrame } from '../ui/frame.js';
 import { reasonLine } from '../reason.js';
 import { groupsProblem, poseProblem, removeProblem } from './groups.js';
 
@@ -16,7 +16,7 @@ const sourceOf = (view, chosen) => (view.posed ? view.source : view.sources.find
 // modale : l'avis sous le calendrier ne se voit pas) ; confirm : la confirmation du kit.
 export function createAdminsWindow({ I18n, load, name, onPose, onRemove, onToggle, refusal = () => 'refusal.other', confirm = options => Dialogs.confirm(options) }) {
   const t = (key, vars) => I18n.t(key, vars);
-  const win = ModalBase.create({ id: 'app-admins-window', titleId: 'app-admins-title', size: 'md' });
+  const win = createFrame({ id: 'app-admins-window', titleId: 'app-admins-title', size: 'md' });
   const { first: removeButton, cancel, ok: poseButton } = win.addButtons('pp-modal-danger');
   cancel.addEventListener('click', () => win.hide());
   const { element: why, show: explain } = reasonLine('attr-note app-ui-why');
@@ -94,7 +94,7 @@ export function createAdminsWindow({ I18n, load, name, onPose, onRemove, onToggl
 
   // `focusGroup` : la case qui garde le clavier après un redessin.
   function fill(focusGroup = null) {
-    win.title.textContent = t('admins.menu');
+    win.setTexts({ title: t('admins.menu'), sub: t('admins.sub'), close: t('app.close') });
     cancel.textContent = t('app.close');
     poseButton.textContent = t('admins.pose');
     removeButton.textContent = t('admins.remove');

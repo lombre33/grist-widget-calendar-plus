@@ -1,7 +1,7 @@
 // La fenêtre « Agendas en lien » (roue) : les liens enregistrés, chacun avec ce qu'il a donné (combien d'événements, ou pourquoi il ne se lit pas) et « Retirer » ; un champ pour
 // en ajouter un, son nom facultatif, et où trouver le lien chez les agendas courants. Rien n'est enregistré avant « Ajouter » ou « Retirer » ; l'hôte écrit (onAdd, onRemove).
 import { h } from '../../kit/js/dom.js';
-import { ModalBase } from '../../kit/js/modal-base.js';
+import { createFrame } from '../ui/frame.js';
 
 const PROVIDERS = ['google', 'outlook', 'icloud', 'nextcloud', 'proton'];
 
@@ -16,9 +16,11 @@ export function feedStatus(result, t) {
 // onImport(file) : importer un fichier .ics dans la table, promesse de { count, duplicates } ; importRefusal() : la clé qui grise ce bouton, ou null.
 export function createFeedsWindow({ I18n, list, results, onAdd, onRemove, onImport = null, importRefusal = () => null }) {
   const t = (key, vars) => I18n.t(key, vars);
-  const win = ModalBase.create({ id: 'app-feeds-window', titleId: 'app-feeds-title', size: 'md' });
+  // Un lien tapé et pas encore ajouté serait perdu à la fermeture : la fenêtre le demande d'abord.
+  const win = createFrame({ id: 'app-feeds-window', titleId: 'app-feeds-title', size: 'md', guard: { dirty: () => Boolean(url.value.trim() || name.value.trim()),
+    texts: () => ({ question: t('feeds.askClose'), back: t('win.askBack'), discard: t('feeds.askDiscard'), save: t('feeds.add') }), save: () => add() } });
   const { cancel, ok } = win.addButtons();
-  cancel.addEventListener('click', () => win.hide());
+  cancel.addEventListener('click', () => win.requestClose());
   const url = h('input', { type: 'url', id: 'feeds-url', class: 'attr-input', inputmode: 'url', autocomplete: 'off', spellcheck: 'false' });
   const name = h('input', { type: 'text', id: 'feeds-name', class: 'attr-input', autocomplete: 'off' });
   const errorLine = h('p', { class: 'attr-error', role: 'alert', hidden: true });
@@ -74,7 +76,7 @@ export function createFeedsWindow({ I18n, list, results, onAdd, onRemove, onImpo
 
   function fill() {
     const active = win.body.contains(document.activeElement) ? document.activeElement.id : null;
-    win.title.textContent = t('feeds.title');
+    win.setTexts({ title: t('feeds.title'), sub: t('feeds.sub'), note: t('feeds.note'), close: t('app.close') });
     cancel.textContent = t('app.close');
     ok.textContent = t('feeds.add');
     ok.setAttribute('aria-disabled', String(busy));

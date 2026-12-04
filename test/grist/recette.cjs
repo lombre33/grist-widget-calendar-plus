@@ -179,12 +179,12 @@ const noter = (zone, regle, detail, extra = {}) => { constats.push({ zone, regle
   ];
   // L'éditeur d'un attribut (0.58.0 : type, filtre à gauche, affichage des choix) ne paraît qu'une carte choisie : une zone par sorte de colonne du modèle PUI.
   for (const [col, nom] of [['Category', 'Catégorie, le type'], ['Themes', 'Thématiques, choix multiple'], ['Organizer', 'Organisateur'], ['Seats', 'Places, un nombre'], ['Macro', 'Macro-événement, une Référence']]) {
-    zones.push({ nom: `Colonnes et attributs › ${nom}`, ouvrir: async () => { await menuAgenda('columns'); await cadre.locator(`#app-setup-window .setup-card[data-col="${col}"]`).click(); }, portee: '#app-setup-window .setup-detail' });
+    zones.push({ nom: `Colonnes et attributs › ${nom}`, ouvrir: async () => { await menuAgenda('columns'); await cadre.locator(`#app-setup-window .setup-li[data-col="${col}"]`).click(); }, portee: '#app-setup-window .setup-detail' });
   }
   // « Nouvel attribut » dans « Colonnes et attributs » : ses sortes d'abord (0.75.0 : douze, Personne et Lieu grisés sans GFS, chacun dit sa raison au clic), puis un Choix
   // unique, valeurs tapées puis prises dans une table (0.62.0).
-  zones.push({ nom: 'Colonnes et attributs › Nouvel attribut, les sortes', ouvrir: async () => { await menuAgenda('columns'); await cadre.locator('#app-setup-window .setup-card[data-card="new"]').click(); }, portee: '#app-setup-window .setup-detail' });
-  const nouvelAttribut = async () => { await menuAgenda('columns'); await cadre.locator('#app-setup-window .setup-card[data-card="new"]').click(); await cadre.locator('#app-setup-window [data-kind="one"]').click(); };
+  zones.push({ nom: 'Colonnes et attributs › Nouvel attribut, les sortes', ouvrir: async () => { await menuAgenda('columns'); await cadre.locator('#app-setup-window .setup-li[data-card="new"]').click(); }, portee: '#app-setup-window .setup-detail' });
+  const nouvelAttribut = async () => { await menuAgenda('columns'); await cadre.locator('#app-setup-window .setup-li[data-card="new"]').click(); await cadre.locator('#app-setup-window [data-kind="one"]').click(); };
   zones.push({ nom: 'Colonnes et attributs › Nouvel attribut, Choix unique', ouvrir: nouvelAttribut, portee: '#app-setup-window .setup-detail' });
   zones.push({ nom: 'Colonnes et attributs › Nouvel attribut, valeurs prises dans une table', ouvrir: async () => { await nouvelAttribut(); await cadre.locator('#app-setup-window .setup-linked button', { hasText: /Prises dans une table|Taken from a table/ }).click(); }, portee: '#app-setup-window .setup-detail' });
   // « Simplifier sa fiche… » (0.79.0) : les outils de la fiche, au « ⋯ » de l'agenda. Ses cases écrivent le profil de la vue (pour tous), comme celles de la roue :
