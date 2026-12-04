@@ -163,7 +163,7 @@ async function ficheAvecTag(page, { disabled = false, answerDisabled = false } =
   return page.locator('#essai');
 }
 
-test('la fiche D : le bandeau dit le type et l\'agenda, l\'encadré suit l\'ordre avec ses intitulés, le pied réunit Actions, lien et « Modifier »', async () => {
+test('la fiche D : le bandeau dit le type et l\'agenda, l\'encadré suit l\'ordre avec ses intitulés, le pied réunit Actions et lien (plus de « Modifier », retour du 04/12)', async () => {
   await avecLaPage({ largeur: 1440, hauteur: 850 }, async page => {
     const fiche = await ficheAvecTag(page);
     assert.equal(await fiche.locator('.app-bubble-band-text').innerText(), 'ATELIER · AGENDA PUI');
@@ -173,11 +173,9 @@ test('la fiche D : le bandeau dit le type et l\'agenda, l\'encadré suit l\'ordr
     assert.equal(bandeau.ink, 'var(--text)', 'un fond seul : le texte du thème, lisible');
     assert.match(bandeau.fill, /color-mix\(in srgb, #1d4ed8 30%/, 'un fond seul se pâlit');
     assert.deepEqual(await fiche.locator('.app-panel-label').allInnerTexts(), ['ORGANISATEUR', 'NIVEAU']);
-    assert.deepEqual(await fiche.locator('.app-foot-buttons > *').evaluateAll(list => list.map(el => el.textContent.trim())), ['Participe5', 'Je viens2', 'S\'inscrire', 'Modifier']);
+    assert.deepEqual(await fiche.locator('.app-foot-buttons > *').evaluateAll(list => list.map(el => el.textContent.trim())), ['Participe5', 'Je viens2', 'S\'inscrire']);
     const lien = fiche.locator('.app-foot-link');
     assert.deepEqual([await lien.getAttribute('href'), await lien.getAttribute('target'), await lien.getAttribute('rel')], ['https://exemple.fr/a', '_blank', 'noopener noreferrer']);
-    await fiche.locator('.app-foot-edit').click();
-    assert.equal(await page.evaluate(() => globalThis.grist), 1, '« Modifier » sélectionne la ligne dans Grist');
     const pied = await fiche.locator('.app-bubble-foot').boundingBox();
     const encadre = await fiche.locator('.app-bubble-panel').boundingBox();
     assert.ok(pied.y >= encadre.y + encadre.height, 'le pied est sous l\'encadré');
@@ -259,5 +257,77 @@ test('la roue n\'a plus « Superposer… » (une autre table s\'ajoute par « Aj
     await page.locator('#app-settings-menu').waitFor();
     assert.equal(await page.locator('#app-settings-menu [data-id="overlay"]').count(), 0);
     assert.doesNotMatch(await page.locator('#app-settings-menu').innerText(), /Superposer/);
+  });
+});
+
+// Retour du porteur du 04/12/2026 : « Modifier ne fait rien » ; « pouvoir changer les valeurs des attributs d'un évènement depuis la carte ». Chaque valeur de l'encadré se modifie
+// d'un clic ; vide, elle se remplit ; ce qui ne se tape pas (Référence) se lit, avec sa raison.
+async function ficheModifiable(page, { disabled = false } = {}) {
+  await page.evaluate(async ({ disabled }) => {
+    const { eventCardContent } = await import('/app/bubble/event-card.js');
+    const { cardPins } = await import('/app/bubble/fold.js');
+    const { I18n } = await import('/kit/js/i18n.js');
+    const valeurs = { Orga: 'PUI', Places: 20, Visio: false, Limite: '', Macro: 'Semaine de l\'innovation' };
+    const items = () => [
+      { type: 'row', id: 'Orga', colId: 'Orga', label: 'Organisateur', value: valeurs.Orga ?? '', kind: 'tag', href: null, edit: 'text', raw: valeurs.Orga ?? '' },
+      { type: 'row', id: 'Places', colId: 'Places', label: 'Places', value: valeurs.Places === null ? '' : String(valeurs.Places), kind: 'num', href: null, edit: 'number', raw: valeurs.Places === null ? '' : String(valeurs.Places) },
+      { type: 'row', id: 'Visio', colId: 'Visio', label: 'Visio', value: valeurs.Visio ? 'Oui' : 'Non', kind: 'tag', href: null, edit: 'bool', raw: valeurs.Visio },
+      { type: 'row', id: 'Limite', colId: 'Limite', label: 'Limite', value: valeurs.Limite, kind: 'date', href: null, edit: 'date', raw: valeurs.Limite },
+      { type: 'row', id: 'Macro', colId: 'Macro', label: 'Macro-événement', value: valeurs.Macro, kind: 'tag', href: null, edit: 'locked', raw: '' }];
+    globalThis.ecrits = [];
+    const cell = { disabled, reason: disabled ? 'Cet agenda est en lecture seule.' : '',
+      set: async (colId, value) => { globalThis.ecrits.push([colId, value]); valeurs[colId] = value; }, latest: items };
+    const boite = Object.assign(document.createElement('div'), { id: 'modifiable', className: 'app-bubble app-event-card' });
+    boite.style.cssText = 'position: fixed; left: 8px; top: 8px; z-index: 50; width: 400px; background: var(--surface);';
+    boite.append(...eventCardContent({ t: (k, v) => I18n.t(k, v), language: 'fr', line: { id: 3, titre: 'Atelier', debut: '2026-12-04T10:00', fin: '2026-12-04T11:00' },
+      details: { agenda: 'Agenda PUI', kind: 'Atelier', rows: [], notes: null, items: items() }, cell, pins: cardPins(), close: () => {} }));
+    document.body.append(boite);
+  }, { disabled });
+  return page.locator('#modifiable');
+}
+
+test('modifier dans la fiche : un texte (Entrée), un nombre (la sortie du champ), Oui/Non d\'un clic, un jour vide qui se remplit ; Échap annule ; une Référence se lit, sa raison au survol', async () => {
+  await avecLaPage({ largeur: 1440, hauteur: 850 }, async page => {
+    const f = await ficheModifiable(page);
+    assert.equal(await f.locator('.app-foot-edit').count(), 0, 'plus de « Modifier » mort');
+    await f.locator('[data-edit="Orga"]').click();
+    await f.locator('[data-col="Orga"] input').fill('Région Nouvelle-Aquitaine');
+    await f.locator('[data-col="Orga"] input').press('Enter');
+    await page.waitForFunction(() => globalThis.ecrits.length === 1);
+    assert.equal(await f.locator('[data-col="Orga"] .app-panel-value').innerText(), 'Région Nouvelle-Aquitaine', 'la valeur relue se montre');
+    await f.locator('[data-edit="Places"]').click();
+    await f.locator('[data-col="Places"] input').fill('vingt');
+    await f.locator('[data-col="Places"] input').press('Enter');
+    assert.equal(await f.locator('.app-bubble-reason').innerText(), '« Places » attend un nombre.');
+    await f.locator('[data-col="Places"] input').fill('1 250,5');
+    await f.locator('.app-bubble-title, h2, .app-bubble-band').first().click();
+    await page.waitForFunction(() => globalThis.ecrits.length === 2);
+    await f.locator('[data-edit="Visio"]').click();
+    await page.waitForFunction(() => globalThis.ecrits.length === 3);
+    assert.equal(await f.locator('[data-col="Limite"] .app-panel-empty').innerText(), 'à remplir');
+    await f.locator('[data-edit="Limite"]').click();
+    assert.equal(await f.locator('[data-col="Limite"] input').getAttribute('type'), 'date');
+    await f.locator('[data-col="Limite"] input').fill('2026-12-14');
+    await f.locator('[data-col="Limite"] input').press('Enter');
+    await page.waitForFunction(() => globalThis.ecrits.length === 4);
+    assert.deepEqual(await page.evaluate(() => globalThis.ecrits), [['Orga', 'Région Nouvelle-Aquitaine'], ['Places', 1250.5], ['Visio', true], ['Limite', '2026-12-14']]);
+    await f.locator('[data-edit="Orga"]').click();
+    await f.locator('[data-col="Orga"] input').fill('Autre');
+    await f.locator('[data-col="Orga"] input').press('Escape');
+    assert.equal(await f.locator('[data-col="Orga"] .app-panel-value').innerText(), 'Région Nouvelle-Aquitaine', 'Échap annule');
+    assert.equal(await page.evaluate(() => globalThis.ecrits.length), 4);
+    assert.equal(await f.locator('[data-col="Macro"] button').count(), 0);
+    assert.match(await f.locator('[data-col="Macro"] .app-panel-cell').getAttribute('title'), /Se modifie dans Grist/);
+  });
+});
+
+test('modifier dans la fiche, sans le droit : la valeur est grisée, jamais masquée ; le clic dit pourquoi et n\'écrit rien', async () => {
+  await avecLaPage({ largeur: 1440, hauteur: 850 }, async page => {
+    const f = await ficheModifiable(page, { disabled: true });
+    assert.equal(await f.locator('[data-edit="Orga"]').getAttribute('aria-disabled'), 'true');
+    await f.locator('[data-edit="Orga"]').click({ force: true });
+    assert.equal(await f.locator('.app-bubble-reason').innerText(), 'Cet agenda est en lecture seule.');
+    assert.equal(await f.locator('[data-col="Orga"] input').count(), 0);
+    assert.equal(await page.evaluate(() => globalThis.ecrits.length), 0);
   });
 });

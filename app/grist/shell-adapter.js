@@ -172,6 +172,8 @@ export function gristShellAdapter({ getState, source, side, select, t, today, fe
     taskRefusal: line => taskRefusal(getState(), line),
     tagRefusal: line => tagRefusal(getState(), line),
     async setTag(id, colId, value) { return stepsOf(await source.setTag(seriesIdOf(id), colId, value)); },
+    // Une valeur de l'encadré de la fiche (retour du 04/12) : un attribut ou un champ, vérifié (create-cells.js) ; vide, la cellule se vide.
+    async setCell(id, colId, value) { return stepsOf(await source.setCell(seriesIdOf(id), colId, value)); },
     async toggleTask(id, task) { return stepsOf(await source.toggleTask(seriesIdOf(id), task)); },
     moveRefusal: line => moveRefusal(getState(), line),
     // « Mettre à la corbeille » (app/trash/) : la colonne neuve, s'il faut la créer, prend le fuseau de la colonne Début (celui du navigateur pour une colonne Date).

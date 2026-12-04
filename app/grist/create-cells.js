@@ -1,7 +1,7 @@
 // Les attributs que la bulle de création fait remplir (fiche D, choix du porteur du 03/12/2026 : « la fenêtre de création doit reprendre la fiche définie pour l'agenda ») et les
 // cellules qu'ils écrivent. Mêmes colonnes, même ordre et mêmes intitulés que l'encadré de la fiche ; une colonne qui ne se tape pas en une ligne (Référence, formule, pièce
 // jointe, Date et heure) se montre grisée, « se remplit dans la fiche ». Pur : aucun DOM, aucun Grist.
-import { baseType, toGrist } from './dates.js';
+import { baseType, fromGrist, toGrist } from './dates.js';
 
 const SIMPLE = { Choice: 'choice', ChoiceList: 'choices', Bool: 'bool', Numeric: 'number', Int: 'number', Text: 'text', Date: 'date' };
 
@@ -61,4 +61,21 @@ export function createCells(values, columns, taken = []) {
     if (cell !== undefined) cells[colId] = cell;
   }
   return cells;
+}
+
+// Une valeur modifiée dans la fiche d'un événement (retour du porteur du 04/12 : « pouvoir changer les valeurs des attributs d'un évènement depuis la carte ») : vérifiée comme
+// à la création ; vide, la cellule se vide (null).
+export function editCell(column, value) {
+  if (!column) refuse('?', 'colonne absente');
+  if (fieldKind(column) === 'locked') refuse(column.id, 'se remplit dans la fiche');
+  return cellOf(column, value) ?? null;
+}
+
+// Le texte de départ de la saisie d'une cellule : un nombre, un jour « AAAA-MM-JJ », un texte ; Oui/Non en booléen.
+export function editRaw(column, value) {
+  const kind = fieldKind(column);
+  if (kind === 'bool') return value === true;
+  if (kind === 'locked' || value === null || value === undefined) return '';
+  if (kind === 'date') return fromGrist(value, column.type) ?? '';
+  return String(value);
 }

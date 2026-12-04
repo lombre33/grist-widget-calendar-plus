@@ -317,6 +317,17 @@ export async function setTag(ctx, line, colId, value) {
   }
 }
 
+// Une valeur modifiée dans l'encadré de la fiche (retour du 04/12) : le geste entre dans la pile ; un refus de Grist le dit.
+export async function setCell(ctx, line, colId, value) {
+  try {
+    const steps = await ctx.adapter.setCell(line.id, colId, value);
+    const label = ctx.adapter.detailsOf(line.id)?.items?.find(item => item.colId === colId)?.label ?? colId;
+    if (steps?.undo) record(ctx, { key: 'done.edit', vars: { title: line.titre || ctx.t('card.untitled'), label }, undo: steps.undo, redo: steps.redo });
+  } catch (error) {
+    ctx.flash(ctx.adapter.refusal(error));
+  }
+}
+
 // Une réponse à une Action dans la fiche (Présent·e, Peut-être…) : le geste entre dans la pile, comme les autres ; un refus de Grist le dit.
 export async function respond(ctx, line, colId, value) {
   try {
@@ -412,7 +423,9 @@ export function cardGestures(ctx, line, details) {
   const moveRefused = adapter.moveRefusal?.(line) ?? null;
   const answerRefused = details.answers?.length ? (adapter.answerRefusal ? adapter.answerRefusal(line) : 'card.demoGrist') : null;
   const tagRefused = details.tags?.length ? (adapter.tagRefusal ? adapter.tagRefusal(line) : 'card.demoGrist') : null;
+  const cellRefused = adapter.setCell ? adapter.tagRefusal?.(line) ?? null : 'card.demoGrist';
   return {
+    cell: { disabled: Boolean(cellRefused), reason: cellRefused ? t(cellRefused) : '', set: (colId, value) => setCell(ctx, line, colId, value), latest: () => adapter.detailsOf(line.id)?.items ?? null },
     tag: { disabled: Boolean(tagRefused), reason: tagRefused ? t(tagRefused) : '', set: (colId, value) => setTag(ctx, line, colId, value), latest: () => adapter.detailsOf(line.id)?.tags ?? null },
     answer: { disabled: Boolean(answerRefused), reason: answerRefused ? t(answerRefused) : '', respond: (colId, value) => respond(ctx, line, colId, value), latest: () => adapter.detailsOf(line.id)?.answers ?? null },
     tasks: { disabled: Boolean(taskRefused), reason: taskRefused ? t(taskRefused) : '', toggle: task => toggleTask(ctx, line, task) },

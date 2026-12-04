@@ -38,16 +38,58 @@ function tagRow(item, { t, tag, showReason }) {
   return h('div', { class: 'app-panel-row app-bubble-tag', dataset: { col: item.colId } }, h('span', { class: 'app-panel-label' }, item.label), h('span', { class: 'app-panel-cell' }, toggle, editor));
 }
 
-function valueRow(item) {
-  return h('div', { class: 'app-panel-row', dataset: { col: item.id, kind: item.kind } }, h('span', { class: 'app-panel-label' }, item.label),
-    h('span', { class: 'app-panel-text' }, item.value));
+const readNumber = text => Number(String(text).trim().replace(/\s/g, '').replace(',', '.'));
+
+// Une ligne de l'encadré (retour du porteur du 04/12 : « pouvoir changer les valeurs des attributs d'un évènement depuis la carte ») : un clic sur la valeur la rend modifiable.
+// Texte, nombre ou jour : un champ, Entrée ou la sortie du champ enregistre, Échap annule ; Oui/Non bascule d'un clic. Une Référence, une formule, une Date et heure se lisent,
+// grisées avec leur raison. cell : { disabled, reason, set(colId, valeur) → promesse, latest() → details.items relus }.
+function valueRow(item, { t, cell, showReason }) {
+  const row = h('div', { class: 'app-panel-row', dataset: { col: item.id, kind: item.kind, edit: item.edit ?? 'locked' } });
+  const draw = current => {
+    const shown = current.value ? h('span', { class: 'app-panel-text' }, current.value) : h('span', { class: 'app-panel-empty' }, t('fold.empty'));
+    if (!current.edit || current.edit === 'locked') {
+      row.replaceChildren(h('span', { class: 'app-panel-label' }, current.label), h('span', { class: 'app-panel-cell', title: t('card.editInGrist') }, shown));
+      return;
+    }
+    const value = h('button', { type: 'button', class: 'app-panel-value', 'aria-disabled': cell.disabled ? 'true' : 'false', dataset: { edit: current.colId },
+      title: cell.disabled ? cell.reason : t('card.editValue', { label: current.label }), on: { click: () => open(current) } }, shown);
+    row.replaceChildren(h('span', { class: 'app-panel-label' }, current.label), h('span', { class: 'app-panel-cell' }, value));
+  };
+  async function save(current, next) {
+    await cell.set(current.colId, next);
+    draw(cell.latest()?.find(other => other.colId === current.colId) ?? current);
+  }
+  function open(current) {
+    if (cell.disabled) { showReason(cell.reason); return; }
+    if (current.edit === 'bool') { save(current, !current.raw); return; }
+    const input = h('input', { type: current.edit === 'date' ? 'date' : 'text', class: 'app-panel-input', value: current.raw ?? '', 'aria-label': current.label, autocomplete: 'off',
+      ...(current.edit === 'number' ? { inputmode: 'decimal' } : {}), dataset: { col: current.colId } });
+    let done = false;
+    const finish = async keep => {
+      if (done) return;
+      const text = input.value.trim();
+      if (keep && current.edit === 'number' && text && !Number.isFinite(readNumber(text))) { showReason(t('create.numberUnreadable', { label: current.label })); input.focus(); return; }
+      done = true;
+      if (!keep || text === String(current.raw ?? '').trim()) { draw(current); return; }
+      await save(current, current.edit === 'number' && text ? readNumber(text) : text);
+    };
+    input.addEventListener('keydown', event => {
+      if (event.key === 'Enter') { event.preventDefault(); finish(true); }
+      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); finish(false); }
+    });
+    input.addEventListener('blur', () => finish(true));
+    row.lastChild.replaceChildren(input);
+    input.focus();
+  }
+  draw(item);
+  return row;
 }
 
-// items : details.items (details.js) ; tag : comme ci-dessus, ou null (le Tag se lit sans se remplir).
-export function panelBlock(items, { t, tag, showReason }) {
+// items : details.items (details.js) ; tag et cell : comme ci-dessus, ou null (la fiche se lit sans se modifier).
+export function panelBlock(items, { t, tag, cell = null, showReason }) {
   if (!items?.length) return null;
   const readOnly = { disabled: true, reason: '', set: async () => {}, latest: () => null };
-  return h('div', { class: 'app-bubble-panel' }, ...items.map(item => (item.type === 'tag' ? tagRow(item, { t, tag: tag ?? readOnly, showReason }) : valueRow(item))));
+  return h('div', { class: 'app-bubble-panel' }, ...items.map(item => (item.type === 'tag' ? tagRow(item, { t, tag: tag ?? readOnly, showReason }) : valueRow(item, { t, cell: cell ?? readOnly, showReason }))));
 }
 
 const total = item => item.choices.reduce((sum, choice) => sum + choice.count, 0);
@@ -74,11 +116,11 @@ function actionButton(item, { t, answer, pick, openChoices, showReason }) {
   }, item.mine ? icon('check') : null, single ? item.choices[0].value : item.label, count ? h('span', { class: 'app-answer-count' }, String(count)) : null, single ? null : icon('down'));
 }
 
-// Le pied de la fiche. answers : details.answers ; answer : { disabled, reason, respond(colId, valeur), latest() }, ou null ; links : details.links ;
-// showInGrist : { disabled, reason, run }, ou null (masqué par le profil d'interface) ; close : fermer la fiche.
-export function footBlock({ answers = [], links = [], answer = null, showInGrist = null, t, showReason, close }) {
+// Le pied de la fiche. answers : details.answers ; answer : { disabled, reason, respond(colId, valeur), latest() }, ou null ; links : details.links.
+// « Modifier » n'y est plus (retour du 04/12 : il ne faisait que sélectionner la ligne dans Grist, rien de visible dans GFS) : les valeurs se modifient dans l'encadré.
+export function footBlock({ answers = [], links = [], answer = null, t, showReason }) {
   const list = answer ? answers ?? [] : [];
-  if (!list.length && !links?.length && !showInGrist) return null;
+  if (!list.length && !links?.length) return null;
   const choices = h('div', { class: 'app-foot-choices', hidden: true, role: 'group' });
   const buttons = h('div', { class: 'app-foot-buttons' });
   let opened = null;
@@ -100,17 +142,8 @@ export function footBlock({ answers = [], links = [], answer = null, showInGrist
     choices.replaceChildren(...(shown ? [h('span', { class: 'app-foot-choices-label' }, shown.label), h('span', { class: 'app-chips' }, ...shown.choices.map(choice => choiceChip(shown, choice, { t, answer, pick })))] : []));
     const actions = current.map(item => actionButton(item, { t, answer, pick, openChoices, showReason }));
     for (const button of actions) if (button.dataset.action === opened && button.hasAttribute('aria-expanded')) button.setAttribute('aria-expanded', 'true');
-    buttons.replaceChildren(...actions, ...(links ?? []).map(link => h('a', { class: 'app-foot-link', href: link.href, target: '_blank', rel: 'noopener noreferrer', dataset: { link: link.id } }, link.label, icon('link'))),
-      showInGrist ? editButton(showInGrist, { t, showReason, close }) : null);
+    buttons.replaceChildren(...actions, ...(links ?? []).map(link => h('a', { class: 'app-foot-link', href: link.href, target: '_blank', rel: 'noopener noreferrer', dataset: { link: link.id } }, link.label, icon('link'))));
   }
   draw(list);
   return h('div', { class: 'app-bubble-foot' }, choices, buttons);
-}
-
-// « Modifier » : sélectionne la ligne dans Grist, où elle se modifie ; grisé hors de Grist.
-function editButton(showInGrist, { t, showReason, close }) {
-  return h('button', {
-    type: 'button', class: 'app-foot-edit', dataset: { tool: 'table' }, 'aria-disabled': showInGrist.disabled ? 'true' : 'false', title: showInGrist.disabled ? showInGrist.reason : t('card.showInGrist'),
-    on: { click: () => (showInGrist.disabled ? showReason(showInGrist.reason) : (showInGrist.run(), close())) },
-  }, t('card.edit'));
 }

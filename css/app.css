@@ -211,7 +211,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 #app[data-hide~="side"] #side, #app[data-hide~="side"] #app-side-toggle, #app[data-hide~="month"] .side-month-slot,
 #app[data-hide~="agendas"] .side-section[data-key="agendas"],
 #app[data-hide~="rubrics"] .side-section[data-key^="attr:"], #app[data-hide~="rubrics"] .side-empty-rubrics, #app[data-hide~="rubrics"] .side-hidden,
-#app[data-hide~="addAttribute"] .side-add-line, #app[data-hide~="recap"] .side-recap { display: none; }
+#app[data-hide~="recap"] .side-recap { display: none; }
 /* La fenêtre : une ligne par élément, deux cases ; une case grisée reste visible, sa raison au clic. */
 .app-ui-actions { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 8px; }
 .app-ui-scroll { max-height: 230px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-sm, 7px); }

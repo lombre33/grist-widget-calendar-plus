@@ -20,6 +20,7 @@ import { OPTION_UI, cleanHidden, sameList } from '../ui/profile.js';
 import { OPTION_OVERLAYS, cleanOverlays, overlayMapping, overlayProblem, readOverlay, withOverlay } from './overlay.js';
 import { agendaEvents, scopedAction } from './agenda-files.js';
 import { isTagColumn, tagAction } from './tags.js';
+import { editCell } from './create-cells.js';
 import { agendaGestures, chooseAgendaTable, readAgenda } from './agenda-source.js';
 import { splitTrash, trashColumnOf } from '../trash/trash-model.js';
 import { emptyTrash, trashGestures } from '../trash/trash-source.js';
@@ -356,6 +357,17 @@ function calendarGestures({ state, port, columns, write }) {
       const previous = rowsOf(await port.fetchTable(tableId)).find(r => r.id === id);
       if (!previous) throw new Error('ligne introuvable');
       const action = tagAction(tableId, previous, column, value);
+      await write(action);
+      return { undo: undoOfUpdate(previous, action), redo: action };
+    },
+    // Une valeur modifiée dans la fiche (retour du 04/12) : un attribut ou un champ de la fiche, jamais une autre colonne ; la ligne relue juste avant, pour Annuler.
+    async setCell(id, colId, value) {
+      const column = [...(state.attributes ?? []), ...(state.fields ?? [])].find(c => c.id === colId);
+      if (!column) throw new Error(`écriture refusée : ${colId} (colonne absente)`);
+      const tableId = state.tableId;
+      const previous = rowsOf(await port.fetchTable(tableId)).find(r => r.id === id);
+      if (!previous) throw new Error('ligne introuvable');
+      const action = ['UpdateRecord', tableId, id, { [colId]: editCell(column, value) }];
       await write(action);
       return { undo: undoOfUpdate(previous, action), redo: action };
     },

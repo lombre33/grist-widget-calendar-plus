@@ -106,8 +106,10 @@ test('details : la fiche montre la table, la valeur de la couleur, puis chaque a
   assert.deepEqual(details, { agenda: 'Evenements', kind: 'Réunion', rows: [
     { id: 'Tags', label: 'Mots-clés', value: 'budget, arbitrage', kind: 'tag', href: null }, { id: 'Lieu', label: 'Salle', value: 'Salle Turing', kind: 'tag', href: null },
     { id: 'Visio', label: 'Visio', value: 'Oui', kind: 'tag', href: null }], notes: null, items: [
-    { type: 'row', id: 'Tags', label: 'Mots-clés', value: 'budget, arbitrage', kind: 'tag', href: null }, { type: 'row', id: 'Lieu', label: 'Salle', value: 'Salle Turing', kind: 'tag', href: null },
-    { type: 'row', id: 'Visio', label: 'Visio', value: 'Oui', kind: 'tag', href: null }] });
+    { type: 'row', id: 'Tags', label: 'Mots-clés', value: 'budget, arbitrage', kind: 'tag', href: null, colId: 'Tags', edit: 'locked', raw: '' },
+    { type: 'row', id: 'Lieu', label: 'Salle', value: 'Salle Turing', kind: 'tag', href: null, colId: 'Lieu', edit: 'locked', raw: '' },
+    { type: 'row', id: 'Visio', label: 'Visio', value: 'Oui', kind: 'tag', href: null, colId: 'Visio', edit: 'bool', raw: true },
+    { type: 'row', id: 'Vide', label: 'Vide', value: '', kind: 'tag', href: null, colId: 'Vide', edit: 'locked', raw: '' }] });
 });
 
 test('details : une ligne introuvable (relue entre-temps) ne montre que la table', async () => {

@@ -372,3 +372,12 @@ test('les annuaires de GFS par l\'hôte : demandés au démarrage dans GFS, leur
   assert.equal(calls, 2, 'seule, l\'app ne demande rien à GFS');
   assert.equal(alone.hosted(), false);
 });
+
+// Retour du 04/12 : les valeurs se modifient dans la fiche. Seule une colonne de l'encadré (attribut ou champ) s'écrit, vérifiée ; Annuler rend l'ancienne valeur.
+test('setCell : un attribut de la fiche s\'écrit, avec de quoi l\'annuler ; une autre colonne est refusée', async () => {
+  const port = fakePort({ options: { cal_table: 'Evenements', cal_mapping: { title: 'Titre', start: 'Debut', end: 'Fin', color: null, place: null, person: 'Qui', description: null }, cal_attributes: ['Qui'] } });
+  const source = await start(port);
+  await assert.rejects(source.setCell(1, 'Titre', 'Autre'), /colonne absente/);
+  await assert.rejects(source.setCell(1, 'Qui', 2), /se remplit dans la fiche/);
+  assert.deepEqual(port.applied, []);
+});

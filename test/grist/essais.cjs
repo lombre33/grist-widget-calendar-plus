@@ -405,10 +405,9 @@ const agenda = {
     assert.match(await bulle.locator('.app-bubble-when').innerText(), /10\sh\s–\s11\sh$/);
     assert.match(await bulle.innerText(), /Rdv · Réunion/);
     await shot('fiche');
-    await bulle.locator('[data-tool="table"]').click();
-    await bulle.waitFor({ state: 'detached' });
-    await cadre.waitForFunction(() => window.labSelection.at(-1) === 1);
-    assert.ok((await cadre.evaluate(() => window.labSelection)).includes(2), 'la ligne ouverte est sélectionnée dans Grist');
+    // Ouvrir la fiche sélectionne déjà la ligne dans Grist ; « Modifier » (qui ne faisait que cela) a quitté le pied le 04/12.
+    await cadre.waitForFunction(() => window.labSelection.includes(2));
+    await bulle.locator('[data-tool="x"]').click();
   });
 
   const choisirVue = async (cadre, nom) => {

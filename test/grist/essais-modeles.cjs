@@ -93,7 +93,7 @@ const CATALOGUE = JSON.parse(fs.readFileSync(path.join(root, 'modeles/modeles.js
   await essai('palier 2, comme la maquette cible : la Semaine en cartes, le profil « agenda d\'événements » (sans « Mode », sans Jour, récap montré), au volet les macro-événements puis Catégorie, Organisateur, Public, en français', async () => {
     assert.ok(await attendre(async () => (await cadre.locator('#app').getAttribute('data-hide'))?.includes('mode')), 'profil appliqué');
     const masque = await cadre.locator('#app').getAttribute('data-hide');
-    assert.ok(masque.includes('view-jour') && masque.includes('addAttribute') && !masque.includes('recap'), masque);
+    assert.ok(masque.includes('view-jour') && !masque.includes('addAttribute') && !masque.includes('recap'), masque);
     assert.ok(await attendre(async () => (await cadre.locator('#app-views .app-bar-view-label').innerText()) === 'Semaine'), 'vue Semaine');
     await cadre.locator('#calendar .cal-cartes .cal-carte:visible').first().waitFor({ timeout: 15000 });
     await cadre.locator('.side-section[data-key="attr:Macro"]').waitFor({ state: 'attached' });
@@ -123,6 +123,36 @@ const CATALOGUE = JSON.parse(fs.readFileSync(path.join(root, 'modeles/modeles.js
     const apres = await doc.api.colonnes(doc.id, 'Calendrier_Events');
     assert.equal(apres.find(c => c.id === 'Organizer').fields.label, 'Organizer', 'rien n\'est écrit dans Grist');
     await doc.api.actions(doc.id, ids.map(id => ['ModifyColumn', 'Calendrier_Events', id, { label: cols.find(c => c.id === id).fields.label }]));
+  });
+
+  await essai('retours du 04/12 dans l\'agenda PUI : « Ajouter un attribut » et « Colonnes et attributs » sont là ; « Places » se modifie dans la fiche et s\'écrit dans Grist ; Annuler la rend ; plus de « Modifier » mort', async () => {
+    await cadre.click('#app-settings');
+    const roue = cadre.locator('#app-settings-menu');
+    await roue.waitFor();
+    const entrees = (await roue.locator('[role="menuitem"]').allInnerTexts()).join(' | ');
+    assert.ok(/Colonnes et attributs/.test(entrees) && /Ajouter un attribut/.test(entrees), entrees);
+    await page.keyboard.press('Escape');
+    await volet(cadre);
+    assert.ok(await cadre.locator('.side-add-line').isVisible(), '« Ajouter un attribut » au volet');
+    const carte = cadre.locator('#calendar .cal-carte:visible').first();
+    const titre = (await carte.locator('.cal-carte-titre, .cal-titre').first().innerText().catch(() => '')).trim();
+    await carte.click();
+    const fiche = cadre.locator('.app-bubble[role="dialog"]');
+    await fiche.waitFor();
+    assert.equal(await fiche.locator('.app-foot-edit, [data-tool="table"]').count(), 0);
+    const nom = (await fiche.locator('.app-bubble-title').innerText()).trim();
+    const memes = async () => (await doc.api.table(doc.id, 'Calendrier_Events')).filter(l => l.fields.Title === nom);
+    const avant = (await memes()).map(l => l.fields.Seats);
+    await fiche.locator('[data-edit="Seats"]').click();
+    await fiche.locator('[data-col="Seats"] input').fill('42');
+    await fiche.locator('[data-col="Seats"] input').press('Enter');
+    assert.ok(await attendre(async () => (await memes()).some(l => l.fields.Seats === 42)), `écrit dans Grist : ${JSON.stringify((await memes()).map(l => l.fields.Seats))}`);
+    assert.equal((await fiche.locator('[data-col="Seats"] .app-panel-value').innerText()).trim(), '42');
+    await shot('fiche-modifiable');
+    await fiche.locator('[data-tool="x"]').click();
+    await cadre.click('#app-undo');
+    assert.ok(await attendre(async () => JSON.stringify((await memes()).map(l => l.fields.Seats)) === JSON.stringify(avant)), `Annuler rend ${avant}`);
+    void titre;
   });
 
   await essai('l\'Action « Participation » du modèle (retour du porteur du 03/12) : ses colonnes dans Calendrier_Events, l\'aide déclenchée ; la fiche compte les réponses d\'exemple ; « Je participe » écrit mon adresse que Grist a dite', async () => {

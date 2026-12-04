@@ -69,3 +69,15 @@ test('l\'hôte : la bulle reçoit les attributs de la fiche et le nom de l\'agen
   const libre = creationInfoOf({ ...state, agenda: { name: 'Agenda PUI', settings: {} } });
   assert.deepEqual(libre.fields.map(f => f.colId), ['Type', 'Statut', 'Public', 'Places'], 'sans modération, le statut se choisit');
 });
+
+test('modifier dans la fiche (retour du 04/12) : editCell vérifie comme à la création, vide vaut null ; editRaw donne le texte de départ', async () => {
+  const { editCell, editRaw } = await import('../app/grist/create-cells.js');
+  assert.equal(editCell(NOTE, '  Badge '), 'Badge');
+  assert.equal(editCell(NOTE, ''), null, 'vidé, la cellule se vide');
+  assert.equal(editCell(BUDGET, '1 250,5'), 1250.5);
+  assert.equal(editCell(LIMITE, '2026-12-14'), Date.UTC(2026, 11, 14) / 1000);
+  assert.equal(editCell(VISIO, false), false);
+  assert.throws(() => editCell(ORGA, 3), /se remplit dans la fiche/);
+  assert.throws(() => editCell(PLACES, 2.5), /nombre illisible/);
+  assert.deepEqual([editRaw(LIMITE, Date.UTC(2026, 11, 14) / 1000), editRaw(PLACES, 20), editRaw(VISIO, null), editRaw(NOTE, null), editRaw(ORGA, 4)], ['2026-12-14', '20', false, '', '']);
+});

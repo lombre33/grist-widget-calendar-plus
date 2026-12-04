@@ -163,7 +163,7 @@ test('le menu des vues : la vue courante en tête du clavier, les cinq vues ouve
   await contexte.close().catch(() => {});
 });
 
-test('la fiche en bulle : un clic sur un événement l\'ouvre à côté de lui ; « Afficher dans Grist » est grisé avec sa raison ; Échap la ferme et rend le clavier à l\'événement', async () => {
+test('la fiche en bulle : un clic sur un événement l\'ouvre à côté de lui ; plus de « Modifier » mort (retour du 04/12) ; Échap la ferme et rend le clavier à l\'événement', async () => {
   await avecLaBarre(GRAND, async page => {
     await page.keyboard.press('s');
     const bloc = blocs(page).filter({ hasText: 'Point d\'équipe' });
@@ -177,10 +177,7 @@ test('la fiche en bulle : un clic sur un événement l\'ouvre à côté de lui ;
     const [b, e, barre] = [await bulle.boundingBox(), await bloc.boundingBox(), await page.locator('.app-bar').boundingBox()];
     assert.ok(b.x >= e.x + e.width || b.x + b.width <= e.x, 'la bulle ne couvre pas l\'événement');
     assert.ok(b.y >= barre.y + barre.height && b.y + b.height <= 850 && b.x >= 0 && b.x + b.width <= 1440, JSON.stringify(b));
-    const grist = bulle.locator('[data-tool="table"]');
-    assert.equal(await grist.getAttribute('aria-disabled'), 'true');
-    await grist.click({ force: true });
-    assert.match(await bulle.locator('.app-bubble-reason').innerText(), /Dans Grist seulement/);
+    assert.equal(await bulle.locator('[data-tool="table"], .app-foot-edit').count(), 0, 'les valeurs se modifient dans l\'encadré');
     await page.keyboard.press('Escape');
     assert.equal(await bulle.count(), 0);
     assert.equal(await page.evaluate(() => document.activeElement.dataset.id), '3');

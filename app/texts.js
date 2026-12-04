@@ -285,7 +285,8 @@ export const TEXTS = {
   // La fiche d'un événement en bulle (app/bubble/event-card.js).
   'card.showInGrist': { fr: 'Afficher la ligne dans Grist', en: 'Show the row in Grist' },
   'card.close': { fr: 'Fermer (Échap)', en: 'Close (Esc)' },
-  'card.edit': { fr: 'Modifier', en: 'Edit' },
+  'card.editValue': { fr: 'Modifier « {label} »', en: 'Edit "{label}"' },
+  'card.editInGrist': { fr: 'Se modifie dans Grist (Référence, formule ou date avec heure).', en: 'Edited in Grist (Reference, formula or date with time).' },
   'card.untitled': { fr: 'Sans titre', en: 'Untitled' },
   'card.allDay': { fr: 'journée', en: 'all day' },
   'card.noDate': { fr: 'Sans date', en: 'No date' },
@@ -357,6 +358,7 @@ export const TEXTS = {
   'tag.add': { fr: 'Ajouter « {value} »', en: 'Add "{value}"' },
   'tag.remove': { fr: 'Retirer « {value} »', en: 'Remove "{value}"' },
   'done.tag': { fr: '« {title} » : {value}', en: '"{title}": {value}' },
+  'done.edit': { fr: '« {title} » : {label} modifié', en: '"{title}": {label} changed' },
   'postpone.tomorrow': { fr: 'Demain', en: 'Tomorrow' },
   'postpone.monday': { fr: 'Lundi prochain', en: 'Next Monday' },
   'postpone.week': { fr: '+1 semaine', en: '+1 week' },

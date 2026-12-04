@@ -26,7 +26,7 @@ function exportItem(host, t) {
 
 
 // La ligne du menu → l'élément du profil d'interface (app/ui/profile.js) qui la masque.
-const UI_KEYS = { columns: 'columns', attribute: 'addAttribute', export: 'export', trash: 'trashBin' };
+const UI_KEYS = { export: 'export', trash: 'trashBin' };
 
 // « Corbeille… » (app/trash/) : grisée hors de Grist et tant que la table n'est pas choisie. « Raccourcis clavier… » : toujours là (la touche « ? » ouvre la même fenêtre).
 function trashItem(host, t) {

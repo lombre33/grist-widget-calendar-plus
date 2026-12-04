@@ -3,7 +3,8 @@
 import { baseType } from '../grist/dates.js';
 import { readChecklist } from '../grist/checklist.js';
 import { BLANK, cellKeys } from '../side/attributes.js';
-import { fieldRows } from './fields.js';
+import { fieldRow, fieldRows } from './fields.js';
+import { editRaw, fieldKind } from '../grist/create-cells.js';
 import { isTagColumn, tagBlock } from '../grist/tags.js';
 
 const isRef = column => ['Ref', 'RefList'].includes(baseType(column.type));
@@ -25,13 +26,16 @@ export function eventDetails({ table, row, attributes = [], fields = [], labels 
   const text = column => cellText(row?.[column.id], column, { labels: labels.get(column.id) ?? null, words });
   const kind = colorColumn && row ? text(colorColumn) : '';
   const shown = column => column.id !== colorColumn?.id && column.id !== descriptionColumn?.id;
+  // Chaque ligne de l'encadré se modifie dans la fiche (retour du 04/12) : remplie ou vide, avec sa sorte de saisie (`edit`, create-cells.js) et son texte de départ (`raw`).
+  const editable = column => ({ colId: column.id, edit: fieldKind(column), raw: editRaw(column, row?.[column.id]) });
   const items = row ? attributes.filter(shown).map(column => (isTagColumn(column) ? { type: 'tag', ...tagBlock(row, column) }
-    : { type: 'row', id: column.id, label: column.label, value: text(column), kind: 'tag', href: null })).filter(item => item.type === 'tag' || item.value) : [];
+    : { type: 'row', id: column.id, label: column.label, value: text(column), kind: 'tag', href: null, ...editable(column) })) : [];
   const tags = items.filter(item => item.type === 'tag').map(({ type, ...tag }) => tag);
-  const rows = items.filter(item => item.type === 'row').map(({ type, ...r }) => r);
-  const filled = fieldRows(fields.filter(shown), row, words.language ?? 'fr');
+  const rows = items.filter(item => item.type === 'row' && item.value).map(({ type, colId, edit, raw, ...r }) => r);
+  const language = words.language ?? 'fr';
+  const filled = fieldRows(fields.filter(shown), row, language);
   rows.push(...filled);
-  items.push(...filled.filter(r => !r.href).map(r => ({ type: 'row', ...r })));
+  if (row) items.push(...fields.filter(shown).map(column => ({ type: 'row', ...(fieldRow(column, row[column.id], language) ?? { id: column.id, label: column.label, value: '', kind: 'text', href: null }), ...editable(column) })));
   const links = filled.filter(r => r.href).map(r => ({ id: r.id, label: r.value === r.href ? r.label : r.value, href: r.href }));
   const raw = descriptionColumn && row ? row[descriptionColumn.id] : null;
   const notes = typeof raw === 'string' && raw.trim() ? readChecklist(raw) : null;

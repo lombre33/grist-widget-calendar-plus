@@ -180,3 +180,11 @@ test('applyUi : masquer la recherche la vide, masquer « passé » relâche le f
   applyUi({ ...ctx, ui: { has: () => false, hidden: () => new Set() } });
   assert.deepEqual(said, [], 'rien de masqué : rien ne change');
 });
+
+// Retour du porteur du 04/12/2026 : « Gérer les attributs semble avoir disparu ». Le profil « agenda d'événements » du modèle PUI masquait « Ajouter un attribut » : l'admin ne
+// pouvait plus changer les attributs de son agenda. Ces outils ne se masquent plus ; un agenda déjà créé (Settings.ui qui les nomme) les retrouve.
+test('« Colonnes et attributs » et « Ajouter un attribut » ne se masquent jamais, même par un profil enregistré avant le 04/12', () => {
+  assert.ok(!EVENTS_PROFILE.includes('addAttribute') && !EVENTS_PROFILE.includes('columns'));
+  assert.ok(!ELEMENTS.some(e => ['addAttribute', 'columns'].includes(e.key)), 'absents de « Simplifier l\'affichage »');
+  assert.deepEqual(cleanHidden(['agendas', 'addAttribute', 'columns', 'recap']), ['agendas', 'recap']);
+});

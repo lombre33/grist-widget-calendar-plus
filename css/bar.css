@@ -141,6 +141,7 @@
 .app-panel-value { display: flex; width: 100%; padding: 2px; border: 1px solid transparent; border-radius: var(--radius-sm, 7px); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .app-panel-value:hover { border-color: var(--border-strong); }
 .app-panel-value[aria-expanded="true"] { display: none; }
+.app-panel-value[aria-disabled="true"] { cursor: default; }
 .app-panel-values { display: flex; flex-wrap: wrap; gap: 6px; }
 .app-panel-values[hidden], .app-panel-editor[hidden] { display: none; }
 .app-panel-chip { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border: 1px solid var(--border); border-radius: 11px; background: var(--tag-fill, var(--surface)); color: var(--tag-ink, var(--text)); font-size: 12px; font-weight: 600; }
@@ -150,13 +151,13 @@
 .app-foot-choices[hidden] { display: none; }
 .app-foot-choices-label { color: var(--text-muted); font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
 .app-foot-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
-.app-foot-action, .app-foot-link, .app-foot-edit { display: inline-flex; align-items: center; gap: 5px; height: 30px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm, 7px);
+.app-foot-action, .app-foot-link { display: inline-flex; align-items: center; gap: 5px; height: 30px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm, 7px);
   background: var(--surface); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer; }
 .app-foot-action[aria-pressed="true"] { border-color: var(--accent-soft-border); background: var(--accent-soft); color: var(--accent-ink); }
 .app-foot-action[aria-expanded="true"] { border-color: var(--accent); }
 .app-foot-link { border-color: var(--accent-solid, var(--accent)); background: var(--accent-solid, var(--accent)); color: var(--on-accent); }
-.app-foot-action[aria-disabled="true"], .app-foot-edit[aria-disabled="true"] { opacity: .45; cursor: default; }
-.app-foot-action:focus-visible, .app-foot-link:focus-visible, .app-foot-edit:focus-visible, .app-panel-value:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.app-foot-action[aria-disabled="true"] { opacity: .45; cursor: default; }
+.app-foot-action:focus-visible, .app-foot-link:focus-visible, .app-panel-value:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .app-bubble-tool { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--text-muted); cursor: pointer; }
 .app-bubble-tool:hover:not([aria-disabled="true"]) { background: var(--surface-sunken); color: var(--text); }
 .app-bubble-tool[aria-disabled="true"] { opacity: .45; cursor: default; }
@@ -219,8 +220,8 @@
 .app-create-fields .app-chip { height: 24px; }
 .app-create-fields .app-chips { gap: 4px 6px; }
 /* L'encadré des attributs de la bulle de création (create-fields.js) : comme celui de la fiche, avec des champs à taper. */
-.app-create-input { box-sizing: border-box; width: 100%; max-width: 200px; height: 28px; padding: 0 8px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm, 7px); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; }
-.app-create-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.app-create-input, .app-panel-input { box-sizing: border-box; width: 100%; max-width: 200px; height: 28px; padding: 0 8px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm, 7px); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; }
+.app-create-input:focus-visible, .app-panel-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .app-create-title { box-sizing: border-box; width: 100%; padding: 6px 0; border: 0; border-bottom: 2px solid var(--border-strong); outline: 0; background: transparent; color: var(--text); font: inherit; font-size: 20px; }
 .app-create-title:focus { border-bottom-color: var(--accent); }
 .app-chips { display: flex; flex-wrap: wrap; gap: 6px; }
