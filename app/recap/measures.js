@@ -4,6 +4,7 @@
 import { baseType } from '../grist/dates.js';
 import { cellValues, isRefTagColumn, isTagColumn, refValues } from '../grist/tags.js';
 import { seriesIdOf } from '../repeat/repeat-model.js';
+import { byType } from './time.js';
 import { unnamed } from '../grist/unnamed.js';
 
 const colorOfChoice = (column, value) => {
@@ -26,7 +27,7 @@ export const isMeasurable = column => Boolean(column) && !column.isFormula && (i
 // tête : il mesure par la catégorie de la ligne, comme avant (une ligne d'un agenda superposé aussi). Un autre attribut ne range que les lignes de la table lue.
 export function measuresOf(state, colorColumn, words = { yes: 'Oui' }) {
   const rows = new Map((state?.rows ?? []).map(row => [row.id, row]));
-  const type = { id: 'type', label: colorColumn?.label ?? null, keysOf: line => (String(line?.categorie ?? '').trim() ? [{ key: String(line.categorie).trim(), couleur: line.couleur ?? null }] : []) };
+  const type = { id: 'type', label: colorColumn?.label ?? null, keysOf: byType };
   const others = (state?.attributes ?? []).filter(column => column.id !== colorColumn?.id && isMeasurable(column)).map(column => ({
     id: column.id, label: column.label ?? column.id,
     keysOf: line => valuesOf(rows.get(seriesIdOf(line?.id)), column, state.attributeLabels?.get(column.id), words),

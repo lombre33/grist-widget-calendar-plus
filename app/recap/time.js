@@ -62,8 +62,11 @@ const touches = (line, from, to) => {
   return Boolean(start) && start <= to && end >= from;
 };
 
-// Le type d'une ligne (la valeur de sa colonne Couleur), la mesure par défaut.
-const byType = line => (String(line?.categorie ?? '').trim() ? [{ key: String(line.categorie).trim(), couleur: line.couleur ?? null }] : []);
+// Le type d'une ligne (la valeur de sa colonne Couleur), la mesure par défaut ; sans le statut de modération que porte l'étiquette (`categorieSeule`, moderation-model.js).
+export function byType(line) {
+  const type = String(line?.categorieSeule ?? line?.categorie ?? '').trim();
+  return type ? [{ key: type, couleur: line.couleur ?? null }] : [];
+}
 
 // Le récap : { periods, groups: [{ key, couleur, cells: [minutes par colonne], total }], totals, total, allDay } ; les valeurs par temps décroissant, « sans valeur » à la fin.
 // `keysOf(line)` : les valeurs qui rangent une ligne (measures.js ; par défaut son type) ; une ligne à plusieurs valeurs compte pour chacune, les totaux comptent ses heures une fois.

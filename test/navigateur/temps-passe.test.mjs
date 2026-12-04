@@ -42,6 +42,9 @@ test('« Mesurer par » : le type d\'abord ; une pastille ajoute un tableau, un 
     assert.deepEqual(await boite.locator('.recap-measure[aria-pressed="true"]').allInnerTexts(), ['Type']);
     assert.deepEqual(await lignesDe(boite, 'type'), ['Réunion', 'Atelier']);
     assert.equal(await boite.locator('.recap-section h3').count(), 0, 'un seul tableau : pas de titre');
+    // Recette du 04/12 : « nullnull » s'écrivait sous le tableau (replaceChildren écrit null en texte).
+    assert.equal(await boite.locator('.pp-modal-body').evaluate(b => [...b.childNodes].some(n => n.nodeType === 3 && /null/.test(n.textContent))), false);
+    assert.doesNotMatch(await boite.innerText(), /null/);
     await boite.locator('.recap-measure[data-measure="Public"]').click();
     assert.equal(await boite.locator('.recap-section').count(), 2);
     assert.deepEqual(await boite.locator('.recap-section h3').allTextContents(), ['Type', 'Public']);

@@ -79,3 +79,14 @@ test('une valeur répétée dans une même cellule ne compte qu\'une fois', () =
   assert.deepEqual(recap.groups.map(g => [g.key, g.total]), [['A', 60], ['B', 60]]);
   assert.equal(recap.total, 60);
 });
+
+// Recette du 04/12 (0.63.0) : « Proposé · Atelier » comptait à part d'« Atelier » ; le statut de modération n'entre pas dans le type.
+test('par type : une ligne proposée ou refusée compte sous sa catégorie, sans le statut que montre son étiquette', async () => {
+  const { markStatus } = await import('../app/moderation/moderation-model.js');
+  const lignes = [ligne(1, '2026-12-01T09:00', '2026-12-01T10:00', 'Atelier'), ligne(2, '2026-12-01T11:00', '2026-12-01T12:00', 'Atelier'), ligne(3, '2026-12-02T09:00', '2026-12-02T09:30', '')];
+  const marquees = markStatus(lignes, [{ id: 1, Statut: 'Proposé' }, { id: 2, Statut: 'Publié' }, { id: 3, Statut: 'Refusé' }], { column: 'Statut', proposed: 'Proposé', refused: 'Refusé' }, { proposed: 'Proposé', refused: 'Refusé' });
+  assert.equal(marquees[0].categorie, 'Proposé · Atelier', 'l\'étiquette dit toujours le statut');
+  const recap = timeRecap(marquees, { scope: 'semaine', day: '2026-12-01', keysOf: measuresOf(etat, COLONNES.type)[0].keysOf });
+  assert.deepEqual(recap.groups.map(g => [g.key, g.total]), [['Atelier', 120], [NO_TYPE, 30]]);
+  assert.deepEqual(timeRecap(marquees, { scope: 'semaine', day: '2026-12-01' }).groups.map(g => g.key), ['Atelier', NO_TYPE], 'la mesure par défaut aussi');
+});

@@ -75,7 +75,8 @@ export function createRecapWindow({ I18n, lines, today, measures = () => [] }) {
     }) : [h('p', { class: 'attr-note' }, t('recap.empty'))];
     const allDay = recap.allDay ? h('p', { class: 'attr-note' }, t('recap.allDay', { n: recap.allDay })) : null;
     const several = shown.some(m => m.id !== 'type') ? h('p', { class: 'attr-note' }, t('recap.several')) : null;
-    win.body.replaceChildren(h('p', { class: 'attr-intro' }, t('recap.intro')), nav, list.length > 1 ? measureChips(list, why) : null, why, ...tables, several, allDay);
+    // replaceChildren écrirait « null » en texte (recette du 04/12) : seuls les éléments partent.
+    win.body.replaceChildren(...[h('p', { class: 'attr-intro' }, t('recap.intro')), nav, list.length > 1 ? measureChips(list, why) : null, why, ...tables, several, allDay].filter(Boolean));
   }
 
   return {
