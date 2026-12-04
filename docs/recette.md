@@ -509,7 +509,7 @@ En 0.54.0, la sorte « Macro » se dit « Macro-événement », et dans un agend
 
 **Valeurs prises dans une table (0.62.0) dans le vrai Grist** : « Nouvel attribut, Choix unique » 14/14, « valeurs prises dans une table » 11/11 (deux pastilles déjà choisies, recliquées, ne changent rien : attendu, elles ne sont plus recliquées), fiche 15/16 ; aucun défaut.
 
-**Temps passé (0.63.0) dans le vrai Grist** : 12/12 clics, mais deux défauts envoyés au fil des corrections : « nullnull » écrit sous le tableau (`replaceChildren` reçoit des `null`), et « Proposé · Atelier », « Proposé · Visite » comptés comme des catégories à part (le statut de modération entre dans la clé du type).
+**Temps passé (0.63.0) dans le vrai Grist** : 12/12 clics, mais deux défauts envoyés au fil des corrections : « nullnull » écrit sous le tableau (`replaceChildren` reçoit des `null`), et « Proposé · Atelier », « Proposé · Visite » comptés comme des catégories à part (le statut de modération entre dans la clé du type). **Corrigé en 0.64.0**, repassé dans le vrai Grist : 12/12, aucun constat ; Atelier et Visite sans lignes « Proposé ».
 
 Restent ouverts de la partie 12 : textes en dur mais dans la bonne langue (25, 26, 28, 30) ; noms des Actions figés à la création (32) ; `setCursorPos` dans un agenda (5, à mesurer) ; « tâche » dans le kit (33, demandé à GFS).
 
