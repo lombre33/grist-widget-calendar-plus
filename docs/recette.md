@@ -446,6 +446,14 @@ Démonstration 700 × 400 (`test/navigateur/recette.test.mjs`) : libellés propr
 - Par le fil des corrections : « Plus d'options » crée l'événement et ouvre sa fiche (0.51.0) ; « Modifier » mort retiré, les valeurs se modifient dans la fiche (0.50.0, 0.52.0) ; intitulés Category, Organizer, Registration… dits en français (0.49.0).
 - Ici : l'essai « Participation » de `essais-modeles.cjs` échouait certains jours de la semaine (le cadre étroit montre un jour à la fois) ; il passe les onglets des jours (vrai Grist 2/2).
 
+### Corrigé en 0.53.0 (même jour, fil des corrections)
+
+Les défauts 1 à 5 ci-dessus : la raison d'un grisé reste collée en bas du menu et de la fiche ; plus aucun `Calendrier_*` à l'écran (la bulle et « Colonnes et attributs » disent l'agenda, la phrase de « Nouvel agenda » aussi) ; « Tout réafficher » grisé quand rien n'est masqué. De la partie 12 : intitulés au lieu des identifiants (Supprimé le, Répétition, sortes de colonnes, réponses de « Participation »), « Plus d'options » toujours actif, la rubrique « Agendas » jamais masquée (point 34), « Superposer » et « Afficher dans Grist » retirés de « Simplifier l'affichage », superposition sans les tables des agendas ni des macros, le mini-mois dit la date complète ; le point 33 (« tâche » dans le kit) est demandé à GFS dans `GFS-ETAT.md`.
+
+Démonstration repassée à la 0.53.0 : `test/navigateur/recette.test.mjs` 8/8 (la roue est verte), règles des libellés 12/12.
+
+Restent ouverts de la partie 12 : textes en dur mais dans la bonne langue (25, 26, 28, 30) ; touches de la Corbeille absentes des Raccourcis (35) ; « #12 » pour une Référence sans nom (20) ; noms des Actions figés à la création (32) ; `setCursorPos` dans un agenda (5, à mesurer).
+
 ### Ce qui reste à passer à la main
 
 - T-06 et T-07 : le panneau de 700 × 400 dans Grist même, et le thème sombre zone par zone (les captures automatiques sont en clair, cadre de 810 px).
