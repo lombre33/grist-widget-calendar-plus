@@ -137,7 +137,7 @@ const evenements = {
     const tous = c.locator('input[data-focus="all:recap"]');
     assert.equal(await tous.getAttribute('aria-disabled'), 'true');
     await tous.click({ force: true });
-    assert.match(await c.locator('.app-ui-why').innerText(), /accès complet/i);
+    assert.match(await c.locator('#app-ui-window .app-ui-why').innerText(), /accès complet/i);
     await c.click('input[data-focus="me:search"]');
     assert.equal(await c.locator('#app').getAttribute('data-hide'), 'search');
     assert.equal(await boutonSave(), 0);
