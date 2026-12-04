@@ -7,6 +7,7 @@ import { isAgendaLink, isAttributeType, isFieldType } from '../side/attributes.j
 import { MACROS_TABLE } from '../grist/macros.js';
 import { attributeProblem, columnIdFor, isColumnEmpty, parseValues } from '../grist/attribute-actions.js';
 import { isActionColumn } from '../grist/responses.js';
+import { isProvenanceColumn } from '../provenance/provenance.js';
 import { convertibleKind, distinctValues, kindProblem } from './attribute-kinds.js';
 import { cleanPresentation } from '../grist/presentation.js';
 import { cleanVisibility, withVisibility } from '../rights/visibility.js';
@@ -34,7 +35,8 @@ export const VALUE_KINDS = Object.freeze(['one', 'tag']);
 // Les types qui peuvent être un filtre de la colonne de gauche (une rubrique).
 export const FILTER_KINDS = Object.freeze(['one', 'tag', 'bool', 'person', 'macro', 'ref']);
 // Une colonne peut-elle être un attribut (une rubrique ou un champ de la fiche) ?
-export const canBeAttribute = column => Boolean(column) && !column.isFormula && !String(column.id).startsWith('GFS_') && !isAgendaLink(column) && !isActionColumn(column) && (isAttributeType(column) || isFieldType(column));
+export const canBeAttribute = column => Boolean(column) && !column.isFormula && !String(column.id).startsWith('GFS_') && !isAgendaLink(column) && !isActionColumn(column) && !isProvenanceColumn(column)
+  && (isAttributeType(column) || isFieldType(column));
 
 const roleColumns = mapping => new Set(ROLES.map(role => mapping?.[role]).filter(Boolean));
 

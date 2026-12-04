@@ -5,6 +5,7 @@
 import { columnLabel } from '../grist/column-labels.js';
 import { baseType } from '../grist/dates.js';
 import { normalize } from '../grist/mapping.js';
+import { parseWho } from '../provenance/provenance.js';
 
 // Les noms qui désignent la colonne de la corbeille (accents, casse et ponctuation ignorés), en français et en anglais.
 export const TRASH_NAMES = Object.freeze(['supprime le', 'supprime', 'supprimee le', 'date de suppression', 'mis a la corbeille', 'corbeille', 'deletedat', 'deleted at', 'deleted on', 'deleted',
@@ -75,9 +76,10 @@ export function purgeSteps(tableId, rows = [], columns = []) {
   return { action: ['BulkRemoveRecord', tableId, ids], undo: ['BulkAddRecord', tableId, ids, values] };
 }
 
-// La liste de la fenêtre : la dernière mise à la corbeille d'abord. `lines` : les lignes du module des mêmes lignes de Grist (titre, dates) ; `colId` : la colonne de la corbeille.
-export function trashItems(rows = [], lines = [], colId = null) {
+// La liste de la fenêtre : la dernière mise à la corbeille d'abord. `lines` : les lignes du module des mêmes lignes de Grist (titre, dates) ; `colId` : la colonne de la corbeille ;
+// `byColId` : « Mis à la corbeille par », quand la personne peut la lire (app/provenance/) : `by` vaut alors { name, email } ou null.
+export function trashItems(rows = [], lines = [], colId = null, byColId = null) {
   const byId = new Map(lines.map(line => [line.id, line]));
-  return rows.map(row => ({ id: row.id, line: byId.get(row.id) ?? null, deletedAt: Number(row[colId]) || 0 }))
+  return rows.map(row => ({ id: row.id, line: byId.get(row.id) ?? null, deletedAt: Number(row[colId]) || 0, by: byColId ? parseWho(row[byColId]) : null }))
     .sort((a, b) => b.deletedAt - a.deletedAt || a.id - b.id);
 }

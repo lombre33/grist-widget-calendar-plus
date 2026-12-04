@@ -99,6 +99,8 @@ const noter = (zone, regle, detail, extra = {}) => { constats.push({ zone, regle
   // Le texte des données (titres, lieux, réponses…) n'est pas un libellé de l'app : il est retiré avant l'analyse.
   const donnees = [];
   for (const t of ['Calendrier_Events', 'Calendrier_Agendas', 'Calendrier_Macros']) for (const r of await doc.api.table(doc.id, t)) for (const v of Object.values(r.fields)) if (typeof v === 'string') donnees.push(v); else if (Array.isArray(v)) donnees.push(...v.filter(x => typeof x === 'string' && x !== 'L'));
+  // « Créé par », « Mis à la corbeille par », « Modéré par » (« Nom <adresse> ») : la fiche montre le nom seul, une donnée aussi (la personne du labo s'appelle « You »).
+  for (const v of [...donnees]) for (const l of v.split('\n')) { const m = /^(?:.* · )?(.+?)\s*<[^<>\s]+@[^<>\s]+>$/.exec(l); if (m) donnees.push(m[1]); }
   const PERMIS = ['Français', 'English', 'Grist Factory', 'Grist'];
 
   const recharger = async () => {
@@ -128,7 +130,9 @@ const noter = (zone, regle, detail, extra = {}) => { constats.push({ zone, regle
   const base = await signature();
 
   // Les zones : comment les ouvrir depuis l'état de départ, et où chercher leurs boutons.
-  const menuRoue = async id => { await cadre.click('#app-settings'); await cadre.locator(`#app-settings-menu [data-id="${id}"]`).click(); };
+  // force : une ligne grisée entre-temps (« Exporter en .ics » quand la période ne montre rien) se clique aussi, elle doit dire sa raison (Playwright attend sinon qu'elle
+  // ne soit plus grisée : constat du 04/12, un vendredi après-midi, la semaine sans événement à venir).
+  const menuRoue = async id => { await cadre.click('#app-settings'); await cadre.locator(`#app-settings-menu [data-id="${id}"]`).click({ force: true }); };
   const fenetre = sel => `${sel} .pp-modal-box`;
   // Le cadre étroit montre un jour à la fois (onglets) : le premier événement peut être un autre jour qu'aujourd'hui. On passe les onglets jusqu'à en voir un (la fiche
   // ne s'ouvrait pas le vendredi 4 décembre, jour sans événement dans l'agenda du modèle PUI).

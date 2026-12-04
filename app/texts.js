@@ -9,6 +9,7 @@ import { MODERATION_TEXTS } from './moderation/moderation-texts.js';
 import { REPEAT_TEXTS } from './repeat/repeat-texts.js';
 import { KEYS_TEXTS } from './bar/keys-texts.js';
 import { RIGHTS_TEXTS } from './rights/rights-texts.js';
+import { PROVENANCE_TEXTS } from './provenance/provenance-texts.js';
 
 export const TEXTS = {
   'app.settings': { fr: 'Réglages', en: 'Settings' },
@@ -473,4 +474,5 @@ export const TEXTS = {
   ...REPEAT_TEXTS,
   ...KEYS_TEXTS,
   ...RIGHTS_TEXTS,
+  ...PROVENANCE_TEXTS,
 };

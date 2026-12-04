@@ -25,7 +25,7 @@ export function trashKey(event) {
   return { ArrowDown: 'next', ArrowUp: 'prev', Home: 'first', End: 'last', Enter: 'restore', Delete: 'purge', Backspace: 'purge' }[event.key] ?? null;
 }
 
-// info() : { table, column (le nom de la colonne, ou celui qu'elle prendra), known (la colonne existe), items: [{ id, line, deletedAt }] (trash-model.js), agenda (son nom, ou null), zone } ;
+// info() : { table, column (le nom de la colonne, ou celui qu'elle prendra), known (la colonne existe), items: [{ id, line, deletedAt, by }] (trash-model.js), agenda (son nom, ou null), zone } ;
 // onRestore(id) et onPurge(ids | null) : des promesses (null : toute la corbeille). confirm : la fenêtre de confirmation (celle du kit ; remplaçable dans les essais).
 export function createTrashWindow({ I18n, info, onRestore, onPurge, confirm = options => Dialogs.confirm(options) }) {
   const t = (key, vars) => I18n.t(key, vars);
@@ -59,9 +59,12 @@ export function createTrashWindow({ I18n, info, onRestore, onPurge, confirm = op
     const title = titleOf(item);
     const when = item.line ? eventWhen(item.line, language, { allDay: t('card.allDay'), noDate: t('card.noDate') }) : '';
     const deleted = t('trash.deletedOn', { date: deletedLabel(item.deletedAt, language, zone) });
-    const row = h('li', { class: 'trash-item', tabindex: '0', dataset: { id: String(item.id) }, 'aria-label': `${title} · ${when} · ${deleted}`,
+    // Qui l'y a mis, pour l'administration de l'agenda seule (app/provenance/) : le nom, l'adresse en infobulle.
+    const by = item.by ? t('provenance.deletedBy', { who: item.by.name }) : '';
+    const row = h('li', { class: 'trash-item', tabindex: '0', dataset: { id: String(item.id) }, 'aria-label': [title, when, deleted, by].filter(Boolean).join(' · '),
       on: { keydown: event => onKey(event, item, row) } },
-    h('span', { class: 'trash-text' }, h('strong', { class: 'trash-title' }, title), h('small', { class: 'trash-when' }, [when, deleted].filter(Boolean).join(' · '))),
+    h('span', { class: 'trash-text' }, h('strong', { class: 'trash-title' }, title), h('small', { class: 'trash-when' }, [when, deleted].filter(Boolean).join(' · ')),
+      by ? h('small', { class: 'trash-by', title: item.by.email ?? undefined }, by) : null),
     h('span', { class: 'app-chips' },
       h('button', { type: 'button', class: 'app-chip', dataset: { trash: 'restore' }, title: t('trash.restoreTip', { title }), on: { click: () => restore(item) } }, t('trash.restore')),
       h('button', { type: 'button', class: 'app-chip', dataset: { trash: 'purge' }, title: t('trash.purgeTip', { title }), on: { click: () => purge(item) } }, t('trash.purge'))));

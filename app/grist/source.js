@@ -33,6 +33,7 @@ const withoutStatus = (request, moderation) => (moderation && request?.values &&
 import { repeatGestures } from '../repeat/repeat-source.js';
 import { refReads } from './ref-labels.js';
 import { NO_RIGHTS } from '../rights/rights.js';
+import { provenanceGestures } from '../provenance/provenance-source.js';
 import { OPTION_PRESENTATION, cleanPresentation } from './presentation.js';
 
 export const OPTION_TABLE = 'cal_table';
@@ -282,14 +283,18 @@ function responseGestures({ state, port, pending, write, identity }) {
 }
 
 // Les gestes du calendrier (lots 7 et C) : ils rendent de quoi se défaire et se refaire ({ undo, redo } : des actions de Grist), que l'hôte garde pour Annuler / Rétablir.
-// write(action) : écrire par le port, puis relire.
-function calendarGestures({ state, port, columns, write }) {
+// write(action) : écrire par le port, puis relire ; provenance : « Créé par » dans un agenda (app/provenance/).
+function calendarGestures({ state, port, columns, write, provenance }) {
   const context = () => ({ mapping: state.mapping, columns: columns(), attributes: state.attributes ?? [] });
   // Une ligne neuve : Grist rend son identifiant, qui sert à la retirer (Annuler) puis à la rajouter telle quelle (Rétablir).
+  // Dans un agenda d'avant la 0.58.0, la colonne « Créé par » naît avec la ligne (`steps` : Annuler la retire aussi).
   async function created(action) {
-    const [rowId] = await write(action);
+    const born = await provenance.created(action);
+    if (born) return born;
+    const stamped = provenance.stamp(action);
+    const [rowId] = await write(stamped);
     if (typeof rowId !== 'number') return { id: null };
-    return { id: rowId, ...creationSteps(action, rowId) };
+    return { id: rowId, ...creationSteps(stamped, rowId) };
   }
   return {
     async move(id, dates) {
@@ -351,7 +356,7 @@ function calendarGestures({ state, port, columns, write }) {
     async importLines(lines) {
       const made = importAction(state.tableId, lines, { ...context(), existing: state.lines });
       if (!made.action) return { ...made, undo: null, redo: null };
-      made.action = scopedAction(made.action, state.scope);
+      made.action = provenance.stamp(scopedAction(made.action, state.scope));
       const [ids] = await write(made.action);
       return { ...made, ...(Array.isArray(ids) ? importSteps(made.action, ids) : { undo: null, redo: null }) };
     },
@@ -435,6 +440,7 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
   // Dans un agenda, la liste est celle de ses réglages (`Settings.fields`), sinon les rubriques sont reconnues : la liste enregistrée est celle de la table de la vue.
   const savedAttributes = () => (agendaNow() ? cleanAttributes(state.agenda?.settings?.fields) : cleanAttributes(options?.[OPTION_ATTRIBUTES]));
   const savedOverlays = () => cleanOverlays(options?.[OPTION_OVERLAYS]);
+  const provenance = provenanceGestures({ state, port, pending, reload, identity, lang: () => (String(language?.() ?? 'en').startsWith('fr') ? 'fr' : 'en') });
   // Les filtres, l'affichage des choix et le logo (presentation.js) : ceux de l'agenda ouvert, sinon le réglage de la vue.
   const savedPresentation = () => cleanPresentation(agendaNow() ? state.agenda?.settings : options?.[OPTION_PRESENTATION]);
   const agendaFiles = agendaGestures({ state, port, pending, reload, identity, current: { get: agendaNow, set: id => { chosenAgenda = id ?? null; } },
@@ -550,8 +556,8 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
       currentOptions: () => ({ [OPTION_PRESENTATION]: options?.[OPTION_PRESENTATION] ?? null, [OPTION_TABLE]: options?.[OPTION_TABLE], [OPTION_MAPPING]: options?.[OPTION_MAPPING], [OPTION_ATTRIBUTES]: options?.[OPTION_ATTRIBUTES] }),
       columnsOf: tableId => state.model.tables[tableId]?.columns ?? [], keys: { table: OPTION_TABLE, mapping: OPTION_MAPPING, attributes: OPTION_ATTRIBUTES, presentation: OPTION_PRESENTATION } }),
     ...tableGestures({ state, port, pending, reload }),
-    ...calendarGestures({ state, port, columns, write }),
-    ...trashGestures({ state, port, pending, write, reload }),
+    ...calendarGestures({ state, port, columns, write, provenance }),
+    ...trashGestures({ state, port, pending, write, reload, provenance }),
     ...moderationGestures({ state, port, write }),
     ...repeatGestures({ state, port, pending, write, reload }),
     ...responseGestures({ state, port, pending, write, identity }),
