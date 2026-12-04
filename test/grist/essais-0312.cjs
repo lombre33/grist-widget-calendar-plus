@@ -288,7 +288,7 @@ const taches = { id: 'Taches', colonnes: [{ id: 'Tache', type: 'Text' }, { id: '
     assert.equal(await ligne(), null, 'Annuler retire la ligne');
   });
 
-  await essai('« Plus d\'options » (retour du 04/12) : avec un titre, la ligne est créée et la bulle se ferme ; Annuler la retire', async () => {
+  await essai('« Plus d\'options » (retour du 04/12) : avec un titre, la ligne est créée et sa fiche s\'ouvre, pour remplir le reste ; Annuler la retire', async () => {
     await cadre.click('#app-create');
     const bulle = cadre.locator('.app-create');
     await bulle.waitFor();
@@ -298,6 +298,10 @@ const taches = { id: 'Taches', colonnes: [{ id: 'Tache', type: 'Text' }, { id: '
     const ligne = async () => (await doc.api.table(doc.id, 'Evenements')).find(l => l.fields.Titre === 'Créé par Plus d\'options') ?? null;
     for (let i = 0; i < 20 && !(await ligne()); i++) await page.waitForTimeout(250);
     assert.ok(await ligne(), 'la ligne existe');
+    const fiche = cadre.locator('.app-bubble[role="dialog"]');
+    await fiche.waitFor({ timeout: 5000 });
+    assert.equal((await fiche.locator('.app-bubble-title').innerText()).trim(), 'Créé par Plus d\'options', 'la fiche de l\'événement neuf');
+    await fiche.locator('[data-tool="x"]').click();
     await cadre.click('#app-undo');
     for (let i = 0; i < 20 && (await ligne()); i++) await page.waitForTimeout(250);
     assert.equal(await ligne(), null);

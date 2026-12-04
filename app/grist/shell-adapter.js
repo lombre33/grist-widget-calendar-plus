@@ -186,11 +186,11 @@ export function gristShellAdapter({ getState, source, side, select, t, today, fe
     // « Répéter » (app/repeat/) : la série, même ouverte depuis une de ses occurrences ; rend { undo, redo, createdColumn? }, ou null quand rien ne change.
     repeatRefusal: (line, which) => repeatRefusal(getState(), line, which),
     setRepeat: (id, change) => source.setRepeat(seriesIdOf(id), change, { language: language() }),
-    // « Plus d'options » (`select`) : la ligne est créée puis sélectionnée dans Grist, où le reste de la fiche se remplit.
+    // « Plus d'options » (`select`) : la ligne est créée et sélectionnée dans Grist ; la coquille ouvre ensuite sa fiche (retour du 04/12 : sélectionner seul ne se voyait pas).
     async create(demand, { select: andSelect = false } = {}) {
       const made = await source.create(demand);
       if (andSelect && made.id) select(made.id);
-      return made.undo ? { undo: () => source.replay(made.undo, made.redo), redo: () => source.replay(made.redo, made.undo) } : null;
+      return made.undo ? { id: made.id, undo: () => source.replay(made.undo, made.redo), redo: () => source.replay(made.redo, made.undo) } : null;
     },
     refusal: refusalReason,
     query: () => side.panel.query,

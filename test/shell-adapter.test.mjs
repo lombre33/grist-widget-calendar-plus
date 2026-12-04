@@ -59,8 +59,9 @@ test('créer par l\'hôte : la source écrit, Annuler et Rétablir rejouent ses 
   await steps.undo();
   await steps.redo();
   assert.deepEqual(replayed, ['RemoveRecord après AddRecord', 'AddRecord après RemoveRecord'], 'chaque retour sait quelle action a laissé la ligne telle qu\'elle est');
-  await adapter.create({ titre: 'Suite', debut: '2026-12-02', fin: '2026-12-02' }, { select: true });
+  const suite = await adapter.create({ titre: 'Suite', debut: '2026-12-02', fin: '2026-12-02' }, { select: true });
   assert.deepEqual(selected, [7]);
+  assert.equal(suite.id, 7, 'l\'id rendu : « Plus d\'options » ouvre la fiche de l\'événement neuf (retour du 04/12)');
   assert.equal(adapter.query(), 'x');
 });
 

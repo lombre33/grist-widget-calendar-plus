@@ -151,6 +151,8 @@ async function create(ctx, request, anchor, point = null) {
       // Dans un agenda modéré, l'événement naît « Proposé » : l'avis le dit (app/moderation/).
       if (steps?.undo) record(ctx, { key: 'done.create', vars: { title: demand.titre.trim(), table: adapter.tableName() ?? '' }, undo: steps.undo, redo: steps.redo,
         hint: adapter.moderation?.().shown ? 'mod.proposedHint' : null });
+      // « Plus d'options » : la fiche de l'événement neuf s'ouvre une fois la bulle fermée, ses valeurs à remplir (retour du 04/12).
+      if (select && steps?.id != null) setTimeout(() => adapter.showEvent?.(steps.id), 0);
     } catch (error) {
       throw Object.assign(new Error('refusé'), { reasonText: t(adapter.refusal(error)) });
     }

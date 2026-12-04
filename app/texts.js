@@ -316,7 +316,7 @@ export const TEXTS = {
   'create.note': { fr: 'S\'écrit dans la table {table} de ce document Grist.', en: 'Written to the {table} table of this Grist document.' },
   'create.noteDemo': { fr: 'Démonstration : la ligne reste dans cette page, rien n\'est enregistré.', en: 'Demonstration: the row stays on this page, nothing is saved.' },
   'create.more': { fr: 'Plus d\'options', en: 'More options' },
-  'create.moreTip': { fr: 'Crée la ligne et la sélectionne dans Grist, pour remplir le reste de sa fiche.', en: 'Creates the row and selects it in Grist, to fill in the rest.' },
+  'create.moreTip': { fr: 'Crée l\'événement et ouvre sa fiche, pour remplir le reste.', en: 'Creates the event and opens its card, to fill in the rest.' },
   'create.moreDemo': { fr: 'Dans Grist seulement : la démonstration n\'a pas de fiche.', en: 'In Grist only: the demonstration has no record card.' },
   'create.save': { fr: 'Enregistrer', en: 'Save' },
   'create.needTitle': { fr: 'Donnez un titre : rien n\'est écrit sans titre.', en: 'Give a title: nothing is written without one.' },
