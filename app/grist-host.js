@@ -4,6 +4,7 @@
 import { createAgendaHost } from './agenda-host.js';
 import { attachAgendaFiles } from './agenda-open.js';
 import { createRecapWindow } from './recap/recap-window.js';
+import { measuresOf } from './recap/measures.js';
 import { createAttributeHost } from './attribute-host.js';
 import { browserZone } from './bar/zone.js';
 import { createIcsExport } from './export/export-host.js';
@@ -200,8 +201,10 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
     refusal: () => (state?.status === 'ready' ? null : 'create.notReady') });
   const exportWindow = createExportWindow({ I18n, lines: () => shownLines, shown: () => shell.shown(), today: () => side.today(), ics: exportIcs, hosted: GfsLink.hosted === true || GfsLink.context?.() != null });
   const lineOf = id => adapter.lineOf(id);
-  // « Temps passé… » (roue) : les heures par type des lignes montrées ; rien n'est écrit.
-  const recapWindow = createRecapWindow({ I18n, lines: () => shownLines, today: () => side.today() });
+  // « Temps passé… » (roue) : les heures par type, ou par les attributs choisis, des lignes montrées ; rien n'est écrit.
+  // « Temps passé » mesure par le type, ou par les attributs que la personne choisit (measures.js, retour d'Antoine du 04/12).
+  const recapMeasures = () => (state?.status === 'ready' ? measuresOf(state, (state.model?.tables[state.tableId]?.columns ?? []).find(c => c.id === state.mapping?.color) ?? null, { yes: I18n.t('create.yes') }) : []);
+  const recapWindow = createRecapWindow({ I18n, lines: () => shownLines, today: () => side.today(), measures: recapMeasures });
   side.panel.setRecap({ open: () => recapWindow.open() });
   // « Superposer une table » : cocher une table est un geste de la pile Annuler / Rétablir ; Grist garde le réglage en attente de son « Enregistrer », et l'avis le dit.
   async function toggleOverlay(tableId, on) {
