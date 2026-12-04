@@ -127,3 +127,9 @@ test('la note sous « Sert de type » nomme l\'attribut qui sert de type aujourd
     assert.ok(texts[key]?.fr?.includes('{name}') && texts[key]?.en?.includes('{name}'), key);
   }
 });
+
+test('Annuler une colonne créée devenue pleine : la raison est celle de Calendrier+, jamais « Grist a refusé »', async () => {
+  const { refusalReason } = await import('../app/grist/entries.js');
+  assert.equal(refusalReason(new Error('écriture refusée : attribut rempli')), 'refusal.filled');
+  assert.ok(TEXTS['refusal.filled'].fr && TEXTS['refusal.filled'].en);
+});

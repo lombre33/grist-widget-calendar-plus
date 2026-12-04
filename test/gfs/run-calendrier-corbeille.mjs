@@ -1,0 +1,128 @@
+// La corbeille par agenda de Calendrier+ (demande d'Antoine du 04/12 : « la corbeille doit permettre de filtrer, rechercher et voir par agenda ») DANS GFS, mesurée dans la copie de GFS
+// (consignes/TESTER-AVEC-GFS.md) : la vraie app, dans un vrai Grist (grist-static), à 700 × 400, à la vraie souris. À copier dans `prototype/labo/` d'une copie de GFS où
+// `prototype/apps/calendrier` est un lien vers ce dépôt.
+//   1. Deux agendas, « PUI » puis « Équipe » ; un événement de chacun mis à la corbeille depuis sa fiche : le courtier laisse naître les colonnes et écrire la date.
+//   2. Dans « Équipe », la Corbeille montre d'abord les siens ; la liste « Agenda » a les deux, chacun avec son nombre ; « Tous les agendas » montre les deux avec leur agenda,
+//      « Restaurer » permis (la personne administre les deux, d'après les droits de GFS).
+//   3. Restaurer l'événement de « PUI » depuis « Équipe » : le courtier laisse écrire, la date se vide.
+// LAB_LANG=fr|en.
+import { startLab } from './lab-setup.mjs';
+import { say, check } from './lab-common.mjs';
+import { installApp } from './lab-gestes.mjs';
+
+const lang = process.env.LAB_LANG || 'fr';
+const fr = lang === 'fr';
+const run = `calendrier-corbeille-${lang}`;
+const APP_URL = /(apps\/calendrier|grist-widget-calendar-plus)\//;
+const KNOWN = /Applying inline style violates|Refused to apply inline style because it violates|no access tokens|getAccessToken|CommStub method failed: fetchTable/;
+const lab = await startLab({ lang, user: { Email: 'ana@exemple.org', Name: 'Ana', IsLoggedIn: true, UserID: 101 } });
+const { page } = lab;
+const warnings = [];
+const errors = [];
+page.on('console', message => {
+  if (message.type() === 'warning' && message.text().startsWith('GFS')) warnings.push(message.text());
+  if (message.type() === 'error' && !KNOWN.test(message.text())) errors.push(`${message.text().slice(0, 200)} (${message.location().url || ''})`);
+});
+page.on('pageerror', error => errors.push(error.message));
+await lab.fitPanel(undefined, 700, 400);
+
+let frame = lab.frame;
+const restart = async () => {
+  await frame.evaluate(() => location.reload());
+  await page.waitForTimeout(1000);
+  frame = await lab.gfsFrame(/access=full/);
+  await lab.gfsReady(frame);
+  await page.waitForTimeout(800);
+};
+const until = async (probe, timeout = 10000) => {
+  const end = Date.now() + timeout;
+  let value;
+  while (Date.now() < end) { value = await probe().catch(() => false); if (value) return value; await page.waitForTimeout(200); }
+  return value;
+};
+const rowsOf = table => frame.evaluate(async name => {
+  if (!(await grist.docApi.listTables()).map(String).includes(name)) return null;
+  const data = await grist.docApi.fetchTable(name);
+  const keys = Object.keys(data).filter(key => key !== 'manualSort');
+  return data.id.map((id, i) => Object.fromEntries(keys.map(key => [key, data[key][i]])));
+}, table);
+const refused = () => warnings.filter(text => /applyUserActions|refus/i.test(text));
+const showFiles = async () => {
+  await frame.locator('#floater-files').click();
+  await frame.locator('.ls-row').first().waitFor().catch(() => {});
+  if (await frame.locator('.crumbs [data-path=""]').count()) await frame.locator('.crumbs [data-path=""]').click();
+};
+let app;
+async function newAgenda(name) {
+  await frame.locator('.btn.primary').click();
+  await frame.locator('.menu').waitFor();
+  await frame.locator('.menu-item', { hasText: fr ? /^Agenda/ : /^Calendar/ }).first().click();
+  app = await lab.appFrame(APP_URL);
+  const win = app.locator('#app-agenda-window');
+  await win.locator('#agenda-name').waitFor({ timeout: 20000 });
+  await win.locator('#agenda-name').fill(name);
+  if (await win.locator('#agenda-examples').count() && await win.locator('#agenda-examples').isChecked()) await win.locator('#agenda-examples').uncheck();
+  await win.locator('.pp-modal-primary').click();
+  await win.locator('.pp-modal-box').waitFor({ state: 'hidden', timeout: 15000 }).catch(() => {});
+  await page.waitForTimeout(1500);
+}
+// Un événement créé dans l'agenda ouvert, puis mis à la corbeille depuis sa fiche.
+async function createAndTrash(title) {
+  await app.locator('#app-create').click();
+  await app.locator('.app-create-title').fill(title);
+  await app.locator('.app-create-title').press('Enter');
+  await until(async () => (await rowsOf('Calendrier_Events'))?.some(r => r.Title === title));
+  await page.keyboard.press('Escape');
+  await app.locator('body').press('5');
+  await app.locator('.cal-agenda-ligne, .cal-agenda-carte, .cal-carte, .cal-evt', { hasText: title }).first().click();
+  await app.locator('.app-event-card [data-tool="trash"]').click();
+  return until(async () => { const row = (await rowsOf('Calendrier_Events')).find(r => r.Title === title); return row?.DeletedAt ? row : null; });
+}
+
+await restart();
+await lab.openModules(frame);
+await installApp(frame, 'calendrier');
+await lab.settle(frame);
+await page.keyboard.press('Escape');
+await frame.locator('.mod').waitFor({ state: 'hidden' });
+await restart();
+await frame.locator('.ex').waitFor({ state: 'visible' });
+
+// 1. Deux agendas, un événement de chacun à la corbeille.
+await newAgenda('PUI');
+const salon = await createAndTrash('Salon');
+check('« PUI » : « Salon » à la corbeille (le courtier laisse naître la colonne et écrire la date)', Boolean(salon), salon);
+await page.waitForTimeout(1100);
+await showFiles();
+await newAgenda('Équipe');
+const reunion = await createAndTrash('Réunion');
+check('« Équipe » : « Réunion » à la corbeille', Boolean(reunion), reunion);
+const agendas = await rowsOf('Calendrier_Agendas');
+say('agendas :', agendas.map(a => [a.id, a.Name]));
+check('chacun dans son agenda', salon?.Agenda !== reunion?.Agenda && agendas.length === 2, { salon: salon?.Agenda, reunion: reunion?.Agenda });
+
+// 2. La Corbeille dans « Équipe ».
+await app.locator('#app-settings').click();
+await app.locator('#app-settings-menu [data-id="trash"]').click();
+const win = app.locator('#app-trash-window');
+await win.locator('.pp-modal-box').waitFor();
+const titles = () => win.locator('.trash-item .trash-title').allInnerTexts();
+check('d\'abord les événements de l\'agenda ouvert', JSON.stringify(await titles()) === JSON.stringify(['Réunion']), await titles());
+const options = await win.locator('#trash-agenda option').allInnerTexts();
+check('la liste « Agenda » : les deux agendas avec leur nombre', options.length === 3 && options.some(o => o.startsWith('PUI (1)')) && options.some(o => o.startsWith('Équipe (1)')), options);
+await win.locator('#trash-agenda').selectOption('all');
+const labels = await win.locator('.trash-agenda').allInnerTexts();
+check('« Tous les agendas » : les deux, chacun avec son agenda', (await titles()).length === 2 && labels.length === 2, { titres: await titles(), labels });
+const grayed = await win.locator('.trash-item [data-trash="restore"][aria-disabled="true"]').count();
+check('« Restaurer » permis pour les deux (rien ne le grise : ce GFS ne dit encore aucun droit par agenda)', grayed === 0, grayed);
+await lab.shotPanel(run, '1-tous-les-agendas', frame);
+
+// 3. Restaurer « Salon » (« PUI ») depuis « Équipe ».
+const before = refused().length;
+await win.locator('.trash-item', { hasText: 'Salon' }).locator('[data-trash="restore"]').click();
+const restored = await until(async () => !(await rowsOf('Calendrier_Events')).find(r => r.Title === 'Salon').DeletedAt);
+check('restaurer un événement d\'un autre agenda : la date se vide, le courtier n\'a rien refusé', Boolean(restored) && refused().length === before, { refus: refused() });
+check('la liste suit : « Réunion » seul', await until(async () => JSON.stringify(await titles()) === JSON.stringify(['Réunion'])), await titles());
+await lab.shotPanel(run, '2-restaure', frame);
+check('aucun refus du courtier, aucune erreur de l\'app', refused().length === 0 && errors.length === 0, { refus: refused(), errors });
+await lab.browser.close();

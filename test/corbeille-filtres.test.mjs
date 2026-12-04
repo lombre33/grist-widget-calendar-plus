@@ -86,6 +86,10 @@ test('ce que la fenêtre reçoit : les événements des deux agendas, l\'agenda 
   assert.deepEqual(asked.at(-1), [2, 'hidden'], 'la cellule Admins de cet agenda est donnée');
   const admin = trashInfo(stateOf({ role: 'contributor', source: 'owner' }), { rightsFor: () => ({ role: 'admin', source: 'groups' }) });
   assert.deepEqual(admin.items.map(i => [i.id, i.by?.email ?? null, i.problem]), [[4, null, null], [6, 'ana@ex.fr', null]], 'administration d\'« Équipe » seulement');
+  const unshared = trashInfo(stateOf({ role: 'admin', source: 'gfs' }), { rightsFor: () => ({ role: null, source: 'gfs' }) });
+  assert.deepEqual(unshared.items.map(i => i.id), [4], 'dans GFS, un agenda qui n\'est pas partagé avec la personne ne montre rien de sa corbeille');
+  const unknown = trashInfo(stateOf({ role: 'admin', source: 'owner' }), { rightsFor: () => ({ role: null, source: null }) });
+  assert.deepEqual(unknown.items.map(i => [i.id, i.problem]), [[4, null], [6, null]], 'seul, Grist filtre lui-même les lignes qu\'on ne lit pas');
   const plain = trashInfo({ status: 'ready', tableId: 'Evenements', trash: { column: null, rows: [], lines: [], agendas: null } });
   assert.deepEqual([plain.byAgenda, plain.current, plain.kindLabel, plain.byLabel], [false, null, null, null]);
 });

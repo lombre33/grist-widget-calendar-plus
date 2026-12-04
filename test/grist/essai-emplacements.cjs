@@ -5,7 +5,7 @@
 process.env.CAL_CSP_GRIST = '1';
 const path = require('node:path');
 const assert = require('node:assert/strict');
-const { demarrer, creerDocument, ouvrir } = require('./labo.cjs');
+const { demarrer, creerDocument, ouvrir, menuAgenda } = require('./labo.cjs');
 
 const sortie = process.env.CAL_CAPTURES || path.join(__dirname, 'captures');
 const resultats = [];
@@ -141,8 +141,7 @@ const etablissements = { id: 'Etablissements', colonnes: [{ id: 'Nom', type: 'Te
   });
 
   await essai('« Nouvel attribut › Image » crée une colonne Pièces jointes « Logo de l\'atelier », qui peut aussitôt servir de logo (la précédente revient dans l\'encadré) ; la grille de « Nouvel attribut » ne déborde pas', async () => {
-    await cadre.evaluate(() => document.querySelector('#app-settings')?.click());
-    await cadre.locator('[data-id="columns"]').first().click();
+    await (await menuAgenda(cadre, 'columns')).click(); // 0.78.0 : au « ⋯ » de l'agenda, plus dans la roue
     const fenetre = cadre.locator('#app-setup-window');
     await fenetre.locator('.pp-modal-box').waitFor();
     await fenetre.locator('[data-card="new"]').click();
@@ -159,8 +158,7 @@ const etablissements = { id: 'Etablissements', colonnes: [{ id: 'Nom', type: 'Te
     assert.equal((await options(doc))?.cal_presentation?.logo, colonne.id);
     // Les sortes de « Nouvel attribut » tiennent sans défilement de côté (recette du 04/12 : 11 points de trop à dix sortes) ; à 700 × 400 en anglais : test/navigateur/emplacements.test.mjs.
     await page.setViewportSize({ width: 700 + 240, height: 400 + 160 });
-    await cadre.evaluate(() => document.querySelector('#app-settings')?.click());
-    await cadre.locator('[data-id="columns"]').first().click();
+    await (await menuAgenda(cadre, 'columns')).click(); // 0.78.0 : au « ⋯ » de l'agenda, plus dans la roue
     await fenetre.locator('.pp-modal-box').waitFor();
     await fenetre.locator('[data-card="new"]').click();
     const deborde = await fenetre.locator('.pp-modal-body').evaluate(b => b.scrollWidth - b.clientWidth);
@@ -173,8 +171,7 @@ const etablissements = { id: 'Etablissements', colonnes: [{ id: 'Nom', type: 'Te
   await essai('logos des valeurs tapées (choix d\'Antoine du 04/12 : une table « Valeurs » pour tous) : un logo pour « Pessac » dans « Colonnes et attributs » ; à l\'enregistrement, l\'image part dans Grist, la table naît avec sa ligne, sa page rangée sous celle du widget ; la fiche montre le logo dans la pastille ; Annuler retire la ligne et la table', async () => {
     const tables = async () => (await doc.api.appeler(`/docs/${doc.id}/tables`)).corps.tables.map(t => t.id);
     assert.equal((await tables()).includes('Calendrier_Valeurs'), false, 'pas de table avant le premier logo');
-    await cadre.evaluate(() => document.querySelector('#app-settings')?.click());
-    await cadre.locator('[data-id="columns"]').first().click();
+    await (await menuAgenda(cadre, 'columns')).click(); // 0.78.0 : au « ⋯ » de l'agenda, plus dans la roue
     const fenetre = cadre.locator('#app-setup-window');
     await fenetre.locator('.pp-modal-box').waitFor();
     await fenetre.locator('[data-card="col:Ville"]').click();

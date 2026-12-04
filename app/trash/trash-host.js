@@ -38,7 +38,9 @@ export function trashInfo(state, { language = 'fr', tableName = state?.tableId ?
     table: tableName ?? '',
     column: trash.column?.label ?? trashColumnPlan(state?.tableId ?? '', language).label,
     known: Boolean(trash.column),
-    items: items.map(item => ({ ...item, problem: writeRefusal(rightsOf(item.agenda ? full.get(item.agenda.id) ?? item.agenda : null)) })),
+    // Dans GFS, un agenda qui n'est pas partagé avec la personne (aucun droit) ne montre rien de sa corbeille, pas même ses titres.
+    items: items.map(item => ({ item, rights: rightsOf(item.agenda ? full.get(item.agenda.id) ?? item.agenda : null) }))
+      .filter(({ rights }) => !(rights?.source === 'gfs' && !rights.role)).map(({ item, rights }) => ({ ...item, problem: writeRefusal(rights) })),
     agenda: state?.agenda?.name ?? null,
     // La liste « Agenda » : null pour une autre table que celle des événements de Calendrier+ (grisée, avec sa raison).
     byAgenda: Array.isArray(agendas),

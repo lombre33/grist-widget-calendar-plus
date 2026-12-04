@@ -1,8 +1,9 @@
-// La roue des Réglages : un petit menu (lot A2, maquette v4.1), plus de fenêtre. Ce que lit le calendrier (Colonnes et attributs), « Ajouter un attribut », la langue, le thème et les
-// crédits. Dans GFS, la langue se choisit chez GFS : le choix est grisé avec sa raison, jamais masqué (guide des apps, 1.2 point 8 ; consigne 019). Hors de Grist (démonstration),
-// les trois premières lignes sont grisées avec la leur.
-// host : { openColumns(), addAttribute: { open(), problem() -> clé de texte | null }, exportWindow: { open() }, simplify: { open() }, trash: { open(), problem() }, keys: { open() },
-// ui : le profil d'interface } dans Grist ; { exportWindow, simplify, ui } dans la démonstration.
+// La roue des Réglages : un petit menu (lot A2, maquette v4.1), plus de fenêtre. Règle d'Antoine du 04/12 midi : la roue porte les réglages généraux, qui touchent tous les agendas
+// (Exporter, Simplifier l'affichage, la corbeille, les raccourcis, la langue, le thème, les crédits) ; ce qui ne touche qu'un agenda (« Colonnes et attributs… », dont « Nouvel
+// attribut ») est dans son menu « ⋯ » du volet (app/side/agenda-lines.js). Dans GFS, la langue se choisit chez GFS : le choix est grisé avec sa raison, jamais masqué (guide des
+// apps, 1.2 point 8 ; consigne 019). Hors de Grist (démonstration), les lignes qui demandent Grist sont grisées avec leur raison.
+// host : { exportWindow: { open() }, simplify: { open() }, trash: { open(), problem() }, keys: { open() }, ui : le profil d'interface } dans Grist ; { exportWindow, simplify, ui }
+// dans la démonstration.
 // « Simplifier l'affichage… » ne se masque jamais (on peut toujours revenir en arrière) ; les lignes que le profil masque ne sont pas dans le menu.
 import { h } from '../kit/js/dom.js';
 import { NOMS } from '../kit/js/noms.js';
@@ -15,12 +16,6 @@ function credits(t, whiteLabel) {
   if (whiteLabel) return h('span', { class: 'app-menu-credits' }, license);
   return h('span', { class: 'app-menu-credits' }, `${NOMS.marque} · `,
     h('a', { href: `https://${NOMS.site}`, target: '_blank', rel: 'noopener noreferrer', role: 'menuitem' }, NOMS.site), ` · ${license}`);
-}
-
-// « Colonnes et attributs » : grisé hors de Grist, et quand un agenda de GFS est ouvert (il a ses colonnes à lui).
-function columnsItem(host, t) {
-  const problem = host.openColumns ? host.columnsProblem?.() ?? null : 'menu.gristOnly';
-  return { id: 'columns', label: t('menu.columns'), sub: t('menu.columnsSub'), disabled: Boolean(problem), reason: problem ? t(problem) : '', onPick: () => host.openColumns() };
 }
 
 // « Exporter… » : la fenêtre des formats (app/export/export-window.js), la même que le bouton de la barre ; chaque format y dit lui-même s'il est grisé, et pourquoi.
@@ -48,11 +43,9 @@ export function createSettings({ I18n, Theme, hosted, whiteLabel = false, host =
   const t = (key, vars) => I18n.t(key, vars);
 
   function items() {
-    const attributeProblem = host.addAttribute ? host.addAttribute.problem() : 'menu.gristOnly';
     return [
-      columnsItem(host, t),
-      { id: 'attribute', label: t('menu.addAttribute'), sub: t('menu.addAttributeSub'), disabled: Boolean(attributeProblem), reason: attributeProblem ? t(attributeProblem) : '', onPick: () => host.addAttribute.open() },
-      // « Superposer… » n'est plus dans la roue (retour d'Antoine du 03/12 : « pas de sens ») : une autre table s'ajoute par « Ajouter un agenda » du volet.
+      // « Superposer… » n'est plus dans la roue (retour d'Antoine du 03/12 : « pas de sens ») : une autre table s'ajoute par « Ajouter un agenda » du volet. « Colonnes et
+      // attributs… » et « Ajouter un attribut… » non plus (04/12 midi) : ils sont propres à un agenda, dans son « ⋯ ».
       exportItem(host, t),
       simplifyItem(host, t),
       trashItem(host, t),

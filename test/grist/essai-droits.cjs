@@ -1,6 +1,6 @@
 // Les droits par agenda, seule (sans GFS), dans un VRAI Grist (demande du porteur du 04/12/2026 : « Owner du document peut faire les modifs et éditeur non ») : deux personnes,
 // la propriétaire et un éditeur, ouvrent le même agenda. La preuve du propriétaire (app/rights/owner-proof.js, `GET …/webhooks` avec le jeton du widget) rend 200 puis 403 ;
-// l'éditeur lit « Simplifier l'affichage › Pour tous », « Ajouter un attribut » et « Colonnes et attributs » grisés avec la raison des propriétaires, garde « Pour moi » et crée.
+// l'éditeur lit « Simplifier l'affichage › Pour tous » et « Colonnes et attributs » (« ⋯ » de l'agenda, 0.78.0) grisés avec la raison des propriétaires, garde « Pour moi » et crée.
 // Il faut un Grist qui connaisse deux personnes : celui-ci, avec la page de connexion d'essai de Grist (aucune donnée gardée), sur le port 8485 :
 //   docker run -d --rm --name grist-droits --network host -e PORT=8485 -e GRIST_TEST_LOGIN=1 -e GRIST_SESSION_SECRET=labo -e GRIST_SANDBOX_FLAVOR=unsandboxed \
 //     -e APP_HOME_URL=http://localhost:8485 -e GRIST_ALLOW_AUTOMATIC_VERSION_CHECKING=false -e GRIST_IN_SERVICE=true gristlabs/grist:1.7.19
@@ -10,7 +10,7 @@ process.env.CAL_CSP_GRIST = '1';
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
-const { serveur, creerDocument, ouvrir, api, GRIST } = require('./labo.cjs');
+const { serveur, creerDocument, ouvrir, api, menuAgenda, GRIST } = require('./labo.cjs');
 
 const sortie = process.env.CAL_CAPTURES || path.join(__dirname, 'captures');
 const resultats = [];
@@ -53,11 +53,18 @@ async function personne(navigateur, widget, email) {
     await item.waitFor();
     return item;
   };
+  // « Colonnes et attributs… » du « ⋯ » de l'agenda (0.78.0 : plus dans la roue, « Ajouter un attribut » non plus) : son menu est rouvert à chaque essai, les droits
+  // arrivent après l'ouverture (la preuve du propriétaire).
+  const colonnesGrise = async (personneDe, cadre, attendu) => attendre(personneDe.page, async () => {
+    await personneDe.page.keyboard.press('Escape');
+    const ligne = await menuAgenda(cadre, 'columns');
+    return (await ligne.getAttribute('aria-disabled')) === attendu ? ligne : null;
+  });
   const proprio = await personne(navigateur, widget, 'proprio@example.test');
   const editeur = await personne(navigateur, widget, 'editeur@example.test');
   let doc;
 
-  await essai('la propriétaire crée un agenda : la preuve rend 200, elle administre (« Ajouter un attribut » permis, « Pour tous » réglable, raison des propriétaires dans l\'introduction)', async () => {
+  await essai('la propriétaire crée un agenda : la preuve rend 200, elle administre (« Colonnes et attributs » permis, « Pour tous » réglable, raison des propriétaires dans l\'introduction)', async () => {
     doc = await creerDocument(proprio, { nom: 'Droits', tables: [evenements], tableWidget: 'Evenements' });
     const cadre = await ouvrir(proprio, doc);
     await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'visible' });
@@ -74,8 +81,7 @@ async function personne(navigateur, widget, email) {
     await win.locator('.pp-modal-primary').click();
     await win.locator('.pp-modal-box').waitFor({ state: 'hidden', timeout: 30000 });
     assert.ok(await attendre(proprio.page, async () => proprio.preuves.includes(200)), `la preuve : ${JSON.stringify(proprio.preuves)}`);
-    const attribut = await roue(cadre, 'attribute');
-    assert.ok(await attendre(proprio.page, async () => (await attribut.getAttribute('aria-disabled')) === null), '« Ajouter un attribut » permis');
+    assert.ok(await colonnesGrise(proprio, cadre, null), '« Colonnes et attributs » permis');
     await proprio.page.keyboard.press('Escape');
     await (await roue(cadre, 'simplify')).click();
     const ui = cadre.locator('#app-ui-window');
@@ -92,7 +98,7 @@ async function personne(navigateur, widget, email) {
   // Point 4 d'Antoine (04/12) : « Visible par » dans « Colonnes et attributs ». Un attribut neuf, « Niveau », réservé à l'administration, enregistré avec la colonne qu'il crée.
   await essai('la propriétaire crée « Niveau » réservé à l\'administration : Settings.visibility le garde sous son identifiant ; « Un groupe… » grisé sans GFS', async () => {
     const cadre = await ouvrir(proprio, doc);
-    await (await roue(cadre, 'columns')).click();
+    await (await menuAgenda(cadre, 'columns')).click();
     const fenetre = cadre.locator('#app-setup-window');
     await fenetre.locator('.pp-modal-box').waitFor();
     await fenetre.locator('[data-card="new"]').click();
@@ -115,7 +121,7 @@ async function personne(navigateur, widget, email) {
     await proprio.page.keyboard.press('Escape');
   });
 
-  await essai('l\'éditeur ouvre le même agenda : la preuve rend 403, il contribue (« Pour tous », « Ajouter un attribut », « Colonnes et attributs » grisés avec la raison ; « Pour moi » et « Créer » permis)', async () => {
+  await essai('l\'éditeur ouvre le même agenda : la preuve rend 403, il contribue (« Pour tous » et « Colonnes et attributs » grisés avec la raison ; « Pour moi » et « Créer » permis)', async () => {
     const partage = await api(proprio.page).appeler(`/docs/${doc.id}/access`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ delta: { users: { 'editeur@example.test': 'editors' } } }) });
     assert.equal(partage.statut, 200, JSON.stringify(partage.corps));
@@ -123,11 +129,13 @@ async function personne(navigateur, widget, email) {
     assert.ok(await attendre(editeur.page, async () => editeur.preuves.includes(403)), `la preuve : ${JSON.stringify(editeur.preuves)}`);
     assert.ok(!editeur.preuves.includes(200));
     assert.ok(await attendre(editeur.page, async () => (await cadre.locator('#app').getAttribute('data-hide'))?.includes('search')), 'le profil « Pour tous » de l\'agenda s\'applique');
-    const attribut = await roue(cadre, 'attribute');
-    assert.ok(await attendre(editeur.page, async () => (await attribut.getAttribute('aria-disabled')) === 'true'), '« Ajouter un attribut » grisé');
-    await attribut.click({ force: true });
-    assert.match(await cadre.locator('.app-menu:has(#app-settings-menu) .app-menu-reason').innerText(), /^Réservé aux propriétaires du document/);
-    assert.equal(await cadre.locator('#app-settings-menu [data-id="columns"]').getAttribute('aria-disabled'), 'true', '« Colonnes et attributs » grisé');
+    const colonnes = await colonnesGrise(editeur, cadre, 'true');
+    assert.ok(colonnes, '« Colonnes et attributs » grisé');
+    await colonnes.click({ force: true });
+    assert.match(await cadre.locator('.app-menu:has(#side-agenda-menu) .app-menu-reason').innerText(), /^Réservé aux propriétaires du document/);
+    await cadre.click('#app-settings');
+    const roueEditeur = await cadre.locator('#app-settings-menu [role^="menuitem"]').evaluateAll(els => els.map(e => e.dataset.id));
+    assert.ok(!roueEditeur.includes('columns') && !roueEditeur.includes('attribute'), JSON.stringify(roueEditeur));
     await editeur.page.keyboard.press('Escape');
     await (await roue(cadre, 'simplify')).click();
     const ui = cadre.locator('#app-ui-window');

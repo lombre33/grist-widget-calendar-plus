@@ -194,6 +194,14 @@ function attributeGestures({ state, port, pending, columns, reload, saveAttribut
     return { tableId, colId, label, macro: true, macrosTable: createdTable };
   }
   return {
+    // Action et Macro-événement depuis « Colonnes et attributs › Nouvel attribut » (retour d'Antoine du 04/12 midi : « Ajouter un attribut » quitte la roue et le volet) :
+    // les mêmes gestes, appelés par son « Enregistrer » (setup-source.js) ; dans la table lue seulement.
+    async addSpecial(template, draft) {
+      if (state.status !== 'ready') throw new Error('écriture refusée : source pas prête');
+      if (template.responses) return addActionColumns(state.tableId, template, draft);
+      if (template.macro) return addMacroColumn(state.tableId, template, draft);
+      throw new Error('écriture refusée : attr.error.kind');
+    },
     // « Créer la colonne » (lot A2) : la colonne de données dans la table lue ; la liste des rubriques, si elle est enregistrée, la reçoit aussi.
     async addAttribute(template, draft) {
       if (state.status !== 'ready') throw new Error('écriture refusée : source pas prête');
@@ -459,6 +467,7 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
   // La liste des attributs, au geste de la personne : dans un agenda, ses réglages (`Settings.fields` : un admin fait évoluer l'agenda né d'un modèle, retour du porteur du 03/12),
   // sinon le réglage `cal_attributes` de la vue.
   const saveAttributes = list => (agendaNow() ? agendaFiles.setAgendaFields(list) : saveOption({ [OPTION_ATTRIBUTES]: list }));
+  const attributes = attributeGestures({ state, port, pending, columns, reload, saveAttributes, savedAttributes, identity });
 
   return {
     state,
@@ -552,7 +561,7 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
       await put(after)();
       return { undo: put(before), redo: put(after) };
     },
-    ...attributeGestures({ state, port, pending, columns, reload, saveAttributes, savedAttributes, identity }),
+    ...attributes,
     // La fenêtre unique d'un agenda (app/setup/) : l'ordre des attributs sur la fiche, et son « Enregistrer ».
     // L'ordre des attributs d'une table pour la fenêtre unique : { ids, saved } ; la liste enregistrée pour la table lue, sinon la reconnaissance (avec la correspondance donnée).
     // Les lignes d'une table, pour l'aperçu de la fenêtre unique et pour savoir si une colonne est vide (lecture seule).
@@ -564,6 +573,7 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
       return { ids: shown.map(c => c.id), saved: false };
     },
     ...setupGestures({ state, port, pending, reload, saveOption, saveAgenda: (list, shown, seen) => agendaFiles.setAgendaSetup(list, shown, seen), savedAttributes, savedPresentation,
+      special: { add: (template, draft) => attributes.addSpecial(template, draft), undo: made => attributes.undoAttribute(made) },
       currentOptions: () => ({ [OPTION_PRESENTATION]: options?.[OPTION_PRESENTATION] ?? null, [OPTION_TABLE]: options?.[OPTION_TABLE], [OPTION_MAPPING]: options?.[OPTION_MAPPING], [OPTION_ATTRIBUTES]: options?.[OPTION_ATTRIBUTES] }),
       columnsOf: tableId => state.model.tables[tableId]?.columns ?? [], keys: { table: OPTION_TABLE, mapping: OPTION_MAPPING, attributes: OPTION_ATTRIBUTES, presentation: OPTION_PRESENTATION },
       upload, lang: () => (String(language?.() ?? 'en').startsWith('fr') ? 'fr' : 'en') }),

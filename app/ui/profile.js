@@ -45,6 +45,9 @@ export function toggled(list, key) {
   return next.includes(key) ? next : clean;
 }
 
+// Une liste dont seuls les éléments `keys` changent : ceux de `next` y remplacent ceux qu'elle avait, les autres restent (la roue et le « ⋯ » d'un agenda règlent chacun leurs endroits).
+export const scoped = (list, keys, next) => cleanHidden([...cleanHidden(list).filter(key => !keys.includes(key)), ...cleanHidden(next).filter(key => keys.includes(key))]);
+
 export const sameList = (a, b) => JSON.stringify(cleanHidden(a)) === JSON.stringify(cleanHidden(b));
 
 // Ce qui est masqué à l'écran : « Pour tous » et « Pour moi » ensemble. Jamais toutes les vues : les vues de « Pour moi » tombent alors.

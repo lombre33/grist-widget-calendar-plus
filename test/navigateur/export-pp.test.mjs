@@ -22,7 +22,7 @@ async function monter(page, langue = 'fr') {
     const { I18n } = await import('/kit/js/i18n.js');
     I18n.setLanguage(langue);
     document.getElementById('app-export-window')?.remove(); // celle de la démonstration : une seule fenêtre de ce nom
-    const essai = { asked: [], opened: [], storage: new Map(), pending: [] };
+    const essai = { asked: [], opened: [], storage: new Map(), pending: [], programme: null };
     globalThis.essai = essai;
     const link = {
       hosted: true,
@@ -46,7 +46,8 @@ async function monter(page, langue = 'fr') {
       { id: 'Salles:4', titre: 'Salle réservée', debut: '2026-12-03T09:00', fin: '2026-12-03T10:00' },
     ];
     globalThis.fenetreExport = createExportWindow({ I18n, lines: () => lines, shown: () => ({ jourCourant: '2026-12-02', firstDay: 1 }), today: () => '2026-12-02',
-      ics: { problem: () => null, run: async () => ({ count: 0 }) }, pp: createPpExport({ GfsLink: link, table: () => 'Calendrier_Events', save: saveFile }), name: () => 'Innovation' });
+      ics: { problem: () => null, run: async () => ({ count: 0 }) }, pp: createPpExport({ GfsLink: link, table: () => 'Calendrier_Events', save: saveFile }), name: () => 'Innovation',
+      programme: () => essai.programme });
     globalThis.fenetreExport.open();
   }, langue);
 }
@@ -117,7 +118,7 @@ test('Image du mois : le clic part tout de suite ; le bouton occupé, les autres
     assert.equal(await note(page).innerText(), 'Un fichier est en cours de fabrication : attendez qu\'il soit prêt.');
     await format(page, 'image').click({ force: true });
     await page.evaluate(() => new Promise(requestAnimationFrame));
-    assert.equal(await note(page).innerText(), 'Fabrication de « Décembre 2026 » par Publipostage+…');
+    assert.equal(await note(page).innerText(), 'Fabrication de « Innovation Décembre 2026 » par Publipostage+…');
     if (CAPTURES) await page.screenshot({ path: `${CAPTURES}/export-pp-occupe.png` });
     assert.deepEqual(await repondre(page), { nom: 'Innovation-Decembre-2026.png', debut: [0x89, 0x50, 0x4e, 0x47] });
     await page.waitForFunction(() => document.querySelector('.export-format[data-format="image"]').getAttribute('aria-busy') === null);
@@ -142,10 +143,10 @@ test('l\'image d\'un trimestre : un appel par mois, l\'un après l\'autre (« 1 
     await fenetre(page).locator('[data-period="trimestre"]').click();
     await format(page, 'image').click();
     assert.equal((await demandes(page)).length, 1, 'le second attend le premier');
-    assert.equal(await note(page).innerText(), 'Fabrication de « Novembre 2026 » par Publipostage+ (1 sur 2)…', 'octobre n\'a pas d\'événement : pas d\'image');
+    assert.equal(await note(page).innerText(), 'Fabrication de « Innovation Novembre 2026 » par Publipostage+ (1 sur 2)…', 'octobre n\'a pas d\'événement : pas d\'image');
     assert.equal((await repondre(page)).nom, 'Innovation-Novembre-2026.png');
     await page.waitForFunction(() => globalThis.essai.asked.length === 2);
-    assert.equal(await note(page).innerText(), 'Fabrication de « Décembre 2026 » par Publipostage+ (2 sur 2)…');
+    assert.equal(await note(page).innerText(), 'Fabrication de « Innovation Décembre 2026 » par Publipostage+ (2 sur 2)…');
     assert.deepEqual((await demandes(page)).map(d => [d.periode.libelle, d.lignes]), [['Novembre 2026', [1]], ['Décembre 2026', [2, 3]]]);
     assert.equal((await repondre(page)).nom, 'Innovation-Decembre-2026.png');
     await page.waitForFunction(() => !document.querySelector('.export-format[aria-busy]'));
@@ -198,10 +199,47 @@ test('700 × 400, en anglais : la fenêtre tient dans le panneau, on atteint « 
     assert.ok(await lien.isVisible());
     assert.equal(await lien.innerText(), 'Edit the detailed PDF template');
     await format(page, 'image').click();
-    assert.equal(await note(page).innerText(), 'Making “December 2026” with Publipostage+…');
+    assert.equal(await note(page).innerText(), 'Making “Innovation December 2026” with Publipostage+…');
     assert.equal((await repondre(page)).nom, 'Innovation-December-2026.png');
     await page.waitForFunction(() => !document.querySelector('.export-format[aria-busy]'));
     assert.equal(await note(page).innerText(), 'File ready, in your downloads: “Innovation-December-2026.png”.');
     if (CAPTURES) await page.screenshot({ path: `${CAPTURES}/export-pp-700-en.png` });
+  });
+});
+
+test('le programme d\'un macro-événement : grisé tant qu\'aucun n\'est coché seul ; coché, un PDF de son programme (la table des macros, sa ligne) ; « Modifier le modèle du programme »', async () => {
+  await essai({}, async page => {
+    const programme = format(page, 'programme');
+    assert.equal(await programme.getAttribute('aria-disabled'), 'true');
+    assert.match(await programme.innerText(), /^Programme\s+Le programme d'un macro-événement, en PDF$/);
+    await programme.click({ force: true });
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    assert.equal(await note(page).innerText(), 'Cochez un seul macro-événement dans le volet : son programme se fait ici, avec ses événements publiés.');
+    assert.equal(await modele(page, 'agenda-programme').innerText(), 'Modifier le modèle du programme');
+    assert.equal(await modele(page, 'agenda-programme').getAttribute('aria-disabled'), 'true');
+    // Une macro d'une table à soi : le modèle ne la lit pas.
+    await page.evaluate(() => { globalThis.essai.programme = { picked: { colId: 'TempsFort', label: 'Temps fort', item: { id: 4, name: 'Salon', start: '2026-12-08', end: '2026-12-08' } }, tableId: 'Evenements', target: 'Salons' }; globalThis.fenetreExport.open(); });
+    assert.equal(await programme.getAttribute('title'), 'Le programme se fait pour les macro-événements d\'un agenda de Calendrier+ : celui-ci vient d\'une autre table.');
+    await page.evaluate(() => {
+      globalThis.essai.programme = { picked: { colId: 'Macro', label: 'Macro-événement', item: { id: 2, name: 'Semaine de l\'innovation', start: '2026-11-23', end: '2026-11-27', place: 'Bordeaux' } },
+        tableId: 'Calendrier_Events', target: 'Calendrier_Macros' };
+      globalThis.fenetreExport.open();
+    });
+    assert.equal(await programme.getAttribute('aria-disabled'), 'false');
+    assert.match(await programme.innerText(), /Le programme de « Semaine de l'innovation », en PDF/);
+    await fenetre(page).locator('[data-period="annee"]').click();
+    await programme.click();
+    assert.deepEqual(await demandes(page), [{ app: 'publipostage', modele: 'agenda-programme', format: 'pdf', table: 'Calendrier_Macros', lignes: [2],
+      periode: { du: '2026-11-23', au: '2026-11-27', libelle: '23–27 nov. 2026' }, nom: 'Programme Semaine de l\'innovation' }], 'la période du calendrier n\'y est pour rien');
+    assert.equal(await note(page).innerText(), 'Fabrication de « Programme Semaine de l\'innovation » par Publipostage+…');
+    for (const nom of ['image', 'pdf', 'detail']) assert.equal(await format(page, nom).getAttribute('title'), 'Un fichier est en cours de fabrication : attendez qu\'il soit prêt.');
+    assert.deepEqual(await repondre(page), { nom: 'Programme-Semaine-de-l-innovation.pdf', debut: [0x25, 0x50, 0x44, 0x46] });
+    await page.waitForFunction(() => !document.querySelector('.export-format[aria-busy]'));
+    assert.equal(await note(page).innerText(), 'Fichier prêt, dans vos téléchargements : « Programme-Semaine-de-l-innovation.pdf ».');
+    const lien = modele(page, 'agenda-programme');
+    assert.equal(await lien.getAttribute('aria-disabled'), 'false');
+    await lien.click();
+    assert.deepEqual(await page.evaluate(() => globalThis.essai.opened), [{ app: 'publipostage', id: 'copie-agenda-programme', type: 'modele' }]);
+    if (CAPTURES) await page.screenshot({ path: `${CAPTURES}/export-pp-programme.png` });
   });
 });

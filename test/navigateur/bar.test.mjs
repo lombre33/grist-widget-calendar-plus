@@ -367,7 +367,7 @@ test('700 × 400 : cliquer une entrée grisée de la roue montre sa raison dans 
     const menu = page.locator('.app-menu[data-menu="app-settings-menu"]');
     await menu.waitFor();
     let vues = 0;
-    for (const id of ['columns', 'attribute', 'trash']) {
+    for (const id of ['export', 'trash', 'keys']) {
       const entree = menu.locator(`[data-id="${id}"]`);
       if ((await entree.getAttribute('aria-disabled')) !== 'true') continue;
       await entree.click({ force: true });
@@ -376,6 +376,6 @@ test('700 × 400 : cliquer une entrée grisée de la roue montre sa raison dans 
       assert.ok((await menu.locator('.app-menu-reason').innerText()).length > 0);
       vues += 1;
     }
-    assert.ok(vues >= 2, 'la démonstration grise ces entrées');
+    assert.ok(vues >= 1, 'la démonstration grise au moins la corbeille');
   });
 });

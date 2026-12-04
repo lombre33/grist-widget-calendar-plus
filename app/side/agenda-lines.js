@@ -10,13 +10,18 @@ import { openMenu } from '../menu.js';
 function agendaMenu({ agenda, t, actions, button }) {
   const gristOnly = t('menu.gristOnly');
   const items = [{ id: 'color', label: t('agenda.color'), sub: t('agenda.colorSub'), disabled: !actions.color, reason: gristOnly, onPick: () => actions.color(agenda, button) }];
-  if (agenda.kind === 'main') items.push({ id: 'columns', label: t('side.columns'), disabled: !actions.columns, reason: gristOnly, onPick: () => actions.columns() });
+  // « Colonnes et attributs… » : ses attributs (dont « Nouvel attribut »), l'essentiel et la fiche ; propre à l'agenda, il n'est plus dans la roue (règle d'Antoine du 04/12 midi).
+  // Grisé avec sa raison hors de Grist, et pour qui n'administre pas l'agenda (app/rights/).
+  const columnsWhy = actions.columns ? actions.columnsProblem?.() ?? null : 'menu.gristOnly';
+  if (agenda.kind === 'main') items.push({ id: 'columns', label: t('side.columns'), sub: t('side.columnsSub'), disabled: Boolean(columnsWhy), reason: columnsWhy ? t(columnsWhy) : '', onPick: () => actions.columns() });
   // « Qui administre cet agenda ? » (app/rights/admins-host.js) : grisé avec sa raison dans GFS, hors d'un agenda, pour qui n'est pas propriétaire, et hors de Grist.
   if (agenda.kind === 'main') {
     const problem = actions.admins ? actions.admins.problem() : null;
     items.push({ id: 'admins', label: t('admins.menu'), sub: t('admins.menuSub'), disabled: !actions.admins || Boolean(problem), reason: actions.admins ? t(problem ?? '') : gristOnly,
       onPick: () => actions.admins.open() });
   }
+  // « Simplifier sa fiche… » (retour du 04/12 midi : la roue règle la page, le « ⋯ » les outils de la fiche de cet agenda) : jamais masqué, grisé hors de Grist.
+  if (agenda.kind === 'main') items.push({ id: 'card', label: t('agenda.card'), sub: t('agenda.cardSub'), disabled: !actions.card, reason: gristOnly, onPick: () => actions.card.open() });
   if (agenda.kind === 'main' && actions.closeAgenda && actions.agendaOpen?.()) items.push({ id: 'close', label: t('agenda.close'), sub: t('agenda.closeSub'), onPick: () => actions.closeAgenda() });
   else items.push({ id: 'remove', label: t('agenda.remove'), sub: t(agenda.kind === 'feed' ? 'agenda.removeFeedSub' : 'agenda.removeTableSub'), disabled: !actions.remove, reason: gristOnly, onPick: () => actions.remove(agenda) });
   openMenu({ anchor: button, label: t('agenda.more', { name: agenda.name }), id: 'side-agenda-menu', items });

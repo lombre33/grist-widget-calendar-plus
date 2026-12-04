@@ -43,6 +43,8 @@ export const SETUP_TEXTS = {
   'setup.typeLinked': { fr: 'Des valeurs prises dans une table n\'ont pas de couleur : seul un Choix unique aux valeurs tapées peut servir de type.', en: 'Values taken from a table have no colour: only a Single choice with typed values can be the type.' },
   'setup.typeOther': { fr: '« {name} » sert de type aujourd\'hui : un seul attribut le peut, le cocher ici le remplace.', en: '“{name}” is the type today: only one attribute can be, ticking it here replaces it.' },
   'setup.typeOtherOnly': { fr: '« {name} » sert de type aujourd\'hui.', en: '“{name}” is the type today.' },
+  'setup.specialTable': { fr: 'Une Action et un Macro-événement se créent dans la table que l\'agenda lit déjà : enregistrez d\'abord le choix de la table, puis revenez ici.',
+    en: 'An Action and a macro-event are created in the table the calendar already reads: save the table first, then come back here.' },
   'setup.typeOnlyChoice': { fr: 'Seul un Choix unique peut servir de type.', en: 'Only a single choice can be the type.' },
   'setup.valueUsed': { fr: 'La valeur « {value} » est encore portée par un événement : elle reste.', en: 'The value "{value}" is still used by an event: it stays.' },
   'setup.columnAgenda': { fr: 'Colonne « {column} », commune aux événements de tous les agendas', en: 'Column "{column}", shared by the events of all calendars' },

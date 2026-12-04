@@ -4,7 +4,7 @@
 // La fenêtre se mesure dans le navigateur (test/navigateur/export-pp.test.mjs) ; GFS rejoue la mesure avec les deux vraies apps quand Publipostage+ a fait sa consigne 123.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FILES_MAX, LINES_MAX, MODELS, PP_APP, linkedInModel, monthsOf, planCalls, planProblem, rowIdsOf } from '../app/export/fabrication-plan.js';
+import { FILES_MAX, LINES_MAX, MODELS, PP_APP, linkedInModel, monthsOf, planCalls, planProblem, planProgramme, programmeProblem, rowIdsOf } from '../app/export/fabrication-plan.js';
 import { MODELS_KEY, createPpExport, plainFileName } from '../app/export/fabrication.js';
 import { failureText } from '../app/export/pp-section.js';
 import { fabricationArgs } from '../kit/js/fabrication-message.js';
@@ -26,8 +26,8 @@ test('les numéros de ligne : ceux de la table, une fois chacun ; une occurrence
   assert.deepEqual(rowIdsOf([{ id: 0 }, { id: -2 }, { id: 1.5 }, null, { id: '7' }]), [], 'jamais un numéro que GFS refuserait');
 });
 
-test('le modèle LinkedIn : la semaine pour une semaine ou sept jours au plus, le mois sinon ; les trois modèles du catalogue', () => {
-  assert.deepEqual(MODELS, { semaine: 'agenda-linkedin-semaine', mois: 'agenda-linkedin-mois', detail: 'agenda-pdf-detaille' });
+test('le modèle LinkedIn : la semaine pour une semaine ou sept jours au plus, le mois sinon ; les quatre modèles du catalogue', () => {
+  assert.deepEqual(MODELS, { semaine: 'agenda-linkedin-semaine', mois: 'agenda-linkedin-mois', detail: 'agenda-pdf-detaille', programme: 'agenda-programme' });
   assert.equal(PP_APP, 'publipostage');
   assert.equal(linkedInModel('semaine', { from: '2026-11-30', to: '2026-12-06' }), MODELS.semaine);
   assert.equal(linkedInModel('mois', { from: '2026-12-01', to: '2026-12-31' }), MODELS.mois);
@@ -111,6 +111,24 @@ test('ce qui ne peut pas partir : aucune ligne de la table, plus de douze images
   assert.equal(planCalls({ format: 'image', kind: 'mois', range: december, lines: LINES, language: 'fr', name: 'x'.repeat(200) })[0].nom.length, 120);
 });
 
+test('le programme d\'un macro-événement : la table des macros et la seule ligne de la macro cochée, en PDF, ses dates ; la période du calendrier n\'y est pour rien', () => {
+  const picked = { colId: 'Macro', label: 'Macro-événement', item: { id: 2, name: 'Semaine de l\'innovation', start: '2026-11-23', end: '2026-11-27', place: 'Bordeaux' } };
+  const where = { tableId: 'Calendrier_Events', target: 'Calendrier_Macros' };
+  assert.equal(programmeProblem(picked, where), null);
+  const calls = planProgramme(picked, { language: 'fr', nom: 'Programme Semaine de l\'innovation' });
+  assert.deepEqual(calls, [{ modele: 'agenda-programme', format: 'pdf', table: 'Calendrier_Macros', lignes: [2],
+    periode: { du: '2026-11-23', au: '2026-11-27', libelle: '23–27 nov. 2026' }, nom: 'Programme Semaine de l\'innovation' }]);
+  assert.ok(fabricationArgs({ app: PP_APP, ...calls[0] }), 'le kit la laisse partir');
+  assert.equal(planProblem(calls), null);
+  assert.match(planProgramme(picked, { language: 'en', nom: 'x' })[0].periode.libelle, /^Nov 23\s*–\s*27, 2026$/, 'dans la langue de l\'app (Intl met des espaces fines)');
+  assert.equal(programmeProblem(null, where), 'export.programmeNone', 'aucune macro cochée seule');
+  assert.equal(programmeProblem({ colId: 'Macro', item: null }, where), 'export.programmeNone');
+  assert.equal(programmeProblem(picked, { tableId: 'Evenements', target: 'Calendrier_Macros' }), 'export.programmeOther', 'le modèle lit les événements d\'un agenda');
+  assert.equal(programmeProblem({ ...picked, colId: 'TempsFort' }, where), 'export.programmeOther', 'et leur Référence « Macro »');
+  assert.equal(programmeProblem(picked, { tableId: 'Calendrier_Events', target: 'Salons' }), 'export.programmeOther', 'une macro d\'une table à soi');
+  assert.deepEqual(planProgramme(null, { language: 'fr' }), []);
+});
+
 // Un faux lien avec GFS : `fabriquer` répond par `answers` (une fonction de la demande, ou une erreur à lever), garde chaque demande ; l'espace de la personne est une Map.
 function fakeLink({ hosted = true, answers = () => ({}), withCall = true } = {}) {
   const storage = new Map();
@@ -153,6 +171,14 @@ test('un fichier : l\'appel porte l\'app, le modèle, le format, la table, les n
   assert.deepEqual(link.asked, [{ app: 'publipostage', modele: MODELS.mois, format: 'png', table: 'Calendrier_Events', lignes: [2, 3], periode: CALL.periode, nom: 'Agenda Décembre 2026' }]);
   assert.deepEqual(saved, [['image/png', 'Agenda-Decembre-2026.png']], 'Chromium nomme « download » un fichier aux lettres accentuées');
   assert.deepEqual(steps.map(s => [s.index, s.total]), [[0, 1]]);
+});
+
+test('un appel qui dit sa table (le programme) l\'envoie à la place de la table lue', async () => {
+  const link = fakeLink({ answers: () => ({ fichier: file('p.pdf'), nom: 'Programme.pdf', modele: copy('8') }) });
+  const pp = createPpExport({ GfsLink: link, table: () => 'Calendrier_Events', save: () => {} });
+  await pp.make([{ ...CALL, modele: MODELS.programme, format: 'pdf', table: 'Calendrier_Macros', lignes: [2] }]);
+  assert.deepEqual([link.asked[0].table, link.asked[0].lignes, link.asked[0].modele], ['Calendrier_Macros', [2], 'agenda-programme']);
+  assert.deepEqual(pp.model(MODELS.programme), copy('8'));
 });
 
 test('la copie du modèle : gardée dans l\'espace de la personne chez GFS, redonnée à l\'appel suivant (le PDF prend la même), ouverte par « Modifier le modèle »', async () => {
@@ -251,13 +277,17 @@ test('la phrase d\'un échec : celle de GFS dans la langue de la personne ; la n
   assert.equal(failureText(fr, 'image', gfsError('GFS_INACTIF')), 'L\'image n\'a pas été fabriquée : vous avez quitté Calendrier+ pendant la fabrication.');
   assert.equal(failureText(fr, 'image', gfsError('GFS_INTROUVABLE')), 'L\'image n\'a pas été fabriquée : Publipostage+ ou son modèle est introuvable.');
   assert.equal(failureText(fr, 'image', new TypeError('x')), 'L\'image n\'a pas été fabriquée : une erreur inattendue. Réessayez.');
+  assert.equal(failureText(fr, 'programme', gfsError('GFS_REFUSE', 'Lecture de Calendrier_Macros non déclarée dans le manifeste (permissions.lit).')),
+    'Le programme n\'a pas été fabriqué : GFS a refusé la demande.', 'une phrase qui nomme une table ou un réglage : la nôtre (mesuré dans le labo de GFS le 04/12)');
+  assert.equal(failureText(fr, 'image', gfsError('GFS_ECHEC', 'Publipostage+ n’a pas fabriqué un fichier png.')), 'L\'image n\'a pas été fabriquée : Publipostage+ n’a pas fabriqué un fichier png.');
+  assert.equal(failureText(fr, 'programme', gfsError('GFS_INTROUVABLE')), 'Le programme n\'a pas été fabriqué : Publipostage+ ou son modèle est introuvable.');
   assert.equal(failureText(en, 'image', gfsError('GFS_ECHEC')), 'The image was not made: Publipostage+ did not answer in time, or not with the right file. Try again.');
   const partial = Object.assign(gfsError('GFS_ECHEC'), { done: ['Octobre 2026.png', 'Novembre 2026.png'] });
   assert.match(failureText(fr, 'image', partial), / Déjà dans vos téléchargements : « Octobre 2026\.png », « Novembre 2026\.png »\.$/);
 });
 
 test('les textes de la fabrication, en français et en anglais ; aucun nom technique ni code à l\'écran', () => {
-  const keys = Object.keys(TEXTS).filter(key => /^export\.(pp|why|edit|detailTag)/.test(key));
+  const keys = Object.keys(TEXTS).filter(key => /^export\.(pp|why|edit|detailTag|programme)/.test(key));
   assert.ok(keys.length >= 25, keys.join(', '));
   for (const key of keys) {
     for (const language of ['fr', 'en']) {

@@ -21,7 +21,8 @@ export function plainFileName(name, fallback = 'calendrier') {
 const isText = value => typeof value === 'string' && value.trim() !== '';
 const isModel = value => Boolean(value) && typeof value === 'object' && isText(value.app) && (isText(value.id) || Number.isInteger(value.id)) && isText(value.type);
 
-// GfsLink : le lien du kit (ou un faux dans les essais) ; table() : la table lue (`Calendrier_Events` dans un agenda) ; save(fichier, nom) : le téléchargement.
+// GfsLink : le lien du kit (ou un faux dans les essais) ; table() : la table lue (`Calendrier_Events` dans un agenda), sauf quand l'appel dit la sienne (le programme d'un
+// macro-événement : `Calendrier_Macros`) ; save(fichier, nom) : le téléchargement.
 export function createPpExport({ GfsLink, table, save }) {
   let unsupported = false; // un GFS ou une Publipostage+ qui ne connaît pas encore l'appel : la raison d'avant revient, pour la session
   const hosted = () => Boolean(GfsLink) && (GfsLink.hosted === true || GfsLink.context?.() != null);
@@ -44,7 +45,7 @@ export function createPpExport({ GfsLink, table, save }) {
   // Un fichier : la copie de la personne si elle en a une, sinon le modèle du catalogue.
   async function one(call) {
     const mine = model(call.modele);
-    const ask = modele => GfsLink.fabriquer({ app: PP_APP, modele, format: call.format, table: table(), lignes: call.lignes, periode: call.periode, ...(isText(call.nom) ? { nom: call.nom } : {}) });
+    const ask = modele => GfsLink.fabriquer({ app: PP_APP, modele, format: call.format, table: call.table ?? table(), lignes: call.lignes, periode: call.periode, ...(isText(call.nom) ? { nom: call.nom } : {}) });
     let made;
     try {
       made = await ask(mine ? mine.id : call.modele);

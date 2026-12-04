@@ -191,6 +191,8 @@ export function refusalReason(error) {
   const agenda = /écriture refusée : ((?:agenda|trash|repeat|answer|moderation|admins)\.\w+)/.exec(text);
   if (agenda) return agenda[1];
   if (/ligne changée/i.test(text)) return 'refusal.changed';
+  // Annuler une colonne créée qui a reçu des valeurs depuis (« Enregistrer » de « Colonnes et attributs », attribute-host.js pour l'ancienne fenêtre) : c'est Calendrier+ qui refuse.
+  if (/attribut rempli/.test(text)) return 'refusal.filled';
   if (/formula|formule/i.test(text)) return 'refusal.formula';
   if (/access|permission|denied|read-only|readonly|blocked by access rules/i.test(text)) return 'refusal.rights';
   if (/table introuvable|column .* not found|KeyError|Invalid column|absente/i.test(text)) return 'refusal.column';

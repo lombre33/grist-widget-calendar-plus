@@ -49,14 +49,3 @@ export function hiddenLine({ columns, t, onShowAll }) {
     h('button', { type: 'button', class: 'side-link', dataset: { focus: 'show-all' }, on: { click: onShowAll } }, t('side.showAll')));
 }
 
-// « + Ajouter un attribut » : grisé avec sa raison quand on ne peut pas (hors de Grist, table pas encore choisie), la raison dite sous lui au clic.
-export function addLine({ t, addAttribute }) {
-  const problem = addAttribute ? addAttribute.problem() : 'menu.gristOnly';
-  const why = h('p', { class: 'side-hint' });
-  why.hidden = true;
-  const button = h('button', {
-    type: 'button', class: 'side-add', 'aria-disabled': problem ? 'true' : undefined, title: problem ? t(problem) : t('menu.addAttributeSub'), dataset: { focus: 'add-attribute' },
-    on: { click: () => { if (problem) { why.textContent = t(problem); why.hidden = false; return; } addAttribute.open(); } },
-  }, h('span', { class: 'side-icon side-icon-plus', 'aria-hidden': 'true' }), t('side.add'));
-  return h('div', { class: 'side-add-line' }, button, why);
-}
