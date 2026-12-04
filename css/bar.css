@@ -130,7 +130,7 @@
 /* Le menu des vues est plus large que les autres (les raccourcis, la journée) : la largeur va au cadre du menu, jamais à sa liste, sans quoi elle déborde et défile en largeur (retour du 03/12). */
 .app-menu[data-menu="app-views-menu"] { width: 304px; }
 /* Les bulles : la fiche d'un événement et la bulle de création, près de ce qu'on a touché. */
-.app-bubble { position: absolute; z-index: var(--z-menu); left: var(--bubble-left, 50%); top: var(--bubble-top, 50%); box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; width: 400px; max-width: calc(100% - 16px); max-height: calc(100% - 16px); overflow: auto; padding: 6px 16px 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow-float); color: var(--text); }
+.app-bubble { position: absolute; z-index: var(--z-menu); left: var(--bubble-left, 50%); top: var(--bubble-top, 50%); box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; width: 480px; max-width: calc(100% - 16px); max-height: calc(100% - 16px); overflow: auto; padding: 6px 16px 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow-float); color: var(--text); }
 .app-bubble-tools { display: flex; flex: 0 0 auto; justify-content: flex-end; }
 /* La fiche en mise en page D (choix du porteur du 03/12) : bandeau de la couleur de l'événement, encadré des attributs à intitulés, pied des boutons. */
 .app-bubble-band { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -6px -16px 0; padding: 2px 6px 2px 16px; border-radius: 13px 13px 0 0;
@@ -210,18 +210,25 @@
 .app-fold-body[hidden] { display: none; }
 .app-bubble-date { height: 26px; box-sizing: border-box; padding: 0 6px; border: 1px solid var(--border-strong); border-radius: 13px; background: var(--surface); color: var(--text); font: inherit; font-size: 12px; }
 .app-bubble-date[aria-disabled="true"] { opacity: .45; }
-/* Les heures tapées de la bulle de création (time-fields.js) : à la suite du jour, sur la même ligne. */
-.app-create-when .app-bubble-row-text, .app-create-when { align-items: center; flex-wrap: wrap; }
+/* Le jour, les heures, « Jusqu'au » et les durées de la bulle de création (retour du 04/12, point 10 : le jour se change) : un bloc, les lignes alignées sous l'icône. */
+.app-create-when { display: flex; flex-direction: column; gap: 8px; }
+.app-create-when > .app-bubble-row { align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.app-create-until { padding-left: 28px; }
+.app-create-until-label { color: var(--text-muted); font-size: 12px; }
+.app-date-field { width: 140px; padding: 0 10px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.app-date-field[aria-disabled="true"] { cursor: default; }
+.app-date-pair { display: inline-flex; align-items: center; gap: 8px; }
+.app-date-weekday { min-width: 64px; color: var(--text-muted); font-size: 13px; }
 .app-time-fields { display: inline-flex; align-items: center; gap: 4px; }
 /* Deux champs de texte étroits : ils tiennent sur la ligne du jour dans le panneau de 700 × 400, quelle que soit la langue du navigateur (time-fields.js). */
 .app-time-field { width: 58px; padding: 0 6px; font-size: 13px; font-variant-numeric: tabular-nums; text-align: center; }
 .app-bubble-date:focus-visible, .app-bubble-task input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .app-bubble-reason { margin: 0; padding: 6px 8px; border-radius: var(--radius-sm, 7px); background: var(--surface-sunken); color: var(--text-muted); font-size: 12px; }
 .app-bubble-reason[hidden] { display: none; }
-.app-create { width: 372px; gap: 8px; padding: 8px 16px 12px; }
+.app-create { width: 480px; gap: 10px; padding: 8px 18px 12px; }
 .app-create .app-bubble-band { margin-top: -8px; }
 .app-create-fields { padding: 0 10px; }
-.app-create-fields .app-panel-row { grid-template-columns: 88px minmax(0, 1fr); min-height: 28px; padding: 2px 0; }
+.app-create-fields .app-panel-row { grid-template-columns: 120px minmax(0, 1fr); min-height: 28px; padding: 2px 0; }
 .app-create-fields .app-chip { height: 24px; }
 .app-create-fields .app-chips { gap: 4px 6px; }
 /* L'encadré des attributs de la bulle de création (create-fields.js) : comme celui de la fiche, avec des champs à taper. */
@@ -249,8 +256,8 @@
 .app-link-button[aria-disabled="true"] { color: var(--text-muted); cursor: default; }
 .app-primary { height: 32px; padding: 0 13px; border: 1px solid var(--accent-solid, var(--accent)); border-radius: 8px; background: var(--accent-solid, var(--accent)); color: var(--on-accent); font: inherit; font-weight: 650; cursor: pointer; }
 .app-primary:hover { background: var(--accent-solid-hover, var(--accent-hover)); }
-#app[data-side-mode="over"] .app-bubble { width: 380px; max-height: min(380px, calc(100% - 16px)); }
-#app[data-side-mode="over"] .app-create { width: 340px; gap: 6px; padding: 6px 12px 8px; }
+#app[data-side-mode="over"] .app-bubble { width: min(480px, calc(100% - 16px)); max-height: min(380px, calc(100% - 16px)); }
+#app[data-side-mode="over"] .app-create { width: min(480px, calc(100vw - 16px)); gap: 6px; padding: 6px 14px 8px; }
 #app[data-side-mode="over"] .app-create-title { padding: 3px 0; font-size: 16px; }
 
 /* La corbeille (app/trash/trash-window.js) : une ligne par événement, son titre et ses dates à gauche, Restaurer et Supprimer définitivement à droite. */

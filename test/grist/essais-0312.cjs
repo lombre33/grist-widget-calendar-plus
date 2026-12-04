@@ -288,6 +288,42 @@ const taches = { id: 'Taches', colonnes: [{ id: 'Tache', type: 'Text' }, { id: '
     assert.equal(await ligne(), null, 'Annuler retire la ligne');
   });
 
+  await essai('changer la date à la création (points 10 et 11 du 04/12) : la bulle fait 480 px ; un créneau d\'une heure posé dans dix jours garde son heure ; une journée étendue sur trois jours ; Annuler les retire', async () => {
+    const jourParis = s => new Date(s * 1000).toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' });
+    const cible = new Date((minuit + 10 * JOUR) * 1000).toISOString().slice(0, 10);
+    const fin3 = new Date((minuit + 12 * JOUR) * 1000).toISOString().slice(0, 10);
+    const ligne = async titre => (await doc.api.table(doc.id, 'Evenements')).find(l => l.fields.Titre === titre)?.fields ?? null;
+    const attendre = async (titre, la = true) => { for (let i = 0; i < 20 && Boolean(await ligne(titre)) !== la; i++) await page.waitForTimeout(250); return ligne(titre); };
+    await cadre.click('#app-create');
+    let bulle = cadre.locator('.app-create');
+    await bulle.waitFor();
+    assert.ok((await bulle.boundingBox()).width >= 470, 'la bulle n\'est plus étroite');
+    await bulle.locator('.app-chip', { hasText: /^1 h$/ }).click();
+    const heure = await bulle.locator('.app-time-fields input').first().inputValue();
+    await bulle.locator('input.app-date-start').fill(cible);
+    await bulle.locator('.app-create-title').fill('Créé dans dix jours');
+    await shot('creation-date');
+    await bulle.locator('.app-primary').click();
+    const creneau = await attendre('Créé dans dix jours');
+    assert.equal(jourParis(creneau.Debut), cible, 'le jour choisi');
+    assert.equal(new Date(creneau.Debut * 1000).toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' }), heure, 'l\'heure gardée');
+    assert.equal(creneau.Fin - creneau.Debut, 3600, 'une heure');
+    await cadre.click('#app-create');
+    bulle = cadre.locator('.app-create');
+    await bulle.waitFor();
+    await bulle.locator('.app-chip', { hasText: /^(Journée|All day)$/ }).click();
+    await bulle.locator('input.app-date-start').fill(cible);
+    await bulle.locator('input.app-date-end').fill(fin3);
+    await bulle.locator('.app-create-title').fill('Sur trois jours');
+    await bulle.locator('.app-primary').click();
+    const longue = await attendre('Sur trois jours');
+    assert.deepEqual([jourParis(longue.Debut), jourParis(longue.Fin)], [cible, fin3], JSON.stringify(longue));
+    await cadre.click('#app-undo');
+    assert.equal(await attendre('Sur trois jours', false), null, 'Annuler retire la journée étendue');
+    await cadre.click('#app-undo');
+    assert.equal(await attendre('Créé dans dix jours', false), null, 'Annuler retire le créneau');
+  });
+
   await essai('« Plus d\'options » (retour du 04/12) : avec un titre, la ligne est créée et sa fiche s\'ouvre, pour remplir le reste ; Annuler la retire', async () => {
     await cadre.click('#app-create');
     const bulle = cadre.locator('.app-create');

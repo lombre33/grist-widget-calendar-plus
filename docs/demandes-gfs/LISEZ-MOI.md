@@ -34,3 +34,4 @@ Deux demandes qui ne touchent pas le kit, mais GFS lui-même (son catalogue, son
 
 - `manifeste-calendrier.json` : le manifeste de Calendrier+ au catalogue de GFS (id `calendrier`, inscrit le 02/12, consigne 003), avec `actions.personnes` : `choisir` pour « Choisir dans l'annuaire » (0.8.0) et `reference` pour « Nouvel attribut › Personne » (0.12.0, consigne 004). Il redit celui de GFS.
 - `annuaire-reference.md` : l'avenant pour que « Nouvel attribut › Personne » soit une Référence vers la table des personnes d'un annuaire (décision du porteur du 01/12) : **accordé** le 02/12 sous la forme « formule limitée » (consigne 004 de GFS, kit 0.38.0), fait en 0.10.0.
+- `inscription-form-plus.md` : s'inscrire aux événements d'un agenda par un formulaire de Form+ (retour du porteur du 04/12) : ce que Form+ et GFS auraient à faire, et la mesure dans Grist 1.7.19 qui le fonde (`test/grist/essai-inscription-form.cjs`) ; **en attente** de Form+ et du choix du porteur.
