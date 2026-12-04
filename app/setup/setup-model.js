@@ -7,6 +7,7 @@ import { isAgendaLink, isAttributeType, isFieldType } from '../side/attributes.j
 import { MACROS_TABLE } from '../grist/macros.js';
 import { attributeProblem, columnIdFor, isColumnEmpty, parseValues } from '../grist/attribute-actions.js';
 import { isActionColumn } from '../grist/responses.js';
+import { isProvenanceColumn } from '../provenance/provenance.js';
 import { convertibleKind, distinctValues, kindProblem } from './attribute-kinds.js';
 import { cleanPresentation } from '../grist/presentation.js';
 import { cleanVisibility, withVisibility } from '../rights/visibility.js';
@@ -34,7 +35,8 @@ export const VALUE_KINDS = Object.freeze(['one', 'tag']);
 // Les types qui peuvent être un filtre de la colonne de gauche (une rubrique).
 export const FILTER_KINDS = Object.freeze(['one', 'tag', 'bool', 'person', 'macro', 'ref']);
 // Une colonne peut-elle être un attribut (une rubrique ou un champ de la fiche) ?
-export const canBeAttribute = column => Boolean(column) && !column.isFormula && !String(column.id).startsWith('GFS_') && !isAgendaLink(column) && !isActionColumn(column) && (isAttributeType(column) || isFieldType(column));
+export const canBeAttribute = column => Boolean(column) && !column.isFormula && !String(column.id).startsWith('GFS_') && !isAgendaLink(column) && !isActionColumn(column) && !isProvenanceColumn(column)
+  && (isAttributeType(column) || isFieldType(column));
 
 const roleColumns = mapping => new Set(ROLES.map(role => mapping?.[role]).filter(Boolean));
 
@@ -132,6 +134,15 @@ export function addCreated(draft, template, { name, values = '', directory = nul
   const side = draft.presentation?.side;
   const presentation = Array.isArray(side) && FILTER_KINDS.includes(template.id) ? { ...draft.presentation, side: [...side, key] } : draft.presentation;
   return { ...draft, created: [...draft.created, { key, template, name, values, directory }], attributes: [...draft.attributes, key], selected: key, presentation };
+}
+
+// Le logo d'une valeur tapée (value-logos-row.js) : un fichier choisi, null pour retirer celui de Grist, undefined pour revenir à ce qui est dans Grist.
+export function setValueLogo(draft, key, value, file) {
+  const all = { ...(draft.valueLogos ?? {}) };
+  const mine = { ...(all[key] ?? {}) };
+  if (file === undefined) delete mine[value]; else mine[value] = file;
+  if (Object.keys(mine).length) all[key] = mine; else delete all[key];
+  return { ...draft, valueLogos: all };
 }
 
 // La présentation du brouillon (presentation.js : filtres, affichage des choix, logo).

@@ -3,6 +3,7 @@
 // comme une pastille ; un choix posé est coché. Grisé avec sa raison, jamais masqué. Le mode (boutons ou liste) est réglé dans « Colonnes et attributs » (presentation.js).
 import { h } from '../../kit/js/dom.js';
 import { icon } from '../bar/bar.js';
+import { valueLogo } from './value-logo.js';
 
 const folded = text => String(text ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
 
@@ -13,7 +14,8 @@ export function matchingChoices(choices, query) {
 }
 
 // choices : [{ value, label?, on, fill, text }] (`label` : le texte montré quand la valeur est un numéro de ligne, tags.js) ; onPick(valeur) : poser ou retirer ; disabled, reason : grisé avec sa raison (`explain` la dit au clic). Rend { element, draw(choices), focus() }.
-export function choiceList({ label, choices, onPick, t, disabled = false, reason = null, explain = () => {} }) {
+// image(id) : le logo d'une valeur qui en a un (value-logo.js), ou null.
+export function choiceList({ label, choices, onPick, t, disabled = false, reason = null, explain = () => {}, image = null }) {
   let current = choices;
   const search = h('input', { type: 'search', class: 'app-choice-search', placeholder: t('choices.search'), 'aria-label': t('choices.searchLabel', { label }), autocomplete: 'off' });
   const list = h('div', { class: 'app-choice-options', role: 'listbox', 'aria-label': label, 'aria-multiselectable': 'true' });
@@ -26,7 +28,7 @@ export function choiceList({ label, choices, onPick, t, disabled = false, reason
       const option = h('button', { type: 'button', class: 'app-choice-option', role: 'option', 'aria-selected': String(Boolean(choice.on)), 'aria-disabled': disabled ? 'true' : 'false',
         title: disabled ? reason : t(choice.on ? 'tag.remove' : 'tag.add', { value: choice.label ?? choice.value }), dataset: { choice: choice.value }, on: { click: () => pick(choice.value) } },
       h('span', { class: 'app-choice-check', 'aria-hidden': 'true' }, choice.on ? icon('check') : null),
-      choice.text || choice.fill ? h('span', { class: 'app-chip-dot', 'aria-hidden': 'true' }) : null, h('span', { class: 'app-choice-text' }, choice.label ?? choice.value));
+      choice.text || choice.fill ? h('span', { class: 'app-chip-dot', 'aria-hidden': 'true' }) : null, valueLogo(choice, image), h('span', { class: 'app-choice-text' }, choice.label ?? choice.value));
       if (choice.text || choice.fill) option.style.setProperty('--chip-dot', choice.text || choice.fill);
       return option;
     }) : [h('span', { class: 'app-choice-none' }, t('choices.none'))]));

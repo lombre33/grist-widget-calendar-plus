@@ -1,0 +1,103 @@
+From 8eaed5c32b869f7eefb1e54672c4d77d267c48f4 Mon Sep 17 00:00:00 2001
+From: Calendar+ <noreply@anthropic.com>
+Date: Fri, 4 Dec 2026 11:04:29 +0000
+Subject: [PATCH 10/10] =?UTF-8?q?GfsLink.identity()=20garde=20le=20nom=20q?=
+ =?UTF-8?q?ue=20GFS=20donne=20(identite.nom)=20pour=20=C2=AB=20Cr=C3=A9?=
+ =?UTF-8?q?=C3=A9=20par=20=C2=BB=20de=20Calendar+?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ CHANGELOG.md           |  1 +
+ js/gfs-link.js         |  9 +++++----
+ test/gfs-link.test.mjs | 18 ++++++++++++++++--
+ 3 files changed, 22 insertions(+), 6 deletions(-)
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index a6b9c14..deff5c6 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -6,6 +6,7 @@ Une version = une étiquette Git (`v0.1.0`). Une app avance sa référence au ki
+ 
+ - **`GfsLink.origins()`** : l'appel `origines` (contrats 5.4, point 18), que le courtier de GFS sert déjà (`js/broker/file-origins.js`). Rend `{ partage, fichiers: [{ id, type, origine, espace?, droit }] }` nettoyés, ou `{ partage: false, fichiers: null, raison }` ; un GFS d'avant rejette `GFS_INCONNU`, l'app seule rejette `GFS absent`. La même demande en même temps rend la même promesse ; rien n'est gardé. Calendar+ en tire le rôle de la personne dans l'agenda ouvert (administration, contributeur, visiteur) et grise ce qu'elle ne peut pas régler.
+ - **Essais** : `test/gfs-link.test.mjs` (un essai de plus).
++- **`GfsLink.identity()` garde le nom** (correctif 0010 de Calendar+) : `{ email, nom? }`, le nom de la personne quand GFS le donne dans `identite` (sans chevrons, 120 caractères au plus) ; sans lui, rien ne change. Calendar+ écrit « Nom <adresse> » dans « Créé par » et « Mis à la corbeille par » des événements d'un agenda (demande du porteur du 04/12) ; le courtier de GFS a à mettre `nom` dans `identite`. Essai de plus dans `test/gfs-link.test.mjs`.
+ 
+ ## 0.43.0 : la marque blanche (décision du porteur de GFS, 04/12/2026)
+ 
+diff --git a/js/gfs-link.js b/js/gfs-link.js
+index ca90894..7700e95 100644
+--- a/js/gfs-link.js
++++ b/js/gfs-link.js
+@@ -10,7 +10,7 @@
+ //   GfsLink.language(), GfsLink.onLanguage(fn)   // 'fr' ou 'en' : la langue de GFS qui vaut (un seul choix pour GFS et ses apps, 5.2 point 6)
+ //   GfsLink.bar(), GfsLink.onBar(fn)             // { bord, epaisseur, zone } : ce que la barre de GFS recouvre et que l'app laisse libre, ou null (5.2 point 7)
+ //   GfsLink.hideBar(true | false)                // l'app demande à ne pas avoir la barre (un diaporama plein cadre), puis la rend
+-//   GfsLink.identity(), GfsLink.onIdentity(fn)   // { email } : l'adresse e-mail de la personne, que GFS ne donne qu'à l'app qui l'a déclarée (`permissions.identite`), ou null (5.2 point 9)
++//   GfsLink.identity(), GfsLink.onIdentity(fn)   // { email, nom? } : l'adresse e-mail de la personne (et son nom quand GFS le donne), que GFS ne donne qu'à l'app qui l'a déclarée (`permissions.identite`), ou null (5.2 point 9)
+ //   GfsLink.ambiance(), GfsLink.onAmbiance(fn)   // l'ambiance et la couleur que la personne a choisies pour GFS et ses apps (js/ambiance-message.js), ou null : rien n'est choisi (5.2 point 10) ; js/ambiance.js la pose
+ //   GfsLink.correcteurs(), GfsLink.onCorrecteurs(fn)   // { coupes } : la personne a coupé les correcteurs du navigateur (LanguageTool) dans les apps par le bouton de la barre de GFS (5.2 point 13) ; js/correcteurs.js pose la marque
+ //   GfsLink.storageGet(clé), GfsLink.storageSet(clé, texte | null)   // les choix de la personne : chez GFS (le cadre n'a pas de stockage à lui, 5.3), dans le navigateur seule
+@@ -114,11 +114,12 @@ function normalizeBar(raw) {
+   return depth === null || Object.values(zone).includes(null) ? null : { bord: raw.bord, epaisseur: depth, zone };
+ }
+ 
+-// `identite` du contexte ou de l'événement (5.2, point 9) : { email }, l'adresse telle que Grist la donne (la casse est gardée). null quand ce n'est pas une adresse : l'app fait alors comme seule,
+-// plutôt que de croire une forme inconnue.
++// `identite` du contexte ou de l'événement (5.2, point 9) : { email, nom? }, l'adresse telle que Grist la donne (la casse est gardée) et le nom de la personne quand GFS le donne (sans
++// chevrons, 120 caractères au plus). null quand ce n'est pas une adresse : l'app fait alors comme seule, plutôt que de croire une forme inconnue.
+ function normalizeIdentity(raw) {
+   const email = isObject(raw) && typeof raw.email === 'string' ? raw.email.trim() : '';
+-  return /^[^@\s]+@[^@\s]+$/.test(email) ? { email } : null;
++  const nom = isObject(raw) && typeof raw.nom === 'string' ? raw.nom.replace(/[<>]/g, '').trim().slice(0, 120) : '';
++  return /^[^@\s]+@[^@\s]+$/.test(email) ? { email, ...(nom ? { nom } : {}) } : null;
+ }
+ 
+ // `stockage` du contexte (5.3, point 1) : l'espace de cette app chez GFS, une Map clé -> texte. Une clé hors de la règle ou une valeur qui n'est pas un texte n'est pas gardée ; null quand ce
+diff --git a/test/gfs-link.test.mjs b/test/gfs-link.test.mjs
+index 2f9faf0..db5d216 100644
+--- a/test/gfs-link.test.mjs
++++ b/test/gfs-link.test.mjs
+@@ -36,7 +36,7 @@ const CONTEXT = {
+   lectureSeule: false, acces: 'full', inconnu: 'pas gardé',
+   langue: 'en', barre: { bord: 'gauche', epaisseur: 42, zone: { x: 0, y: 134, largeur: 42, hauteur: 132 } },
+   stockage: { pp_theme: 'dark', 'clé avec espace': 'x', nombre: 3 },
+-  identite: { email: ' Ana@Exemple.org ', nom: 'pas gardé' },
++  identite: { email: ' Ana@Exemple.org ', nom: ' Ana Martin ', inconnu: 'pas gardé' },
+   extensions: ['edition', 'Pas-Un-Id'], bibliotheques: { tiptap: { src: 'https://cdn.example/t.js', integrite: 'sha384-abc' }, mauvaise: { src: 1 } },
+   ouverture: { fichier: { id: 16, type: 'document' }, type: 'document', dossier: 'Stock', raison: 'explorateur' },
+ };
+@@ -101,7 +101,7 @@ test('hébergée : le contexte est demandé une fois, au cadre parent ; seuls se
+   assert.equal(kept.acces, 'full');
+   assert.equal(link.language(), 'en');
+   assert.deepEqual(link.bar(), CONTEXT.barre);
+-  assert.deepEqual(link.identity(), { email: 'Ana@Exemple.org' }, 'l\'adresse telle que Grist la donne (casse gardée, blancs de bord retirés), rien d\'autre');
++  assert.deepEqual(link.identity(), { email: 'Ana@Exemple.org', nom: 'Ana Martin' }, 'l\'adresse telle que Grist la donne (casse gardée, blancs de bord retirés) et le nom, rien d\'autre');
+   assert.deepEqual(link.extensions(), ['edition']);
+   assert.deepEqual(link.library('tiptap'), { src: 'https://cdn.example/t.js', integrite: 'sha384-abc', forme: 'script' });
+   assert.equal(link.library('mauvaise'), null);
+@@ -899,6 +899,20 @@ test('identité : le contexte la donne, l\'événement la change une fois par vr
+   assert.deepEqual(link.identity(), { email: 'cleo@exemple.org' }, 'le lien garde la dernière, même désabonné');
+ });
+ 
++test('identité : le nom de la personne quand GFS le donne (sans chevrons, 120 caractères au plus) ; un nom vide ou qui n\'est pas un texte n\'est pas gardé', async () => {
++  const { link } = await hosted({ ...CONTEXT, identite: { email: 'ana@exemple.org', nom: ' Ana <Martin> ' } });
++  assert.deepEqual(link.identity(), { email: 'ana@exemple.org', nom: 'Ana Martin' }, 'Calendar+ écrit « Nom <adresse> » : un chevron dans le nom casserait la forme');
++  const { fake, link: other } = await hosted({ ...CONTEXT, identite: { email: 'ana@exemple.org', nom: 'x'.repeat(200) } });
++  assert.equal(other.identity().nom.length, 120);
++  const seen = [];
++  other.onIdentity(value => seen.push(value));
++  const event = data => fake.deliver({ gfs: 0, type: 'evenement', nom: 'identite', data });
++  event({ identite: { email: 'ana@exemple.org', nom: '   ' } });
++  event({ identite: { email: 'ana@exemple.org', nom: 3 } });
++  event({ identite: { email: 'ana@exemple.org', nom: 'Ana' } });
++  assert.deepEqual(seen, [{ email: 'ana@exemple.org' }, { email: 'ana@exemple.org', nom: 'Ana' }], 'un nom vide ou non texte : l\'adresse seule, un seul changement');
++});
++
+ test('identité : le contexte d\'un GFS d\'avant (sans `identite`) et l\'app seule la laissent à null', async () => {
+   const { identite, ...old } = CONTEXT;
+   assert.equal(identite.email.trim(), 'Ana@Exemple.org');
+-- 
+2.43.0
+

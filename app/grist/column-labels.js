@@ -13,6 +13,10 @@ const FR = Object.freeze({
   Channel: 'Canal', Editorial: 'Étape éditoriale', PublishedLink: 'Lien publié', Duty: 'Service',
   // Colonnes créées au premier geste (corbeille, répétition : recette du 04/12)
   DeletedAt: 'Supprimé le', Repeat: 'Répétition', RepeatUntil: 'Fin de la répétition',
+  // Qui a créé, qui a mis à la corbeille (app/provenance/, demande du 04/12)
+  CreatedBy: 'Créé par', DeletedBy: 'Mis à la corbeille par',
+  // La table des logos des valeurs tapées (value-logos.js, point 6 du 04/12)
+  Attribute: 'Attribut', Value: 'Valeur', Logo: 'Logo',
 });
 
 // Le libellé d'une colonne créée par Calendrier+ dans la langue `lang` ('fr' ou 'en' ; toute autre : l'identifiant).

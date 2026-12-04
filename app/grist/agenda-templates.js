@@ -41,6 +41,7 @@ export function parseSettings(raw) {
   if (shown.logo) settings.logo = shown.logo;
   if (shown.header) settings.header = shown.header;
   if (shown.subtitle) settings.subtitle = shown.subtitle;
+  if (shown.logos) settings.logos = shown.logos;
   if (strings(value.ui)) settings.ui = strings(value.ui);
   if (strings(value.uiVisitors)) settings.uiVisitors = strings(value.uiVisitors);
   if (Object.keys(cleanVisibility(value.visibility)).length) settings.visibility = cleanVisibility(value.visibility);

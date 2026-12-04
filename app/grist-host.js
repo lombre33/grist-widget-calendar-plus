@@ -30,6 +30,7 @@ import { adminRefusal, byRoles, uiKeyOf, writeRefusal } from './rights/rights.js
 import { createOwnerProof } from './rights/owner-proof.js';
 import { createAttachmentImages } from './grist/attachment-images.js';
 import { createRightsHost } from './rights/rights-host.js';
+import { whoText } from './provenance/provenance.js';
 import { visibleColumns } from './rights/visibility.js';
 import { createTrashHost } from './trash/trash-host.js';
 import { createModerationHost } from './moderation/moderation-host.js';
@@ -121,9 +122,13 @@ function readView(GfsLink) {
 // navigateur (`cal_me`, une clé de stockage : rien n'est écrit dans le document pour cela).
 const ME_KEY = 'cal_me';
 const isEmail = value => typeof value === 'string' && /^[^@\s]+@[^@\s]+$/.test(value);
+// Pour « Créé par » et « Mis à la corbeille par » (app/provenance/) : `hosted()` (dans GFS, pas de formule : l'app écrit) et `who()`, la personne que GFS dit (« Nom <adresse> »
+// quand GFS donne le nom, l'adresse seule sinon), ou null.
 function identityOf(GfsLink, storage) {
-  const given = () => { try { return GfsLink.identity?.()?.email ?? null; } catch (error) { return null; } };
-  return { me: () => given() ?? readStore(storage, ME_KEY, isEmail, null), known: () => Boolean(given()), learn: email => { if (isEmail(email)) writeStore(storage, ME_KEY, email); } };
+  const person = () => { try { return GfsLink.identity?.() ?? null; } catch (error) { return null; } };
+  const given = () => person()?.email ?? null;
+  return { me: () => given() ?? readStore(storage, ME_KEY, isEmail, null), known: () => Boolean(given()), learn: email => { if (isEmail(email)) writeStore(storage, ME_KEY, email); },
+    hosted: () => GfsLink.hosted === true || GfsLink.context?.() != null, who: () => whoText(person()) };
 }
 
 export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, creerCalendrier }) {
@@ -141,12 +146,14 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
 
   // Le rôle de la personne dans l'agenda ouvert (app/rights/) : d'après GFS, ou seule d'après la preuve du propriétaire ; une indication, Grist seul refuse.
   const rights = createRightsHost({ GfsLink, ownerProof: createOwnerProof({ grist }), onChange: () => { if (raw) applyState(); uiWindow.refresh(); } });
+  // Les images des Pièces jointes : le logo de la fiche, les logos des valeurs (lus et envoyés, attachment-images.js).
+  const images = createAttachmentImages({ grist });
   const source = createSource(createGristPort(grist, { hosted: GfsLink.hosted === true || GfsLink.context?.() != null }), { onChange: next => { raw = next; applyState(); }, identity: identityOf(GfsLink, storage),
-    keepAgenda: !(GfsLink.hosted === true || GfsLink.context?.() != null), language: () => I18n.language });
+    keepAgenda: !(GfsLink.hosted === true || GfsLink.context?.() != null), language: () => I18n.language, upload: file => images.upload(file) });
   // Grist garde les réglages posés par le widget en attente, avec son propre bouton « Enregistrer » sur la vue (mesuré dans Grist 1.7.19) : on le dit.
   // La fenêtre unique de l'agenda (retours d'Antoine du 03/12) : elle remplace « Table et colonnes ».
   const directory = directoryOf(GfsLink);
-  const columns = createSetupWindow({ I18n, source, directories: () => directory.list(),
+  const columns = createSetupWindow({ I18n, source, directories: () => directory.list(), images,
     onSaved: made => shell.record({ key: 'setup.saved', vars: {}, undo: made.undo, redo: made.redo, hint: source.keptInView() ? null : 'done.keepHint' }) });
   // Seule une ligne de la table lue se sélectionne ; une ligne superposée (« Table:id ») n'est pas dans la vue de Grist.
   const select = id => { const rowId = seriesIdOf(id); if (typeof rowId !== 'number') return; try { grist.setCursorPos?.({ rowId }); } catch (error) { /* une autre table que celle de la vue : rien à montrer */ } };
@@ -168,7 +175,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   const linked = attachFeeds({ I18n, source, getState: () => state, record: entry => shell.record(entry), zone: () => adapter.timeZone() ?? browserZone(), today: () => side.today(),
     onChange: () => render() });
   const adapter = gristShellAdapter({ getState: () => state, source, side, select, t, today: () => side.today(), language: () => I18n.language, directory, feeds: linked.feeds,
-    images: createAttachmentImages({ grist }) });
+    images });
   // Le profil d'interface : « Pour tous » est le réglage `cal_ui` de la vue, « Pour moi » reste dans le navigateur (app/ui/).
   const ui = createUiProfile({ root, storage });
   const shell = createShell({ root, I18n, storage, side, flash, redraw: () => drawCalendar(), adapter, ui });
@@ -229,7 +236,10 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
     onOuvrir: (id, details) => { select(id); shell.openEvent(id, details?.ancre); },
     // Une occurrence glissée déplace toute sa série du même écart (repeat-model.js).
     onDeplacer: guarded(async ({ id, debut, fin }) => { const line = lineOf(id); shell.recordMove(line, { debut, fin }, toSteps(await source.move(seriesIdOf(id), seriesMove(line, { debut, fin })))); }),
-    onAjouter: guarded(async request => { const made = await source.add(request); if (made.undo) shell.record({ key: 'done.create', vars: { title: request.titre.trim(), table: adapter.tableName() ?? '' }, ...toSteps(made) }); }),
+    onAjouter: guarded(async request => {
+      const made = await source.add(request);
+      if (made.undo) shell.record({ key: made.createdColumn ? 'done.createAgendaNew' : 'done.create', vars: { title: request.titre.trim(), table: adapter.tableName() ?? '', column: made.createdColumn ?? '' }, ...toSteps(made) });
+    }),
     onCreer: request => shell.create(request),
     onEtat: next => {
       try { GfsLink.storageSet(VIEW_KEY, next.vue); } catch (error) { /* le navigateur refuse : la vue ne sera pas retenue */ }
@@ -238,7 +248,8 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
       if (needsRecenter(repeatCenter, next.jourCourant)) { repeatCenter = next.jourCourant; Promise.resolve().then(drawCalendar); }
     },
   });
-  const toSteps = steps => ({ undo: () => source.replay(steps.undo, steps.redo), redo: () => source.replay(steps.redo, steps.undo) });
+  // `steps` : un geste qui a aussi créé une colonne (« Créé par », app/provenance/) se défait lui-même.
+  const toSteps = steps => steps.steps ?? ({ undo: () => source.replay(steps.undo, steps.redo), redo: () => source.replay(steps.redo, steps.undo) });
   slot.append(calendar.element);
   shell.attach(calendar);
   // Le bandeau d'un macro-événement coché seul, et le saut à ses dates quand il vient d'être coché (macros.js).

@@ -5,6 +5,7 @@
 // Pur : aucun Grist, aucun DOM.
 import { suits } from './new-table.js';
 import { columnLabel } from './column-labels.js';
+import { provenanceColumnSpec } from '../provenance/provenance.js';
 
 export const AGENDAS_TABLE = 'Calendrier_Agendas';
 export const EVENTS_TABLE = 'Calendrier_Events';
@@ -51,7 +52,8 @@ export const agendaName = name => String(name ?? '').trim().slice(0, NAME_MAX);
 // reçoivent une valeur. `settings` : le texte de `Settings` (un modèle), ou '' ; la colonne est ajoutée à une table d'avant qui ne l'a pas, seulement s'il y a des réglages.
 // `before` : les actions d'un modèle (ses colonnes), posées entre les tables et la ligne. Rend { actions, createdTables, createdSettings }.
 // `eventOptions` : { colonne : widgetOptions } des colonnes de base quand Calendrier_Events naît (les choix de Category d'un modèle).
-export function newAgendaActions(tables = {}, { name, zone = 'UTC', me = null, now = Math.floor(Date.now() / 1000), settings = '', before = [], eventOptions = {}, lang = 'en' }) {
+// `provenance` : { trigger } pour que Calendrier_Events naisse avec « Créé par » (app/provenance/ ; `trigger` : hors de GFS, Grist la remplit), ou null.
+export function newAgendaActions(tables = {}, { name, zone = 'UTC', me = null, now = Math.floor(Date.now() / 1000), settings = '', before = [], eventOptions = {}, lang = 'en', provenance = null }) {
   const clean = agendaName(name);
   if (!clean) throw new Error('écriture refusée : agenda.noName');
   const problem = agendaTablesProblem(tables);
@@ -67,7 +69,8 @@ export function newAgendaActions(tables = {}, { name, zone = 'UTC', me = null, n
   if (!tables[EVENTS_TABLE]) {
     createdTables.push(EVENTS_TABLE);
     actions.push(['AddTable', EVENTS_TABLE, [{ id: AGENDA, label: columnLabel(AGENDA, lang), type: `Ref:${AGENDAS_TABLE}`, isFormula: false },
-      ...EVENT_COLUMNS.map(([id, type]) => ({ id, label: columnLabel(id, lang), type: type === 'DateTime' ? `DateTime:${zone}` : type, isFormula: false, ...(eventOptions[id] ? { widgetOptions: eventOptions[id] } : {}) }))]]);
+      ...EVENT_COLUMNS.map(([id, type]) => ({ id, label: columnLabel(id, lang), type: type === 'DateTime' ? `DateTime:${zone}` : type, isFormula: false, ...(eventOptions[id] ? { widgetOptions: eventOptions[id] } : {}) })),
+      ...(provenance ? [provenanceColumnSpec('created', { trigger: Boolean(provenance.trigger), lang })] : [])]]);
   }
   const old = tables[AGENDAS_TABLE]?.columns ?? null;
   const createdSettings = Boolean(old && settings && !old.some(c => c.id === settingsCol));

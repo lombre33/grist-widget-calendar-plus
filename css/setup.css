@@ -31,3 +31,13 @@
 @media (max-width: 760px) { .attr-grid.setup-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .setup-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-bottom: 4px; }
 .setup-top .columns-new { flex: 1 1 auto; }
+/* Les logos des valeurs tapées (value-logos-row.js, point 6 du 04/12) : une ligne par valeur, sa vignette, « Choisir une image… », « Retirer ». */
+.setup-logo-lines { display: flex; flex-direction: column; gap: 4px; min-width: 0; margin: 0 0 8px; }
+.setup-logo-line { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 26px; }
+.setup-logo-box { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 22px; height: 22px; border: 1px dashed var(--border-strong); border-radius: 4px; }
+.setup-logo-box.is-filled { border-style: solid; border-color: var(--border); }
+.setup-logo-thumb { width: 20px; height: 20px; object-fit: contain; }
+.setup-logo-thumb[hidden] { display: none; }
+.setup-logo-value { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.setup-logo-state { margin: 0; }
+.setup-logo-file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }

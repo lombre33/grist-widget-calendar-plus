@@ -6,6 +6,7 @@ import { AGENDAS_TABLE } from '../grist/agenda-files.js';
 import { isRepeatColumn } from '../repeat/repeat-model.js';
 import { isActionColumn } from '../grist/responses.js';
 import { unnamed } from '../grist/unnamed.js';
+import { isProvenanceColumn } from '../provenance/provenance.js';
 
 export const OPTION_ATTRIBUTES = 'cal_attributes';
 export const BLANK = '';
@@ -24,7 +25,7 @@ const empty = value => value === null || value === undefined || value === '';
 export function attributeColumns(columns, mapping, saved) {
   const core = new Set(CORE.map(role => mapping?.[role]).filter(Boolean));
   // La colonne « Répétition » (app/repeat/) a sa partie dans la fiche : jamais en double comme rubrique ou Tag (vu dans le labo le 03/12).
-  const usable = (columns ?? []).filter(column => isAttributeType(column) && !isAgendaLink(column) && !isRepeatColumn(column) && !core.has(column.id));
+  const usable = (columns ?? []).filter(column => isAttributeType(column) && !isAgendaLink(column) && !isRepeatColumn(column) && !core.has(column.id) && !isProvenanceColumn(column));
   if (!Array.isArray(saved)) return usable;
   const seen = new Set();
   return saved.filter(id => typeof id === 'string' && !seen.has(id) && seen.add(id)).map(id => usable.find(column => column.id === id)).filter(Boolean);
@@ -32,7 +33,7 @@ export function attributeColumns(columns, mapping, saved) {
 
 // Les champs de la fiche (Indicateur, Lien, Date, Texte : retour du 03/12) : les colonnes de la liste enregistrée dont les valeurs sont libres, dans son ordre ; jamais reconnues
 // seules (une table a souvent bien des colonnes Texte), jamais une colonne qui tient déjà un rôle (titre, dates, lieu, description…), jamais une rubrique, jamais une colonne d'Action
-// (ses réponses se montrent dans la fiche autrement).
+// (ses réponses se montrent dans la fiche autrement), jamais « Créé par » ni « Mis à la corbeille par » (app/provenance/ : l'administration seule les lit, à leur place).
 // Une Image (Pièces jointes) est un champ : elle se montre en logo de la fiche (emplacements, retour du 04/12), sinon dans l'encadré par son nombre d'images.
 const FIELD_KINDS = ['Text', 'Numeric', 'Int', 'Date', 'DateTime', 'Attachments'];
 export const isFieldType = column => FIELD_KINDS.includes(baseType(column?.type));
@@ -41,7 +42,7 @@ export function fieldColumns(columns, mapping, saved) {
   const roles = new Set(Object.values(mapping ?? {}).filter(value => typeof value === 'string'));
   const seen = new Set();
   return saved.filter(id => typeof id === 'string' && !roles.has(id) && !seen.has(id) && seen.add(id))
-    .map(id => (columns ?? []).find(column => column.id === id && isFieldType(column) && !isActionColumn(column))).filter(Boolean);
+    .map(id => (columns ?? []).find(column => column.id === id && isFieldType(column) && !isActionColumn(column) && !isProvenanceColumn(column))).filter(Boolean);
 }
 
 // Garde d'une liste enregistrée ce qui a un sens (une liste de textes), sinon rien : la reconnaissance reprend.

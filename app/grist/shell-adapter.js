@@ -13,6 +13,7 @@ import { moderationOf } from '../moderation/moderation-model.js';
 import { occurrenceLine, occurrenceOfId, repeatColumnsOf, seriesIdOf, seriesMove } from '../repeat/repeat-model.js';
 import { repeatProblem } from '../repeat/repeat-source.js';
 import { writeRefusal } from '../rights/rights.js';
+import { provenanceOf } from '../provenance/provenance.js';
 
 const ready = state => state?.status === 'ready';
 const columnFor = (state, role) => {
@@ -95,8 +96,9 @@ export function detailsOf(state, id, words, me = null) {
     return eventDetails({ table: split.tableId, row: overlay?.rows.find(r => r.id === split.rowId) ?? null, colorColumn: column('color'), descriptionColumn: column('description'), words });
   }
   // Dans un agenda ouvert, son nom plutôt que la table commune Calendrier_Events.
-  return eventDetails({ table: state.agenda?.name ?? state.tableId, row: state.rows.find(r => r.id === id) ?? null, attributes: state.attributes, fields: state.fields ?? [], labels: state.attributeLabels, colorColumn: columnFor(state, 'color'),
-    descriptionColumn: columnFor(state, 'description'), roleColumns: { title: columnFor(state, 'title'), place: columnFor(state, 'place') }, words, answers: answerBlocks(state.actions, state.rows.find(r => r.id === id) ?? null, me), presentation: state.presentation });
+  return eventDetails({ table: state.agenda?.name ?? state.tableId, row: state.rows.find(r => r.id === id) ?? null, attributes: state.attributes, fields: state.fields ?? [], labels: state.attributeLabels, logos: state.attributeLogos ?? new Map(), colorColumn: columnFor(state, 'color'),
+    descriptionColumn: columnFor(state, 'description'), roleColumns: { title: columnFor(state, 'title'), place: columnFor(state, 'place') }, words, answers: answerBlocks(state.actions, state.rows.find(r => r.id === id) ?? null, me),
+    presentation: state.presentation, createdBy: provenanceOf(state, state.rows.find(r => r.id === id) ?? null, 'created') });
 }
 
 // Pourquoi on ne peut pas répondre à une Action (une clé de texte), ou null : la lecture seule, une table des réponses illisible, une ligne d'ailleurs.
@@ -204,7 +206,8 @@ export function gristShellAdapter({ getState, source, side, select, t, today, fe
     async create(demand, { select: andSelect = false } = {}) {
       const made = await source.create(demand);
       if (andSelect && made.id) select(made.id);
-      return made.undo ? { id: made.id, undo: () => source.replay(made.undo, made.redo), redo: () => source.replay(made.redo, made.undo) } : null;
+      // `steps` : la colonne « Créé par » est née avec la ligne (app/provenance/) ; Annuler la retire aussi.
+      return made.undo ? { id: made.id, createdColumn: made.createdColumn ?? null, ...(made.steps ?? stepsOf(made)) } : null;
     },
     refusal: refusalReason,
     query: () => side.panel.query,

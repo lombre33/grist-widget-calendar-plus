@@ -134,3 +134,52 @@ test('le « … » d\'une rubrique dans un agenda qu\'on n\'administre pas : « 
     await page.contexte.close();
   }
 });
+
+// « Créé par » et « Mis à la corbeille par » (app/provenance/, demande du 04/12) : l'hôte ne les donne qu'à l'administration de l'agenda ; ici, ce qui se voit quand il les donne.
+test('la fiche dit « Créé par » avec le nom, l\'adresse en infobulle, juste au-dessus du pied ; sans provenance, aucune ligne', async () => {
+  const page = await banc.ouvrir({});
+  try {
+    await page.evaluate(async () => {
+      const { eventCardContent } = await import('/app/bubble/event-card.js');
+      const { I18n } = await import('/kit/js/i18n.js');
+      const carte = createdBy => {
+        const boite = Object.assign(document.createElement('div'), { className: 'app-bubble app-event-card essai-provenance' });
+        boite.append(...eventCardContent({ t: (k, v) => I18n.t(k, v), language: 'fr', line: { id: 3, titre: 'Atelier', debut: '2026-12-04T10:00', fin: '2026-12-04T11:00' },
+          details: { agenda: 'PUI', kind: '', rows: [], notes: null, ...(createdBy ? { createdBy } : {}) }, close: () => {} }));
+        document.body.append(boite);
+      };
+      carte({ name: 'Ana Martin', email: 'ana@ex.fr' });
+      carte(null);
+    });
+    const [avec, sans] = [page.locator('.essai-provenance').first(), page.locator('.essai-provenance').last()];
+    assert.equal(await avec.locator('.app-bubble-origin').innerText(), 'Créé par Ana Martin');
+    assert.equal(await avec.locator('.app-bubble-origin').getAttribute('title'), 'ana@ex.fr');
+    assert.equal(await avec.locator('.app-bubble-origin + .app-bubble-foot').count(), 1, 'au-dessus du pied');
+    assert.equal(await sans.locator('.app-bubble-origin').count(), 0);
+    assert.deepEqual(page.erreurs, []);
+  } finally {
+    await page.contexte.close();
+  }
+});
+
+test('la corbeille dit « Mis à la corbeille par » sous la date, l\'adresse en infobulle, et dans le nom lu au clavier ; une ligne sans personne n\'en dit rien', async () => {
+  const page = await banc.ouvrir({});
+  try {
+    await page.evaluate(async () => {
+      const { createTrashWindow } = await import('/app/trash/trash-window.js');
+      const { I18n } = await import('/kit/js/i18n.js');
+      const items = [{ id: 4, line: { id: 4, titre: 'Salon', debut: '2026-12-08T09:00' }, deletedAt: Date.UTC(2026, 11, 4, 9) / 1000, by: { name: 'Léo Petit', email: 'leo@ex.fr' } },
+        { id: 5, line: { id: 5, titre: 'Atelier', debut: '2026-12-09T09:00' }, deletedAt: Date.UTC(2026, 11, 3, 9) / 1000, by: null }];
+      createTrashWindow({ I18n, info: () => ({ table: 'PUI', column: 'Supprimé le', known: true, items, agenda: 'PUI', zone: 'UTC' }), onRestore: async () => {}, onPurge: async () => {} }).open();
+    });
+    const win = page.locator('#app-trash-window').last();
+    const [salon, atelier] = [win.locator('.trash-item[data-id="4"]'), win.locator('.trash-item[data-id="5"]')];
+    assert.equal(await salon.locator('.trash-by').innerText(), 'Mis à la corbeille par Léo Petit');
+    assert.equal(await salon.locator('.trash-by').getAttribute('title'), 'leo@ex.fr');
+    assert.match(await salon.getAttribute('aria-label'), /· Mis à la corbeille par Léo Petit$/);
+    assert.equal(await atelier.locator('.trash-by').count(), 0);
+    assert.deepEqual(page.erreurs, []);
+  } finally {
+    await page.contexte.close();
+  }
+});

@@ -9,6 +9,7 @@ import { MODERATION_TEXTS } from './moderation/moderation-texts.js';
 import { REPEAT_TEXTS } from './repeat/repeat-texts.js';
 import { KEYS_TEXTS } from './bar/keys-texts.js';
 import { RIGHTS_TEXTS } from './rights/rights-texts.js';
+import { PROVENANCE_TEXTS } from './provenance/provenance-texts.js';
 
 export const TEXTS = {
   'app.settings': { fr: 'Réglages', en: 'Settings' },
@@ -73,6 +74,10 @@ export const TEXTS = {
   'attr.tpl.one.name': { fr: 'Format', en: 'Format' },
   'attr.tpl.one.values': { fr: 'Atelier, Conférence, Visite', en: 'Workshop, Talk, Visit' },
   'attr.tpl.image': { fr: 'Image', en: 'Image' },
+  // Une Référence vers une autre table que celle des macro-événements : ses valeurs sont les lignes de cette table (valeurs liées, 0.62.0).
+  'attr.tpl.ref': { fr: 'Choix dans une table', en: 'Choice from a table' },
+  'attr.tpl.ref.desc': { fr: 'Une valeur prise parmi les lignes d\'une autre table (un annuaire, des établissements…).', en: 'A value taken from the rows of another table (a directory, schools…).' },
+  'attr.tpl.image.name': { fr: 'Affiche', en: 'Poster' },
   'attr.tpl.image.desc': { fr: 'Une pièce jointe de Grist : affiche, logo, photo. Peut servir de logo en haut de la fiche.', en: 'A Grist attachment: poster, logo, photo. Can be the logo at the top of the card.' },
   'attr.tpl.act': { fr: 'Action', en: 'Action' },
   'attr.tpl.act.desc': { fr: 'La réponse de chacun : je participe, peut-être… Des boutons dans la fiche ; les adresses de qui répond vont dans la ligne de l\'événement, une colonne par choix.', en: 'Each person\'s answer: going, maybe… Buttons in the event card; who answered goes in the event\'s row, one column per choice.' },
@@ -470,4 +475,5 @@ export const TEXTS = {
   ...REPEAT_TEXTS,
   ...KEYS_TEXTS,
   ...RIGHTS_TEXTS,
+  ...PROVENANCE_TEXTS,
 };
