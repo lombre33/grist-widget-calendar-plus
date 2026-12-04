@@ -3,6 +3,7 @@
 // premier usage. Pur : aucun Grist, aucun DOM ; le téléchargement est à l'appelant.
 import { ajouterJours, estJour } from '../../kit/js/calendrier/noyau/dates.js';
 import { toGrist } from '../grist/dates.js';
+import { NOMS } from '../../kit/js/noms.js';
 
 const CRLF = '\r\n';
 const encoder = new TextEncoder();
@@ -93,7 +94,7 @@ function seriesOnce(lines) {
 // jamais (un calendrier qui a déjà importé le fichier doit retrouver ses événements).
 export function toIcs(lines, { zone = 'UTC', source = '', name = source, now = new Date(), whiteLabel = false } = {}) {
   const stamp = utcStamp(Math.floor(now.getTime() / 1000));
-  const out = ['BEGIN:VCALENDAR', 'VERSION:2.0', whiteLabel ? 'PRODID:-//Calendrier+//FR' : 'PRODID:-//Grist Factory//Calendrier+//FR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
+  const out = ['BEGIN:VCALENDAR', 'VERSION:2.0', whiteLabel ? 'PRODID:-//Calendrier+//FR' : `PRODID:-//${NOMS.marque}//Calendrier+//FR`, 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
   if (name) out.push(`X-WR-CALNAME:${escapeText(name)}`);
   if (zone) out.push(`X-WR-TIMEZONE:${zone}`);
   let count = 0;

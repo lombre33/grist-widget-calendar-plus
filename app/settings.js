@@ -5,14 +5,16 @@
 // ui : le profil d'interface } dans Grist ; { exportWindow, simplify, ui } dans la démonstration.
 // « Simplifier l'affichage… » ne se masque jamais (on peut toujours revenir en arrière) ; les lignes que le profil masque ne sont pas dans le menu.
 import { h } from '../kit/js/dom.js';
+import { NOMS } from '../kit/js/noms.js';
 import { closeMenu, isMenuOpen, openMenu } from './menu.js';
 
-// En marque blanche (`?marque=0`, consigne 014 de GFS), seule la licence reste : ni le nom ni le site de Grist Factory, rien à leur place.
+// En marque blanche (`?marque=0`, consignes 014 et 015 de GFS), seule la licence reste : ni le nom ni le site de la marque, rien à leur place. Le nom et le site viennent du kit
+// (`kit/js/noms.js`, le seul endroit où ils s'écrivent).
 function credits(t, whiteLabel) {
   const license = `${t('app.license')} GNU GPL v3.0`;
   if (whiteLabel) return h('span', { class: 'app-menu-credits' }, license);
-  return h('span', { class: 'app-menu-credits' }, 'Grist Factory · ',
-    h('a', { href: 'https://grist-factory.fr', target: '_blank', rel: 'noopener noreferrer', role: 'menuitem' }, 'grist-factory.fr'), ` · ${license}`);
+  return h('span', { class: 'app-menu-credits' }, `${NOMS.marque} · `,
+    h('a', { href: `https://${NOMS.site}`, target: '_blank', rel: 'noopener noreferrer', role: 'menuitem' }, NOMS.site), ` · ${license}`);
 }
 
 // « Colonnes et attributs » : grisé hors de Grist, et quand un agenda de GFS est ouvert (il a ses colonnes à lui).

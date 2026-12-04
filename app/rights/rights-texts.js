@@ -1,7 +1,7 @@
 // Les textes des droits par agenda (app/rights/) et de « Simplifier l'affichage » par rôle, en français (vouvoiement) et en anglais ensemble ; app/texts.js les reprend.
 export const RIGHTS_TEXTS = {
-  'rights.adminOnly': { fr: 'Réservé à l\'administration de cet agenda : une personne qui l\'administre peut vous en donner le droit par « Partager… » de GFS.',
-    en: 'Reserved for this calendar\'s administrators: someone who administers it can give you the right through GFS\'s "Share…".' },
+  'rights.adminOnly': { fr: 'Réservé à l\'administration de cet agenda : une personne qui l\'administre peut vous en donner le droit par « Partager… » de {nom.gfs}.',
+    en: 'Reserved for this calendar\'s administrators: someone who administers it can give you the right through {nom.gfs}\'s "Share…".' },
   'rights.ownerOnly': { fr: 'Réservé aux propriétaires du document : les éditeurs utilisent l\'agenda sans changer ses réglages.',
     en: 'Reserved for the document\'s owners: editors use the calendar without changing its settings.' },
   // La phrase de la consigne 008 de GFS, mot pour mot.
@@ -28,12 +28,12 @@ export const RIGHTS_TEXTS = {
   'visibility.group': { fr: 'Un groupe…', en: 'A group…' },
   'visibility.note': { fr: 'Un confort d\'affichage, pas une protection : la valeur reste dans la ligne que Grist donne à qui lit l\'agenda.',
     en: 'A display convenience, not a protection: the value stays in the row Grist gives to whoever reads the calendar.' },
-  'visibility.noAdmins': { fr: 'Ici, Calendrier+ ne sait pas qui administre l\'agenda (ni GFS ni la preuve du propriétaire ne le disent) : l\'attribut resterait visible de tous.',
-    en: 'Here, Calendar+ does not know who administers the calendar (neither GFS nor the owner check says so): the attribute would stay visible to everyone.' },
-  'visibility.groupsGfs': { fr: 'Les groupes sont ceux de « Partager… » de GFS : ouvrez l\'agenda dans GFS, avec son partage activé.',
-    en: 'Groups are those of GFS\'s "Share…": open the calendar in GFS, with its sharing turned on.' },
-  'visibility.groupsSoon': { fr: 'GFS ne dit pas encore aux apps quels groupes existent ni de quels groupes vous êtes : c\'est demandé à GFS.',
-    en: 'GFS does not yet tell apps which groups exist or which groups you belong to: this has been requested from GFS.' },
-  'visibility.noGroups': { fr: 'Le document n\'a aucun groupe : créez-en un dans « Gérer les partages… » de GFS.', en: 'The document has no group: create one in GFS\'s "Manage sharing…".' },
+  'visibility.noAdmins': { fr: 'Ici, Calendrier+ ne sait pas qui administre l\'agenda (ni {nom.gfs} ni la preuve du propriétaire ne le disent) : l\'attribut resterait visible de tous.',
+    en: 'Here, Calendar+ does not know who administers the calendar (neither {nom.gfs} nor the owner check says so): the attribute would stay visible to everyone.' },
+  'visibility.groupsGfs': { fr: 'Les groupes sont ceux de « Partager… » de {nom.gfs} : ouvrez l\'agenda dans {nom.gfs}, avec son partage activé.',
+    en: 'Groups are those of {nom.gfs}\'s "Share…": open the calendar in {nom.gfs}, with its sharing turned on.' },
+  'visibility.groupsSoon': { fr: '{nom.gfs} ne dit pas encore aux apps quels groupes existent ni de quels groupes vous êtes : c\'est demandé à {nom.gfs}.',
+    en: '{nom.gfs} does not yet tell apps which groups exist or which groups you belong to: this has been requested from {nom.gfs}.' },
+  'visibility.noGroups': { fr: 'Le document n\'a aucun groupe : créez-en un dans « Gérer les partages… » de {nom.gfs}.', en: 'The document has no group: create one in {nom.gfs}\'s "Manage sharing…".' },
   'visibility.unknown': { fr: 'Ce choix n\'est pas connu de cette version de Calendrier+.', en: 'This choice is not known to this version of Calendar+.' },
 };
