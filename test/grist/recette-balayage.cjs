@@ -176,11 +176,21 @@ const geometrie = (cadre, zone) => cadre.evaluate(({ portee, boutons }) => {
     if (!montre(e)) continue;
     const r = e.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) continue;
+    // On remonte les parents avec le cadre du contrôle. Un parent qui défile dans un sens (auto, scroll) laisse amener le contrôle dans son cadre : le cadre du contrôle est alors ramené dans celui du
+    // parent, et c'est ce cadre-là que les parents plus haut doivent laisser voir. Un parent qui coupe (hidden, clip) sans défiler rogne ce qui dépasse dans ce sens.
+    const cadre = { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
     for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) {
       const s = getComputedStyle(p);
-      if (!['hidden', 'clip'].includes(s.overflowX) && !['hidden', 'clip'].includes(s.overflowY)) continue;
       const pr = p.getBoundingClientRect();
-      if (r.left < pr.left - 2 || r.right > pr.right + 2 || r.top < pr.top - 2 || r.bottom > pr.bottom + 2) { trouves['rogné'].push(nom(e)); break; }
+      const sens = [['X', 'left', 'right'], ['Y', 'top', 'bottom']];
+      const rogne = sens.some(([axe, debut, fin]) => {
+        const coupe = ['hidden', 'clip'].includes(s[`overflow${axe}`]);
+        const defile = ['auto', 'scroll'].includes(s[`overflow${axe}`]);
+        const dehors = cadre[debut] < pr[debut] - 2 || cadre[fin] > pr[fin] + 2;
+        if (defile && dehors) { cadre[debut] = Math.min(Math.max(cadre[debut], pr[debut]), pr[fin]); cadre[fin] = Math.max(Math.min(cadre[fin], pr[fin]), pr[debut]); }
+        return coupe && dehors;
+      });
+      if (rogne) { trouves['rogné'].push(nom(e)); break; }
     }
   }
   return Object.entries(trouves).filter(([, liste]) => liste.length).map(([regle, liste]) => [regle, `${liste.length} : ${[...new Set(liste)].slice(0, 6).join(' ; ')}${liste.length > 6 ? ' …' : ''}`]);
@@ -250,6 +260,11 @@ async function balayer(env) {
       // Chaque zone part d'une page neuve, les agendas tous montrés : la case de l'agenda ouvert, cliquée dans le volet, cache ses événements et la personne le garde (hors de
       // GFS, dans le navigateur, comme avant le lot 1) ; la zone suivante n'aurait plus d'événement à ouvrir (la fiche).
       await cadre.evaluate(() => { try { localStorage.removeItem('cal_side_agendas'); } catch (error) { /* sans stockage : rien à rendre */ } });
+      // Les choix de la personne (affichage et vue du menu des vues, rubriques et agendas du volet, cases d'agendas) se gardent d'une visite à l'autre, dans le navigateur ou chez GFS :
+      // un clic d'une zone les change pour toutes les zones d'après (week-ends cachés : la fiche ne trouvait plus d'événement ; une rubrique cachée : un bouton introuvable à la réouverture).
+      // Chaque zone repart des choix d'origine, par le stockage de l'app (celui de GFS dans GFS, le navigateur ailleurs).
+      await cadre.evaluate(async cles => { try { const { GfsLink } = await import(new URL('kit/js/gfs-link.js', document.baseURI).href); for (const cle of cles) await GfsLink.storageSet(cle, null); } catch (error) { /* hors de l'app : rien à rendre */ } },
+        ['cal_display', 'cal_view', 'cal_side_sections', 'cal_side_hidden', 'cal_side_agendas', 'cal_shown']);
       await env.recharger();
       await retour(zone);
     } catch (e) {
@@ -274,7 +289,10 @@ async function balayer(env) {
       i, texte: (e.innerText || e.getAttribute('aria-label') || e.title || e.value || '').trim().split('\n')[0].slice(0, 60), id: e.id, data: e.dataset.id || e.dataset.tool || e.dataset.choice || '', grise: e.getAttribute('aria-disabled') === 'true' || e.disabled,
     }))).catch(() => []);
     resume.boutons = liste.length;
-    resume.noms = liste.map(({ texte, id, data, grise }) => ({ texte, id, data, grise }));
+    // `donnee` : le bouton porte une donnée de l'agenda (un choix, un établissement, un événement), pas un libellé de l'app : la recette ne le liste pas bouton par bouton (recette-couverture.cjs).
+    const cellules = new Set(env.donnees.map(x => String(x).trim()));
+    const estDonnee = texte => cellules.has(texte) || cellules.has(texte.replace(/\s*\[.*\]$/, '')) || cellules.has(texte.replace(/\s*:\s*options$/, ''));
+    resume.noms = liste.map(({ texte, id, data, grise }) => ({ texte, id, data, grise, donnee: !id && !data && estDonnee(texte) }));
     for (const b of liste) {
       const nomB = `${b.texte || b.id || b.data || `bouton ${b.i}`}${b.grise ? ' (grisé)' : ''}`;
       const destructif = DESTRUCTIFS.find(([re]) => re.test(b.texte));
@@ -334,4 +352,4 @@ function donneesDesTables({ colonnes, lignes }) {
   return donnees;
 }
 
-module.exports = { balayer, aides, cadreSuivi, donneesDesTables, PERMIS };
+module.exports = { balayer, aides, cadreSuivi, donneesDesTables, geometrie, PERMIS };

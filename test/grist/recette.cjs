@@ -24,7 +24,8 @@ const evenements = {
 };
 
 (async () => {
-  const labo = await demarrer({ largeur: 1100, hauteur: 760 });
+  // Le cadre à 700 × 400 doit tenir entre les panneaux de Grist (volet gauche et panneau de création, ouvert à la première visite) : la fenêtre du navigateur est alors plus large.
+  const labo = await demarrer(PANNEAU ? { largeur: 1600, hauteur: 900 } : { largeur: 1100, hauteur: 760 });
   const { page, contexte } = labo;
   let effetsHors = 0;
   contexte.on('page', p => { effetsHors++; p.close().catch(() => {}); });
