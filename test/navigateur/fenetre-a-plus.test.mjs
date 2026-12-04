@@ -232,3 +232,21 @@ test('à 700 × 400, « Aperçu » montre la fiche par-dessus ; plus étroit, la
     }
   }
 });
+
+test('la barre de GFS recouvre un bord : la grande fenêtre ne passe pas dessous et garde ses trois zones lisibles', async () => {
+  const page = await banc.ouvrir({ largeur: 700, hauteur: 400 });
+  try {
+    const win = await fenetre(page);
+    const garde = bar => page.evaluate(async bar => { const { keepClear } = await import('/app/chrome.js'); keepClear(document.getElementById('app'), bar); }, bar);
+    for (const [bord, ok] of [['gauche', b => b.x >= 40], ['haut', b => b.y >= 40], ['droite', b => b.x + b.width <= 700 - 48], ['bas', b => b.y + b.height <= 400 - 40]]) {
+      await garde({ bord, epaisseur: bord === 'droite' ? 48 : 40, zone: { x: 0, y: 0, largeur: 40, hauteur: 40 } });
+      const boite = await win.locator('.pp-modal-box').boundingBox();
+      assert.ok(ok(boite), `la fenêtre passe sous la barre du bord « ${bord} » (${JSON.stringify(boite)})`);
+      assert.ok(boite.x >= 0 && boite.y >= 0 && boite.x + boite.width <= 700 && boite.y + boite.height <= 400, `reste dans le cadre au bord « ${bord} »`);
+    }
+    await garde(null);
+    assert.deepEqual(page.erreurs, []);
+  } finally {
+    await page.contexte.close();
+  }
+});

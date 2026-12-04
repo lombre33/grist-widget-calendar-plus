@@ -1,6 +1,8 @@
 /* Le cadre commun des fenêtres (app/ui/frame.js, refonte du 04/12/2026 sur la maquette A+ choisie par Antoine), par-dessus la base du kit (kit/css/windows.css) qu'on ne
    modifie pas : l'en-tête porte le titre, une phrase et la croix ; le pied, à gauche, ce qui sera écrit ; la question avant de perdre un brouillon prend la place des boutons.
    Des boutons et des segments communs : .app-btn (un geste secondaire), .app-seg (un choix parmi quelques-uns). Jetons du kit seulement. */
+/* La barre de GFS (gouttière de app/chrome.js) : le voile reste plein cadre, la fenêtre se centre dans ce qui reste, jamais sous la barre. */
+.pp-modal { padding: var(--app-gutter-top, 0px) var(--app-gutter-right, 0px) var(--app-gutter-bottom, 0px) var(--app-gutter-left, 0px); }
 .app-win-head { display: flex; align-items: flex-start; gap: 10px; }
 .app-win-titles { flex: 1 1 auto; min-width: 0; }
 .app-win-sub { margin: 3px 0 0; color: var(--text-muted); font-size: 12px; line-height: 1.4; }

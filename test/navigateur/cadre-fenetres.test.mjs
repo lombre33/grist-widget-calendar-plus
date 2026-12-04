@@ -137,3 +137,37 @@ test('« Nouvel agenda » : fermer rend « faux » à qui attendait ; un nom tap
     await page.contexte.close();
   }
 });
+
+// La barre de GFS recouvre un bord du cadre (contrat 5.2, point 7 : rien de l'app ne passe dessous). Les fenêtres sont posées sur <body> par le kit (`.pp-modal`, fixe, plein cadre) :
+// la gouttière que `keepClear` règle doit donc aussi leur parvenir, et la fenêtre se centre dans ce qui reste.
+const BORDS = [
+  { bord: 'gauche', epaisseur: 40, vue: ({ x }, { largeur }) => x >= 40 && x <= largeur },
+  { bord: 'haut', epaisseur: 40, vue: ({ y }) => y >= 40 },
+  { bord: 'droite', epaisseur: 48, vue: ({ x, width }, { largeur }) => x + width <= largeur - 48 },
+  { bord: 'bas', epaisseur: 40, vue: ({ y, height }, { hauteur }) => y + height <= hauteur - 40 },
+];
+const garde = (page, bar) => page.evaluate(async bar => { const { keepClear } = await import('/app/chrome.js'); keepClear(document.getElementById('app'), bar); }, bar);
+
+test('la barre de GFS : aucune fenêtre ne passe dessous, aux quatre bords, et elle revient pleine sans barre', async () => {
+  const page = await banc.ouvrir({ largeur: 700, hauteur: 400 });
+  try {
+    const cadre = { largeur: 700, hauteur: 400 };
+    for (const nom of Object.keys(FENETRES)) {
+      const win = await monter(page, nom);
+      const libre = await win.locator('.pp-modal-box').boundingBox();
+      for (const { bord, epaisseur, vue } of BORDS) {
+        await garde(page, { bord, epaisseur, zone: { x: 0, y: 0, largeur: epaisseur, hauteur: epaisseur } });
+        const boite = await win.locator('.pp-modal-box').boundingBox();
+        assert.ok(vue(boite, cadre), `${nom} : la fenêtre passe sous la barre du bord « ${bord} » (${JSON.stringify(boite)})`);
+        assert.ok(boite.x >= 0 && boite.y >= 0 && boite.x + boite.width <= 700 && boite.y + boite.height <= 400, `${nom} : reste dans le cadre au bord « ${bord} »`);
+      }
+      await garde(page, null);
+      const apres = await win.locator('.pp-modal-box').boundingBox();
+      assert.deepEqual([Math.round(apres.x), Math.round(apres.y), Math.round(apres.width), Math.round(apres.height)], [Math.round(libre.x), Math.round(libre.y), Math.round(libre.width), Math.round(libre.height)], `${nom} : sans barre, la fenêtre reprend sa place`);
+      await win.locator('.app-win-x').click();
+    }
+    assert.deepEqual(page.erreurs, []);
+  } finally {
+    await page.contexte.close();
+  }
+});

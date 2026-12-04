@@ -24,8 +24,12 @@ export function mountCorner(root, { t, openSettings, openExport = null, logo: wi
   return { gear, exporter, retranslate };
 }
 
-// Ce que la barre de GFS recouvre ({ bord, epaisseur, zone }, ou null) : une gouttière du côté du bord, de l'épaisseur de la barre.
+// Ce que la barre de GFS recouvre ({ bord, epaisseur, zone }, ou null) : une gouttière du côté du bord, de l'épaisseur de la barre. Elle est posée sur le cadre de l'app et sur le
+// document : les fenêtres que le kit ajoute au <body> (.pp-modal, plein cadre) la lisent aussi et se centrent dans ce qui reste (css/fenetres.css) ; rien ne passe sous la barre.
 export function keepClear(root, bar) {
-  for (const cssVar of Object.values(EDGES)) root.style.setProperty(cssVar, '0px');
-  if (bar && EDGES[bar.bord]) root.style.setProperty(EDGES[bar.bord], `${Math.round(bar.epaisseur)}px`);
+  const targets = [root, root.ownerDocument?.documentElement].filter(Boolean);
+  for (const el of targets) {
+    for (const cssVar of Object.values(EDGES)) el.style.setProperty(cssVar, '0px');
+    if (bar && EDGES[bar.bord]) el.style.setProperty(EDGES[bar.bord], `${Math.round(bar.epaisseur)}px`);
+  }
 }
