@@ -374,10 +374,14 @@ test('les annuaires de GFS par l\'hôte : demandés au démarrage dans GFS, leur
 });
 
 // Retour du 04/12 : les valeurs se modifient dans la fiche. Seule une colonne de l'encadré (attribut ou champ) s'écrit, vérifiée ; Annuler rend l'ancienne valeur.
-test('setCell : un attribut de la fiche s\'écrit, avec de quoi l\'annuler ; une autre colonne est refusée', async () => {
+test('setCell : seules les colonnes de la fiche (attributs, champs, titre, lieu, description) s\'écrivent ; un titre vide est refusé', async () => {
   const port = fakePort({ options: { cal_table: 'Evenements', cal_mapping: { title: 'Titre', start: 'Debut', end: 'Fin', color: null, place: null, person: 'Qui', description: null }, cal_attributes: ['Qui'] } });
   const source = await start(port);
-  await assert.rejects(source.setCell(1, 'Titre', 'Autre'), /colonne absente/);
+  await assert.rejects(source.setCell(1, 'Debut', 'Autre'), /colonne absente/);
+  await assert.rejects(source.setCell(1, 'Titre', '  '), /titre vide/);
+  const steps = await source.setCell(1, 'Titre', 'Atelier pitch');
+  assert.deepEqual([steps.redo, steps.undo], [['UpdateRecord', 'Evenements', 1, { Titre: 'Atelier pitch' }], ['UpdateRecord', 'Evenements', 1, { Titre: 'Atelier' }]]);
+  port.applied.length = 0;
   await assert.rejects(source.setCell(1, 'Qui', 2), /se remplit dans la fiche/);
   assert.deepEqual(port.applied, []);
 });

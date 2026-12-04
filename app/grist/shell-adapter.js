@@ -90,7 +90,7 @@ export function detailsOf(state, id, words, me = null) {
   }
   // Dans un agenda ouvert, son nom plutôt que la table commune Calendrier_Events.
   return eventDetails({ table: state.agenda?.name ?? state.tableId, row: state.rows.find(r => r.id === id) ?? null, attributes: state.attributes, fields: state.fields ?? [], labels: state.attributeLabels, colorColumn: columnFor(state, 'color'),
-    descriptionColumn: columnFor(state, 'description'), words, answers: answerBlocks(state.actions, state.rows.find(r => r.id === id) ?? null, me) });
+    descriptionColumn: columnFor(state, 'description'), roleColumns: { title: columnFor(state, 'title'), place: columnFor(state, 'place') }, words, answers: answerBlocks(state.actions, state.rows.find(r => r.id === id) ?? null, me) });
 }
 
 // Pourquoi on ne peut pas répondre à une Action (une clé de texte), ou null : la lecture seule, une table des réponses illisible, une ligne d'ailleurs.

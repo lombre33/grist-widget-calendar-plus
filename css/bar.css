@@ -267,3 +267,15 @@
 .keys-keys { width: 44%; padding-right: 10px; white-space: nowrap; }
 .keys-key { display: inline-block; min-width: 18px; padding: 1px 6px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface-sunken); color: var(--text); font: inherit; font-size: 12px; text-align: center; }
 .keys-or { color: var(--text-muted); font-size: 11.5px; }
+/* Le titre, le lieu et la description modifiables sur place (retour du 04/12) : la valeur est un bouton discret, souligné au survol ; le champ prend la largeur. */
+.app-inplace { display: block; min-width: 0; }
+.app-inplace-value { display: block; width: 100%; padding: 0 2px; margin: 0 -2px; border: 1px solid transparent; border-radius: var(--radius-sm, 7px); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.app-inplace-value:hover { border-color: var(--border-strong); }
+.app-inplace-value[aria-disabled="true"] { cursor: default; }
+.app-inplace-value:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.app-inplace-input { max-width: none; }
+.app-title-edit .app-inplace-input { height: 32px; font-size: 18px; font-weight: 600; }
+.app-inplace-input.is-multiline { height: auto; min-height: 80px; padding: 6px 8px; resize: vertical; line-height: 18px; }
+.app-description-edit { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.app-description-edit > .app-bubble-notes { align-self: stretch; }
+.app-bubble-row > .app-inplace { flex: 1 1 auto; }

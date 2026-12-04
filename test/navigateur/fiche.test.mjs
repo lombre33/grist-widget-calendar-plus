@@ -331,3 +331,75 @@ test('modifier dans la fiche, sans le droit : la valeur est grisée, jamais masq
     assert.equal(await page.evaluate(() => globalThis.ecrits.length), 0);
   });
 });
+
+// Retour du 04/12/2026 (suite) : le titre, le lieu et la description se modifient sur place, comme l'encadré.
+async function ficheRoles(page, { disabled = false, lieu = 'Salle 2', placeEdit = 'text' } = {}) {
+  await page.evaluate(async ({ disabled, lieu, placeEdit }) => {
+    const { eventCardContent } = await import('/app/bubble/event-card.js');
+    const { cardPins } = await import('/app/bubble/fold.js');
+    const { readChecklist } = await import('/app/grist/checklist.js');
+    const { I18n } = await import('/kit/js/i18n.js');
+    const description = 'Préparer la salle\n- [ ] Badges';
+    globalThis.ecrits = [];
+    const cell = { disabled, reason: disabled ? 'Cet agenda est en lecture seule.' : '', set: async (colId, value, label) => { globalThis.ecrits.push([colId, value, label]); return true; }, latest: () => [] };
+    const tasks = { disabled: false, reason: '', toggle: async () => { globalThis.ecrits.push(['tâche']); } };
+    const boite = Object.assign(document.createElement('div'), { id: 'roles', className: 'app-bubble app-event-card' });
+    boite.style.cssText = 'position: fixed; left: 8px; top: 8px; z-index: 50; width: 400px; background: var(--surface);';
+    boite.append(...eventCardContent({ t: (k, v) => I18n.t(k, v), language: 'fr', line: { id: 3, titre: 'Atelier', lieu, debut: '2026-12-04T10:00', fin: '2026-12-04T11:00' },
+      details: { agenda: 'Agenda PUI', kind: 'Atelier', rows: [], notes: readChecklist(description),
+        roles: { title: { colId: 'Title', edit: 'text', raw: 'Atelier' }, place: { colId: 'Place', edit: placeEdit, raw: lieu ?? '' }, description: { colId: 'Description', edit: 'text', raw: description } } },
+      cell, tasks, pins: cardPins(), close: () => {} }));
+    document.body.append(boite);
+  }, { disabled, lieu, placeEdit });
+  return page.locator('#roles');
+}
+
+test('le titre, le lieu, la description se modifient sur place : Entrée, la sortie du champ, Ctrl+Entrée dans la description ; un titre vide est refusé ; les tâches se cochent toujours', async () => {
+  await avecLaPage({ largeur: 1440, hauteur: 850 }, async page => {
+    const f = await ficheRoles(page);
+    await f.locator('.app-bubble-title [data-edit="Title"]').click();
+    await f.locator('.app-bubble-title input').fill('  ');
+    await f.locator('.app-bubble-title input').press('Enter');
+    assert.equal(await f.locator('.app-bubble-reason').innerText(), 'Donnez un titre : rien n\'est écrit sans titre.');
+    await f.locator('.app-bubble-title input').fill('Atelier pitch');
+    await f.locator('.app-bubble-title input').press('Enter');
+    await page.waitForFunction(() => globalThis.ecrits.length === 1);
+    assert.equal(await f.locator('.app-bubble-title').innerText(), 'Atelier pitch');
+    await f.locator('[data-edit="Place"]').click();
+    await f.locator('input[data-col="Place"]').fill('Amphi A');
+    await f.locator('.app-bubble-band-text').click();
+    await page.waitForFunction(() => globalThis.ecrits.length === 2);
+    await f.locator('.app-bubble-task input, .app-bubble-task').first().click();
+    await page.waitForFunction(() => globalThis.ecrits.length === 3);
+    assert.deepEqual(await page.evaluate(() => globalThis.ecrits[2]), ['tâche'], 'cocher une tâche n\'ouvre pas la saisie');
+    await f.locator('.app-inplace-link[data-edit="Description"]').click();
+    const zone = f.locator('textarea[data-col="Description"]');
+    assert.equal(await zone.inputValue(), 'Préparer la salle\n- [ ] Badges');
+    await zone.press('End');
+    await zone.press('Enter');
+    await zone.type('- [ ] Café');
+    await zone.press('Control+Enter');
+    await page.waitForFunction(() => globalThis.ecrits.length === 4);
+    assert.deepEqual(await page.evaluate(() => globalThis.ecrits.map(e => e.slice(0, 3))), [['Title', 'Atelier pitch', 'Titre'], ['Place', 'Amphi A', 'Lieu'], ['tâche'],
+      ['Description', 'Préparer la salle\n- [ ] Badges\n- [ ] Café', 'Description']]);
+    assert.match(await f.locator('.app-bubble-notes').innerText(), /Café/, 'la description relue, ses tâches avec');
+  });
+});
+
+test('le titre et le lieu sans le droit : grisés, le clic dit pourquoi ; un lieu en Référence se lit avec sa raison ; un lieu vide s\'ajoute', async () => {
+  await avecLaPage({ largeur: 1440, hauteur: 850 }, async page => {
+    const f = await ficheRoles(page, { disabled: true });
+    await f.locator('.app-bubble-title [data-edit="Title"]').click({ force: true });
+    assert.equal(await f.locator('.app-bubble-reason').innerText(), 'Cet agenda est en lecture seule.');
+    assert.equal(await f.locator('.app-bubble-title input').count(), 0);
+  });
+  await avecLaPage({ largeur: 1440, hauteur: 850 }, async page => {
+    const f = await ficheRoles(page, { placeEdit: 'locked' });
+    assert.equal(await f.locator('[data-edit="Place"]').count(), 0);
+    assert.match(await f.locator('.app-bubble-row .app-inplace-text').getAttribute('title'), /Se modifie dans Grist/);
+  });
+  await avecLaPage({ largeur: 1440, hauteur: 850 }, async page => {
+    const f = await ficheRoles(page, { lieu: null });
+    assert.equal(await f.locator('[data-edit="Place"]').innerText(), 'Ajouter un lieu');
+  });
+});

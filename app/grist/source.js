@@ -362,8 +362,11 @@ function calendarGestures({ state, port, columns, write }) {
     },
     // Une valeur modifiée dans la fiche (retour du 04/12) : un attribut ou un champ de la fiche, jamais une autre colonne ; la ligne relue juste avant, pour Annuler.
     async setCell(id, colId, value) {
-      const column = [...(state.attributes ?? []), ...(state.fields ?? [])].find(c => c.id === colId);
+      // Le titre, le lieu et la description aussi (retour du 04/12) : les colonnes de leur rôle ; le titre ne se vide jamais.
+      const roles = ['title', 'place', 'description'].map(role => (state.mapping?.[role] ? columnOf(state.model, state.tableId, state.mapping[role]) : null));
+      const column = [...(state.attributes ?? []), ...(state.fields ?? []), ...roles].find(c => c?.id === colId);
       if (!column) throw new Error(`écriture refusée : ${colId} (colonne absente)`);
+      if (colId === state.mapping?.title && !String(value ?? '').trim()) throw new Error(`écriture refusée : ${colId} (titre vide)`);
       const tableId = state.tableId;
       const previous = rowsOf(await port.fetchTable(tableId)).find(r => r.id === id);
       if (!previous) throw new Error('ligne introuvable');

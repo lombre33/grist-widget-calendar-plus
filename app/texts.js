@@ -285,6 +285,12 @@ export const TEXTS = {
   // La fiche d'un événement en bulle (app/bubble/event-card.js).
   'card.showInGrist': { fr: 'Afficher la ligne dans Grist', en: 'Show the row in Grist' },
   'card.close': { fr: 'Fermer (Échap)', en: 'Close (Esc)' },
+  'card.titleLabel': { fr: 'Titre', en: 'Title' },
+  'card.placeLabel': { fr: 'Lieu', en: 'Place' },
+  'card.placeEmpty': { fr: 'Ajouter un lieu', en: 'Add a place' },
+  'card.descriptionLabel': { fr: 'Description', en: 'Description' },
+  'card.descriptionEdit': { fr: 'Modifier la description', en: 'Edit the description' },
+  'card.descriptionEmpty': { fr: 'Ajouter une description', en: 'Add a description' },
   'card.editValue': { fr: 'Modifier « {label} »', en: 'Edit "{label}"' },
   'card.editInGrist': { fr: 'Se modifie dans Grist (Référence, formule ou date avec heure).', en: 'Edited in Grist (Reference, formula or date with time).' },
   'card.untitled': { fr: 'Sans titre', en: 'Untitled' },

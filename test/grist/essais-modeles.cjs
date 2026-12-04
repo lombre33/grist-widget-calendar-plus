@@ -155,6 +155,36 @@ const CATALOGUE = JSON.parse(fs.readFileSync(path.join(root, 'modeles/modeles.js
     void titre;
   });
 
+  await essai('retours du 04/12 (suite) : le titre, le lieu et la description se modifient sur place dans la fiche et s\'écrivent dans Grist ; Annuler rend chacun', async () => {
+    const carte = cadre.locator('#calendar .cal-carte:visible').nth(1);
+    await carte.click();
+    const fiche = cadre.locator('.app-bubble[role="dialog"]');
+    await fiche.waitFor();
+    const nom = (await fiche.locator('.app-bubble-title').innerText()).trim();
+    const lignes = await doc.api.table(doc.id, 'Calendrier_Events');
+    const id = lignes.find(l => l.fields.Title === nom).id;
+    const ligne = async () => (await doc.api.table(doc.id, 'Calendrier_Events')).find(l => l.id === id).fields;
+    const avant = await ligne();
+    await fiche.locator('.app-bubble-title [data-edit="Title"]').click();
+    await fiche.locator('.app-bubble-title input').fill(`${nom} (modifié)`);
+    await fiche.locator('.app-bubble-title input').press('Enter');
+    assert.ok(await attendre(async () => (await ligne()).Title === `${nom} (modifié)`), 'le titre');
+    await fiche.locator('[data-edit="Place"]').click();
+    await fiche.locator('input[data-col="Place"]').fill('Amphi B');
+    await fiche.locator('input[data-col="Place"]').press('Enter');
+    assert.ok(await attendre(async () => (await ligne()).Place === 'Amphi B'), 'le lieu');
+    await fiche.locator('.app-inplace-link[data-edit="Description"]').click();
+    await fiche.locator('textarea[data-col="Description"]').fill('Nouvelle description');
+    await fiche.locator('textarea[data-col="Description"]').press('Control+Enter');
+    assert.ok(await attendre(async () => (await ligne()).Description === 'Nouvelle description'), 'la description');
+    await fiche.locator('textarea[data-col="Description"]').waitFor({ state: 'detached' });
+    assert.equal((await fiche.locator('.app-bubble-notes').innerText()).trim(), 'Nouvelle description', 'relue dans la fiche');
+    await shot('fiche-titre-lieu');
+    await fiche.locator('[data-tool="x"]').click();
+    for (let i = 0; i < 3; i++) await cadre.click('#app-undo');
+    assert.ok(await attendre(async () => { const l = await ligne(); return l.Title === avant.Title && l.Place === avant.Place && l.Description === avant.Description; }), 'Annuler rend tout');
+  });
+
   await essai('l\'Action « Participation » du modèle (retour du porteur du 03/12) : ses colonnes dans Calendrier_Events, l\'aide déclenchée ; la fiche compte les réponses d\'exemple ; « Je participe » écrit mon adresse que Grist a dite', async () => {
     const cols = await doc.api.colonnes(doc.id, 'Calendrier_Events');
     assert.deepEqual(['Participation_Going', 'Participation_Maybe', 'Participation_By'].map(id => colonne(cols, id).fields.label), ['Participation · Je participe', 'Participation · Peut-être', 'Participation · par']);

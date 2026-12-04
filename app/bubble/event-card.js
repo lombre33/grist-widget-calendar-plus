@@ -6,6 +6,8 @@ import { icon } from '../bar/bar.js';
 import { reasonLine } from '../reason.js';
 import { notesBlock, postponeRow } from './card-parts.js';
 import { footBlock, panelBlock } from './card-panel.js';
+import { inPlace } from './card-edit.js';
+import { readChecklist } from '../grist/checklist.js';
 import { cardPins } from './fold.js';
 import { openBubble } from './popover.js';
 import { repeatFold } from '../repeat/repeat-card.js';
@@ -43,18 +45,30 @@ export function eventCardContent({ t, language, line, details, showInGrist, pers
   if (fond) band.style.setProperty('--band-fill', texte ? fond : `color-mix(in srgb, ${fond} 30%, var(--surface))`);
   if (texte) band.style.setProperty('--band-ink', texte);
   else if (fond) band.style.setProperty('--band-ink', 'var(--text)');
+  // Le titre, le lieu et la description se modifient sur place (retour du 04/12), comme l'encadré ; les heures, dans la ligne de la date (card-times.js).
+  const roles = details.roles ?? {};
+  const edit = { cell, t, showReason };
   const head = h('div', { class: 'app-bubble-heading' },
-    h('h2', { class: 'app-bubble-title' }, line.titre || t('card.untitled')),
+    h('h2', { class: 'app-bubble-title' }, inPlace({ role: roles.title, shown: line.titre || t('card.untitled'), empty: t('card.untitled'), label: t('card.titleLabel'), className: 'app-title-edit',
+      required: t('create.needTitle'), ...edit })),
     cardWhen(line, { t, language, times, showReason }));
-  const place = line.lieu ? row('pin', line.lieu) : null;
+  const place = line.lieu || roles.place ? h('div', { class: 'app-bubble-row' }, icon('pin'), inPlace({ role: roles.place, shown: line.lieu || null, empty: t('card.placeEmpty'), label: t('card.placeLabel'),
+    className: 'app-bubble-row-text', ...edit })) : null;
   const people = (line.responsables ?? []).length ? row('person', line.responsables.join(', ')) : null;
   const rows = h('div', { class: 'app-bubble-rows' }, place, people);
-  const notes = tasks ? notesBlock(details.notes, { t, tasks, showReason }) : null;
+  const notes = roles.description ? notesEdit(details.notes, roles.description, { tasks, ...edit }) : (tasks ? notesBlock(details.notes, { t, tasks, showReason }) : null);
   const panel = panelBlock(details.items, { t, tag, cell, showReason });
   const later = postpone ? postponeRow(line, { t, postpone, showReason, pins }) : null;
   const again = repeat ? repeatFold(line, { t, repeat, showReason, pins }) : null;
   const foot = footBlock({ answers: details.answers, links: details.links, answer, t, showReason });
   return [band, head, rows, notes, panel, later, again, reason, foot].filter(Boolean);
+}
+
+// La description : ses tâches se cochent (notesBlock) ; un clic sur « Modifier la description » l'ouvre en entier dans une zone de texte (Ctrl+Entrée enregistre).
+function notesEdit(notes, role, { tasks, cell, t, showReason }) {
+  const shownOf = text => notesBlock(readChecklist(text), { t, tasks: tasks ?? { disabled: true, reason: '', toggle: () => {} }, showReason });
+  return h('div', { class: 'app-bubble-description' }, inPlace({ role, shown: notes ? notesBlock(notes, { t, tasks: tasks ?? { disabled: true, reason: '', toggle: () => {} }, showReason }) : null,
+    empty: t('card.descriptionEmpty'), label: t('card.descriptionLabel'), className: 'app-description-edit', multiline: true, display: shownOf, separate: t('card.descriptionEdit'), cell, t, showReason }));
 }
 
 export function openEventCard({ host, anchor, minTop, t, language, line, details, showInGrist, person = null, trash = null, tasks = null, postpone = null, repeat = null, times = null, answer = null, tag = null, cell = null, pins = cardPins() }) {
