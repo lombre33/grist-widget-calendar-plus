@@ -25,6 +25,10 @@ import { pageProblem } from './ui/profile.js';
 import { createMacroBanner } from './macro/banner.js';
 import { createUiProfile } from './ui/apply.js';
 import { createUiWindow } from './ui/window.js';
+import { adminRefusal, byRoles, uiKeyOf, writeRefusal } from './rights/rights.js';
+import { createOwnerProof } from './rights/owner-proof.js';
+import { createRightsHost } from './rights/rights-host.js';
+import { visibleColumns } from './rights/visibility.js';
 import { createTrashHost } from './trash/trash-host.js';
 import { createModerationHost } from './moderation/moderation-host.js';
 import { markStatus, moderationOf } from './moderation/moderation-model.js';
@@ -63,6 +67,13 @@ export function sideDataOf(state, today) {
   const chosen = state.agenda?.settings?.side;
   const attributes = Array.isArray(chosen) ? chosen.map(id => state.attributes.find(column => column.id === id)).filter(Boolean) : state.attributes;
   return { table: state.tableId, rowCount: state.rows.length, attributes, rows: state.rows, labels: state.attributeLabels, today };
+}
+
+// L'état de la source vu par la personne : son rôle (`rights`) et, hors administration, sans les attributs que l'agenda restreint (Settings.visibility) : ni rubrique, ni fiche,
+// ni champ de création. Un confort d'affichage, pas une protection : la donnée reste lisible dans Grist (les règles d'accès protègent, voir GFS-ETAT).
+export function withRights(raw, rights) {
+  const visibility = raw.agenda?.settings?.visibility;
+  return { ...raw, rights, attributes: visibleColumns(raw.attributes, visibility, rights), fields: visibleColumns(raw.fields, visibility, rights) };
 }
 
 // L'annuaire de GFS (contrats de GFS 5.4, points 16 et 17) : seulement quand GFS héberge l'app et a répondu ; la fenêtre est la sienne, l'app ne reçoit que la personne choisie.
@@ -115,6 +126,7 @@ function identityOf(GfsLink, storage) {
 export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, creerCalendrier }) {
   const t = (key, vars) => I18n.t(key, vars);
   let state = null;
+  let raw = null; // l'état tel que la source le donne ; `state` y ajoute le rôle et retire les attributs restreints (app/rights/)
   let setupShown = false;
   let shownLines = [];
   // Les événements périodiques se déplient autour du jour montré (app/repeat/) ; la fenêtre se recentre quand le calendrier s'en éloigne.
@@ -124,7 +136,9 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   const flasher = createFlash(() => render());
   const flash = flasher.flash;
 
-  const source = createSource(createGristPort(grist, { hosted: GfsLink.hosted === true || GfsLink.context?.() != null }), { onChange: next => { state = next; render(); }, identity: identityOf(GfsLink, storage),
+  // Le rôle de la personne dans l'agenda ouvert (app/rights/) : d'après GFS, ou seule d'après la preuve du propriétaire ; une indication, Grist seul refuse.
+  const rights = createRightsHost({ GfsLink, ownerProof: createOwnerProof({ grist }), onChange: () => { if (raw) applyState(); uiWindow.refresh(); } });
+  const source = createSource(createGristPort(grist, { hosted: GfsLink.hosted === true || GfsLink.context?.() != null }), { onChange: next => { raw = next; applyState(); }, identity: identityOf(GfsLink, storage),
     keepAgenda: !(GfsLink.hosted === true || GfsLink.context?.() != null), language: () => I18n.language });
   // Grist garde les réglages posés par le widget en attente, avec son propre bouton « Enregistrer » sur la vue (mesuré dans Grist 1.7.19) : on le dit.
   // La fenêtre unique de l'agenda (retours d'Antoine du 03/12) : elle remplace « Table et colonnes ».
@@ -146,7 +160,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
 
   // Le volet de gauche : ses filtres passent sur les lignes avant le module ; son « … » ouvre la fenêtre des colonnes.
   const side = attachSide({ app: root, I18n, storage, goTo: day => shell.onState(calendar.aller(day)), onFilters: () => afterFilters(), onOpenColumns: () => openColumns(),
-    actions: { addAttribute: attributes.addAttribute, removeAttribute: column => attributes.removeAttribute(column), agendas: null } });
+    actions: { addAttribute: attributes.addAttribute, removeAttribute: column => attributes.removeAttribute(column), removeProblem: attributes.removeProblem, agendas: null } });
   // Les agendas en lien (liens .ics relus à l'ouverture) : par-dessus, en lecture seule, au fuseau de la colonne Début.
   const linked = attachFeeds({ I18n, source, getState: () => state, record: entry => shell.record(entry), zone: () => adapter.timeZone() ?? browserZone(), today: () => side.today(),
     onChange: () => render() });
@@ -170,8 +184,11 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   }
   // « Simplifier l'affichage › Pour tous » : un geste de la pile Annuler / Rétablir, comme une table superposée.
   const uiWindow = createUiWindow({ I18n, profile: ui, page: {
-    problem: () => pageProblem(state?.status),
+    problem: () => pageProblem(state?.status) ?? adminRefusal(state?.rights),
     refusal: refusalReason,
+    // Les rôles connus : une colonne par rôle (d'après GFS) ; seule, le propriétaire règle pour tous.
+    roles: () => (state?.rights?.role ? { role: state.rights.role, byRole: byRoles(state.rights), lists: { ui: source.ui('ui'), uiVisitors: source.ui('uiVisitors') } } : null),
+    intro: () => (byRoles(state?.rights) ? 'ui.introRoles' : state?.rights?.source === 'owner' ? 'ui.introOwners' : 'ui.intro'),
     async set(list) {
       const steps = await source.setUi(list);
       if (steps) shell.record({ key: 'done.ui', undo: steps.undo, redo: steps.redo, hint: source.keptInView() ? null : 'done.keepHint' });
@@ -226,6 +243,14 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
     if (jump) shell.goToMacro(jump); else shell.onState();
   }
 
+  // L'état que l'app montre : celui de la source avec le rôle, sans les attributs qu'une restriction cache à la personne (Settings.visibility de l'agenda ; la source garde tout).
+  function applyState() {
+    rights.follow(raw?.scope?.id ?? null);
+    source.setRights(rights.current());
+    state = raw ? withRights(raw, rights.current()) : raw;
+    render();
+  }
+
   // Les lignes montrées : celles de la table lue passées par les filtres du volet, puis les superposées et celles des agendas en lien (recherche et « Masquer ce qui est passé » seulement :
   // les cases des rubriques portent sur la table lue) ; sans les agendas cachés, chacune de la couleur de son agenda quand elle n'a pas la sienne (gris de la charte par défaut).
   // L'étiquette d'un événement en attente : la valeur du statut elle-même (« Proposé », « Refusé »), telle que Grist la garde.
@@ -237,12 +262,12 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
       ...side.shown([...(state.overlays ?? []).flatMap(o => o.lines), ...linked.feeds.lines()], { rows: [], columns: [] }),
     ], { hidden: side.panel.hiddenAgendas(), element: root, fallback: overlayTint(root), now: side.panel.filters.upcoming ? null : nowIn(adapter.timeZone() ?? browserZone()) }) : [];
     shownLines = lines;
-    calendar.definir({ lignes: lines, options: { ...shell.options(), langue: I18n.language, lectureSeule: !(ready && state.abilities.move), vue: view } });
+    calendar.definir({ lignes: lines, options: { ...shell.options(), langue: I18n.language, lectureSeule: !(ready && state.abilities.move) || Boolean(writeRefusal(state?.rights)), vue: view } });
   }
 
   function render() {
     ui.setScope(state?.tableId ?? null);
-    ui.setPage(source.ui());
+    ui.setPage(source.ui(uiKeyOf(state?.rights)));
     linked.sync();
     banner.follow(state?.macros, side.panel.filters.picked);
     drawCalendar();
@@ -259,7 +284,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
 
   // « Table et colonnes » choisit la table de la vue : un agenda ouvert a les siennes (celles de Calendrier+), la fenêtre est grisée avec sa raison.
   // Dans un agenda, la fenêtre s'ouvre aussi : sa table est fixe, ses attributs s'enregistrent dans ses réglages (setup-source.js).
-  const columnsProblem = () => null;
+  const columnsProblem = () => adminRefusal(state?.rights);
   function openColumns() {
     const refused = columnsProblem();
     if (refused) flash(refused); else columns.open();

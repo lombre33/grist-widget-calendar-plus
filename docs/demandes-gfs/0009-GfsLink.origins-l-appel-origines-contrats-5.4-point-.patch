@@ -1,0 +1,108 @@
+From 93d5f8266a217b774877f8faf442ec032b80cf83 Mon Sep 17 00:00:00 2001
+From: Calendar+ <noreply@anthropic.com>
+Date: Fri, 4 Dec 2026 10:25:20 +0000
+Subject: [PATCH] GfsLink.origins() : l'appel origines (contrats 5.4, point 18)
+ pour les droits par agenda de Calendar+
+
+---
+ CHANGELOG.md           |  5 +++++
+ js/gfs-link.js         | 13 +++++++++++++
+ test/gfs-link.test.mjs | 28 ++++++++++++++++++++++++++++
+ 3 files changed, 46 insertions(+)
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 0a10aff..8b63139 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -2,6 +2,11 @@
+ 
+ Une version = une étiquette Git (`v0.1.0`). Une app avance sa référence au kit quand elle le décide ; chaque ligne ci-dessous dit ce qui change pour elle.
+ 
++## Prochaine version : `GfsLink.origins()` (correctif 0009 de Calendar+, consigne 008 de GFS)
++
++- **`GfsLink.origins()`** : l'appel `origines` (contrats 5.4, point 18), que le courtier de GFS sert déjà (`js/broker/file-origins.js`). Rend `{ partage, fichiers: [{ id, type, origine, espace?, droit }] }` nettoyés, ou `{ partage: false, fichiers: null, raison }` ; un GFS d'avant rejette `GFS_INCONNU`, l'app seule rejette `GFS absent`. La même demande en même temps rend la même promesse ; rien n'est gardé. Calendar+ en tire le rôle de la personne dans l'agenda ouvert (administration, contributeur, visiteur) et grise ce qu'elle ne peut pas régler.
++- **Essais** : `test/gfs-link.test.mjs` (un essai de plus).
++
+ ## 0.42.0 : « toujours enregistré », le moteur de la règle 16 (décision du porteur, 03/12/2026)
+ 
+ Un texte tapé dans un « Nouveau » jamais enregistré a été perdu (Publipostage+ n'écrit son fichier qu'au premier « Enregistrer » nommé ; la page a été reconstruite). Le porteur : « on est cloud : dès que la personne fait une action, on enregistre, toujours, quitte à avoir des fichiers temporaires ; ça doit être dans le kit pour toutes les apps ». Tout est additif : une app qui ne charge pas `js/autosave.js` ne voit rien changer.
+diff --git a/js/gfs-link.js b/js/gfs-link.js
+index fb5dadf..ca90894 100644
+--- a/js/gfs-link.js
++++ b/js/gfs-link.js
+@@ -20,6 +20,7 @@
+ //   GfsLink.choose({ types, apps?, titre? })     // la personne désigne un fichier d'une autre app dans l'explorateur de GFS : { app, id, nom, type }, ou null si elle annule (5.4, point 2)
+ //   GfsLink.choosePerson({ titre? })             // la personne désigne une personne de l'annuaire du document, dans une fenêtre de GFS : { nom, email, titre, telephone, annuaire } (des textes), ou null si elle annule (5.4, point 16) ; l'app doit déclarer `actions.personnes.choisir`
+ //   GfsLink.directories()                        // les annuaires du document que l'app peut viser par une colonne Référence : [{ nom, table, colonneNom }] (5.4, point 17) ; `choosePerson` rend alors aussi { table, ligne }, ou null et null
++//   GfsLink.origins()                            // d'où vient chacun des fichiers de l'app pour la personne et ce que « Partager… » lui y donne : { partage, fichiers: [{ id, type, origine, espace?, droit }] }, ou { partage: false, fichiers: null, raison } (5.4, point 18)
+ //   GfsLink.openFile({ app, id, type })          // GFS ouvre ce fichier dans son app : { ouvert } ; dans une autre app que celle-ci, elle prend la place de celle-ci (5.4, point 7)
+ //   GfsLink.deposit({ fichier, nom, type?, lot?, suivants?, dossier? })   // GFS garde ce fichier que l'app vient de fabriquer (un export en PDF) : { statut, id, nom } (5.4, point 9)
+ //   GfsLink.attach({ table, colonne, mode?, fichiers: [{ ligne, fichier, nom }] })   // GFS joint ces PDF que l'app vient de fabriquer à la cellule « Pièces jointes » de leur ligne : { colonne, probleme, joints, echecs } (5.4, point 12)
+@@ -439,6 +440,17 @@ function directories(link) {
+   return shared(link, 'annuaires:', () => call(link, 'annuaires', {}).then(normalizeDirectories));
+ }
+ 
++// D'où vient chacun des fichiers de l'app pour la personne, et ce que « Partager… » lui y donne (5.4, point 18) : { partage, fichiers: [{ id, type, origine, espace?, droit }] }, ou { partage: false,
++// fichiers: null, raison }. Une indication : Grist seul refuse ; un GFS d'avant rejette `GFS_INCONNU`. La même demande en même temps rend la même promesse ; rien n'est gardé.
++function origins(link) {
++  if (!link.hosted) return Promise.reject(new Error('GFS absent'));
++  const word = value => (typeof value === 'string' && value.trim() !== '' ? value.trim() : null);
++  const file = f => ({ id: typeof f.id === 'number' ? f.id : word(f.id), type: word(f.type), origine: word(f.origine), droit: word(f.droit), ...(word(f.espace) ? { espace: word(f.espace) } : {}) });
++  const clean = data => (isObject(data) && Array.isArray(data.fichiers) ? { partage: data.partage === true, fichiers: data.fichiers.filter(isObject).map(file).filter(f => f.id !== null && f.type) }
++    : { partage: false, fichiers: null, raison: word(isObject(data) ? data.raison : null) ?? 'inconnue' });
++  return shared(link, 'origines:', () => call(link, 'origines', {}).then(clean));
++}
++
+ // Demande à GFS d'ouvrir le fichier que désigne la clé { app, id, type } (5.4, point 7). Rend `true` quand l'app l'a ouvert, `false` quand la personne a annulé dans l'app. Si l'app visée n'est pas
+ // celle-ci, elle prend sa place (une seule app à la fois) : la promesse ne se règle pas. Un fichier disparu rejette avec `GFS_INTROUVABLE`, une app que la personne ne débloque pas avec `GFS_ANNULE`.
+ function openFile(link, target) {
+@@ -555,6 +567,7 @@ export function createGfsLink({ host = globalThis.window, timeoutMs = CONTEXT_TI
+     choose: request => choose(link, request),
+     choosePerson: request => choosePerson(link, request),
+     directories: () => directories(link),
++    origins: () => origins(link),
+     openFile: target => openFile(link, target),
+     deposit: request => deposit(link, request),
+     attach: request => attach(link, request),
+diff --git a/test/gfs-link.test.mjs b/test/gfs-link.test.mjs
+index af1ff2b..2f9faf0 100644
+--- a/test/gfs-link.test.mjs
++++ b/test/gfs-link.test.mjs
+@@ -574,6 +574,34 @@ test('directories (5.4, point 17) : l\'appel `annuaires` rend [{ nom, table, col
+   assert.equal(seule.sent.length, 0);
+ });
+ 
++test('origins (5.4, point 18) : l\'appel `origines` rend { partage, fichiers } nettoyés ; GFS qui ne peut pas dire, un GFS d\'avant, l\'app seule', async () => {
++  const { fake, link } = await hosted();
++  const asked = link.origins();
++  const same = link.origins();
++  assert.equal(fake.calls('origines').length, 1, 'deux demandes en même temps : un seul appel');
++  assert.deepEqual(fake.calls('origines')[0].args, {});
++  fake.replyTo('origines', { partage: true, fichiers: [{ id: 7, type: 'agenda', origine: 'partage', droit: 'lecture', autre: 1 }, { id: '8', type: ' agenda ', origine: 'espace', espace: 'RH', droit: 'admin' },
++    { id: 9 }, { type: 'agenda' }, null, 'x', { id: 10, type: 'agenda', origine: 'moi', espace: ' ', droit: 'ecriture' }] });
++  const expected = { partage: true, fichiers: [{ id: 7, type: 'agenda', origine: 'partage', droit: 'lecture' }, { id: '8', type: 'agenda', origine: 'espace', droit: 'admin', espace: 'RH' },
++    { id: 10, type: 'agenda', origine: 'moi', droit: 'ecriture' }] };
++  assert.deepEqual(await asked, expected);
++  assert.deepEqual(await same, expected);
++  const cannot = link.origins();
++  fake.replyTo('origines', { partage: false, fichiers: null, raison: 'acces' });
++  assert.deepEqual(await cannot, { partage: false, fichiers: null, raison: 'acces' });
++  const odd = link.origins();
++  fake.replyTo('origines', 'pas un objet');
++  assert.deepEqual(await odd, { partage: false, fichiers: null, raison: 'inconnue' });
++  const old = link.origins();
++  fake.deliver({ gfs: 0, type: 'erreur', id: fake.calls('origines')[3].id, code: 'GFS_INCONNU', message: 'L\'appel « origines » est inconnu de GFS.' });
++  await assert.rejects(old, error => error.code === 'GFS_INCONNU', 'un GFS d\'avant : l\'app le sait par le rejet');
++  const seule = gfs({ search: '?language=fr' });
++  const alone = createGfsLink({ host: seule.host });
++  await alone.ready;
++  await assert.rejects(alone.origins(), /GFS absent/);
++  assert.equal(seule.sent.length, 0);
++});
++
+ test('le rôle du contexte (5.2, point 8) : { proprietaire, responsableDe } ; un GFS qui n\'en dit rien, ou une forme inconnue, vaut « on ne sait pas »', async () => {
+   const proved = await hosted({ ...CONTEXT, role: { proprietaire: true, responsableDe: ['espace-rh', '', 3], autre: 'pas gardé' } });
+   assert.deepEqual(proved.link.context().role, { proprietaire: true, responsableDe: ['espace-rh'] });
+-- 
+2.43.0
+

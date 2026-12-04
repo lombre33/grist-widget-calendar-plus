@@ -116,7 +116,7 @@ function place(element, anchor, host, align) {
   const scrolls = height > below && below >= MIN_BELOW;
   const top = scrolls ? under : Math.max(MARGIN, Math.min(under, frame.height - height - MARGIN));
   // Le plafond vaut toujours la place sous le haut du menu : une raison qui s'ajoute plus tard (une ligne grisée cliquée) fait défiler le menu au lieu de le pousser hors du cadre
-  // (mesuré à 700 × 400 avec la roue de la 0.57.0, assez courte pour s'ouvrir sans défiler).
+  // (mesuré à 700 × 400 avec la roue de la 0.58.0, assez courte pour s'ouvrir sans défiler).
   element.style.setProperty('--menu-max', `${Math.round(scrolls ? below : frame.height - top - MARGIN)}px`);
   const vars = align === 'end'
     ? { '--menu-top': `${Math.round(top)}px`, '--menu-right': `${Math.round(Math.max(MARGIN, frame.right - box.right))}px` }

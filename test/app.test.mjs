@@ -91,12 +91,12 @@ test('index.html : la carte d\'importation, l\'empreinte et les ?v= sont à jour
   assert.match(html, new RegExp(`app/main\\.js\\?v=${version.replace(/\./g, '\\.')}`));
 });
 
-test('la politique de sécurité de la page : pas de style en ligne, pas d\'autre site que docs.getgrist.com/grist-plugin-api.js et les hôtes des agendas en lien (connect-src)', () => {
+test('la politique de sécurité de la page : pas de style en ligne, pas d\'autre site que docs.getgrist.com/grist-plugin-api.js, les deux Grist de la preuve du propriétaire et les hôtes des agendas en lien (connect-src)', () => {
   const politique = lire('index.html').match(/Content-Security-Policy" content="([^"]+)"/)[1];
   assert.match(politique, /style-src 'self';/);
   assert.doesNotMatch(politique, /'unsafe-inline'/);
   const sites = [...politique.matchAll(/https?:\/\/[^\s;]+/g)].map(m => m[0]);
-  assert.deepEqual(sites, ['https://docs.getgrist.com/grist-plugin-api.js', 'https://calendar.google.com', 'https://outlook.office365.com', 'https://outlook.office.com', 'https://outlook.live.com',
+  assert.deepEqual(sites, ['https://docs.getgrist.com/grist-plugin-api.js', 'https://grist.numerique.gouv.fr', 'https://docs.getgrist.com', 'https://calendar.google.com', 'https://outlook.office365.com', 'https://outlook.office.com', 'https://outlook.live.com',
     'https://*.icloud.com', 'https://calendar.proton.me']);
   assert.doesNotMatch(lire('index.html'), /<style|style="/);
 });

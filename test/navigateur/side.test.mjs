@@ -153,7 +153,7 @@ test('une rubrique se replie, et le reste à la visite suivante', async () => {
   await contexte.close();
 });
 
-// 1240 px (1200 avant la 0.57.0) : la recherche de la barre part sous 1226 px depuis le bouton « Exporter ».
+// 1240 px (1200 avant la 0.58.0) : la recherche de la barre part sous 1226 px depuis le bouton « Exporter ».
 test('1240 × 700 : le volet est ouvert et pousse le calendrier ; fermé par la personne, il le reste à la visite suivante', async () => {
   const contexte = await banc.nouveauContexte({ viewport: { width: 1240, height: 700 }, locale: 'fr' });
   const page = await ouvrir({ contexte });

@@ -12,6 +12,7 @@ import { AGENDA, EVENTS_TABLE, eventBaseColumns } from './agenda-files.js';
 import { columnLabel } from './column-labels.js';
 import { actionColumns } from './responses.js';
 import { parseModeration } from '../moderation/moderation-model.js';
+import { cleanVisibility } from '../rights/visibility.js';
 import { ajouterJours, aujourdhui, debutDeSemaine } from '../../kit/js/calendrier/noyau/dates.js';
 
 const VIEWS = ['jour', 'semaine', 'mois', 'annee', 'liste', 'gantt'];
@@ -19,8 +20,10 @@ const VIEWS = ['jour', 'semaine', 'mois', 'annee', 'liste', 'gantt'];
 const MODES = ['heures', 'evenements'];
 const strings = list => (Array.isArray(list) ? [...new Set(list.filter(item => typeof item === 'string' && item))] : undefined);
 
-// Les réglages d'un agenda lus dans sa cellule `Settings` (du JSON) : { fields?, side?, ui?, view?, mode?, template?, moderation? }, les seules clés qui ont un sens ; null pour une cellule vide
-// ou illisible. `side` : les rubriques du volet, dans leur ordre (les autres champs restent dans la fiche) ; `mode` : l'affichage d'ouverture.
+// Les réglages d'un agenda lus dans sa cellule `Settings` (du JSON) : { fields?, side?, ui?, uiVisitors?, visibility?, view?, mode?, template?, moderation? }, les seules clés qui ont un
+// sens ; null pour une cellule vide ou illisible. `side` : les rubriques du volet, dans leur ordre (les autres champs restent dans la fiche) ; `mode` : l'affichage d'ouverture ;
+// `ui` : ce qui est masqué pour les contributeurs (et pour tous quand les rôles ne sont pas connus), `uiVisitors` : pour les visiteurs (app/rights/rights.js) ; `visibility` : à qui
+// chaque attribut se montre (app/rights/visibility.js).
 export function parseSettings(raw) {
   let value = raw;
   if (typeof raw === 'string') {
@@ -32,6 +35,8 @@ export function parseSettings(raw) {
   if (strings(value.fields)) settings.fields = strings(value.fields);
   if (strings(value.side)) settings.side = strings(value.side);
   if (strings(value.ui)) settings.ui = strings(value.ui);
+  if (strings(value.uiVisitors)) settings.uiVisitors = strings(value.uiVisitors);
+  if (Object.keys(cleanVisibility(value.visibility)).length) settings.visibility = cleanVisibility(value.visibility);
   if (VIEWS.includes(value.view)) settings.view = value.view;
   if (MODES.includes(value.mode)) settings.mode = value.mode;
   if (typeof value.template === 'string' && value.template) settings.template = value.template;

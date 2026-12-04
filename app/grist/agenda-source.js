@@ -2,6 +2,7 @@
 // « Créer l'agenda » (les tables qui manquent et sa ligne, en un lot), depuis un modèle s'il le faut (agenda-templates.js : ses colonnes, ses réglages, ses exemples), défaire
 // cette création tant qu'il n'a pas d'autre événement que ses exemples, et revenir à la table de la vue. Les réglages de l'agenda (champs, profil, vue d'ouverture) vivent dans sa
 // cellule `Settings`, écrite au seul geste de la personne. Elle ne connaît Grist que par son port ; aucun réglage de la vue n'est écrit.
+import { withVisibility } from '../rights/visibility.js';
 import { rowsOf } from './model.js';
 import { recognize, verify } from './mapping.js';
 import { nestCreatedPages } from './pages.js';
@@ -173,9 +174,12 @@ export function agendaGestures({ state, port, pending, reload, identity, current
     // La liste des champs de l'agenda ouvert (même forme que `cal_attributes`), ou undefined : hors agenda, ou un agenda sans liste (les rubriques sont alors reconnues).
     agendaFields: () => (current.get() ? state.agenda?.settings?.fields : undefined),
     setAgendaFields: list => writeSettings(settings => ({ ...settings, fields: list })),
-    // Le profil d'interface de l'agenda ouvert, ou undefined (celui de la page vaut alors) ; l'écrire : { undo, redo } ou null.
+    // Le profil d'interface de l'agenda ouvert, ou undefined (celui de la page vaut alors) ; l'écrire : { undo, redo } ou null. `lists` : { ui?, uiVisitors? } (ce qui est masqué
+    // pour les contributeurs, pour les visiteurs : app/rights/rights.js), ou une liste seule pour `ui` ; les deux s'écrivent ensemble, en un geste.
     agendaUi: () => (current.get() ? state.agenda?.settings?.ui : undefined),
-    setAgendaUi: list => writeSettings(settings => ({ ...settings, ui: list })),
+    setAgendaUi: lists => writeSettings(settings => ({ ...settings, ...(Array.isArray(lists) ? { ui: lists } : lists) })),
+    // Qui voit un attribut de l'agenda ouvert (app/rights/visibility.js) : `value` 'admins', 'group:<clé>' ou null (tout le monde) ; { undo, redo } ou null.
+    setAgendaVisibility: (colId, value) => writeSettings(settings => ({ ...settings, visibility: withVisibility(settings.visibility, colId, value) })),
     // « Créer l'agenda » : `template` (catalog.js, ou null) et `examples` (avec ses exemples) ; rend { id, undo, redo } ; Annuler retire l'agenda, ses exemples et ce qui est né
     // pour lui (resté vide) tant qu'il n'a pas d'autre événement, et revient à la table de la vue ; Rétablir le recrée tel quel.
     async newAgenda({ name, zone, template = null, examples = false, lang = 'en' }) {

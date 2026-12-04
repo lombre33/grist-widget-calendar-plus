@@ -56,7 +56,8 @@ const isFilled = (panel, column) => hasValue(column, panel.known.rows) || Boolea
 function attributeSection(panel, column) {
   const { t } = panel;
   const { rows, badge, count } = rubricRows({ column, data: panel.known, filters: panel.filters, t, onFilters: next => panel.changeFilters(next) });
-  const more = rubricMore({ column, t, onHide: colId => panel.setHidden(() => panel.hidden.add(colId)), onRemove: panel.actions.removeAttribute ?? null });
+  const more = rubricMore({ column, t, onHide: colId => panel.setHidden(() => panel.hidden.add(colId)), onRemove: panel.actions.removeAttribute ?? null,
+    removeProblem: panel.actions.removeProblem ?? (() => null) });
   return section(panel, `attr:${column.id}`, column.label, rows, { badge, openByDefault: count <= MANY_VALUES, more });
 }
 
@@ -95,7 +96,7 @@ function createArea() {
   };
 }
 
-// actions : { addAttribute: { open(), problem() } | null, removeAttribute(column) | null } (rien hors de Grist : les lignes restent, grisées).
+// actions : { addAttribute: { open(), problem() } | null, removeAttribute(column) | null, removeProblem() → clé | null } (rien hors de Grist : les lignes restent, grisées).
 export function createSidePanel({ I18n, storage, onFilters = () => {}, onGoTo = () => {}, onOpenColumns = null, actions = {} }) {
   const t = (key, vars) => I18n.t(key, vars);
   const element = h('aside', { id: 'side', class: 'side', 'aria-label': t('side.label') });
