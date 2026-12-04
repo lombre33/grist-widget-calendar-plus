@@ -2,7 +2,7 @@
 // relu au rechargement, Annuler ; « Pour moi » reste dans le navigateur ; en accès « Lire la table », la case « Pour tous » ne casse rien.
 // Lancer Grist (`sh test/grist/lancer-grist.sh`), puis `node test/grist/essais-ui.cjs` (CAL_ESSAIS= filtre par nom).
 const assert = require('node:assert/strict');
-const { demarrer, creerDocument, ouvrir } = require('./labo.cjs');
+const { demarrer, creerDocument, ouvrir, menuAgenda } = require('./labo.cjs');
 
 const filtre = (process.env.CAL_ESSAIS || '').split(',').map(x => x.trim()).filter(Boolean);
 const resultats = [];
@@ -94,6 +94,28 @@ const evenements = {
     cadre = await ouvrir(labo, doc);
     await pret(cadre);
     assert.ok(await attendre(async () => /\bmonth\b/.test(await cadre.locator('#app').getAttribute('data-hide') ?? '')));
+  });
+
+  // 0.79.0 (retour d'Antoine du 04/12 midi) : la roue règle la page, « Simplifier sa fiche… » du « ⋯ » de l'agenda règle les outils de la fiche ; même liste, chacune ses endroits.
+  await essai('« Simplifier sa fiche… » (« ⋯ » de l\'agenda) : ses cases ne règlent que les outils de la fiche ; son « Tout réafficher pour tous » laisse ce que la roue a masqué', async () => {
+    const page_ = cle => !['postpone', 'person', 'trash', 'repeat', 'times'].includes(cle);
+    const avant = ((await options(doc))?.cal_ui ?? []).filter(page_);
+    assert.ok(avant.length, `la roue a masqué des endroits de la page : ${JSON.stringify(avant)}`);
+    const ligne = await menuAgenda(cadre, 'card');
+    assert.equal(await ligne.getAttribute('aria-disabled'), null, 'permis dans Grist');
+    await ligne.click();
+    const fiche = cadre.locator('#app-ui-card-window');
+    await fiche.locator('.pp-modal-box').waitFor();
+    const cases = await fiche.locator('input[data-focus^="all:"]').evaluateAll(l => l.map(e => e.dataset.focus.slice(4)));
+    assert.ok(cases.length && cases.every(c => !page_(c)), `les seuls outils de la fiche : ${JSON.stringify(cases)}`);
+    await fiche.locator('input[data-focus="all:trash"]').click();
+    const apres = await attendre(async () => ((await options(doc))?.cal_ui ?? []).includes('trash') ? (await options(doc)).cal_ui : null);
+    assert.ok(apres, 'la corbeille de la fiche masquée pour tous');
+    assert.deepEqual(apres.filter(page_), avant, 'ce que la roue a masqué ne bouge pas');
+    await fiche.locator('.app-ui-action[data-focus="all"]').click();
+    assert.ok(await attendre(async () => !((await options(doc))?.cal_ui ?? []).some(c => !page_(c))), 'les outils de la fiche réaffichés');
+    assert.deepEqual(((await options(doc))?.cal_ui ?? []).filter(page_), avant, 'la page reste comme la roue l\'a réglée');
+    await cadre.press('body', 'Escape');
   });
 
   await essai('« Tout réafficher pour tous » vide le réglage de la vue', async () => {
