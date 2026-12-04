@@ -57,6 +57,7 @@ export const SETUP_TEXTS = {
   'setup.filterSub': { fr: 'Ses valeurs se cochent à gauche pour ne montrer que les événements qui les portent.', en: 'Its values are ticked on the left to show only the events that have them.' },
   'setup.filterKind': { fr: 'Seuls les attributs à valeurs (choix, oui ou non, personne, macro-événement) se filtrent.', en: 'Only attributes with values (choices, yes or no, person, macro-event) can be filters.' },
   'setup.display': { fr: 'Affichage des choix', en: 'Choices shown as' },
+  'setup.visibilityAgenda': { fr: 'Réserver un attribut se fait dans un agenda : hors agenda, tout le monde le voit.', en: 'Restricting an attribute is done in a calendar: outside one, everyone sees it.' },
   'setup.display.auto': { fr: 'Automatique', en: 'Automatic' },
   'setup.display.autoSub': { fr: 'Des boutons jusqu\'à 5 choix, une liste avec recherche au-delà', en: 'Buttons up to 5 choices, a list with search beyond' },
   'setup.display.buttons': { fr: 'Boutons', en: 'Buttons' },

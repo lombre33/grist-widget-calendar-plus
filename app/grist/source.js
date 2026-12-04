@@ -576,7 +576,7 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
       const shown = tableId === state.tableId && state.attributes?.length ? [...state.attributes, ...(state.fields ?? [])] : attributeColumns(state.model.tables[tableId]?.columns ?? [], mapping);
       return { ids: shown.map(c => c.id), saved: false };
     },
-    ...setupGestures({ state, port, pending, reload, saveOption, saveAgenda: (list, shown) => agendaFiles.setAgendaSetup(list, shown), savedAttributes, savedPresentation,
+    ...setupGestures({ state, port, pending, reload, saveOption, saveAgenda: (list, shown, seen) => agendaFiles.setAgendaSetup(list, shown, seen), savedAttributes, savedPresentation,
       currentOptions: () => ({ [OPTION_PRESENTATION]: options?.[OPTION_PRESENTATION] ?? null, [OPTION_TABLE]: options?.[OPTION_TABLE], [OPTION_MAPPING]: options?.[OPTION_MAPPING], [OPTION_ATTRIBUTES]: options?.[OPTION_ATTRIBUTES] }),
       columnsOf: tableId => state.model.tables[tableId]?.columns ?? [], keys: { table: OPTION_TABLE, mapping: OPTION_MAPPING, attributes: OPTION_ATTRIBUTES, presentation: OPTION_PRESENTATION } }),
     ...tableGestures({ state, port, pending, reload }),
