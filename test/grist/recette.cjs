@@ -1,0 +1,215 @@
+// La recette (docs/recette.md) passée dans un VRAI Grist (labo.cjs), sur un agenda créé depuis le modèle PUI avec ses exemples. Pour chaque zone que la personne
+// rencontre (barre, volet, roue, menu des vues, chaque vue, chaque fenêtre, fiche, bulle de création, À modérer, Ajouter un agenda), deux règles générales :
+//  1. Libellés : le texte visible (texte, aria-label, title, placeholder) ne montre ni mot anglais d'interface quand l'app est en français, ni identifiant de colonne
+//     (Organizer, Status, Registration…) quand la colonne a un libellé, ni nom technique (Participation_Going), ni clé de texte (menu.columns), ni « undefined », « {n} »…
+//  2. Clics : chaque bouton (actif ou grisé), cliqué, change quelque chose À L'ÉCRAN (capture de toute la page de Grist avant et après) ; un bouton grisé dit sa raison.
+//     C'est ce qui manquait le 04/12 : « Plus d'options » et « Modifier » écrivaient ou sélectionnaient sans que rien ne se voie.
+// Lancer Grist (`sh test/grist/lancer-grist.sh`), puis `node test/grist/recette.cjs`. CAL_ZONES= filtre les zones par nom ; CAL_CLICS=0 saute les clics ;
+// CAL_LANGUE=en passe la recette des libellés en anglais. Le bilan (Markdown, JSON et captures) va dans CAL_BILAN (par défaut le dossier temporaire, calendrier-recette/) : il se reporte à la main dans docs/recette.md.
+const path = require('node:path');
+const fs = require('node:fs');
+const { demarrer, creerDocument, ouvrir } = require('./labo.cjs');
+const { analyserTextes } = require('./recette-libelles.cjs');
+
+const sortie = process.env.CAL_BILAN || path.join(require('node:os').tmpdir(), 'calendrier-recette');
+fs.mkdirSync(sortie, { recursive: true });
+const filtre = (process.env.CAL_ZONES || '').split(',').map(x => x.trim()).filter(Boolean);
+const LANGUE = process.env.CAL_LANGUE === 'en' ? 'en' : 'fr';
+const CLICS = process.env.CAL_CLICS !== '0';
+// Les boutons qu'on ne clique pas à l'aveugle : ils détruisent (chacun a son essai dédié, nommé ici).
+const DESTRUCTIFS = [
+  [/définitivement|permanently/i, 'essais-corbeille.cjs'],
+  [/Vider la corbeille|Empty the trash/i, 'essais-corbeille.cjs'],
+  [/Fermer l'agenda|Close the calendar/i, 'essais-modeles.cjs'],
+  [/Tout réafficher pour tous|Show everything again for everyone/i, 'essais-ui.cjs'],
+  [/^(Licence|License)/i, 'lien externe'],
+];
+
+const JOUR = 86400;
+const auj = new Date();
+const minuit = Date.UTC(auj.getFullYear(), auj.getMonth(), auj.getDate()) / 1000;
+const evenements = {
+  id: 'Evenements',
+  colonnes: [{ id: 'Titre', type: 'Text' }, { id: 'Debut', type: 'DateTime:Europe/Paris' }, { id: 'Fin', type: 'DateTime:Europe/Paris' }],
+  lignes: { Titre: ['Atelier'], Debut: [minuit + 9 * 3600], Fin: [minuit + 10 * 3600] },
+};
+
+const constats = [];
+const noter = (zone, regle, detail, extra = {}) => { constats.push({ zone, regle, detail, ...extra }); process.stdout.write(`  ✗ [${zone}] ${regle} : ${detail}\n`); };
+
+(async () => {
+  const labo = await demarrer({ largeur: 1100, hauteur: 760 });
+  const { page, contexte } = labo;
+  let effetsHors = 0;
+  contexte.on('page', p => { effetsHors++; p.close().catch(() => {}); });
+  page.on('download', () => { effetsHors++; });
+  const attendre = async (fn, ms = 10000) => { const fin = Date.now() + ms; let v; while (Date.now() < fin) { v = await fn().catch(() => null); if (v) return v; await page.waitForTimeout(200); } return v; };
+
+  // 1. Le document et l'agenda du modèle PUI, comme la personne le crée.
+  const doc = await creerDocument(labo, { tables: [evenements], tableWidget: 'Evenements' });
+  let cadre = await ouvrir(labo, doc);
+  await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'visible' });
+  await cadre.click('#app-setup-window .pp-modal-primary');
+  await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'hidden' });
+  const fermerVolet = async () => { if (await cadre.locator('#side').isVisible()) await cadre.click('#app-side-toggle'); };
+  const volet = async () => { if (!(await cadre.locator('#side').isVisible())) await cadre.click('#app-side-toggle'); await cadre.locator('#side').waitFor(); };
+  await volet();
+  await cadre.click('.side-add-agenda');
+  await cadre.locator('#side-add-agenda-menu [data-id="new"]').click();
+  const win = cadre.locator('#app-agenda-window');
+  await win.locator('.pp-modal-box').waitFor();
+  await win.locator('#agenda-template [data-template="evenements-innovation"]').click();
+  await win.locator('#agenda-examples').check();
+  await win.locator('.pp-modal-primary').click();
+  await win.locator('.pp-modal-box').waitFor({ state: 'hidden', timeout: 30000 });
+  await cadre.locator('#calendar .cal-carte:visible, #calendar .cal-evt:visible').first().waitFor({ timeout: 20000 });
+  process.stdout.write(`agenda PUI créé (document ${doc.id})\n`);
+
+  // Les colonnes des tables de l'agenda : un identifiant visible là où la colonne a un autre libellé est un défaut.
+  const colonnes = [];
+  for (const t of ['Calendrier_Events', 'Calendrier_Agendas', 'Calendrier_Macros']) for (const c of await doc.api.colonnes(doc.id, t)) colonnes.push({ table: t, id: c.id, label: c.fields.label });
+
+  // Le texte des données (titres, lieux, réponses…) n'est pas un libellé de l'app : il est retiré avant l'analyse.
+  const donnees = [];
+  for (const t of ['Calendrier_Events', 'Calendrier_Agendas', 'Calendrier_Macros']) for (const r of await doc.api.table(doc.id, t)) for (const v of Object.values(r.fields)) if (typeof v === 'string') donnees.push(v); else if (Array.isArray(v)) donnees.push(...v.filter(x => typeof x === 'string' && x !== 'L'));
+  const PERMIS = ['Français', 'English', 'Grist Factory', 'Grist'];
+
+  const recharger = async () => {
+    await page.reload();
+    const origine = new URL(labo.widget).origin;
+    cadre = null;
+    for (let i = 0; i < 100 && !cadre; i++) { cadre = page.frames().find(f => f.url().startsWith(origine)); if (!cadre) await page.waitForTimeout(200); }
+    await cadre.locator('#calendar .cal-carte:visible, #calendar .cal-evt:visible, #calendar .cal-fond').first().waitFor({ timeout: 20000 });
+    await langue(LANGUE);
+  };
+  // La langue de l'app : la roue › Langue (hors GFS).
+  const langue = async code => {
+    await cadre.click('#app-settings');
+    const bouton = cadre.locator('#app-settings-menu [role="menuitemradio"]', { hasText: code === 'en' ? 'English' : 'Français' }).first();
+    if (await bouton.count()) await bouton.click(); else noter('roue', 'langue', `pas de choix de langue « ${code} » trouvé dans la roue`);
+    await page.keyboard.press('Escape');
+  };
+  const signature = () => cadre.evaluate(() => JSON.stringify({
+    vue: document.querySelector('#app-views .app-bar-view-label')?.textContent, periode: document.querySelector('#app-period')?.textContent,
+    ouverts: [...document.querySelectorAll('.pp-modal-box, .app-menu, .app-bubble, .app-create')].filter(e => e.checkVisibility?.()).length,
+    volet: document.querySelector('#side')?.checkVisibility?.() ?? false, recherche: document.querySelector('#app-search')?.value ?? '',
+  }));
+  // L'app suit la langue de Grist (anglais dans le labo) : la recette la fixe d'abord par la roue.
+  await langue(LANGUE);
+  await page.keyboard.press('Escape');
+  const base = await signature();
+
+  // Les zones : comment les ouvrir depuis l'état de départ, et où chercher leurs boutons.
+  const menuRoue = async id => { await cadre.click('#app-settings'); await cadre.locator(`#app-settings-menu [data-id="${id}"]`).click(); };
+  const fenetre = sel => `${sel} .pp-modal-box`;
+  const zones = [
+    { nom: 'barre', ouvrir: async () => {}, portee: '#app-bar' },
+    { nom: 'volet', ouvrir: volet, portee: '#side' },
+    { nom: 'roue', ouvrir: async () => cadre.click('#app-settings'), portee: '#app-settings-menu' },
+    { nom: 'menu des vues', ouvrir: async () => cadre.click('#app-views'), portee: '.app-menu' },
+    { nom: 'Ajouter un agenda', ouvrir: async () => { await volet(); await cadre.click('.side-add-agenda'); }, portee: '#side-add-agenda-menu' },
+    { nom: 'fiche d\'un événement', ouvrir: async () => cadre.locator('#calendar .cal-carte:visible, #calendar .cal-evt:visible').first().click(), portee: '.app-bubble[role="dialog"]' },
+    { nom: 'bulle de création', ouvrir: async () => cadre.click('#app-create'), portee: '.app-create' },
+    { nom: 'À modérer', ouvrir: async () => cadre.click('#app-moderate'), portee: fenetre('#app-moderation-window') },
+    { nom: 'Nouvel agenda', ouvrir: async () => { await volet(); await cadre.click('.side-add-agenda'); await cadre.locator('#side-add-agenda-menu [data-id="new"]').click(); }, portee: fenetre('#app-agenda-window') },
+  ];
+  // Chaque ligne de la roue qui ouvre une fenêtre est une zone ; chaque vue du menu des vues aussi.
+  await cadre.click('#app-settings');
+  const lignesRoue = await cadre.locator('#app-settings-menu [role^="menuitem"]').evaluateAll(els => els.map(e => ({ id: e.dataset.id, texte: e.innerText.split('\n')[0], grise: e.getAttribute('aria-disabled') === 'true' })));
+  await page.keyboard.press('Escape');
+  for (const l of lignesRoue.filter(x => x.id && !x.grise && !/^lang-|^theme-/.test(x.id))) {
+    zones.push({ nom: `roue › ${l.texte}`, ouvrir: async () => menuRoue(l.id), portee: '.pp-modal-box:visible, .app-menu:visible', ouverte: true });
+  }
+  await cadre.click('#app-views');
+  const vues = await cadre.locator('.app-menu [data-id^="view-"]').evaluateAll(els => els.map(e => ({ id: e.dataset.id, texte: e.innerText.split('\n')[0], grise: e.getAttribute('aria-disabled') === 'true' })));
+  await page.keyboard.press('Escape');
+  for (const v of vues.filter(x => !x.grise)) {
+    zones.push({ nom: `vue ${v.texte}`, ouvrir: async () => { await cadre.click('#app-views'); await cadre.locator(`.app-menu [data-id="${v.id}"]`).click(); }, portee: '#calendar', vue: true });
+  }
+
+  const retour = async zone => {
+    for (let i = 0; i < 3; i++) await page.keyboard.press('Escape');
+    await fermerVolet();
+    if ((await signature()) !== base) await recharger();
+    if (zone.nom === 'barre') await cadre.click('#app-next'); // « Aujourd'hui » a ainsi quelque chose à faire
+    await zone.ouvrir();
+    await page.waitForTimeout(400);
+  };
+  const BOUTONS = 'button, [role^="menuitem"], [role="button"], [role="tab"], a[href], input[type="checkbox"], input[type="radio"]';
+  // Un choix déjà fait (la vue en cours, la langue choisie) n'a rien à changer quand on le reclique : il n'est pas compté.
+  const DEJA_CHOISI = '[aria-current="true"], [role="menuitemradio"][aria-checked="true"], [role="tab"][aria-selected="true"]';
+  const bilanZones = [];
+
+  for (const zone of zones) {
+    if (filtre.length && !filtre.some(m => zone.nom.includes(m))) continue;
+    process.stdout.write(`\n— ${zone.nom}\n`);
+    const resume = { zone: zone.nom, boutons: 0, cliques: 0, sansEffet: [], destructifs: [], textes: 0 };
+    try {
+      await retour(zone);
+    } catch (e) { noter(zone.nom, 'ouverture', `la zone ne s'ouvre pas : ${String(e.message).split('\n')[0]}`); bilanZones.push(resume); continue; }
+    await page.screenshot({ path: path.join(sortie, `${LANGUE}-${zone.nom.replace(/[^\p{L}\p{N}]+/gu, '-')}.png`) });
+    // Libellés : tout le texte visible du cadre (la zone ouverte et ce qui l'entoure).
+    const textes = await cadre.evaluate(() => {
+      const out = [];
+      const visible = e => e.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) ?? true;
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        const p = n.parentElement;
+        if (!p || !n.textContent.trim() || ['SCRIPT', 'STYLE', 'TEMPLATE'].includes(p.tagName) || !visible(p)) continue;
+        out.push({ texte: n.textContent.trim(), ou: p.className || p.tagName, sorte: 'texte', majuscules: getComputedStyle(p).textTransform === 'uppercase' });
+      }
+      for (const e of document.querySelectorAll('[aria-label], [title], [placeholder], [alt]')) {
+        if (!visible(e)) continue;
+        for (const a of ['aria-label', 'title', 'placeholder', 'alt']) if (e.getAttribute(a)?.trim()) out.push({ texte: e.getAttribute(a).trim(), ou: `${e.tagName.toLowerCase()}.${e.className}`, sorte: a });
+      }
+      return out;
+    });
+    resume.textes = textes.length;
+    for (const c of analyserTextes(textes, { langue: LANGUE, colonnes, donnees, permis: PERMIS })) noter(zone.nom, c.regle, c.detail, { texte: c.texte, ou: c.ou });
+
+    if (!CLICS || zone.vue) { bilanZones.push(resume); continue; }
+    // Clics : la liste des boutons de la zone, puis chacun cliqué depuis la zone fraîchement ouverte.
+    const liste = await cadre.locator(zone.portee).first().locator(BOUTONS).evaluateAll(els => els.filter(e => e.checkVisibility?.() ?? true).map((e, i) => ({
+      i, texte: (e.innerText || e.getAttribute('aria-label') || e.title || e.value || '').trim().split('\n')[0].slice(0, 60), id: e.id, data: e.dataset.id || e.dataset.tool || e.dataset.choice || '', grise: e.getAttribute('aria-disabled') === 'true' || e.disabled,
+    }))).catch(() => []);
+    resume.boutons = liste.length;
+    for (const b of liste) {
+      const nomB = `${b.texte || b.id || b.data || `bouton ${b.i}`}${b.grise ? ' (grisé)' : ''}`;
+      const destructif = DESTRUCTIFS.find(([re]) => re.test(b.texte));
+      if (destructif) { resume.destructifs.push(`${nomB} → ${destructif[1]}`); continue; }
+      try {
+        await retour(zone);
+        const cible = cadre.locator(zone.portee).first().locator(BOUTONS).filter({ visible: true }).nth(b.i);
+        if (await cible.evaluate((e, sel) => e.matches(sel), DEJA_CHOISI)) continue;
+        await cible.hover({ timeout: 2000 });
+        await page.waitForTimeout(350);
+        const avant = await page.screenshot();
+        const hors = effetsHors;
+        await cible.click({ timeout: 2000, force: true }); // force : un bouton grisé (aria-disabled) se clique quand même, il doit dire sa raison
+        await page.waitForTimeout(900);
+        const apres = await page.screenshot();
+        resume.cliques++;
+        if (avant.equals(apres) && effetsHors === hors) {
+          resume.sansEffet.push(nomB);
+          noter(zone.nom, 'clic sans effet visible', nomB);
+          fs.writeFileSync(path.join(sortie, `sans-effet-${zone.nom.replace(/[^\p{L}\p{N}]+/gu, '-')}-${b.i}.png`), apres);
+        }
+      } catch (e) { noter(zone.nom, 'clic impossible', `${nomB} : ${String(e.message).split('\n')[0]}`); }
+    }
+    process.stdout.write(`  ${resume.cliques}/${resume.boutons} boutons cliqués, ${resume.sansEffet.length} sans effet visible, ${resume.destructifs.length} laissés aux essais dédiés\n`);
+    bilanZones.push(resume);
+  }
+
+  if (labo.violations.length) for (const v of labo.violations) noter('page', 'erreur ou violation', v);
+  await labo.fermer();
+
+  // Le bilan : un tableau par règle, lisible dans docs/recette.md.
+  const lignes = [`# Bilan de la recette (${LANGUE}) du ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`, '', `${constats.length} constat(s), ${bilanZones.length} zone(s).`, '',
+    '| Zone | Boutons | Cliqués | Sans effet visible | Laissés aux essais dédiés | Textes lus |', '|---|---|---|---|---|---|',
+    ...bilanZones.map(z => `| ${z.zone} | ${z.boutons} | ${z.cliques} | ${z.sansEffet.join(' ; ') || '0'} | ${z.destructifs.join(' ; ') || '0'} | ${z.textes} |`), '',
+    '| Zone | Règle | Détail |', '|---|---|---|', ...constats.map(c => `| ${c.zone} | ${c.regle} | ${String(c.detail).replace(/\|/g, '\\|')} |`), ''];
+  fs.writeFileSync(path.join(sortie, `bilan-${LANGUE}.md`), lignes.join('\n'));
+  fs.writeFileSync(path.join(sortie, `bilan-${LANGUE}.json`), JSON.stringify({ zones: bilanZones, constats }, null, 2));
+  process.stdout.write(`\n${constats.length} constat(s) ; bilan dans ${path.join(sortie, `bilan-${LANGUE}.md`)}\n`);
+  process.exit(constats.length ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(2); });
