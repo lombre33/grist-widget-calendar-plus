@@ -452,7 +452,11 @@ Les défauts 1 à 5 ci-dessus : la raison d'un grisé reste collée en bas du me
 
 Démonstration repassée à la 0.53.0 : `test/navigateur/recette.test.mjs` 8/8 (la roue est verte), règles des libellés 12/12.
 
-Restent ouverts de la partie 12 : textes en dur mais dans la bonne langue (25, 26, 28, 30) ; touches de la Corbeille absentes des Raccourcis (35) ; « #12 » pour une Référence sans nom (20) ; noms des Actions figés à la création (32) ; `setCursorPos` dans un agenda (5, à mesurer).
+En 0.54.0, la sorte « Macro » se dit « Macro-événement », et dans un agenda « Nouvel attribut » dit « les événements de tous les agendas » au lieu du nom de table. En 0.55.0, la fenêtre des Raccourcis dit les touches de la Corbeille (35) et une ligne citée sans nom s'écrit « Sans nom (ligne 12) » (20).
+
+**Vrai Grist repassé à la 0.54.0** (français, profil PUI, rubrique « Agendas » dépliée par le script) : aucun constat. Barre 10/10, volet 67/67, roue 10/12, menu des vues 13/15, Ajouter un agenda 3/3, fiche 16/16, bulle de création 63/63, À modérer 3/7 (4 laissés à `essais-modeles.cjs`), Nouvel agenda 12/13 (« Créer l'agenda » laissé à son essai), Colonnes et attributs 19/19, Ajouter un attribut 11/11, Corbeille et Raccourcis propres ; vues Semaine, Mois, Année et Liste : libellés propres. Aucun bouton sans effet visible.
+
+Restent ouverts de la partie 12 : textes en dur mais dans la bonne langue (25, 26, 28, 30) ; noms des Actions figés à la création (32) ; `setCursorPos` dans un agenda (5, à mesurer) ; « tâche » dans le kit (33, demandé à GFS).
 
 ### Ce qui reste à passer à la main
 

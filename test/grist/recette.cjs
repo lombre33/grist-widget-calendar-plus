@@ -58,7 +58,14 @@ const noter = (zone, regle, detail, extra = {}) => { constats.push({ zone, regle
   await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'hidden' });
   const fermerVolet = async () => { if (await cadre.locator('#side').isVisible()) await cadre.click('#app-side-toggle'); };
   const volet = async () => { if (!(await cadre.locator('#side').isVisible())) await cadre.click('#app-side-toggle'); await cadre.locator('#side').waitFor(); };
-  await volet();
+  // « Ajouter un agenda » est dans la rubrique « Agendas », repliée au départ dans le profil PUI (0.53.0) : on la déplie d'abord.
+  const agendas = async () => {
+    await volet();
+    const tete = cadre.locator('.side-section[data-key="agendas"] .side-head');
+    if (await tete.count() && (await tete.getAttribute('aria-expanded')) === 'false') await tete.click();
+    await cadre.locator('.side-add-agenda').waitFor();
+  };
+  await agendas();
   await cadre.click('.side-add-agenda');
   await cadre.locator('#side-add-agenda-menu [data-id="new"]').click();
   const win = cadre.locator('#app-agenda-window');
@@ -123,11 +130,11 @@ const noter = (zone, regle, detail, extra = {}) => { constats.push({ zone, regle
     { nom: 'volet', ouvrir: volet, portee: '#side' },
     { nom: 'roue', ouvrir: async () => cadre.click('#app-settings'), portee: '#app-settings-menu' },
     { nom: 'menu des vues', ouvrir: async () => cadre.click('#app-views'), portee: '.app-menu' },
-    { nom: 'Ajouter un agenda', ouvrir: async () => { await volet(); await cadre.click('.side-add-agenda'); }, portee: '#side-add-agenda-menu' },
+    { nom: 'Ajouter un agenda', ouvrir: async () => { await agendas(); await cadre.click('.side-add-agenda'); }, portee: '#side-add-agenda-menu' },
     { nom: 'fiche d\'un événement', ouvrir: async () => cadre.locator('#calendar .cal-carte:visible, #calendar .cal-evt:visible').first().click(), portee: '.app-bubble[role="dialog"]' },
     { nom: 'bulle de création', ouvrir: async () => cadre.click('#app-create'), portee: '.app-create' },
     { nom: 'À modérer', ouvrir: async () => cadre.click('#app-moderate'), portee: fenetre('#app-moderation-window') },
-    { nom: 'Nouvel agenda', ouvrir: async () => { await volet(); await cadre.click('.side-add-agenda'); await cadre.locator('#side-add-agenda-menu [data-id="new"]').click(); }, portee: fenetre('#app-agenda-window') },
+    { nom: 'Nouvel agenda', ouvrir: async () => { await agendas(); await cadre.click('.side-add-agenda'); await cadre.locator('#side-add-agenda-menu [data-id="new"]').click(); }, portee: fenetre('#app-agenda-window') },
   ];
   // Chaque ligne de la roue qui ouvre une fenêtre est une zone ; chaque vue du menu des vues aussi.
   await cadre.click('#app-settings');
@@ -203,8 +210,21 @@ const noter = (zone, regle, detail, extra = {}) => { constats.push({ zone, regle
       if (destructif) { resume.destructifs.push(`${nomB} → ${destructif[1]}`); continue; }
       try {
         await retour(zone);
-        const cible = cadre.locator(zone.portee).first().locator(BOUTONS).filter({ visible: true }).nth(b.i);
-        if (await cible.evaluate((e, sel) => e.matches(sel), DEJA_CHOISI)) continue;
+        const tous = cadre.locator(zone.portee).first().locator(BOUTONS).filter({ visible: true });
+        // La zone rouverte peut montrer d'autres boutons qu'au premier relevé (une rubrique repliée par un clic d'avant, un événement restauré) : le bouton se retrouve
+        // par son texte et son identifiant, sa place seulement à défaut.
+        const relever = () => tous.evaluateAll(els => els.map(e => `${(e.innerText || e.getAttribute('aria-label') || e.title || e.value || '').trim().split('\n')[0].slice(0, 60)}|${e.id}|${e.dataset.id || e.dataset.tool || e.dataset.choice || ''}`));
+        const signe = `${b.texte}|${b.id}|${b.data}`;
+        let signes = await relever();
+        // Une rubrique du volet repliée par un clic d'avant le reste au rechargement : on rouvre les rubriques repliées avant de conclure.
+        if (!signes.includes(signe)) {
+          for (const tete of await cadre.locator(`${zone.portee} .side-head[aria-expanded="false"]`).all()) await tete.click().catch(() => {});
+          signes = await relever();
+        }
+        const place = signes[b.i] === signe ? b.i : signes.indexOf(signe);
+        if (place < 0) { noter(zone.nom, 'bouton introuvable à la réouverture', nomB); continue; }
+        const cible = tous.nth(place);
+        if (await cible.evaluate((e, sel) => e.matches(sel), DEJA_CHOISI, { timeout: 2000 })) continue;
         await cible.hover({ timeout: 2000 });
         await page.waitForTimeout(350);
         const avant = await page.screenshot();
