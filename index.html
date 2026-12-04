@@ -7,7 +7,7 @@
 <meta name="description" content="Calendrier+ : un widget Grist de calendrier (mois, semaine, jour) qui travaille avec vos tables. / A Grist calendar widget (month, week, day) that works with your own tables.">
 <!-- Politique de sécurité du contenu stricte : aucun style en ligne (le CSSOM suffit), aucun script en ligne hors la carte d'importation citée par son empreinte (outils/versionner.mjs la recalcule),
      aucune police, image ni feuille d'un autre site. 'unsafe-eval' reste pour le fichier d'API des widgets que Grist sert (docs.getgrist.com/grist-plugin-api.js). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' https://docs.getgrist.com/grist-plugin-api.js 'sha256-gXbQsv06/dMkfrrXFtlLwQullWv23F7uY0zO/jBiiVI='; style-src 'self'; img-src 'self' data:; connect-src 'self' https://grist.numerique.gouv.fr https://docs.getgrist.com https://calendar.google.com https://outlook.office365.com https://outlook.office.com https://outlook.live.com https://*.icloud.com https://calendar.proton.me; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' https://docs.getgrist.com/grist-plugin-api.js 'sha256-QKCoK0rq+fu187e6rK2VE4XwUALzvC4+O1sFZd7pU4s='; style-src 'self'; img-src 'self' data:; connect-src 'self' https://grist.numerique.gouv.fr https://docs.getgrist.com https://calendar.google.com https://outlook.office365.com https://outlook.office.com https://outlook.live.com https://*.icloud.com https://calendar.proton.me; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'">
 <!-- Consigne 009 de GFS : le script d'API de Grist écrit ses variables de thème dans #grist-theme ; sans lui, il crée une balise de style que la politique refuse. Un template n'applique rien. -->
 <template id="grist-theme"></template>
 <link rel="stylesheet" href="kit/css/tokens.css?v=0.72.0">
@@ -205,8 +205,10 @@
     "./kit/js/color-palette.js": "./kit/js/color-palette.js?v=0.72.0",
     "./kit/js/color-strings.js": "./kit/js/color-strings.js?v=0.72.0",
     "./kit/js/correcteurs-message.js": "./kit/js/correcteurs-message.js?v=0.72.0",
+    "./kit/js/deposit-message.js": "./kit/js/deposit-message.js?v=0.72.0",
     "./kit/js/dialogs.js": "./kit/js/dialogs.js?v=0.72.0",
     "./kit/js/dom.js": "./kit/js/dom.js?v=0.72.0",
+    "./kit/js/fabrication-message.js": "./kit/js/fabrication-message.js?v=0.72.0",
     "./kit/js/gfs-link.js": "./kit/js/gfs-link.js?v=0.72.0",
     "./kit/js/host.js": "./kit/js/host.js?v=0.72.0",
     "./kit/js/i18n.js": "./kit/js/i18n.js?v=0.72.0",
