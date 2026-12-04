@@ -24,6 +24,8 @@ const DESTRUCTIFS = [
   [/Fermer l'agenda|Close the calendar/i, 'essais-modeles.cjs'],
   [/Tout réafficher pour tous|Show everything again for everyone/i, 'essais-ui.cjs'],
   [/^(Licence|License)/i, 'lien externe'],
+  // La fiche balayée partirait à la corbeille : les boutons suivants (ses valeurs) ne se retrouveraient plus.
+  [/^(Mettre à la corbeille|Move to (the )?trash)/i, 'essais-corbeille.cjs'],
   // Ceux qui vident la zone qu'on balaie (après eux, « À modérer » n'a plus rien à montrer).
   [/^(Publier|Publish|Refuser|Reject)$/i, 'essais-modeles.cjs (« À modérer »)'],
   // « Créer l'agenda » ouvre un second agenda, vide : la suite de la recette ne trouverait plus les exemples du modèle PUI.

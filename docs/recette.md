@@ -465,6 +465,8 @@ En 0.54.0, la sorte « Macro » se dit « Macro-événement », et dans un agend
 
 **Vrai Grist repassé à la 0.54.0** (français, profil PUI, rubrique « Agendas » dépliée par le script) : aucun constat. Barre 10/10, volet 67/67, roue 10/12, menu des vues 13/15, Ajouter un agenda 3/3, fiche 16/16, bulle de création 63/63, À modérer 3/7 (4 laissés à `essais-modeles.cjs`), Nouvel agenda 12/13 (« Créer l'agenda » laissé à son essai), Colonnes et attributs 19/19, Ajouter un attribut 11/11, Corbeille et Raccourcis propres ; vues Semaine, Mois, Année et Liste : libellés propres. Aucun bouton sans effet visible.
 
+**Bulle et fiche de la 0.56.0 repassées dans le vrai Grist** (Jour, Jusqu'au, 480 px) : bulle de création 63/63, fiche 15/16 (« Mettre à la corbeille » laissé à `essais-corbeille.cjs`), aucun constat.
+
 Restent ouverts de la partie 12 : textes en dur mais dans la bonne langue (25, 26, 28, 30) ; noms des Actions figés à la création (32) ; `setCursorPos` dans un agenda (5, à mesurer) ; « tâche » dans le kit (33, demandé à GFS).
 
 ### Ce qui reste à passer à la main
