@@ -62,26 +62,36 @@ const touches = (line, from, to) => {
   return Boolean(start) && start <= to && end >= from;
 };
 
-// Le récap : { periods, groups: [{ key, couleur, cells: [minutes par colonne], total }], totals, total, allDay } ; les types par temps décroissant, « sans type » à la fin.
-export function timeRecap(lines, { scope, day }) {
+// Le type d'une ligne (la valeur de sa colonne Couleur), la mesure par défaut ; sans le statut de modération que porte l'étiquette (`categorieSeule`, moderation-model.js).
+export function byType(line) {
+  const type = String(line?.categorieSeule ?? line?.categorie ?? '').trim();
+  return type ? [{ key: type, couleur: line.couleur ?? null }] : [];
+}
+
+// Le récap : { periods, groups: [{ key, couleur, cells: [minutes par colonne], total }], totals, total, allDay } ; les valeurs par temps décroissant, « sans valeur » à la fin.
+// `keysOf(line)` : les valeurs qui rangent une ligne (measures.js ; par défaut son type) ; une ligne à plusieurs valeurs compte pour chacune, les totaux comptent ses heures une fois.
+export function timeRecap(lines, { scope, day, keysOf = byType }) {
   const { from, to, periods } = recapRange(scope, day);
   const groups = new Map();
+  const totals = periods.map(() => 0);
   let allDay = 0;
   for (const line of lines ?? []) {
     if (!touches(line, from, to)) continue;
     if (!timed(line)) { allDay += 1; continue; }
-    const key = String(line.categorie ?? '').trim() || NO_TYPE;
-    if (!groups.has(key)) groups.set(key, { key, couleur: line.couleur ?? null, cells: periods.map(() => 0), total: 0 });
-    const group = groups.get(key);
+    const keys = keysOf(line);
+    const shares = (keys.length ? keys : [{ key: NO_TYPE, couleur: null }]).filter((k, i, all) => all.findIndex(o => o.key === k.key) === i);
     for (const [d, minutes] of minutesByDay(line)) {
       const at = periods.findIndex(p => d >= p.from && d <= p.to);
       if (at < 0) continue;
-      group.cells[at] += minutes;
-      group.total += minutes;
+      totals[at] += minutes;
+      for (const { key, couleur } of shares) {
+        if (!groups.has(key)) groups.set(key, { key, couleur: couleur ?? null, cells: periods.map(() => 0), total: 0 });
+        groups.get(key).cells[at] += minutes;
+        groups.get(key).total += minutes;
+      }
     }
   }
   const list = [...groups.values()].filter(g => g.total > 0).sort((a, b) => Number(a.key === NO_TYPE) - Number(b.key === NO_TYPE) || b.total - a.total || a.key.localeCompare(b.key, 'fr'));
-  const totals = periods.map((_, i) => list.reduce((sum, g) => sum + g.cells[i], 0));
   return { from, to, periods, groups: list, totals, total: totals.reduce((a, b) => a + b, 0), allDay };
 }
 

@@ -4,6 +4,7 @@
 import { createAgendaHost } from './agenda-host.js';
 import { attachAgendaFiles } from './agenda-open.js';
 import { createRecapWindow } from './recap/recap-window.js';
+import { measuresOf } from './recap/measures.js';
 import { createAttributeHost } from './attribute-host.js';
 import { browserZone } from './bar/zone.js';
 import { createIcsExport } from './export/export-host.js';
@@ -27,6 +28,7 @@ import { createUiProfile } from './ui/apply.js';
 import { createUiWindow } from './ui/window.js';
 import { adminRefusal, byRoles, uiKeyOf, writeRefusal } from './rights/rights.js';
 import { createOwnerProof } from './rights/owner-proof.js';
+import { createAttachmentImages } from './grist/attachment-images.js';
 import { createRightsHost } from './rights/rights-host.js';
 import { visibleColumns } from './rights/visibility.js';
 import { createTrashHost } from './trash/trash-host.js';
@@ -165,7 +167,8 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   // Les agendas en lien (liens .ics relus à l'ouverture) : par-dessus, en lecture seule, au fuseau de la colonne Début.
   const linked = attachFeeds({ I18n, source, getState: () => state, record: entry => shell.record(entry), zone: () => adapter.timeZone() ?? browserZone(), today: () => side.today(),
     onChange: () => render() });
-  const adapter = gristShellAdapter({ getState: () => state, source, side, select, t, today: () => side.today(), language: () => I18n.language, directory, feeds: linked.feeds });
+  const adapter = gristShellAdapter({ getState: () => state, source, side, select, t, today: () => side.today(), language: () => I18n.language, directory, feeds: linked.feeds,
+    images: createAttachmentImages({ grist }) });
   // Le profil d'interface : « Pour tous » est le réglage `cal_ui` de la vue, « Pour moi » reste dans le navigateur (app/ui/).
   const ui = createUiProfile({ root, storage });
   const shell = createShell({ root, I18n, storage, side, flash, redraw: () => drawCalendar(), adapter, ui });
@@ -200,8 +203,10 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
     refusal: () => (state?.status === 'ready' ? null : 'create.notReady') });
   const exportWindow = createExportWindow({ I18n, lines: () => shownLines, shown: () => shell.shown(), today: () => side.today(), ics: exportIcs, hosted: GfsLink.hosted === true || GfsLink.context?.() != null });
   const lineOf = id => adapter.lineOf(id);
-  // « Temps passé… » (roue) : les heures par type des lignes montrées ; rien n'est écrit.
-  const recapWindow = createRecapWindow({ I18n, lines: () => shownLines, today: () => side.today() });
+  // « Temps passé… » (roue) : les heures par type, ou par les attributs choisis, des lignes montrées ; rien n'est écrit.
+  // « Temps passé » mesure par le type, ou par les attributs que la personne choisit (measures.js, retour d'Antoine du 04/12).
+  const recapMeasures = () => (state?.status === 'ready' ? measuresOf(state, (state.model?.tables[state.tableId]?.columns ?? []).find(c => c.id === state.mapping?.color) ?? null, { yes: I18n.t('create.yes') }) : []);
+  const recapWindow = createRecapWindow({ I18n, lines: () => shownLines, today: () => side.today(), measures: recapMeasures });
   side.panel.setRecap({ open: () => recapWindow.open() });
   // « Superposer une table » : cocher une table est un geste de la pile Annuler / Rétablir ; Grist garde le réglage en attente de son « Enregistrer », et l'avis le dit.
   async function toggleOverlay(tableId, on) {

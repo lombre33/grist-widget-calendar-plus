@@ -174,9 +174,9 @@ export function agendaGestures({ state, port, pending, reload, identity, current
     // La liste des champs de l'agenda ouvert (même forme que `cal_attributes`), ou undefined : hors agenda, ou un agenda sans liste (les rubriques sont alors reconnues).
     agendaFields: () => (current.get() ? state.agenda?.settings?.fields : undefined),
     setAgendaFields: list => writeSettings(settings => ({ ...settings, fields: list })),
-    // « Enregistrer » de « Colonnes et attributs » : la liste des attributs, leur présentation (filtres, affichage des choix, logo : presentation.js) et qui les voit (`visibility`,
+    // « Enregistrer » de « Colonnes et attributs » : la liste des attributs, leur présentation (filtres, affichage des choix, logo, bandeau et sous-titre : presentation.js) et qui les voit (`visibility`,
     // app/rights/visibility.js ; absente, celle d'avant reste) d'un seul geste.
-    setAgendaSetup: (list, presentation, seen) => writeSettings(({ side, display, logo, visibility, ...settings }) => {
+    setAgendaSetup: (list, presentation, seen) => writeSettings(({ side, display, logo, header, subtitle, visibility, ...settings }) => {
       const kept = seen === undefined ? visibility : seen;
       return { ...settings, fields: list, ...presentation, ...(kept && Object.keys(kept).length ? { visibility: kept } : {}) };
     }),

@@ -153,6 +153,12 @@ const noter = (zone, regle, detail, extra = {}) => { constats.push({ zone, regle
   for (const [col, nom] of [['Category', 'Catégorie, le type'], ['Themes', 'Thématiques, choix multiple'], ['Organizer', 'Organisateur'], ['Seats', 'Places, un nombre']]) {
     zones.push({ nom: `Colonnes et attributs › ${nom}`, ouvrir: async () => { await menuRoue('columns'); await cadre.locator(`#app-setup-window .setup-card[data-col="${col}"]`).click(); }, portee: '#app-setup-window .setup-detail' });
   }
+  // « Nouvel attribut » dans « Colonnes et attributs » : un Choix unique, valeurs tapées puis prises dans une table (0.62.0).
+  const nouvelAttribut = async () => { await menuRoue('columns'); await cadre.locator('#app-setup-window .setup-card[data-card="new"]').click(); await cadre.locator('#app-setup-window [data-kind="one"]').click(); };
+  zones.push({ nom: 'Colonnes et attributs › Nouvel attribut, Choix unique', ouvrir: nouvelAttribut, portee: '#app-setup-window .setup-detail' });
+  zones.push({ nom: 'Colonnes et attributs › Nouvel attribut, valeurs prises dans une table', ouvrir: async () => { await nouvelAttribut(); await cadre.locator('#app-setup-window .setup-linked button', { hasText: /Prises dans une table|From a table/ }).click(); }, portee: '#app-setup-window .setup-detail' });
+  // « Temps passé… » s'ouvre du volet (bouton `.side-recap`) : mesurer par le type ou par les attributs (0.63.0).
+  zones.push({ nom: 'Temps passé', ouvrir: async () => { await volet(); await cadre.click('#side .side-recap'); await cadre.locator('#app-recap-window .pp-modal-box').waitFor(); }, portee: '#app-recap-window .pp-modal-box' });
   // Chaque ligne de la roue qui ouvre une fenêtre est une zone ; chaque vue du menu des vues aussi.
   await cadre.click('#app-settings');
   const lignesRoue = await cadre.locator('#app-settings-menu [role^="menuitem"]').evaluateAll(els => els.map(e => ({ id: e.dataset.id, texte: e.innerText.split('\n')[0], grise: e.getAttribute('aria-disabled') === 'true' })));
@@ -181,7 +187,7 @@ const noter = (zone, regle, detail, extra = {}) => { constats.push({ zone, regle
   const BOUTONS = 'button, [role^="menuitem"], [role="button"], [role="tab"], a[href], input[type="checkbox"], input[type="radio"], input[aria-disabled="true"]';
   // Un choix déjà fait (la vue en cours, la langue choisie) n'a rien à changer quand on le reclique : il n'est pas compté.
   // La période choisie de « Exporter » (un groupe de boutons, un seul enfoncé) aussi.
-  const DEJA_CHOISI = '[aria-current="true"], [role="menuitemradio"][aria-checked="true"], [role="tab"][aria-selected="true"], .export-periods [aria-pressed="true"]';
+  const DEJA_CHOISI = '[aria-current="true"], [role="menuitemradio"][aria-checked="true"], [role="tab"][aria-selected="true"], .export-periods [aria-pressed="true"], .setup-chips .setup-chip[aria-pressed="true"]';
   const bilanZones = [];
 
   for (const zone of zones) {

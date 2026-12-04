@@ -1,0 +1,120 @@
+// Emplacements de la fiche (retour d'Antoine du 04/12/2026) : « Dans la fiche » de « Colonnes et attributs » (Encadré, En-tête, Sous-titre, Logo ; grisé avec sa raison), et la
+// fiche qui montre le bandeau, le sous-titre sous le titre et le logo en haut à droite, dans le panneau de 700 × 400. L'image vient de Grist : mesurée dans le labo (essais-attributs).
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { demarrer } from './banc.mjs';
+
+let banc;
+before(async () => { banc = await demarrer(); });
+after(async () => { await banc?.arreter(); });
+
+// Un carré de 1 × 1 point, en PNG.
+const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+async function fiche(page, { logo = PNG } = {}) {
+  await page.evaluate(async logo => {
+    const { eventCardContent } = await import('/app/bubble/event-card.js');
+    const { I18n } = await import('/kit/js/i18n.js');
+    globalThis.demandes = [];
+    const boite = Object.assign(document.createElement('div'), { id: 'essai', className: 'app-bubble app-event-card' });
+    boite.style.cssText = 'position: fixed; left: 8px; top: 8px; z-index: 50; width: 400px; max-height: 380px; background: var(--surface);';
+    boite.append(...eventCardContent({ t: (k, v) => I18n.t(k, v), language: 'fr', line: { id: 3, titre: 'Atelier robotique du mercredi', debut: '2026-12-04T10:00', fin: '2026-12-04T11:00', couleur: { fond: '#1d4ed8' } },
+      details: { agenda: 'Agenda PUI', kind: 'Atelier · Bordeaux', subtitle: 'Élèves, Parents', logo: { colId: 'Photo', id: 12 }, rows: [], notes: null },
+      image: async id => { globalThis.demandes.push(id); return logo; }, close: () => {} }));
+    document.body.append(boite);
+  }, logo);
+  return page.locator('#essai');
+}
+
+test('la fiche : le bandeau dit ses attributs, le sous-titre est sous le titre, le logo en haut à droite à côté du titre', async () => {
+  const page = await banc.ouvrir({ largeur: 700, hauteur: 400 });
+  try {
+    const boite = await fiche(page);
+    assert.match(await boite.locator('.app-bubble-band-text').innerText(), /Atelier · Bordeaux · Agenda PUI/i);
+    const logo = boite.locator('.app-bubble-logo');
+    await logo.waitFor();
+    assert.deepEqual(await page.evaluate(() => globalThis.demandes), [12]);
+    assert.equal(await logo.getAttribute('alt'), 'Logo');
+    const [titre, sous, image] = await Promise.all(['.app-bubble-title', '.app-bubble-subtitle', '.app-bubble-logo'].map(s => boite.locator(s).boundingBox()));
+    assert.equal(await boite.locator('.app-bubble-subtitle').innerText(), 'Élèves, Parents');
+    assert.ok(sous.y >= titre.y + titre.height - 1, 'le sous-titre est sous le titre');
+    assert.ok(image.x >= titre.x + titre.width, 'le logo est à droite du titre');
+    assert.ok(Math.abs(image.y - titre.y) < 8, 'en haut, à la hauteur du titre');
+    assert.ok(image.x + image.width <= 408 + 1, 'dans la fiche');
+    assert.deepEqual(page.erreurs, []);
+  } finally {
+    await page.contexte.close();
+  }
+});
+
+test('la fiche : une image illisible n\'est pas montrée, le titre garde toute la largeur', async () => {
+  const page = await banc.ouvrir({ largeur: 700, hauteur: 400 });
+  try {
+    const boite = await fiche(page, { logo: null });
+    await page.waitForFunction(() => globalThis.demandes.length === 1);
+    await page.waitForFunction(() => !document.querySelector('#essai .app-bubble-logo'));
+    assert.deepEqual(page.erreurs, []);
+    assert.equal(await boite.locator('.app-bubble-subtitle').count(), 1);
+  } finally {
+    await page.contexte.close();
+  }
+});
+
+const colonne = (id, type, extra = {}) => ({ id, label: id, type, isFormula: false, choices: [], ...extra });
+const TABLE = { Evenements: { columns: [colonne('Titre', 'Text'), colonne('Debut', 'DateTime:Europe/Paris'), colonne('Ville', 'Choice', { choices: [{ value: 'Bordeaux' }] }),
+  colonne('Public', 'ChoiceList', { choices: [{ value: 'Élèves' }] }), colonne('Affiche', 'Attachments')] } };
+
+async function reglages(page) {
+  await page.evaluate(async tables => {
+    const { createSetupWindow } = await import('/app/setup/setup-window.js');
+    const { I18n } = await import('/kit/js/i18n.js');
+    const { recognize } = await import('/app/grist/mapping.js');
+    const modele = { tables };
+    globalThis.appels = [];
+    // La Ville sert de type (la colonne des couleurs).
+    const propose = id => { const found = recognize(modele.tables[id]?.columns ?? []); return { ...found, mapping: { ...found.mapping, color: 'Ville' } }; };
+    const source = {
+      state: { status: 'ready', model: modele, sectionTable: 'Evenements', tableId: 'Evenements', mapping: propose('Evenements').mapping, saved: true, rows: [], presentation: {} },
+      attributeOrder: () => ({ ids: ['Ville', 'Public', 'Affiche'], saved: true }),
+      tableRows: async () => [],
+      async saveSetup(brouillon) { globalThis.appels.push(JSON.parse(JSON.stringify(brouillon))); return { undo: async () => {}, redo: async () => {} }; },
+      tables: () => Object.keys(modele.tables),
+      columnsOf: id => modele.tables[id]?.columns ?? [],
+      propose,
+      save: async () => ({ ok: true }),
+    };
+    createSetupWindow({ I18n, source, onSaved: () => {} }).open();
+  }, TABLE);
+  return page.locator('#app-setup-window');
+}
+
+test('« Dans la fiche » : le type est en en-tête ; Public en sous-titre, Affiche en logo ; ce qui ne convient pas est grisé avec sa raison ; Enregistrer garde les emplacements', async () => {
+  const page = await banc.ouvrir({ largeur: 700, hauteur: 400 });
+  try {
+    const win = await reglages(page);
+    const presse = () => win.locator('.setup-place .setup-chip[aria-pressed="true"]').getAttribute('data-value');
+    const puce = valeur => win.locator(`.setup-place .setup-chip[data-value="${valeur}"]`);
+    await win.locator('[data-card="col:Ville"]').click();
+    assert.equal(await presse(), 'header', 'le type est au bandeau par défaut');
+    assert.deepEqual(await win.locator('.setup-place .setup-chip').allInnerTexts(), ['Encadré', 'En-tête', 'Sous-titre', 'Logo']);
+    await win.locator('[data-card="col:Public"]').click();
+    assert.equal(await presse(), 'panel');
+    assert.equal(await win.locator('.setup-place-note').count(), 0);
+    await puce('logo').click({ force: true });
+    assert.equal(await win.locator('.setup-detail-reason').innerText(), 'Seule une Image peut servir de logo.');
+    await puce('subtitle').click();
+    assert.equal(await presse(), 'subtitle');
+    assert.match(await win.locator('.setup-place-note').innerText(), /se modifie dans Grist/);
+    await win.locator('[data-card="col:Affiche"]').click();
+    await puce('header').click({ force: true });
+    assert.equal(await win.locator('.setup-detail-reason').innerText(), 'Une image ne se lit pas en texte : elle peut servir de logo.');
+    await puce('logo').click();
+    assert.equal(await presse(), 'logo');
+    await win.locator('.pp-modal-primary').click();
+    await page.waitForFunction(() => globalThis.appels.length === 1);
+    assert.deepEqual(await page.evaluate(() => globalThis.appels[0].presentation), { subtitle: 'Public', logo: 'Affiche' });
+    assert.deepEqual(page.erreurs, []);
+  } finally {
+    await page.contexte.close();
+  }
+});

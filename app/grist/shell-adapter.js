@@ -157,7 +157,8 @@ export function repeatRefusal(state, line, which = 'rule') {
 
 // getState() : l'état de la source ; side : le volet (sa recherche) ; select(id) : sélectionner une ligne dans Grist ; directory : { hosted() : GFS héberge l'app,
 // choose(titre) : la fenêtre de l'annuaire de GFS, qui rend la personne ou null ; tables() : les tables des annuaires que GFS a dites, [] tant qu'il n'a rien dit }.
-export function gristShellAdapter({ getState, source, side, select, t, today, feeds = null, language = () => 'fr', directory = { hosted: () => false, choose: null, tables: () => [] } }) {
+// images : les images des Pièces jointes (attachment-images.js), pour le logo de la fiche.
+export function gristShellAdapter({ getState, source, side, select, t, today, feeds = null, images = null, language = () => 'fr', directory = { hosted: () => false, choose: null, tables: () => [] } }) {
   const directoryTables = () => directory.tables?.() ?? [];
   const words = () => ({ yes: t('side.yes'), no: t('side.no'), language: language() });
   // Un geste écrit par la source ({ undo, redo } : des actions de Grist) en de quoi Annuler et Rétablir ; null quand rien n'a été écrit.
@@ -173,6 +174,8 @@ export function gristShellAdapter({ getState, source, side, select, t, today, fe
     lineOf: id => (feeds?.isFeed(id) ? (ready(getState()) ? feeds.lineOf(id) : null) : lineOf(getState(), id)),
     detailsOf: id => (feeds?.isFeed(id) ? feeds.detailsOf(id) : detailsOf(getState(), seriesIdOf(id), words(), source.me?.() ?? null)),
     answerRefusal: line => answerRefusal(getState(), line),
+    // Le logo de la fiche : l'image d'une Pièce jointe en `data:`, ou null.
+    image: id => images?.load(id) ?? Promise.resolve(null),
     async respond(id, colId, value) { return stepsOf(await source.respond(seriesIdOf(id), colId, value)); },
     // Grist ne place le curseur que dans la table de la vue : une ligne superposée ne s'y montre pas.
     showRefusal: line => (foreign(line) ? 'overlay.noShow' : null),

@@ -30,6 +30,11 @@ export function fieldRow(column, value, language = 'fr') {
   const shared = { id: column.id, label: column.label };
   if (base === 'Numeric' || base === 'Int') return typeof value === 'number' ? { ...shared, kind: 'num', value: new Intl.NumberFormat(language).format(value), href: null } : { ...shared, kind: 'num', value: String(value), href: null };
   if (base === 'Date' || base === 'DateTime') return { ...shared, kind: 'date', value: dateText(value, column, language), href: null };
+  // Une Image (Pièces jointes, ['L', 12, 13]) : son nombre d'images ; elle se voit en logo de la fiche (presentation.js).
+  if (base === 'Attachments') {
+    const count = (Array.isArray(value) ? value.slice(value[0] === 'L' ? 1 : 0) : [value]).filter(id => Number.isInteger(id) && id > 0).length;
+    return count ? { ...shared, kind: 'text', value: `${count} image${count > 1 ? 's' : ''}`, href: null } : null; // le même mot en français et en anglais
+  }
   const text = String(value).trim();
   if (column.widget === 'HyperLink' || isWeb(text)) {
     const link = linkOf(text);
