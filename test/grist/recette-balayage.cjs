@@ -348,8 +348,11 @@ async function balayer(env) {
         const signe = `${b.texte}|${b.id}|${b.data}`;
         let signes = await relever();
         // Une rubrique du volet repliée par un clic d'avant le reste au rechargement : on rouvre les rubriques repliées avant de conclure.
-        if (!signes.includes(signe)) {
-          for (const tete of await cadre.locator(`${zone.portee} .side-head[aria-expanded="false"]`).all()) await tete.click().catch(() => {});
+        // (Une rubrique repliée en cache d'autres, repliées aussi : on recommence tant qu'il en reste.)
+        for (let tour = 0; tour < 4 && !signes.includes(signe); tour++) {
+          const repliees = await cadre.locator(`${zone.portee} .side-head[aria-expanded="false"]`).all();
+          if (!repliees.length) break;
+          for (const tete of repliees) await tete.click().catch(() => {});
           signes = await relever();
         }
         const place = signes[b.i] === signe ? b.i : signes.indexOf(signe);

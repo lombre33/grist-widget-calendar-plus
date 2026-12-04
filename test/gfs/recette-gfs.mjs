@@ -19,7 +19,8 @@ const sortie = process.env.CAL_BILAN || '/tmp/calendrier-recette-gfs';
 const filtre = (process.env.CAL_ZONES || '').split(',').map(x => x.trim()).filter(Boolean);
 const bord = process.env.LAB_BORD || null;
 const APP_URL = /(apps\/calendrier|grist-widget-calendar-plus)\//;
-const KNOWN = /Applying inline style violates|Refused to apply inline style because it violates|no access tokens|getAccessToken|CommStub method failed: fetchTable/;
+// Publipostage+ n'est pas dans la copie de GFS du labo : « Modifier le modèle » et l'export l'ouvrent, et le labo répond 404 (le labo, pas l'app).
+const KNOWN = /Applying inline style violates|Refused to apply inline style because it violates|no access tokens|getAccessToken|CommStub method failed: fetchTable|status of 404 \(Not Found\) \(http:\/\/127\.0\.0\.1:8911\/prototype\/apps\/publipostage\//;
 const MENU = lang === 'fr' ? 'Depuis un modèle…' : 'From a template…';
 const APP = lang === 'fr' ? 'Calendrier+' : 'Calendar+';
 const FIRST = lang === 'fr' ? 'Agenda d\'événements innovation' : 'Innovation events calendar';
@@ -28,7 +29,7 @@ const TABLES = ['Calendrier_Events', 'Calendrier_Agendas', 'Calendrier_Macros'];
 const lab = await startLab({ lang, user: { Email: 'ana@exemple.org', Name: 'Ana', IsLoggedIn: true, UserID: 101 } });
 const { page } = lab;
 const erreurs = [];
-page.on('console', message => { if (message.type() === 'error' && !KNOWN.test(message.text())) erreurs.push(`${message.text().slice(0, 200)} (${message.location().url || ''})`); });
+page.on('console', message => { if (message.type() === 'error' && !KNOWN.test(`${message.text()} (${message.location().url || ''})`)) erreurs.push(`${message.text().slice(0, 200)} (${message.location().url || ''})`); });
 page.on('pageerror', error => erreurs.push(error.message));
 let effetsHors = 0;
 page.context().on('page', p => { effetsHors++; p.close().catch(() => {}); });
