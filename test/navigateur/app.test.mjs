@@ -84,10 +84,10 @@ test('le menu de la roue tient dans 700 × 400, sous la roue, calé à droite ; 
   const cadre = await page.locator('#app-settings-menu').boundingBox();
   const roue = await page.locator('#app-settings').boundingBox();
   assert.ok(cadre.y >= roue.y + roue.height && cadre.y + cadre.height <= 400 && cadre.x >= 0 && cadre.x + cadre.width <= 700, JSON.stringify(cadre));
-  // Hors de Grist, les trois premières lignes sont grisées : le clavier arrive sur la première utilisable (« Exporter en .ics », qui marche sur la démonstration), et les flèches
+  // Hors de Grist, les deux premières lignes sont grisées : le clavier arrive sur la première utilisable (« Exporter… », qui marche sur la démonstration), et les flèches
   // passent aussi par les grisées.
   const actif = () => page.evaluate(() => document.activeElement.textContent);
-  assert.match(await actif(), /^Exporter en \.ics/);
+  assert.match(await actif(), /^Exporter…/);
   await page.keyboard.press('ArrowDown');
   assert.equal(await actif(), 'Simplifier l\'affichage…', 'la ligne du profil d\'interface (03/12), juste après l\'export');
   await page.keyboard.press('ArrowDown');

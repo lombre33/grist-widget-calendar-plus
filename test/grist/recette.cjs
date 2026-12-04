@@ -125,13 +125,21 @@ const noter = (zone, regle, detail, extra = {}) => { constats.push({ zone, regle
   // Les zones : comment les ouvrir depuis l'état de départ, et où chercher leurs boutons.
   const menuRoue = async id => { await cadre.click('#app-settings'); await cadre.locator(`#app-settings-menu [data-id="${id}"]`).click(); };
   const fenetre = sel => `${sel} .pp-modal-box`;
+  // Le cadre étroit montre un jour à la fois (onglets) : le premier événement peut être un autre jour qu'aujourd'hui. On passe les onglets jusqu'à en voir un (la fiche
+  // ne s'ouvrait pas le vendredi 4 décembre, jour sans événement dans l'agenda du modèle PUI).
+  const premierEvenement = async () => {
+    const carte = () => cadre.locator('#calendar .cal-carte:visible, #calendar .cal-evt:visible').first();
+    const onglets = cadre.locator('.cal-onglet[data-jour]');
+    for (let i = 0, n = await onglets.count(); i < n && !(await carte().count()); i++) await onglets.nth(i).click();
+    await carte().click();
+  };
   const zones = [
     { nom: 'barre', ouvrir: async () => {}, portee: '#app-bar' },
     { nom: 'volet', ouvrir: volet, portee: '#side' },
     { nom: 'roue', ouvrir: async () => cadre.click('#app-settings'), portee: '#app-settings-menu' },
     { nom: 'menu des vues', ouvrir: async () => cadre.click('#app-views'), portee: '.app-menu' },
     { nom: 'Ajouter un agenda', ouvrir: async () => { await agendas(); await cadre.click('.side-add-agenda'); }, portee: '#side-add-agenda-menu' },
-    { nom: 'fiche d\'un événement', ouvrir: async () => cadre.locator('#calendar .cal-carte:visible, #calendar .cal-evt:visible').first().click(), portee: '.app-bubble[role="dialog"]' },
+    { nom: 'fiche d\'un événement', ouvrir: premierEvenement, portee: '.app-bubble[role="dialog"]' },
     { nom: 'bulle de création', ouvrir: async () => cadre.click('#app-create'), portee: '.app-create' },
     { nom: 'À modérer', ouvrir: async () => cadre.click('#app-moderate'), portee: fenetre('#app-moderation-window') },
     { nom: 'Nouvel agenda', ouvrir: async () => { await agendas(); await cadre.click('.side-add-agenda'); await cadre.locator('#side-add-agenda-menu [data-id="new"]').click(); }, portee: fenetre('#app-agenda-window') },
@@ -162,7 +170,8 @@ const noter = (zone, regle, detail, extra = {}) => { constats.push({ zone, regle
   };
   const BOUTONS = 'button, [role^="menuitem"], [role="button"], [role="tab"], a[href], input[type="checkbox"], input[type="radio"]';
   // Un choix déjà fait (la vue en cours, la langue choisie) n'a rien à changer quand on le reclique : il n'est pas compté.
-  const DEJA_CHOISI = '[aria-current="true"], [role="menuitemradio"][aria-checked="true"], [role="tab"][aria-selected="true"]';
+  // La période choisie de « Exporter » (un groupe de boutons, un seul enfoncé) aussi.
+  const DEJA_CHOISI = '[aria-current="true"], [role="menuitemradio"][aria-checked="true"], [role="tab"][aria-selected="true"], .export-periods [aria-pressed="true"]';
   const bilanZones = [];
 
   for (const zone of zones) {

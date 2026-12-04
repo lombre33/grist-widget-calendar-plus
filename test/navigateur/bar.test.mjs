@@ -43,7 +43,7 @@ test('1440 × 850 : la barre unique de la maquette, dans son ordre, sur une lign
   await avecLaBarre(GRAND, async page => {
     await page.keyboard.press('s');
     assert.deepEqual(await visibles(page), ['app-side-toggle', 'app-bar-table', 'app-today', 'app-prev', 'app-next', 'app-period', 'app-bar-search', 'app-undo', 'app-redo',
-      'app-bar-mode', 'app-past', 'app-undated', 'app-views', 'app-settings', 'app-logo'], 'volet ouvert en grand : « + » laisse sa place à « Créer » en tête du volet');
+      'app-bar-mode', 'app-past', 'app-undated', 'app-views', 'app-export', 'app-settings', 'app-logo'], 'volet ouvert en grand : « + » laisse sa place à « Créer » en tête du volet ; « Exporter » avant la roue (maquette v4)');
     assert.equal(Math.round((await page.locator('.app-bar').boundingBox()).height), 52);
     assert.equal(await page.locator('.cal-barre').count(), 0);
     assert.equal(await page.locator('.app-bar-end #app-settings').count(), 1);
@@ -63,7 +63,7 @@ test('de 700 à 1440 px, la semaine au titre le plus long : la période n\'est j
     await page.keyboard.press('s');
     // La semaine qui chevauche deux années a le titre le plus long (« 28 déc. 2026 – 3 janvier 2027 · S53 »).
     for (let n = 0; n < 60 && !/\d{4} – .*\d{4}/.test(await periode(page)); n += 1) await page.locator('#app-next').click();
-    for (const largeur of [1440, 1380, 1379, 1190, 1189, 1060, 1059, 940, 939, 900, 700]) {
+    for (const largeur of [1440, 1416, 1415, 1226, 1225, 1096, 1095, 976, 975, 900, 899, 700]) {
       await page.setViewportSize({ width: largeur, height: largeur > 800 ? 800 : 400 });
       // Le volet passe en mode panneau sous 900 px au changement du media, un temps après le redimensionnement : on l'attend.
       await page.waitForFunction(mode => document.getElementById('app').dataset.sideMode === mode, largeur >= 900 ? 'push' : 'over');
@@ -73,7 +73,7 @@ test('de 700 à 1440 px, la semaine au titre le plus long : la période n\'est j
           const p = document.getElementById('app-period');
           const barre = document.querySelector('.app-bar');
           const shown = selector => document.querySelector(selector)?.getBoundingClientRect().width > 0;
-          return { coupee: p.scrollWidth - p.clientWidth, deborde: barre.scrollWidth - barre.clientWidth, mode: shown('.app-bar-mode'), passe: shown('#app-past'), recherche: shown('.app-bar-search'),
+          return { coupee: p.scrollWidth - p.clientWidth, deborde: barre.scrollWidth - barre.clientWidth, mode: shown('.app-bar-mode'), passe: shown('#app-past'), recherche: shown('.app-bar-search'), exporter: shown('#app-export'),
             rechercheVolet: shown('.side-search'), volet: document.getElementById('app').dataset.side, roue: document.getElementById('app-settings').getBoundingClientRect().left,
             largeurs: [...barre.children].map(e => `${e.id || e.className.split(' ')[0]} ${Math.round(e.getBoundingClientRect().width)}`).join(', '),
             fin: Math.max(...[...barre.children].filter(e => !e.matches('.app-bar-end') && e.getBoundingClientRect().width > 0).map(e => e.getBoundingClientRect().right)) };
@@ -82,10 +82,11 @@ test('de 700 à 1440 px, la semaine au titre le plus long : la période n\'est j
         assert.ok(mesure.coupee <= 0, `${ou} : la période est coupée de ${mesure.coupee} px (${mesure.largeurs})`);
         assert.ok(mesure.deborde <= 0, `${ou} : la barre déborde de ${mesure.deborde} px`);
         assert.ok(mesure.fin <= mesure.roue + 1, `${ou} : rien ne passe sous la roue`);
-        assert.equal(mesure.mode, largeur >= 1380, `${ou} : Heures | Événements (le menu des vues le garde)`);
-        assert.equal(mesure.passe, largeur >= 940, `${ou} : « Masquer ce qui est passé » (le menu des vues le garde)`);
-        assert.equal(mesure.recherche, largeur >= 1190, `${ou} : la recherche de la barre`);
-        if (mesure.volet === 'open') assert.equal(mesure.rechercheVolet, largeur < 1190, `${ou} : la recherche du volet prend le relais`);
+        assert.equal(mesure.mode, largeur >= 1416, `${ou} : Heures | Événements (le menu des vues le garde ; chaque seuil a pris 36 px avec le bouton « Exporter » de la 0.56.0)`);
+        assert.equal(mesure.passe, largeur >= 976, `${ou} : « Masquer ce qui est passé » (le menu des vues le garde)`);
+        assert.equal(mesure.recherche, largeur >= 1226, `${ou} : la recherche de la barre`);
+        assert.equal(mesure.exporter, largeur >= 976, `${ou} : « Exporter » (la roue le garde)`);
+        if (mesure.volet === 'open') assert.equal(mesure.rechercheVolet, largeur < 1226, `${ou} : la recherche du volet prend le relais`);
         await page.locator('#app-side-toggle').click();
         if (largeur < 900 && volet === 'tel quel') await page.keyboard.press('Escape');
       }

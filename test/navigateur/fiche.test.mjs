@@ -1,8 +1,7 @@
 // Les idées d'Antoine du 02/12/2026 dans un vrai navigateur, sur la démonstration : les tâches de la description cochées dans la fiche (avec Annuler), « Reporter » et
-// « Exporter en .ics » (un vrai fichier téléchargé). Dans Grist, les mêmes gestes se mesurent dans le labo (test/grist/essais.cjs).
+// « Exporter… » (la fenêtre ; son fichier .ics dans export.test.mjs). Dans Grist, les mêmes gestes se mesurent dans le labo (test/grist/essais.cjs).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import { demarrer } from './banc.mjs';
 
 let banc;
@@ -68,18 +67,15 @@ test('« Reporter » : trois pastilles et un jour au choix ; « +1 semaine » d�
   });
 });
 
-test('« Exporter en .ics » (roue) : un vrai fichier téléchargé, avec les événements datés de la démonstration', async () => {
+// Le .ics part maintenant de la fenêtre « Exporter » (0.56.0), sur une période : son téléchargement se mesure dans test/navigateur/export.test.mjs, à une date fixée.
+test('« Exporter… » (roue) : la fenêtre « Exporter » s\'ouvre, avec le fichier .ics actif sur la démonstration', async () => {
   await avecLaPage({ largeur: 1440, hauteur: 850 }, async page => {
     await page.locator('#app-settings').click();
     const ligne = page.locator('#app-settings-menu [data-id="export"]');
     assert.notEqual(await ligne.getAttribute('aria-disabled'), 'true');
-    const [telechargement] = await Promise.all([page.waitForEvent('download'), ligne.click()]);
-    assert.match(telechargement.suggestedFilename(), /\.ics$/);
-    const texte = await readFile(await telechargement.path(), 'utf8');
-    assert.ok(texte.startsWith('BEGIN:VCALENDAR\r\n'));
-    assert.equal((texte.match(/BEGIN:VEVENT/g) ?? []).length, 9, 'neuf événements datés (dont les deux de la Semaine de l\'innovation), les deux « Sans date » laissés');
-    assert.ok(texte.includes('SUMMARY:Point d\'équipe'));
-    await page.getByText('9 événement(s) exporté(s) ; 2 sans date laissé(s) de côté').waitFor();
+    await ligne.click();
+    await page.locator('#app-export-title').waitFor();
+    assert.equal(await page.locator('#app-export-window .export-format[data-format="ics"]').getAttribute('aria-disabled'), 'false');
   });
 });
 

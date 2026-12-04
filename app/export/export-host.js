@@ -1,4 +1,4 @@
-// « Exporter en .ics » dans la roue : les événements que montrent les filtres, en fichier, pour un autre agenda. Le module qui écrit le fichier (ics.js) ne se charge qu'au premier
+// « Fichier .ics » de la fenêtre « Exporter » : les événements que montrent les filtres sur la période choisie, en fichier, pour un autre agenda. Le module qui écrit le fichier (ics.js) ne se charge qu'au premier
 // usage. Rien n'est écrit dans Grist ; l'avis dit combien d'événements partent, et combien restent (« Sans date »).
 import { h } from '../../kit/js/dom.js';
 
@@ -12,16 +12,18 @@ function download(text, name) {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
-// lines() : les lignes du module après les filtres ; zone() : le fuseau des heures ; source() : la table (le nom du fichier et de l'agenda) ; refusal() : une clé de texte quand
-// l'export n'a pas de sens (rien à lire), sinon null ; flash(clé, { vars }) : l'avis de l'hôte. `save` remplace le téléchargement dans les essais.
-export function createIcsExport({ lines, zone, source, refusal = () => null, flash, save = download }) {
+// lines() : les lignes du module après les filtres ; zone() : le fuseau des heures ; source() : la table (l'identifiant stable des événements) ; name() : le nom que la personne
+// voit (l'agenda ouvert, sinon la table : le nom de l'agenda dans le fichier et le nom du fichier) ; refusal() : une clé de texte quand l'export n'a pas de sens (rien à lire),
+// sinon null ; flash(clé, { vars }) : l'avis de l'hôte. `save` remplace le téléchargement dans les essais. La fenêtre « Exporter » passe les lignes de sa période et son nom
+// (« décembre 2026 »), qui finit dans le nom du fichier.
+export function createIcsExport({ lines, zone, source, name = source, refusal = () => null, flash, save = download }) {
   return {
-    problem: () => refusal() ?? (lines().length ? null : 'export.empty'),
-    async run() {
+    problem: (list = lines()) => refusal() ?? (list.length ? null : 'export.empty'),
+    async run({ lines: list = lines(), label = '' } = {}) {
       const { fileName, toIcs } = await import('./ics.js');
-      const made = toIcs(lines(), { zone: zone(), source: source() });
+      const made = toIcs(list, { zone: zone(), source: source(), name: name() });
       if (!made.count) { flash('export.noDated'); return made; }
-      save(made.text, fileName(source()));
+      save(made.text, fileName([name(), label].filter(Boolean).join(' ')));
       flash(made.skipped ? 'export.doneSkipped' : 'export.done', { vars: { n: made.count, skipped: made.skipped } });
       return made;
     },

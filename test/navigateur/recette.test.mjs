@@ -22,7 +22,8 @@ const PERMIS = ['Français', 'English', 'Grist Factory', 'Grist'];
 
 const BOUTONS = 'button, [role^="menuitem"], [role="button"], [role="tab"], input[type="checkbox"], input[type="radio"]';
 // Un choix déjà fait (la vue en cours, la langue choisie) n'a rien à changer quand on le reclique : il n'est pas compté.
-const DEJA_CHOISI = '[aria-current="true"], [role="menuitemradio"][aria-checked="true"], [role="tab"][aria-selected="true"]';
+// La période choisie de « Exporter » (un groupe de boutons, un seul enfoncé) aussi.
+const DEJA_CHOISI = '[aria-current="true"], [role="menuitemradio"][aria-checked="true"], [role="tab"][aria-selected="true"], .export-periods [aria-pressed="true"]';
 // Le volet passe par-dessus le calendrier dans le panneau étroit : il est refermé avant d'ouvrir une autre zone.
 const fermerVolet = async page => { if (await page.locator('#side').isVisible()) await page.click('#app-side-toggle'); };
 // La barre part de la période suivante : « Aujourd'hui » a ainsi quelque chose à faire.
@@ -33,6 +34,8 @@ const ZONES = [
   { nom: 'volet', ouvrir: async page => { if (!(await page.locator('#side').isVisible())) await page.click('#app-side-toggle'); }, portee: '#side' },
   { nom: 'fiche', ouvrir: async page => { await fermerVolet(page); await page.locator('#calendar .cal-carte:visible, #calendar .cal-evt:visible, #calendar .cal-bloc:visible').first().click(); }, portee: '.app-bubble[role="dialog"]' },
   { nom: 'bulle de création', ouvrir: async page => { await fermerVolet(page); await page.click('#app-create'); }, portee: '.app-create' },
+  // « Exporter » (0.56.0) : à 700 × 400, le bouton laisse sa place à la période ; la fenêtre s'ouvre par la roue.
+  { nom: 'Exporter', ouvrir: async page => { await fermerVolet(page); await page.click('#app-settings'); await page.locator('#app-settings-menu [data-id="export"]').click(); }, portee: '#app-export-window .pp-modal-box' },
 ];
 
 // Tout le texte visible de la page : texte, aria-label, title, placeholder.

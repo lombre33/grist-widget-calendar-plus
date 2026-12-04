@@ -502,6 +502,8 @@ export function createShell({ root, I18n, storage, side, flash, adapter, redraw,
     record: entry => record(ctx, entry),
     recordMove: (line, moved, steps) => recordMove(ctx, line, moved, steps),
     get barEnd() { return ctx.bar?.end ?? null; },
+    // Ce que montre le calendrier (la fenêtre « Exporter » en part) : son jour courant, ses bornes, le premier jour de la semaine.
+    shown: () => ({ jourCourant: ctx.state?.jourCourant, debut: ctx.state?.debut, fin: ctx.state?.fin, firstDay: ctx.display.firstDay }),
     attach: created => attach(ctx, created),
     // Les options du module qui viennent de la coquille : les choix d'affichage, la barre et la création laissées à l'hôte, le fuseau du coin de l'en-tête des jours.
     options: () => ({ ...moduleOptions(ctx.display), barre: false, saisie: 'hote', fuseau: utcLabel(adapter.timeZone?.() ?? browserZone()) }),

@@ -88,11 +88,12 @@ function seriesOnce(lines) {
 }
 
 // lines : les lignes du module ({ id, titre, debut, fin, lieu, categorie, responsables, description }) ; zone : le fuseau des heures (celui de la colonne Début, ou du navigateur) ;
-// source : la table (l'identifiant des événements et le nom de l'agenda) ; now : l'instant de l'export. Rend { text, count, skipped } : `skipped` compte les « Sans date ».
-export function toIcs(lines, { zone = 'UTC', source = '', now = new Date() } = {}) {
+// source : la table (l'identifiant des événements) ; name : le nom de l'agenda, que la personne voit (la table à défaut) ; now : l'instant de l'export. Rend { text, count, skipped } :
+// `skipped` compte les « Sans date ».
+export function toIcs(lines, { zone = 'UTC', source = '', name = source, now = new Date() } = {}) {
   const stamp = utcStamp(Math.floor(now.getTime() / 1000));
   const out = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Grist Factory//Calendrier+//FR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
-  if (source) out.push(`X-WR-CALNAME:${escapeText(source)}`);
+  if (name) out.push(`X-WR-CALNAME:${escapeText(name)}`);
   if (zone) out.push(`X-WR-TIMEZONE:${zone}`);
   let count = 0;
   let skipped = 0;
@@ -104,8 +105,8 @@ export function toIcs(lines, { zone = 'UTC', source = '', now = new Date() } = {
   return { text: out.map(fold).join(CRLF) + CRLF, count, skipped };
 }
 
-// Le nom du fichier : la table, en lettres simples (Chromium nomme « download » un fichier aux lettres accentuées, mesuré le 02/12), sans ce qu'un système de fichiers refuse.
+// Le nom du fichier : l'agenda (et la période, « nov. » sans son point), en lettres simples (Chromium nomme « download » un fichier aux lettres accentuées, mesuré le 02/12), sans ce qu'un système de fichiers refuse.
 export function fileName(source) {
-  const plain = String(source || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9_.-]+/g, '-').replace(/^[-.]+|-+$/g, '');
+  const plain = String(source || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
   return `${plain || 'calendrier'}.ics`;
 }

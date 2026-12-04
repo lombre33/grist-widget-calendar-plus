@@ -208,7 +208,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 #app[data-hide~="search"] .app-bar-search, #app[data-hide~="search"] .side-search,
 #app[data-hide~="undo"] #app-undo, #app[data-hide~="undo"] #app-redo,
 #app[data-hide~="mode"] .app-bar > .app-bar-mode, #app[data-hide~="past"] #app-past, #app[data-hide~="undated"] #app-undated,
-#app[data-hide~="create"] #app-create, #app[data-hide~="create"] .side-create-slot,
+#app[data-hide~="create"] #app-create, #app[data-hide~="create"] .side-create-slot, #app[data-hide~="export"] #app-export,
 #app[data-hide~="side"] #side, #app[data-hide~="side"] #app-side-toggle, #app[data-hide~="month"] .side-month-slot,
 #app[data-hide~="rubrics"] .side-section[data-key^="attr:"], #app[data-hide~="rubrics"] .side-empty-rubrics, #app[data-hide~="rubrics"] .side-hidden,
 #app[data-hide~="recap"] .side-recap { display: none; }

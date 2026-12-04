@@ -1,6 +1,7 @@
 // Les textes de l'app autonome (hors module), en français et en anglais ensemble.
 import { UI_TEXTS } from './ui/texts.js';
 import { MACRO_TEXTS } from './macro/texts.js';
+import { EXPORT_TEXTS } from './export/texts.js';
 import { AGENDA_TEXTS } from './grist/agenda-texts.js';
 import { SETUP_TEXTS } from './setup/setup-texts.js';
 import { TRASH_TEXTS } from './trash/trash-texts.js';
@@ -43,8 +44,6 @@ export const TEXTS = {
   'recap.allDay': { fr: '{n} {n|événement sur la journée entière ne compte|événements sur la journée entière ne comptent} pas : ils n\'ont pas d\'heures.', en: '{n} all-day {n|event is|events are} not counted: they have no hours.' },
   'menu.feeds': { fr: 'Agendas en lien…', en: 'Linked calendars…' },
   'menu.feedsSub': { fr: 'Google, Outlook, iCloud… relus à chaque ouverture', en: 'Google, Outlook, iCloud… read again on each opening' },
-  'menu.export': { fr: 'Exporter en .ics', en: 'Export as .ics' },
-  'menu.exportSub': { fr: 'Les événements filtrés, pour Google Agenda ou Outlook', en: 'The filtered events, for Google Calendar or Outlook' },
   'export.empty': { fr: 'Aucun événement à exporter : les filtres n\'en montrent aucun.', en: 'No event to export: the filters show none.' },
   'export.noDated': { fr: 'Aucun événement daté : les « Sans date » ne s\'exportent pas.', en: 'No dated event: the "No date" ones are not exported.' },
   'export.done': { fr: '{n} événement(s) exporté(s) dans un fichier .ics', en: '{n} event(s) exported to an .ics file' },
@@ -440,6 +439,7 @@ export const TEXTS = {
   'done.redone': { fr: 'Rétabli : {what}', en: 'Redone: {what}' },
   ...UI_TEXTS,
   ...MACRO_TEXTS,
+  ...EXPORT_TEXTS,
   ...AGENDA_TEXTS,
   ...SETUP_TEXTS,
   ...TRASH_TEXTS,
