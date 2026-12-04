@@ -133,7 +133,10 @@ export function attributeDetail(info, { t, table, inAgenda = false, rows, isType
   const name = h('input', { type: 'text', id: 'setup-name', class: 'attr-input', value: info.label ?? '' });
   name.addEventListener('change', () => onRename(name.value));
   const lost = info.column && info.values ? usedValue(info.column, info.values, rows) : null;
-  const canType = info.kind === 'one' && !info.isNew ? info.from === 'one' : info.created?.template.type === 'Choice';
+  // « Sert de type » : un Choix unique existant seulement. Un attribut à créer n'a pas encore de colonne (le cocher vidait le type d'avant, recette du 04/12) ; des valeurs prises
+  // dans une table (une Référence) n'ont pas de couleur. Grisé avec sa raison, jamais masqué.
+  const canType = !info.isNew && info.kind === 'one' && info.from === 'one';
+  const typeReason = canType ? null : !info.isNew || info.created?.template.type !== 'Choice' ? 'setup.typeOnlyChoice' : info.linked ? 'setup.typeLinked' : 'setup.typeNew';
   const remove = info.isNew ? ['setup.dropNew', null] : info.empty ? ['setup.delete', 'setup.deleteSub'] : ['setup.detach', 'setup.detachSub'];
   const where = inAgenda ? (info.isNew ? t('setup.columnNewAgenda') : t('setup.columnAgenda', { column: info.label ?? info.colId })) : info.isNew ? t('setup.columnNew', { table }) : t('setup.column', { column: info.label ?? info.colId, table });
   return [
@@ -149,8 +152,8 @@ export function attributeDetail(info, { t, table, inAgenda = false, rows, isType
     ...placeRow(info, { t, presentation, typeId, onPlace, onRefused }),
     ...valueLogosRow(info, { t, tables, presentation, onValueLogos, onRefused }),
     ...[visibilityRow(info, { t, inAgenda, visibility, rights, onVisibility, onRefused })].flat(),
-    h('button', { type: 'button', class: 'app-menu-check setup-type', role: 'checkbox', 'aria-checked': String(isType), 'aria-disabled': canType ? undefined : 'true', title: canType ? t('setup.typeSub') : t('setup.typeOnlyChoice'),
-      on: { click: () => (canType ? onType(!isType) : onRefused(t('setup.typeOnlyChoice'))) } }, h('span', { class: 'app-menu-box', 'aria-hidden': 'true' }), h('span', { class: 'app-menu-text' }, h('span', { class: 'app-menu-label' }, t('setup.type')), h('small', { class: 'app-menu-sub' }, t('setup.typeSub')))),
+    h('button', { type: 'button', class: 'app-menu-check setup-type', role: 'checkbox', 'aria-checked': String(isType), 'aria-disabled': canType ? undefined : 'true', title: canType ? t('setup.typeSub') : t(typeReason),
+      on: { click: () => (canType ? onType(!isType) : onRefused(t(typeReason))) } }, h('span', { class: 'app-menu-box', 'aria-hidden': 'true' }), h('span', { class: 'app-menu-text' }, h('span', { class: 'app-menu-label' }, t('setup.type')), h('small', { class: 'app-menu-sub' }, t('setup.typeSub')))),
     h('div', { class: 'setup-remove' }, h('button', { type: 'button', class: 'app-link-button', id: 'setup-remove', on: { click: onRemove } }, t(remove[0])), remove[1] ? h('small', { class: 'attr-note' }, t(remove[1])) : null),
   ];
 }

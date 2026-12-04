@@ -39,6 +39,8 @@ export const SETUP_TEXTS = {
   'setup.type': { fr: 'Sert de type (couleur et Temps passé)', en: 'Used as type (colour and Time spent)' },
   'setup.typeSub': { fr: 'Chaque événement prend la couleur de sa valeur, et « Temps passé » compte les heures par valeur.', en: 'Each event takes the colour of its value, and "Time spent" counts hours per value.' },
   'setup.typeBadge': { fr: 'type', en: 'type' },
+  'setup.typeNew': { fr: 'Enregistrez d\'abord cet attribut : il pourra ensuite servir de type.', en: 'Save this attribute first: it can then be the type.' },
+  'setup.typeLinked': { fr: 'Des valeurs prises dans une table n\'ont pas de couleur : seul un Choix unique aux valeurs tapées peut servir de type.', en: 'Values taken from a table have no colour: only a Single choice with typed values can be the type.' },
   'setup.typeOnlyChoice': { fr: 'Seul un Choix unique peut servir de type.', en: 'Only a single choice can be the type.' },
   'setup.valueUsed': { fr: 'La valeur « {value} » est encore portée par un événement : elle reste.', en: 'The value "{value}" is still used by an event: it stays.' },
   'setup.columnAgenda': { fr: 'Colonne « {column} », commune aux événements de tous les agendas', en: 'Column "{column}", shared by the events of all calendars' },

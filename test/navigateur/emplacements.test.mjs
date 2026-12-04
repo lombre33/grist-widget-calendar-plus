@@ -64,8 +64,8 @@ const colonne = (id, type, extra = {}) => ({ id, label: id, type, isFormula: fal
 const TABLE = { Evenements: { columns: [colonne('Titre', 'Text'), colonne('Debut', 'DateTime:Europe/Paris'), colonne('Ville', 'Choice', { choices: [{ value: 'Bordeaux' }] }),
   colonne('Public', 'ChoiceList', { choices: [{ value: 'Élèves' }] }), colonne('Affiche', 'Attachments'),
   colonne('Etab', 'Ref:Etablissements', { target: 'Etablissements' }), colonne('Salle', 'Ref:Salles', { target: 'Salles' })] },
-  Etablissements: { columns: [colonne('Nom', 'Text'), colonne('Logo', 'Attachments'), colonne('Photo', 'Attachments')] },
-  Salles: { columns: [colonne('Nom', 'Text')] } };
+  Etablissements: { columns: [colonne('Nom', 'Text', { ref: 21 }), colonne('Logo', 'Attachments'), colonne('Photo', 'Attachments')] },
+  Salles: { columns: [colonne('Nom', 'Text', { ref: 31 })] } };
 
 async function reglages(page) {
   await page.evaluate(async tables => {
@@ -193,5 +193,28 @@ test('« Nouvel attribut » : la sorte Image est là ; à 700 × 400, en anglais
     } finally {
       await page.contexte.close();
     }
+  }
+});
+
+// Recette du 04/12 (0.68.0) : sur un attribut à créer, « Sert de type » semblait actif mais ne cochait rien ; en fait il vidait le type d'avant.
+test('« Sert de type » sur un attribut à créer : grisé avec sa raison (valeurs tapées ou prises dans une table) ; le type d\'avant reste', async () => {
+  const page = await banc.ouvrir({ largeur: 1100, hauteur: 700 });
+  try {
+    const win = await reglages(page);
+    await win.locator('[data-card="new"]').click();
+    await win.locator('.attr-card[data-kind="one"]').click();
+    const type = win.locator('.setup-type');
+    assert.equal(await type.getAttribute('aria-disabled'), 'true');
+    await type.click({ force: true });
+    assert.equal(await win.locator('.setup-detail-reason').innerText(), 'Enregistrez d\'abord cet attribut : il pourra ensuite servir de type.');
+    await win.locator('.setup-linked .setup-chip[data-value="table"]').click();
+    await type.click({ force: true });
+    assert.match(await win.locator('.setup-detail-reason').innerText(), /Des valeurs prises dans une table n'ont pas de couleur/);
+    await win.locator('.pp-modal-primary').click();
+    await page.waitForFunction(() => globalThis.appels.length === 1);
+    assert.equal(await page.evaluate(() => globalThis.appels[0].mapping.color), 'Ville', 'le type d\'avant n\'est pas vidé');
+    assert.deepEqual(page.erreurs, []);
+  } finally {
+    await page.contexte.close();
   }
 });
