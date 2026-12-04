@@ -99,6 +99,8 @@ test('sans attribut, pas d\'encadré ; la démonstration crée avec la Catégori
     assert.deepEqual(await b.locator('.app-panel-label').allTextContents(), ['Catégorie']);
     const [box, barre] = [await b.boundingBox(), await page.locator('.app-bar').boundingBox()];
     assert.ok(box.y >= barre.y + barre.height && box.y + box.height <= 400, JSON.stringify(box));
+    // Point 11 d'Antoine (04/12/2026) : la bulle n'est plus étroite dans le panneau de 700 px (elle y faisait 340 px) et n'en sort pas.
+    assert.ok(box.width >= 460 && box.x >= 0 && box.x + box.width <= 700, JSON.stringify(box));
     await b.locator('.app-create-title').fill('Revue de sprint');
     await b.locator('[data-choice="Jalon"]').click();
     await b.locator('.app-primary').click();
@@ -161,4 +163,45 @@ test('« Plus d\'options » crée l\'événement et ouvre sa fiche, dans la dém
       assert.equal((await fiche.locator('.app-bubble-title').innerText()).trim(), `Revue ${touche}`);
     });
   }
+});
+
+// Point 10 d'Antoine (04/12/2026) : « quand on clique sur Créer un événement, on ne peut pas changer la date ». Le champ « Jour » change le jour en gardant l'heure ; « Jusqu'au » étend
+// une journée sur plusieurs jours, grisé avec sa raison quand l'événement a une heure ; une fin avant le début est refusée et dite.
+test('changer la date dans la bulle de création : Jour, Jusqu\'au, le jour de la semaine écrit, une fin avant le début refusée', async () => {
+  await avecLaPage({ largeur: 1440, hauteur: 850 }, async page => {
+    const b = await bulle(page, []);
+    await b.locator('.app-create-title').fill('Comité');
+    const [jour, fin] = [b.locator('input.app-date-start'), b.locator('input.app-date-end')];
+    assert.equal(await jour.inputValue(), '2026-12-04');
+    assert.deepEqual(await b.locator('.app-date-weekday').allTextContents(), ['vendredi', 'vendredi']);
+    await jour.fill('2026-12-10');
+    assert.equal(await b.locator('.app-date-weekday').first().textContent(), 'jeudi');
+    assert.equal(await fin.inputValue(), '2026-12-10', 'Jusqu\'au suit le jour');
+    await fin.fill('2026-12-12');
+    await fin.fill('2026-12-08');
+    assert.match(await b.locator('.app-bubble-reason').textContent(), /\S/, 'la fin avant le début est dite');
+    assert.equal(await fin.inputValue(), '2026-12-12', 'la fin d\'avant revient');
+    await b.locator('.app-primary').click();
+    await page.waitForFunction(() => globalThis.demandes.length === 1);
+    assert.deepEqual(await page.evaluate(() => ({ debut: globalThis.demandes[0].debut, fin: globalThis.demandes[0].fin })), { debut: '2026-12-10', fin: '2026-12-12' });
+  });
+});
+
+test('un créneau change de jour et garde son heure ; « Jusqu\'au » y est grisé avec sa raison ; l\'événement tombe le bon jour', async () => {
+  await avecLaPage({ largeur: 1440, hauteur: 850 }, async page => {
+    await page.locator('#app-create:visible, #side-create:visible').first().click();
+    const b = page.locator('.app-create');
+    await b.locator('.app-chip', { hasText: /^1 h$/ }).click();
+    const avant = await b.locator('.app-time-fields input').first().inputValue();
+    await b.locator('input.app-date-start').fill('2026-12-18');
+    assert.equal(await b.locator('.app-time-fields input').first().inputValue(), avant, 'l\'heure reste');
+    const fin = b.locator('input.app-date-end');
+    assert.equal(await fin.getAttribute('aria-disabled'), 'true');
+    await fin.click({ force: true });
+    assert.match(await b.locator('.app-bubble-reason').textContent(), /\S/, 'la raison est dite');
+    await b.locator('.app-create-title').fill('Revue du 18');
+    await b.locator('.app-primary').click();
+    const [ev, cell] = [await page.locator('#calendar').getByText('Revue du 18').first().boundingBox(), await page.locator('.cal-fond[data-jour="2026-12-18"]').boundingBox()];
+    assert.ok(ev.x >= cell.x - 1 && ev.x < cell.x + cell.width && ev.y >= cell.y && ev.y < cell.y + cell.height, JSON.stringify({ ev, cell }));
+  });
 });

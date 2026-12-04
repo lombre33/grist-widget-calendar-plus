@@ -17,6 +17,8 @@ export function readableHour(minutes, language) {
 const at = day => new Date(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10))));
 const formatDay = (day, language, withYear) => new Intl.DateTimeFormat(language === 'en' ? 'en' : 'fr', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long', year: withYear ? 'numeric' : undefined }).format(at(day));
 export const longDay = (day, language, { withYear = true } = {}) => formatDay(day, language, withYear);
+// Le jour de la semaine seul (« vendredi », « Friday »), écrit à côté du champ de date que le navigateur affiche en chiffres.
+export const weekdayOf = (day, language) => (/^\d{4}-\d{2}-\d{2}$/.test(day ?? '') ? new Intl.DateTimeFormat(language === 'en' ? 'en' : 'fr', { timeZone: 'UTC', weekday: 'long' }).format(at(day)) : '');
 
 // La ligne de la fiche d'un événement (ligne du module : debut, fin en AAAA-MM-JJ ou AAAA-MM-JJTHH:mm). words : { allDay, noDate } dans la langue de la page.
 export function eventWhen({ debut, fin }, language, words) {

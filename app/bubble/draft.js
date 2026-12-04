@@ -18,18 +18,42 @@ export function draftFrom({ debut, fin }, { timed }) {
     const span = (dayOf(fin) > day ? 1440 : 0) + end - start;
     if (span > 0) duration = span;
   }
-  return { day, minute: start, origin: start, duration };
+  // Une journée posée sur plusieurs jours (un glissé dans le Mois) garde son dernier jour.
+  const last = dayOf(fin);
+  return { day, minute: start, origin: start, duration, ...(start === null && last && last > day ? { endDay: last } : {}) };
+}
+
+const isDay = day => typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(`${day}T00:00:00Z`));
+const daysBetween = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000);
+
+// Le jour choisi dans la bulle (retour d'Antoine du 04/12, point 10 : « on ne peut pas changer la date ») : l'heure et la durée restent, une journée sur plusieurs jours garde
+// sa longueur. null pour un jour illisible (la bulle le dit et garde le jour d'avant).
+export function setDay(draft, day) {
+  if (!isDay(day)) return null;
+  const next = { ...draft, day };
+  if (draft.endDay) next.endDay = ajouterJours(day, daysBetween(draft.day, draft.endDay));
+  return next;
+}
+
+// Le dernier jour d'une journée sur plusieurs jours ; null quand il est illisible ou avant le premier jour.
+export function setEndDay(draft, day) {
+  if (!isDay(day) || day < draft.day) return null;
+  const { endDay, ...rest } = draft;
+  return day === draft.day ? rest : { ...rest, endDay: day };
 }
 
 // Une pastille : une durée (minutes) ou 0 pour « Journée ».
 export function pickDuration(draft, minutes) {
   if (!minutes) return { ...draft, minute: null };
-  return { ...draft, minute: draft.minute ?? draft.origin ?? DEFAULT_START, duration: minutes };
+  const { endDay, ...rest } = draft;
+  return { ...rest, minute: draft.minute ?? draft.origin ?? DEFAULT_START, duration: minutes };
 }
 
 // L'heure de début tapée à la main : la durée reste, la fin suit (comme dans Google Agenda) ; null pour un champ vidé ou illisible (la bulle le dit et garde l'heure d'avant).
 export function setStart(draft, minutes) {
-  return minutes === null ? null : { ...draft, minute: minutes, origin: minutes };
+  if (minutes === null) return null;
+  const { endDay, ...rest } = draft;
+  return { ...rest, minute: minutes, origin: minutes };
 }
 
 // L'heure de fin tapée à la main : la durée devient l'écart avec le début (celui du geste, ou 10 h depuis « Journée ») ; null quand elle ne vient pas après lui le même jour (la
@@ -37,7 +61,8 @@ export function setStart(draft, minutes) {
 export function setEnd(draft, minutes) {
   if (minutes === null) return null;
   const start = draft.minute ?? draft.origin ?? DEFAULT_START;
-  return minutes > start ? { ...draft, minute: start, duration: minutes - start } : null;
+  const { endDay, ...rest } = draft;
+  return minutes > start ? { ...rest, minute: start, duration: minutes - start } : null;
 }
 
 // Les valeurs des deux champs d'heure (« HH:MM ») ; vides pour une journée.
@@ -47,7 +72,7 @@ export const isPicked = (draft, minutes) => (minutes ? draft.minute !== null && 
 
 // Ce qui part vers Grist : { debut, fin }, la fin pouvant tomber le lendemain.
 export function requestOf(draft) {
-  if (draft.minute === null) return { debut: draft.day, fin: draft.day };
+  if (draft.minute === null) return { debut: draft.day, fin: draft.endDay ?? draft.day };
   const end = draft.minute + draft.duration;
   return { debut: `${draft.day}T${hhmm(draft.minute)}`, fin: `${ajouterJours(draft.day, Math.floor(end / 1440))}T${hhmm(end % 1440)}` };
 }

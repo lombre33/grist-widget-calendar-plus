@@ -20,7 +20,8 @@ const DONNEES = [...demoRows(new Date()).flatMap(r => Object.values(r).filter(v 
 const COLONNES = [...DEMO_ATTRIBUTES, DEMO_MACRO_COLUMN, DEMO_DESCRIPTION].map(c => ({ id: c.id, label: c.label }));
 const PERMIS = ['Français', 'English', 'Grist Factory', 'Grist'];
 
-const BOUTONS = 'button, [role^="menuitem"], [role="button"], [role="tab"], input[type="checkbox"], input[type="radio"]';
+// Un champ grisé (« Jusqu'au » d'un événement à heures) se clique aussi : il doit dire sa raison.
+const BOUTONS = 'button, [role^="menuitem"], [role="button"], [role="tab"], input[type="checkbox"], input[type="radio"], input[aria-disabled="true"]';
 // Un choix déjà fait (la vue en cours, la langue choisie) n'a rien à changer quand on le reclique : il n'est pas compté.
 const DEJA_CHOISI = '[aria-current="true"], [role="menuitemradio"][aria-checked="true"], [role="tab"][aria-selected="true"]';
 // Le volet passe par-dessus le calendrier dans le panneau étroit : il est refermé avant d'ouvrir une autre zone.
