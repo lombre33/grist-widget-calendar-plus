@@ -32,6 +32,9 @@ const DESTRUCTIFS = [
   [/^(Créer l'agenda|Create the calendar)$/i, 'essais-modeles.cjs (« Nouvel agenda… »)'],
 ];
 
+// Les grisés dont la raison reste écrite sous eux : un clic de plus n'a rien à montrer.
+const RAISON_ECRITE = [/^Filtre dans la colonne de gauche|^Filter in the left column/i];
+
 const JOUR = 86400;
 const auj = new Date();
 const minuit = Date.UTC(auj.getFullYear(), auj.getMonth(), auj.getDate()) / 1000;
@@ -250,6 +253,8 @@ const noter = (zone, regle, detail, extra = {}) => { constats.push({ zone, regle
         const apres = await page.screenshot();
         resume.cliques++;
         if (avant.equals(apres) && effetsHors === hors) {
+          // Un grisé dont la raison est écrite dessous en permanence (« Seuls les attributs à valeurs… se filtrent ») n'a rien à montrer de plus au clic.
+          if (b.grise && RAISON_ECRITE.some(re => re.test(b.texte))) continue;
           resume.sansEffet.push(nomB);
           noter(zone.nom, 'clic sans effet visible', nomB);
           fs.writeFileSync(path.join(sortie, `sans-effet-${zone.nom.replace(/[^\p{L}\p{N}]+/gu, '-')}-${b.i}.png`), apres);
