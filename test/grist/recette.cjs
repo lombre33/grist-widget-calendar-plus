@@ -96,6 +96,8 @@ const noter = (zone, regle, detail, extra = {}) => { constats.push({ zone, regle
   // Le texte des données (titres, lieux, réponses…) n'est pas un libellé de l'app : il est retiré avant l'analyse.
   const donnees = [];
   for (const t of ['Calendrier_Events', 'Calendrier_Agendas', 'Calendrier_Macros']) for (const r of await doc.api.table(doc.id, t)) for (const v of Object.values(r.fields)) if (typeof v === 'string') donnees.push(v); else if (Array.isArray(v)) donnees.push(...v.filter(x => typeof x === 'string' && x !== 'L'));
+  // « Créé par », « Mis à la corbeille par », « Modéré par » (« Nom <adresse> ») : la fiche montre le nom seul, une donnée aussi (la personne du labo s'appelle « You »).
+  for (const v of [...donnees]) for (const l of v.split('\n')) { const m = /^(?:.* · )?(.+?)\s*<[^<>\s]+@[^<>\s]+>$/.exec(l); if (m) donnees.push(m[1]); }
   const PERMIS = ['Français', 'English', 'Grist Factory', 'Grist'];
 
   const recharger = async () => {
@@ -125,7 +127,15 @@ const noter = (zone, regle, detail, extra = {}) => { constats.push({ zone, regle
   const base = await signature();
 
   // Les zones : comment les ouvrir depuis l'état de départ, et où chercher leurs boutons.
-  const menuRoue = async id => { await cadre.click('#app-settings'); await cadre.locator(`#app-settings-menu [data-id="${id}"]`).click(); };
+  // force : une ligne grisée entre-temps (« Exporter en .ics » quand la période ne montre rien) se clique aussi, elle doit dire sa raison (Playwright attend sinon qu'elle
+  // ne soit plus grisée : constat du 04/12, un vendredi après-midi, la semaine sans événement à venir).
+  const menuRoue = async id => { await cadre.click('#app-settings'); await cadre.locator(`#app-settings-menu [data-id="${id}"]`).click({ force: true }); };
+  // La fiche : un événement montré ; quand la période n'en montre aucun (un vendredi après-midi, ceux de la semaine sont passés), la vue Liste, qui montre ceux à venir.
+  const EVENEMENT = '#calendar .cal-carte:visible, #calendar .cal-evt:visible, #calendar .cal-bloc:visible, #calendar .cal-agenda-ligne:visible, #calendar .cal-agenda-carte:visible';
+  const ouvrirFiche = async () => {
+    if (!(await cadre.locator(EVENEMENT).count())) { await cadre.click('#app-views'); await cadre.locator('.app-menu [data-id="view-liste"]').click(); }
+    await cadre.locator(EVENEMENT).first().click();
+  };
   const fenetre = sel => `${sel} .pp-modal-box`;
   const zones = [
     { nom: 'barre', ouvrir: async () => {}, portee: '#app-bar' },
@@ -133,7 +143,7 @@ const noter = (zone, regle, detail, extra = {}) => { constats.push({ zone, regle
     { nom: 'roue', ouvrir: async () => cadre.click('#app-settings'), portee: '#app-settings-menu' },
     { nom: 'menu des vues', ouvrir: async () => cadre.click('#app-views'), portee: '.app-menu' },
     { nom: 'Ajouter un agenda', ouvrir: async () => { await agendas(); await cadre.click('.side-add-agenda'); }, portee: '#side-add-agenda-menu' },
-    { nom: 'fiche d\'un événement', ouvrir: async () => cadre.locator('#calendar .cal-carte:visible, #calendar .cal-evt:visible').first().click(), portee: '.app-bubble[role="dialog"]' },
+    { nom: 'fiche d\'un événement', ouvrir: ouvrirFiche, portee: '.app-bubble[role="dialog"]' },
     { nom: 'bulle de création', ouvrir: async () => cadre.click('#app-create'), portee: '.app-create' },
     { nom: 'À modérer', ouvrir: async () => cadre.click('#app-moderate'), portee: fenetre('#app-moderation-window') },
     { nom: 'Nouvel agenda', ouvrir: async () => { await agendas(); await cadre.click('.side-add-agenda'); await cadre.locator('#side-add-agenda-menu [data-id="new"]').click(); }, portee: fenetre('#app-agenda-window') },

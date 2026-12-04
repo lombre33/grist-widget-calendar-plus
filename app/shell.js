@@ -149,7 +149,9 @@ async function create(ctx, request, anchor, point = null) {
     try {
       const steps = await adapter.create(demand, { select });
       // Dans un agenda modéré, l'événement naît « Proposé » : l'avis le dit (app/moderation/).
-      if (steps?.undo) record(ctx, { key: adapter.inAgenda?.() ? 'done.createAgenda' : 'done.create', vars: { title: demand.titre.trim(), table: adapter.tableName() ?? '' }, undo: steps.undo, redo: steps.redo,
+      // La première fois dans un agenda d'avant la 0.58.0, l'avis dit aussi la colonne « Créé par » ajoutée (app/provenance/).
+      const key = steps?.createdColumn ? 'done.createAgendaNew' : adapter.inAgenda?.() ? 'done.createAgenda' : 'done.create';
+      if (steps?.undo) record(ctx, { key, vars: { title: demand.titre.trim(), table: adapter.tableName() ?? '', column: steps.createdColumn ?? '' }, undo: steps.undo, redo: steps.redo,
         hint: adapter.moderation?.().shown ? 'mod.proposedHint' : null });
       // « Plus d'options » : la fiche de l'événement neuf s'ouvre une fois la bulle fermée, ses valeurs à remplir (retour du 04/12).
       if (select && steps?.id != null) setTimeout(() => showNew(ctx, steps.id, anchor), 0);
@@ -363,9 +365,9 @@ export async function trashLine(ctx, line) {
   closeBubble();
   try {
     const made = await ctx.adapter.trash(line.id);
-    const vars = { title: line.titre || ctx.t('card.untitled'), column: made.createdColumn ?? '', table: ctx.adapter.tableName() ?? '' };
-    // Une ligne périodique part avec toutes ses occurrences : l'avis le dit (app/repeat/).
-    const key = made.createdColumn ? 'trash.movedNew' : line.repetition?.rrule ? 'repeat.trashed' : 'trash.moved';
+    const vars = { title: line.titre || ctx.t('card.untitled'), column: made.createdColumn ?? '', by: made.createdBy ?? '', table: ctx.adapter.tableName() ?? '' };
+    // Une ligne périodique part avec toutes ses occurrences : l'avis le dit (app/repeat/). Dans un agenda, « Mis à la corbeille par » peut naître avec la corbeille (app/provenance/).
+    const key = made.createdBy ? 'trash.movedNewBy' : made.createdColumn ? 'trash.movedNew' : line.repetition?.rrule ? 'repeat.trashed' : 'trash.moved';
     record(ctx, { key, vars, undo: made.undo, redo: made.redo });
   } catch (error) {
     ctx.flash(ctx.adapter.refusal(error));

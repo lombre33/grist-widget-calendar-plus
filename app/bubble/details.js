@@ -25,7 +25,8 @@ export function cellText(value, column, { labels = null, words = {} } = {}) {
 // puis les champs remplis ; links : les champs Lien remplis ({ id, label, href }), en boutons dans le pied de la fiche, à côté des Actions.
 // roleColumns : { title, place } : les colonnes du titre et du lieu ; avec la Description, elles donnent `roles` ({ title, place, description } : { colId, edit, raw }), pour les
 // modifier sur place dans la fiche (retour du 04/12). Absente : la partie se lit seulement.
-export function eventDetails({ table, row, attributes = [], fields = [], labels = new Map(), colorColumn = null, descriptionColumn = null, roleColumns = {}, words = {}, answers = [] }) {
+// createdBy : { name, email } de qui a créé l'événement, pour l'administration de l'agenda seule (app/provenance/), ou null.
+export function eventDetails({ table, row, attributes = [], fields = [], labels = new Map(), colorColumn = null, descriptionColumn = null, roleColumns = {}, words = {}, answers = [], createdBy = null }) {
   const text = column => cellText(row?.[column.id], column, { labels: labels.get(column.id) ?? null, words });
   const kind = colorColumn && row ? text(colorColumn) : '';
   const shown = column => column.id !== colorColumn?.id && column.id !== descriptionColumn?.id;
@@ -44,5 +45,6 @@ export function eventDetails({ table, row, attributes = [], fields = [], labels 
   const notes = typeof raw === 'string' && raw.trim() ? readChecklist(raw) : null;
   const roleOf = column => (column && row ? { colId: column.id, edit: fieldKind(column), raw: editRaw(column, row[column.id]) } : null);
   const roles = Object.fromEntries(Object.entries({ title: roleColumns.title, place: roleColumns.place, description: descriptionColumn }).map(([role, column]) => [role, roleOf(column)]).filter(([, v]) => v));
-  return { agenda: table ?? '', kind, rows, notes, ...(Object.keys(roles).length ? { roles } : {}), ...(tags.length ? { tags } : {}), ...(answers.length ? { answers } : {}), ...(items.length ? { items } : {}), ...(links.length ? { links } : {}) };
+  return { agenda: table ?? '', kind, rows, notes, ...(Object.keys(roles).length ? { roles } : {}), ...(tags.length ? { tags } : {}), ...(answers.length ? { answers } : {}), ...(items.length ? { items } : {}), ...(links.length ? { links } : {}),
+    ...(createdBy ? { createdBy } : {}) };
 }

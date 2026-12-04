@@ -6,6 +6,7 @@ import { emptyTrash } from './trash-source.js';
 import { trashColumnPlan, trashItems } from './trash-model.js';
 import { createTrashWindow } from './trash-window.js';
 import { writeRefusal } from '../rights/rights.js';
+import { shownColumnOf } from '../provenance/provenance.js';
 
 // Pourquoi on ne peut pas mettre cet événement à la corbeille (une clé de texte), ou null : la source pas prête, une ligne d'ailleurs (agenda en lien, table superposée : lus
 // seulement), une colonne de corbeille à formule.
@@ -25,7 +26,7 @@ export function trashInfo(state, { language = 'fr', tableName = state?.tableId ?
     table: tableName ?? '',
     column: trash.column?.label ?? trashColumnPlan(state?.tableId ?? '', language).label,
     known: Boolean(trash.column),
-    items: trashItems(trash.rows, trash.lines, trash.column?.id ?? null),
+    items: trashItems(trash.rows, trash.lines, trash.column?.id ?? null, shownColumnOf(state, 'deleted')?.id ?? null),
     agenda: state?.agenda?.name ?? null,
     zone: timeZoneOf(trash.column?.type) ?? undefined,
   };

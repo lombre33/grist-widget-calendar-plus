@@ -4,16 +4,18 @@
 import { replayConflict } from './entries.js';
 
 // deps : { port, pending, reload, fresh(tableId) → lignes relues, columns(tableId), checked(action, opposite) → écriture gardée, refused(raison) → erreur } ;
-// gesture : { tableId, rowId, colId, add (AddColumn), put (UpdateRecord de la valeur), clear (UpdateRecord qui la vide) }. Rend { undo(), redo() } après l'écriture.
-export async function gestureWithNewColumn({ port, pending, reload, fresh, columns, checked, refused }, { tableId, rowId, colId, add, put, clear }) {
-  const create = async () => { await pending.track(port.apply([add, put])); await reload(); };
+// gesture : { tableId, rowId, colId, add (AddColumn, ou une liste : la corbeille et « Mis à la corbeille par »), put (UpdateRecord de la valeur), clear (UpdateRecord qui la vide),
+// removes (les colonnes qu'Annuler retire quand `colId` ne sert plus qu'à cette ligne ; `colId` seule par défaut) }. Rend { undo(), redo() } après l'écriture.
+export async function gestureWithNewColumn({ port, pending, reload, fresh, columns, checked, refused }, { tableId, rowId, colId, add, put, clear, removes = [colId] }) {
+  const adds = Array.isArray(add[0]) ? add : [add];
+  const create = async () => { await pending.track(port.apply([...adds, put])); await reload(); };
   await create();
   return {
     async undo() {
       const rows = await fresh(tableId);
       if (replayConflict(clear, put, rows, columns(tableId))) throw refused('ligne changée');
       const alone = rows.every(row => row.id === rowId || !row[colId]);
-      await pending.track(port.apply([alone ? ['RemoveColumn', tableId, colId] : clear]));
+      await pending.track(port.apply(alone ? removal(clear, removes) : [clear]));
       await reload();
     },
     async redo() {
@@ -21,4 +23,10 @@ export async function gestureWithNewColumn({ port, pending, reload, fresh, colum
       return checked(put, clear);
     },
   };
+}
+
+// Retirer les colonnes neuves : les valeurs de la ligne dans les colonnes qui restent se vident d'abord (la date de la corbeille quand seule « Mis à la corbeille par » est neuve).
+function removal(clear, removes) {
+  const kept = Object.fromEntries(Object.entries(clear[3]).filter(([id]) => !removes.includes(id)));
+  return [...(Object.keys(kept).length ? [[clear[0], clear[1], clear[2], kept]] : []), ...removes.map(id => ['RemoveColumn', clear[1], id])];
 }

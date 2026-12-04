@@ -65,7 +65,9 @@ export function eventCardContent({ t, language, line, details, person = null, tr
   // fiche longue) ; sans boutons au pied, un pied pour elle seule, qui ne se montre qu'avec une raison.
   const bottom = foot ?? h('div', { class: 'app-bubble-foot app-bubble-foot-reason' });
   bottom.prepend(reason);
-  return [band, head, rows, notes, panel, later, again, bottom].filter(Boolean);
+  // Qui l'a créé, pour l'administration de l'agenda seule (app/provenance/) : le nom, l'adresse en infobulle.
+  const origin = details.createdBy ? h('p', { class: 'app-bubble-origin', title: details.createdBy.email ?? undefined }, t('provenance.createdBy', { who: details.createdBy.name })) : null;
+  return [band, head, rows, notes, panel, later, again, origin, bottom].filter(Boolean);
 }
 
 // La description : ses tâches se cochent (notesBlock) ; un clic sur « Modifier la description » l'ouvre en entier dans une zone de texte (Ctrl+Entrée enregistre).

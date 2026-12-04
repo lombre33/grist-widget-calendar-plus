@@ -110,7 +110,7 @@ export function agendaGestures({ state, port, pending, reload, identity, current
     const plan = await macrosFirst(template, lang);
     const dropMacros = () => (plan.createdMacros ? bestEffort([['RemoveTable', MACROS_TABLE]]) : true);
     const { actions, createdTables, createdSettings } = newAgendaActions(state.model.tables, { name, zone, me: identity.me(), settings: settingsText(templateSettings(template)),
-      before: plan.actions, eventOptions: plan.baseOptions, lang });
+      before: plan.actions, eventOptions: plan.baseOptions, lang, provenance: { trigger: !identity.hosted?.() } });
     let answers;
     try { answers = await pending.track(port.apply(actions)); } catch (error) { await dropMacros(); await reload(); throw error; }
     // Les tables neuves vont sous la page du widget (règle du 03/12, pages.js).

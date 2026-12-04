@@ -11,7 +11,12 @@ const refused = reason => new Error(`écriture refusée : ${reason}`);
 // Ce que la source garde de la corbeille de la table lue : sa colonne, la raison de griser le geste, ses lignes (dans l'agenda ouvert seulement) et leurs lignes du module.
 export const emptyTrash = () => ({ column: null, problem: null, rows: [], lines: [] });
 
-export function trashGestures({ state, port, pending, write, reload }) {
+// Sans agenda ouvert, « Mis à la corbeille par » n'existe pas (app/provenance/provenance-source.js).
+const NO_PROVENANCE = Object.freeze({ deleted: () => ({ add: null, colId: null, label: null, values: {}, clear: {} }), decline: () => {} });
+const withValues = (action, values) => (Object.keys(values).length ? [action[0], action[1], action[2], { ...action[3], ...values }] : action);
+
+// provenance : « Mis à la corbeille par » (provenance-source.js) : la personne écrite avec la date (dans GFS), la colonne créée au premier geste d'un agenda, vidée à la restauration.
+export function trashGestures({ state, port, pending, write, reload, provenance = NO_PROVENANCE }) {
   const columns = tableId => state.model.tables[tableId]?.columns ?? [];
   const fresh = async tableId => rowsOf(await port.fetchTable(tableId));
   const rowOf = async (tableId, id) => {
@@ -26,14 +31,32 @@ export function trashGestures({ state, port, pending, write, reload }) {
   const steps = (undo, redo) => ({ undo: () => checked(undo, redo), redo: () => checked(redo, undo) });
   const ready = () => { if (state.status !== 'ready') throw refused('source pas prête'); };
 
-  // La première fois : la colonne et la date dans le même lot (grist/new-column.js). Annuler vide la date et retire la colonne si plus rien ne l'utilise ; Rétablir la recrée au besoin.
+  const deps = { port, pending, reload, fresh, columns, checked, refused };
+  // La première fois : la colonne et la date dans le même lot (grist/new-column.js), avec « Mis à la corbeille par » dans un agenda. Annuler vide la date et retire les colonnes si
+  // plus rien ne les utilise ; Rétablir les recrée au besoin.
   async function trashWithNewColumn(tableId, id, { language, zone, now }) {
     const plan = trashColumnPlan(tableId, language);
     const column = { id: freeColumnId(plan.id, columns(tableId)), label: plan.label, type: 'DateTime' };
-    const made = await gestureWithNewColumn({ port, pending, reload, fresh, columns, checked, refused }, {
-      tableId, rowId: id, colId: column.id, add: addTrashColumnAction(tableId, column, zone), put: trashAction(tableId, id, column, now), clear: restoreAction(tableId, id, column.id),
-    });
-    return { createdColumn: column.label, ...made };
+    const by = provenance.deleted(column.id);
+    const gesture = by2 => ({ tableId, rowId: id, colId: column.id, add: [addTrashColumnAction(tableId, column, zone), ...(by2.add ? [by2.add] : [])],
+      put: withValues(trashAction(tableId, id, column, now), by2.values), clear: withValues(restoreAction(tableId, id, column.id), by2.clear),
+      removes: [...(by2.add ? [by2.colId] : []), column.id] });
+    const made = await withoutRefusedColumn(by, by2 => gestureWithNewColumn(deps, gesture(by2)));
+    return { createdColumn: column.label, ...(made.by ? { createdBy: made.by } : {}), ...made.steps };
+  }
+  // La corbeille est là, « Mis à la corbeille par » manque (un agenda d'avant la 0.58.0) : elle naît avec la date ; Annuler la retire tant qu'elle ne sert qu'à cette ligne.
+  async function trashWithNewBy(tableId, id, column, by, now) {
+    const gesture = { tableId, rowId: id, colId: by.colId, add: by.add, put: withValues(trashAction(tableId, id, column, now), by.values),
+      clear: withValues(restoreAction(tableId, id, column.id), by.clear) };
+    return { createdColumn: by.label, ...(await gestureWithNewColumn(deps, gesture)) };
+  }
+  // Grist refuse la colonne neuve de provenance (règles d'accès) : le geste se refait sans elle, et ne la redemande plus de la visite.
+  async function withoutRefusedColumn(by, run) {
+    if (!by.add) return { steps: await run(by), by: null };
+    try { return { steps: await run(by), by: by.label }; } catch (error) {
+      provenance.decline();
+      return { steps: await run(provenance.deleted(null)), by: null };
+    }
   }
 
   return {
@@ -44,8 +67,12 @@ export function trashGestures({ state, port, pending, write, reload }) {
       const { column, problem } = trashColumnOf(columns(tableId));
       if (problem) throw refused(problem);
       if (!column) return trashWithNewColumn(tableId, id, options);
+      const by = provenance.deleted(column.id);
+      if (by.add) {
+        try { return await trashWithNewBy(tableId, id, column, by, options.now); } catch (error) { provenance.decline(); }
+      }
       const previous = await rowOf(tableId, id);
-      const action = trashAction(tableId, id, column, options.now);
+      const action = withValues(trashAction(tableId, id, column, options.now), by.add ? {} : by.values);
       await write(action);
       return steps(undoOfUpdate(previous, action), action);
     },
@@ -55,7 +82,9 @@ export function trashGestures({ state, port, pending, write, reload }) {
       const colId = state.trash?.column?.id;
       if (!colId) throw refused('trash.none');
       const previous = await rowOf(state.tableId, id);
-      const action = restoreAction(state.tableId, id, colId);
+      // « Mis à la corbeille par » se vide avec la date : Annuler la restauration remet la personne d'avant, pas celle qui annule.
+      const by = provenance.deleted(colId);
+      const action = withValues(restoreAction(state.tableId, id, colId), by.add ? {} : by.clear);
       await write(action);
       return steps(undoOfUpdate(previous, action), action);
     },
