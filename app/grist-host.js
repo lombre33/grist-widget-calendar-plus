@@ -28,6 +28,7 @@ import { createUiProfile } from './ui/apply.js';
 import { createUiWindow } from './ui/window.js';
 import { adminRefusal, byRoles, uiKeyOf, writeRefusal } from './rights/rights.js';
 import { createOwnerProof } from './rights/owner-proof.js';
+import { createAttachmentImages } from './grist/attachment-images.js';
 import { createRightsHost } from './rights/rights-host.js';
 import { whoText } from './provenance/provenance.js';
 import { visibleColumns } from './rights/visibility.js';
@@ -171,7 +172,8 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   // Les agendas en lien (liens .ics relus à l'ouverture) : par-dessus, en lecture seule, au fuseau de la colonne Début.
   const linked = attachFeeds({ I18n, source, getState: () => state, record: entry => shell.record(entry), zone: () => adapter.timeZone() ?? browserZone(), today: () => side.today(),
     onChange: () => render() });
-  const adapter = gristShellAdapter({ getState: () => state, source, side, select, t, today: () => side.today(), language: () => I18n.language, directory, feeds: linked.feeds });
+  const adapter = gristShellAdapter({ getState: () => state, source, side, select, t, today: () => side.today(), language: () => I18n.language, directory, feeds: linked.feeds,
+    images: createAttachmentImages({ grist }) });
   // Le profil d'interface : « Pour tous » est le réglage `cal_ui` de la vue, « Pour moi » reste dans le navigateur (app/ui/).
   const ui = createUiProfile({ root, storage });
   const shell = createShell({ root, I18n, storage, side, flash, redraw: () => drawCalendar(), adapter, ui });

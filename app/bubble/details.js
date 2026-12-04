@@ -6,7 +6,7 @@ import { BLANK, cellKeys } from '../side/attributes.js';
 import { fieldRow, fieldRows } from './fields.js';
 import { editRaw, fieldKind } from '../grist/create-cells.js';
 import { isRefTagColumn, isTagColumn, refTagBlock, tagBlock } from '../grist/tags.js';
-import { displayOf } from '../grist/presentation.js';
+import { displayOf, headerOf } from '../grist/presentation.js';
 import { unnamed } from '../grist/unnamed.js';
 
 const isRef = column => ['Ref', 'RefList'].includes(baseType(column.type));
@@ -17,6 +17,12 @@ export function cellText(value, column, { labels = null, words = {} } = {}) {
   return cellKeys(value, column).filter(key => key !== BLANK).map(key => (isRef(column) ? labels?.get(Number(key)) ?? unnamed(key) : key)).join(', ');
 }
 
+// La première image d'une Pièce jointe (['L', 12, 13] dans Grist), ou null.
+function logoOf(value, colId) {
+  const id = (Array.isArray(value) ? value.slice(value[0] === 'L' ? 1 : 0) : [value]).find(item => Number.isInteger(item) && item > 0);
+  return id ? { colId, id } : null;
+}
+
 // table : la table lue ; row : la ligne de Grist ; attributes : les colonnes des rubriques ; labels : Map(colId → Map(id → texte)) des références ; colorColumn : la colonne des couleurs ;
 // descriptionColumn : la colonne du rôle Description, dont le texte et les tâches (`notes`, checklist.js) se lisent dans la fiche ; null quand elle est vide ou pas reliée ;
 // fields : les champs de la fiche (Indicateur, Lien, Date, Texte, fields.js), après les attributs ; words.language : la langue des dates et des nombres.
@@ -24,15 +30,23 @@ export function cellText(value, column, { labels = null, words = {} } = {}) {
 // tags : les attributs Choix et Choix multiple de données (tags.js), remplis ou non : la fiche les fait remplir (retour du 03/12) ; les autres attributs restent des lignes, remplies seulement.
 // items : l'encadré de la fiche (maquette D, choix du porteur du 03/12) : les attributs dans l'ordre de « Colonnes et attributs » ({ type: 'tag', ...tagBlock } ou { type: 'row', ... }),
 // puis les champs remplis ; links : les champs Lien remplis ({ id, label, href }), en boutons dans le pied de la fiche, à côté des Actions.
-// presentation : l'affichage des choix d'un Tag (boutons ou liste avec recherche, presentation.js), dit par `display`.
+// presentation : l'affichage des choix d'un Tag (boutons ou liste avec recherche, presentation.js), dit par `display` ; les emplacements (presentation.js) : `kind` est le texte des
+// attributs du bandeau (le type par défaut), `subtitle` celui de l'attribut sous le titre, `logo` ({ colId, id }) la première image de la colonne logo ; un attribut placé là
+// quitte l'encadré.
 // roleColumns : { title, place } : les colonnes du titre et du lieu ; avec la Description, elles donnent `roles` ({ title, place, description } : { colId, edit, raw }), pour les
 // modifier sur place dans la fiche (retour du 04/12). Absente : la partie se lit seulement.
 // createdBy : { name, email } de qui a créé l'événement, pour l'administration de l'agenda seule (app/provenance/), ou null.
 export function eventDetails({ table, row, attributes = [], fields = [], labels = new Map(), colorColumn = null, descriptionColumn = null, roleColumns = {}, words = {}, answers = [], presentation = null,
   createdBy = null }) {
   const text = column => cellText(row?.[column.id], column, { labels: labels.get(column.id) ?? null, words });
-  const kind = colorColumn && row ? text(colorColumn) : '';
-  const shown = column => column.id !== colorColumn?.id && column.id !== descriptionColumn?.id;
+  const all = [...attributes, ...fields, ...(colorColumn ? [colorColumn] : [])];
+  const find = id => all.find(column => column.id === id) ?? null;
+  const header = headerOf(presentation, colorColumn?.id);
+  const kind = row ? header.map(find).filter(Boolean).map(text).filter(Boolean).join(' · ') : '';
+  const placed = new Set([...header, presentation?.subtitle, presentation?.logo].filter(Boolean));
+  const shown = column => !placed.has(column.id) && column.id !== descriptionColumn?.id;
+  const subtitle = row && find(presentation?.subtitle) ? text(find(presentation.subtitle)) : '';
+  const logo = row && find(presentation?.logo) ? logoOf(row[presentation.logo], presentation.logo) : null;
   // Chaque ligne de l'encadré se modifie dans la fiche (retour du 04/12) : remplie ou vide, avec sa sorte de saisie (`edit`, create-cells.js) et son texte de départ (`raw`).
   // Une Référence dont la table visée ne se lit pas se lit seulement (ses choix manquent).
   const editable = column => ({ colId: column.id, edit: ['ref', 'refs'].includes(fieldKind(column)) ? 'locked' : fieldKind(column), raw: editRaw(column, row?.[column.id]) });
@@ -54,6 +68,6 @@ export function eventDetails({ table, row, attributes = [], fields = [], labels 
   const notes = typeof raw === 'string' && raw.trim() ? readChecklist(raw) : null;
   const roleOf = column => (column && row ? { colId: column.id, edit: fieldKind(column), raw: editRaw(column, row[column.id]) } : null);
   const roles = Object.fromEntries(Object.entries({ title: roleColumns.title, place: roleColumns.place, description: descriptionColumn }).map(([role, column]) => [role, roleOf(column)]).filter(([, v]) => v));
-  return { agenda: table ?? '', kind, rows, notes, ...(Object.keys(roles).length ? { roles } : {}), ...(tags.length ? { tags } : {}), ...(answers.length ? { answers } : {}), ...(items.length ? { items } : {}), ...(links.length ? { links } : {}),
+  return { agenda: table ?? '', kind, rows, notes, ...(subtitle ? { subtitle } : {}), ...(logo ? { logo } : {}), ...(Object.keys(roles).length ? { roles } : {}), ...(tags.length ? { tags } : {}), ...(answers.length ? { answers } : {}), ...(items.length ? { items } : {}), ...(links.length ? { links } : {}),
     ...(createdBy ? { createdBy } : {}) };
 }

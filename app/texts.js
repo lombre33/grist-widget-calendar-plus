@@ -74,6 +74,7 @@ export const TEXTS = {
   'attr.tpl.one.name': { fr: 'Format', en: 'Format' },
   'attr.tpl.one.values': { fr: 'Atelier, Conférence, Visite', en: 'Workshop, Talk, Visit' },
   'attr.tpl.image': { fr: 'Image', en: 'Image' },
+  'attr.tpl.image.desc': { fr: 'Une pièce jointe de Grist : affiche, logo, photo. Peut servir de logo en haut de la fiche.', en: 'A Grist attachment: poster, logo, photo. Can be the logo at the top of the card.' },
   'attr.tpl.act': { fr: 'Action', en: 'Action' },
   'attr.tpl.act.desc': { fr: 'La réponse de chacun : je participe, peut-être… Des boutons dans la fiche ; les adresses de qui répond vont dans la ligne de l\'événement, une colonne par choix.', en: 'Each person\'s answer: going, maybe… Buttons in the event card; who answered goes in the event\'s row, one column per choice.' },
   'attr.tpl.ind': { fr: 'Indicateur', en: 'Indicator' },
@@ -303,6 +304,7 @@ export const TEXTS = {
   'views.foot': { fr: 'Ces choix d\'affichage restent dans votre navigateur.', en: 'These display choices stay in your browser.' },
   // La fiche d'un événement en bulle (app/bubble/event-card.js).
   'card.close': { fr: 'Fermer (Échap)', en: 'Close (Esc)' },
+  'card.logo': { fr: 'Logo', en: 'Logo' },
   'card.titleLabel': { fr: 'Titre', en: 'Title' },
   'card.placeLabel': { fr: 'Lieu', en: 'Place' },
   'card.placeEmpty': { fr: 'Ajouter un lieu', en: 'Add a place' },

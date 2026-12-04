@@ -9,7 +9,7 @@ import { verify } from '../grist/mapping.js';
 import { directoryChoices, parseValues } from '../grist/attribute-actions.js';
 import { linkTargets, linkedRow } from './linked-values.js';
 import { FILTER_KINDS, addCreated, attributeCards, draftProblem, editAttribute, freeColumns, initialDraft, kindOf, moveAttribute, removeAttribute, roleCards, selectCard, setAttributeVisibility, setPresentation, setRole, useColumns } from './setup-model.js';
-import { withDisplay, withFilter } from '../grist/presentation.js';
+import { withDisplay, withFilter, withPlace } from '../grist/presentation.js';
 import { attributeCard, attributeDetail, newCard, newDetail, roleCard, roleDetail } from './setup-parts.js';
 import { previewBlock, sampleRow } from './setup-preview.js';
 import { newTableBlock } from './setup-new-table.js';
@@ -120,13 +120,14 @@ export function createSetupWindow({ I18n, source, onSaved = () => {}, directorie
     const id = info.colId ?? info.key;
     const filtered = Array.isArray(draft.presentation.side) ? draft.presentation.side.includes(id) : filterable.includes(id);
     return attributeDetail(info, { t, table: draft.tableId, inAgenda: Boolean(source.state.scope), rows: rows(), isType: Boolean(info.colId) && draft.mapping.color === info.colId, values: info.values ? values : null,
-      presentation: draft.presentation, filtered,
+      presentation: draft.presentation, typeId: draft.mapping.color ?? null, filtered,
       linking: typed => linkedRow({ t, linked: info.linked, typed, tables: source.state.model?.tables ?? {}, onRefused: refuse, onLink: linked => { change({ linked }); fill(); },
         targets: linkTargets({ tables: source.state.model?.tables ?? {}, eventsTable: draft.tableId, directories: dirs }) }),
       visibility: draft.visibility, rights: source.rights?.() ?? null, onVisibility: value => update(setAttributeVisibility(draft, id, value)),
       onRename: name => { change({ label: name }); fill(); }, onType: on => update(setRole(draft, 'color', on ? info.colId : null)), onRemove: () => update(removeAttribute(draft, key)),
       onKind: kind => update(editAttribute(draft, key, { kind })), onFilter: on => update(setPresentation(draft, withFilter(draft.presentation, id, on, filterable))),
-      onDisplay: mode => update(setPresentation(draft, withDisplay(draft.presentation, id, mode))), onRefused: refuse });
+      onDisplay: mode => update(setPresentation(draft, withDisplay(draft.presentation, id, mode))),
+      onPlace: place => update(setPresentation(draft, withPlace(draft.presentation, id, place, draft.mapping.color ?? null))), onRefused: refuse });
   }
 
   function refreshOk() {

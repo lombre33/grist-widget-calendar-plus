@@ -5,7 +5,7 @@ import { TEMPLATES } from '../grist/attribute-actions.js';
 import { choicesFor } from '../grist/mapping.js';
 import { FILTER_KINDS, VALUE_KINDS, usedValue } from './setup-model.js';
 import { kindChoices } from './attribute-kinds.js';
-import { displayOf } from '../grist/presentation.js';
+import { PLACES, displayOf, placeOf } from '../grist/presentation.js';
 import { VISIBILITY_CHOICES, choiceOf, visibilityProblem, visibilityValue } from '../rights/visibility.js';
 
 const ROLE_ICONS = { title: 'text', start: 'date', end: 'date', color: 'tag', place: 'text', person: 'person', description: 'text' };
@@ -87,6 +87,17 @@ function displayRow(info, { t, presentation, onDisplay, onRefused }) {
   return h('div', { class: 'attr-row setup-display' }, h('span', null, t('setup.display')), chips({ items, pressed: [chosen], label: t('setup.display'), onPick: mode => onDisplay(mode === 'auto' ? null : mode), onRefused: () => onRefused(reason) }));
 }
 
+// L'emplacement dans la fiche (retour du 04/12) : l'encadré, le bandeau, le sous-titre, le logo (une Image seule) ; une pastille grisée dit pourquoi au clic.
+function placeRow(info, { t, presentation, typeId, onPlace, onRefused }) {
+  const id = info.colId ?? info.key;
+  const chosen = placeOf(presentation, id, typeId);
+  const image = info.kind === 'image';
+  const problem = place => (place === 'logo' && !image ? 'setup.place.logoKind' : ['header', 'subtitle'].includes(place) && image ? 'setup.place.imageText' : null);
+  const items = PLACES.map(place => ({ value: place, label: t(`setup.place.${place}`), disabled: Boolean(problem(place)), title: problem(place) ? t(problem(place)) : t(`setup.place.${place}Sub`) }));
+  const row = h('div', { class: 'attr-row setup-place' }, h('span', null, t('setup.place')), chips({ items, pressed: [chosen], label: t('setup.place'), onPick: onPlace, onRefused }));
+  return chosen === 'panel' ? [row] : [row, h('p', { class: 'attr-note setup-place-note' }, t('setup.place.note'))];
+}
+
 // « Visible par » (point 4, droits par agenda : app/rights/) : tout le monde, l'administration de l'agenda, ou un groupe de GFS ; un choix grisé dit pourquoi au clic. Hors d'un agenda,
 // seul « Tout le monde » a un sens. Un confort d'affichage, pas une protection : la note le dit.
 function visibilityRow(info, { t, inAgenda, visibility, rights, onVisibility, onRefused }) {
@@ -101,7 +112,7 @@ const typedRow = (info, values, t) => (values && VALUE_KINDS.includes(info.kind)
 
 // Le détail d'un attribut : son nom, son type, ses valeurs (une valeur portée par un événement ne se retire pas), filtre à gauche, affichage des choix, « sert de type », et
 // Supprimer ou Retirer. `inAgenda` : la colonne est commune aux événements de tous les agendas (aucun nom de table technique à l'écran).
-export function attributeDetail(info, { t, table, inAgenda = false, rows, isType, values, presentation = {}, filtered = false, linking = null, visibility = {}, rights = null, onVisibility = () => {}, onRename, onType, onKind = () => {}, onFilter = () => {}, onDisplay = () => {}, onRefused = () => {}, onRemove }) {
+export function attributeDetail(info, { t, table, inAgenda = false, rows, isType, values, presentation = {}, typeId = null, filtered = false, linking = null, visibility = {}, rights = null, onVisibility = () => {}, onRename, onType, onKind = () => {}, onFilter = () => {}, onDisplay = () => {}, onPlace = () => {}, onRefused = () => {}, onRemove }) {
   const name = h('input', { type: 'text', id: 'setup-name', class: 'attr-input', value: info.label ?? '' });
   name.addEventListener('change', () => onRename(name.value));
   const lost = info.column && info.values ? usedValue(info.column, info.values, rows) : null;
@@ -118,6 +129,7 @@ export function attributeDetail(info, { t, table, inAgenda = false, rows, isType
     lost ? h('p', { class: 'attr-error', role: 'status' }, t('setup.valueUsed', { value: lost })) : null,
     check({ cls: 'setup-filter', on: filtered && FILTER_KINDS.includes(info.kind), label: t('setup.filter'), sub: t('setup.filterSub'), reason: FILTER_KINDS.includes(info.kind) ? null : t('setup.filterKind'), onToggle: onFilter }),
     displayRow(info, { t, presentation, onDisplay, onRefused }),
+    ...placeRow(info, { t, presentation, typeId, onPlace, onRefused }),
     ...[visibilityRow(info, { t, inAgenda, visibility, rights, onVisibility, onRefused })].flat(),
     h('button', { type: 'button', class: 'app-menu-check setup-type', role: 'checkbox', 'aria-checked': String(isType), 'aria-disabled': canType ? undefined : 'true', title: canType ? t('setup.typeSub') : t('setup.typeOnlyChoice'),
       on: { click: () => (canType ? onType(!isType) : onRefused(t('setup.typeOnlyChoice'))) } }, h('span', { class: 'app-menu-box', 'aria-hidden': 'true' }), h('span', { class: 'app-menu-text' }, h('span', { class: 'app-menu-label' }, t('setup.type')), h('small', { class: 'app-menu-sub' }, t('setup.typeSub')))),

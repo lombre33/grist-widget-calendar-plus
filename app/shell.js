@@ -149,7 +149,7 @@ async function create(ctx, request, anchor, point = null) {
     try {
       const steps = await adapter.create(demand, { select });
       // Dans un agenda modéré, l'événement naît « Proposé » : l'avis le dit (app/moderation/).
-      // La première fois dans un agenda d'avant la 0.65.0, l'avis dit aussi la colonne « Créé par » ajoutée (app/provenance/).
+      // La première fois dans un agenda d'avant la 0.66.0, l'avis dit aussi la colonne « Créé par » ajoutée (app/provenance/).
       const key = steps?.createdColumn ? 'done.createAgendaNew' : adapter.inAgenda?.() ? 'done.createAgenda' : 'done.create';
       if (steps?.undo) record(ctx, { key, vars: { title: demand.titre.trim(), table: adapter.tableName() ?? '', column: steps.createdColumn ?? '' }, undo: steps.undo, redo: steps.redo,
         hint: adapter.moderation?.().shown ? 'mod.proposedHint' : null });
@@ -473,7 +473,7 @@ function openEvent(ctx, id, anchor) {
   if (!line) return;
   const details = adapter.detailsOf(id);
   ctx.cardLine = line;
-  openEventCard({ host: ctx.root, anchor, minTop: minTop(ctx), pins: ctx.pins, t, language: ctx.I18n.language, line, details, ...cardTools(ctx, line), ...cardGestures(ctx, line, details) });
+  openEventCard({ host: ctx.root, anchor, minTop: minTop(ctx), pins: ctx.pins, t, language: ctx.I18n.language, line, details, image: adapter.image ?? null, ...cardTools(ctx, line), ...cardGestures(ctx, line, details) });
 }
 
 // Un déplacement ou un étirement écrit : « « Point équipe » déplacé au mer. 25 nov., 10 h », ou « … finit à … » quand seul le bas du bloc a bougé.

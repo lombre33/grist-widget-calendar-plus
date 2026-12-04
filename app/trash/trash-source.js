@@ -44,7 +44,7 @@ export function trashGestures({ state, port, pending, write, reload, provenance 
     const made = await withoutRefusedColumn(by, by2 => gestureWithNewColumn(deps, gesture(by2)));
     return { createdColumn: column.label, ...(made.by ? { createdBy: made.by } : {}), ...made.steps };
   }
-  // La corbeille est là, « Mis à la corbeille par » manque (un agenda d'avant la 0.65.0) : elle naît avec la date ; Annuler la retire tant qu'elle ne sert qu'à cette ligne.
+  // La corbeille est là, « Mis à la corbeille par » manque (un agenda d'avant la 0.66.0) : elle naît avec la date ; Annuler la retire tant qu'elle ne sert qu'à cette ligne.
   async function trashWithNewBy(tableId, id, column, by, now) {
     const gesture = { tableId, rowId: id, colId: by.colId, add: by.add, put: withValues(trashAction(tableId, id, column, now), by.values),
       clear: withValues(restoreAction(tableId, id, column.id), by.clear) };
