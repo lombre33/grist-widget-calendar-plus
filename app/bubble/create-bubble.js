@@ -98,12 +98,14 @@ export function createBubbleContent({ t, language, request, info, save, more, cl
     h('button', { type: 'button', class: 'app-bubble-tool', 'aria-label': t('card.close'), title: t('card.close'), dataset: { tool: 'x' }, on: { click: () => close({ focusAnchor: true }) } }, icon('x')));
   const moreButton = h('button', { type: 'button', class: 'app-link-button', 'aria-disabled': info.demo ? 'true' : 'false', title: info.demo ? t('create.moreDemo') : t('create.moreTip'),
     on: { click: () => (info.demo ? explain(t('create.moreDemo')) : submit(more)) } }, t('create.more'));
-  const foot = h('div', { class: 'app-create-foot' }, moreButton, h('button', { type: 'button', class: 'app-primary', on: { click: () => submit(save) } }, t('create.save')));
+  // La raison d'un refus vit dans le pied, qui reste visible quand la bulle défile (retour du 04/12/2026 : sans titre, « Plus d'options » semblait ne rien faire).
+  const foot = h('div', { class: 'app-create-foot' }, reason,
+    h('div', { class: 'app-create-foot-buttons' }, moreButton, h('button', { type: 'button', class: 'app-primary', on: { click: () => submit(save) } }, t('create.save'))));
   return {
     title,
     content: [kind, title, h('div', { class: 'app-bubble-row app-create-when' }, icon('clock'), day, times.element), durations,
       fields.element, person.element,
-      h('p', { class: 'app-create-note' }, info.demo ? t('create.noteDemo') : t('create.note', { table: info.table })), reason, foot].filter(Boolean),
+      h('p', { class: 'app-create-note' }, info.demo ? t('create.noteDemo') : t('create.note', { table: info.table })), foot].filter(Boolean),
   };
 }
 

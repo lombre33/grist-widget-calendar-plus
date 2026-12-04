@@ -269,6 +269,10 @@ const taches = { id: 'Taches', colonnes: [{ id: 'Tache', type: 'Text' }, { id: '
     const etiquettes = await bulle.locator('.app-panel-label').allTextContents();
     assert.equal(etiquettes[0], 'Type', 'la colonne des couleurs en tête');
     assert.ok(etiquettes.includes('Niveau'), JSON.stringify(etiquettes));
+    // Retour du 04/12 : sans titre, « Plus d'options » dit pourquoi, dans le pied qui reste visible.
+    await bulle.locator('.app-create-foot .app-link-button').click();
+    const [raison, boite] = [await bulle.locator('.app-bubble-reason').boundingBox(), await bulle.boundingBox()];
+    assert.ok(raison && raison.y + raison.height <= boite.y + boite.height + 1, JSON.stringify({ raison, boite }));
     await bulle.locator('.app-create-title').fill('Créé avec ses attributs');
     await bulle.locator('[data-col="Type"] [data-choice="Projet"]').click();
     await bulle.locator('[data-col="Niveau"] [data-choice="Expert"]').click();
@@ -282,6 +286,21 @@ const taches = { id: 'Taches', colonnes: [{ id: 'Tache', type: 'Text' }, { id: '
     await cadre.click('#app-undo');
     for (let i = 0; i < 20 && (await ligne()); i++) await page.waitForTimeout(250);
     assert.equal(await ligne(), null, 'Annuler retire la ligne');
+  });
+
+  await essai('« Plus d\'options » (retour du 04/12) : avec un titre, la ligne est créée et la bulle se ferme ; Annuler la retire', async () => {
+    await cadre.click('#app-create');
+    const bulle = cadre.locator('.app-create');
+    await bulle.waitFor();
+    await bulle.locator('.app-create-title').fill('Créé par Plus d\'options');
+    await bulle.locator('.app-create-foot .app-link-button').click();
+    await bulle.waitFor({ state: 'detached', timeout: 5000 });
+    const ligne = async () => (await doc.api.table(doc.id, 'Evenements')).find(l => l.fields.Titre === 'Créé par Plus d\'options') ?? null;
+    for (let i = 0; i < 20 && !(await ligne()); i++) await page.waitForTimeout(250);
+    assert.ok(await ligne(), 'la ligne existe');
+    await cadre.click('#app-undo');
+    for (let i = 0; i < 20 && (await ligne()); i++) await page.waitForTimeout(250);
+    assert.equal(await ligne(), null);
   });
 
   await essai('raccourcis : dans Grist, les fenêtres de l\'app existent cachées dès l\'ouverture et ne bloquent plus les touches (S donne la Semaine, M le Mois)', async () => {

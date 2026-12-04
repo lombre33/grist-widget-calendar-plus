@@ -236,7 +236,8 @@
 .app-create-person-name { margin-left: 8px; font-weight: 600; }
 .app-create-person-clear { width: 24px; height: 24px; }
 /* Le pied reste visible quand la fiche est longue et que la bulle défile (fiche D) : Enregistrer ne se cache jamais. */
-.app-create-foot { position: sticky; bottom: -12px; display: flex; align-items: center; justify-content: space-between; margin: 0 -16px -12px; padding: 5px 16px 7px; border-top: 1px solid var(--border); background: var(--surface); }
+.app-create-foot { position: sticky; bottom: -12px; display: flex; flex-direction: column; gap: 5px; margin: 0 -16px -12px; padding: 5px 16px 7px; border-top: 1px solid var(--border); background: var(--surface); }
+.app-create-foot-buttons { display: flex; align-items: center; justify-content: space-between; }
 .app-link-button { padding: 6px 8px; border: 0; border-radius: 8px; background: transparent; color: var(--accent-ink); font: inherit; font-size: 12.5px; font-weight: 650; cursor: pointer; }
 .app-link-button:hover:not([aria-disabled="true"]) { background: var(--accent-soft); }
 .app-link-button[aria-disabled="true"] { color: var(--text-muted); cursor: default; }

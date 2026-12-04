@@ -109,3 +109,38 @@ test('sans attribut, pas d\'encadré ; la démonstration crée avec la Catégori
     assert.equal(await b.locator('.app-create-fields').count(), 0);
   });
 });
+
+// Retour d'Antoine du 04/12/2026 : « le bouton Plus d'options ne fonctionne pas ». Dans une bulle longue (beaucoup d'attributs), la raison d'un refus (« Donnez un titre ») était
+// au bas de l'encadré, hors de la vue : le clic semblait ne rien faire. La raison vit dans le pied, qui reste visible.
+test('une bulle longue : sans titre, « Plus d\'options » et « Enregistrer » disent pourquoi, dans le pied visible ; avec un titre, « Plus d\'options » part', async () => {
+  await avecLaPage({ largeur: 1440, hauteur: 850 }, async page => {
+    const nombreux = Array.from({ length: 14 }, (_, i) => ({ colId: `C${i}`, label: `Champ ${i}`, kind: 'choices', choices: ['A', 'B', 'C', 'D'].map(value => ({ value, fill: null, text: null })) }));
+    await page.evaluate(async fields => {
+      const { createBubbleContent } = await import('/app/bubble/create-bubble.js');
+      const { I18n } = await import('/kit/js/i18n.js');
+      const boite = Object.assign(document.createElement('div'), { id: 'longue', className: 'app-bubble app-create' });
+      boite.style.cssText = 'position: fixed; left: 8px; top: 8px; z-index: 50; max-height: 420px; overflow: auto; background: var(--surface);';
+      globalThis.plus = [];
+      const { content } = createBubbleContent({ t: (cle, vars) => I18n.t(cle, vars), language: 'fr', request: { debut: '2026-12-04', fin: '2026-12-04' },
+        info: { table: 'Calendrier_Events', agenda: 'Agenda PUI', timed: true, withEnd: true, fields, person: null, demo: false },
+        save: async () => {}, more: async demande => { globalThis.plus.push(demande); }, close: () => {} });
+      boite.append(...content);
+      document.body.append(boite);
+    }, nombreux);
+    const b = page.locator('#longue');
+    const visible = async () => {
+      const [raison, boite] = [await b.locator('.app-bubble-reason').boundingBox(), await b.boundingBox()];
+      return Boolean(raison) && raison.y >= boite.y && raison.y + raison.height <= boite.y + boite.height + 1;
+    };
+    await b.locator('.app-create-foot .app-link-button').click();
+    assert.equal(await b.locator('.app-bubble-reason').innerText(), 'Donnez un titre : rien n\'est écrit sans titre.');
+    assert.ok(await visible(), 'la raison se voit sans défiler');
+    await b.evaluate(el => { el.scrollTop = el.scrollHeight; });
+    await b.locator('.app-primary').click();
+    assert.ok(await visible(), 'après « Enregistrer » aussi, le titre remonté sous le curseur');
+    await b.locator('.app-create-title').fill('Pitch');
+    await b.locator('.app-create-foot .app-link-button').click();
+    await page.waitForFunction(() => globalThis.plus.length === 1);
+    assert.equal(await page.evaluate(() => globalThis.plus[0].titre), 'Pitch');
+  });
+});
