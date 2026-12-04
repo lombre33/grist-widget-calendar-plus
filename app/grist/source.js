@@ -69,7 +69,8 @@ async function readLines(state, port, savedAttributes) {
   const [person, place] = ['person', 'place'].map(role => (state.mapping[role] ? columnOf(state.model, state.tableId, state.mapping[role]) : null));
   const attributes = attributeColumns(columns, state.mapping, savedAttributes);
   // Les logos des valeurs (ref-labels.js) : ceux des attributs à Référence vers une autre table (tags.js).
-  const { labels, logos } = await refReads(state, port, [person, place, ...attributes], new Set(attributes.filter(isRefTagColumn).map(c => c.id)));
+  // Les choix limités d'un agenda (les salles de la table des lieux, consigne 017 : agenda-templates.js `choices`).
+  const { labels, logos, allowed } = await refReads(state, port, [person, place, ...attributes], new Set(attributes.filter(isRefTagColumn).map(c => c.id)), state.agenda?.settings?.choices);
   // Les logos des valeurs tapées (value-logos.js) : ceux des attributs à choix.
   const typed = await typedLogos(state, port);
   for (const column of attributes.filter(isTagColumn)) if (typed.logos.has(column.id)) logos.set(column.id, typed.logos.get(column.id));
@@ -85,6 +86,7 @@ async function readLines(state, port, savedAttributes) {
   state.fields = fieldColumns(columns, state.mapping, savedAttributes);
   state.attributeLabels = labels;
   state.attributeLogos = logos;
+  state.attributeAllowed = allowed;
   // Les Actions : des colonnes de la table lue (responses.js), lues avec ses lignes.
   state.actions = actionsOf(columns);
   state.macros = await readMacros(state, port, columns, all);

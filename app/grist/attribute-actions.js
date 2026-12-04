@@ -5,7 +5,8 @@
 // `responses` : une Action, une colonne Texte par choix dans la table lue, où vont les adresses de qui répond (responses.js).
 // `field` : une colonne de la fiche seulement (Indicateur, Lien, Date, Texte : leurs valeurs ne font pas des cases à cocher), rangée dans la liste enregistrée `cal_attributes` ;
 // `macro` : une Référence vers la table `Calendrier_Macros`, créée avec elle la première fois (macros.js).
-// `widget` : le widget de cellule de Grist (un Lien est un Texte montré en lien). `directory` : une Liste de références vers un annuaire de GFS (consigne 004 de GFS), prête seulement quand GFS a dit au moins un annuaire (la fenêtre le demande à l'ouverture).
+// `widget` : le widget de cellule de Grist (un Lien est un Texte montré en lien). `directory` : une Référence vers une table que GFS dit, prête seulement quand GFS en a dit au moins une (la fenêtre le demande à l'ouverture) : `people`, une Liste de
+// références vers un annuaire (consigne 004 de GFS) ; `places`, une Référence vers la table des lieux (consigne 017 de GFS, `GfsLink.places()`).
 export const TEMPLATES = [
   { id: 'tag', type: 'ChoiceList', ready: true, withValues: true },
   // Choix unique (retour d'Antoine du 04/12, point 4 : « choix unique, choix multiple ») : une valeur par événement ; peut servir de type (couleur).
@@ -18,7 +19,9 @@ export const TEMPLATES = [
   { id: 'text', type: 'Text', ready: true, withValues: false, field: true },
   // Image (retour d'Antoine du 04/12, point 4 et 6) : une Pièce jointe de Grist ; elle peut servir de logo en haut de la fiche (presentation.js), et se remplit dans Grist.
   { id: 'image', type: 'Attachments', ready: true, withValues: false, field: true },
-  { id: 'person', type: 'RefList', ready: true, withValues: false, directory: true },
+  { id: 'person', type: 'RefList', ready: true, withValues: false, directory: 'people' },
+  // Lieu (consigne 017 de GFS, 04/12) : une salle, un bureau de la table des lieux du document ; une seule par événement.
+  { id: 'place', type: 'Ref', ready: true, withValues: false, directory: 'places' },
   { id: 'macro', type: 'Ref', ready: true, withValues: false, macro: true },
 ];
 
@@ -26,7 +29,8 @@ export const templateOf = id => TEMPLATES.find(template => template.id === id) ?
 
 // Le mot court écrit sur une carte grisée (retour du 03/12 : sans lui, les cartes prêtes semblaient choisies et les grisées, seulement pâles) ; la raison entière reste en infobulle.
 export function badgeOf(reason) {
-  if (reason === 'attr.reason.directoryWait') return 'attr.badge.wait';
+  if (reason === 'attr.reason.directoryWait' || reason === 'attr.reason.placesWait') return 'attr.badge.wait';
+  if (String(reason).startsWith('attr.reason.places')) return 'attr.badge.places';
   return String(reason).startsWith('attr.reason.directory') ? 'attr.badge.directory' : 'attr.badge.soon';
 }
 
@@ -57,7 +61,7 @@ export function attributeProblem(template, draft, columns = []) {
   if (linked && !(template.withValues && linked.table && linked.column && Number.isInteger(linked.ref))) return 'attr.error.linked';
   if (template.withValues && !linked && !parseValues(values).length) return 'attr.error.values';
   const directory = draft?.directory;
-  if (template.directory && !(directory?.table && directory?.column && Number.isInteger(directory?.ref))) return 'attr.error.directory';
+  if (template.directory && !(directory?.table && directory?.column && Number.isInteger(directory?.ref))) return template.directory === 'places' ? 'attr.error.places' : 'attr.error.directory';
   return null;
 }
 
@@ -68,7 +72,7 @@ export function addAttributeAction(tableId, template, draft, columns = []) {
   if (problem) throw new Error(`écriture refusée : ${problem}`);
   const linked = draft.linked ?? null;
   // Choix unique → une Référence, Choix multiple → une Liste de références, vers la table choisie, qui montre sa colonne (`visibleCol`).
-  const type = template.directory ? `RefList:${draft.directory.table}` : linked ? `${template.type === 'ChoiceList' ? 'RefList' : 'Ref'}:${linked.table}` : template.type;
+  const type = template.directory ? `${template.type}:${draft.directory.table}` : linked ? `${template.type === 'ChoiceList' ? 'RefList' : 'Ref'}:${linked.table}` : template.type;
   const info = { type, label: String(draft.name).trim(), isFormula: false };
   if (template.withValues && !linked) info.widgetOptions = JSON.stringify({ choices: parseValues(draft.values) });
   if (linked) info.visibleCol = linked.ref;
@@ -99,6 +103,21 @@ export function directoryChoices(list, tables = {}) {
     const columns = tables[entry?.table]?.columns ?? [];
     const named = entry?.colonneNom ? columns.find(c => c.id === entry.colonneNom) : columns.find(c => c.type === 'Text');
     return named && Number.isInteger(named.ref) ? { name: entry.nom || entry.table, table: entry.table, column: named.id, ref: named.ref } : null;
+  }).filter(Boolean);
+}
+
+// Pourquoi « Lieu » reste grisé quand `GfsLink.places()` rejette : la phrase commune (consigne 017, point 6 : l'app seule, un GFS d'avant), sauf un accès refusé.
+export const placesRefusal = error => (error?.code === 'GFS_ACCES' ? 'status.access' : 'attr.reason.placesNone');
+
+// Les tables de lieux que GFS a dites (`GfsLink.places()` : [{ nom, table, colonneNom, colonneUsage, colonneCapacite }]), comme la fenêtre les propose : { name, table, column, ref, use,
+// capacity }. La colonne du nom est `colonneNom`, à défaut la première colonne Texte ; `use` et `capacity` : celles que la table a, sinon null. Une table absente du document lu
+// n'est pas gardée.
+export function placeChoices(list, tables = {}) {
+  return (Array.isArray(list) ? list : []).map(entry => {
+    const columns = tables[entry?.table]?.columns ?? [];
+    const named = entry?.colonneNom ? columns.find(c => c.id === entry.colonneNom) : columns.find(c => c.type === 'Text');
+    const has = id => (id && columns.some(c => c.id === id) ? id : null);
+    return named && Number.isInteger(named.ref) ? { name: entry.nom || entry.table, table: entry.table, column: named.id, ref: named.ref, use: has(entry.colonneUsage), capacity: has(entry.colonneCapacite) } : null;
   }).filter(Boolean);
 }
 

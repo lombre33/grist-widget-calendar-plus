@@ -1,7 +1,7 @@
 // Les gestes sur les attributs dans Grist (lot A2) : la fenêtre « Nouvel attribut », « Annuler » juste après la création, « Retirer l'attribut ». La source écrit ; ici, on dit à la
 // personne ce qui s'est passé, par l'avis sous le calendrier (`flash`).
 import { createAttributeWindow } from './attribute-window.js';
-import { directoryChoices } from './grist/attribute-actions.js';
+import { directoryChoices, placeChoices } from './grist/attribute-actions.js';
 import { macrosInfo } from './grist/macros.js';
 import { refusalReason } from './grist/entries.js';
 import { adminRefusal } from './rights/rights.js';
@@ -10,8 +10,9 @@ import { adminRefusal } from './rights/rights.js';
 export const undoRefusal = error => (/attribut rempli/.test(String(error?.message ?? '')) ? 'attr.filled' : refusalReason(error));
 
 // getState() : l'état de la source ; flash(key, { vars, action, long }) : l'avis, avec un bouton (`action` : { key, run }) et une durée longue pour ce qui se garde ;
-// directories() : les annuaires que GFS dit (`GfsLink.directories()`), refusée hors de GFS.
-export function createAttributeHost({ I18n, source, getState, flash, directories = async () => { throw new Error('GFS absent'); } }) {
+// directories() : les annuaires que GFS dit (`GfsLink.directories()`), refusée hors de GFS ; places() : ses tables de lieux (`GfsLink.places()`, consigne 017), de même.
+const absent = async () => { throw new Error('GFS absent'); };
+export function createAttributeHost({ I18n, source, getState, flash, directories = absent, places = absent }) {
   // Où va l'attribut, dit sans nom technique (recette du 04/12) : dans un agenda, les événements de tous les agendas ; sinon, la table lue par son nom.
   const where = tableId => (getState()?.agenda ? I18n.t('attr.whereAgendas') : I18n.t('attr.whereTable', { table: tableId ?? '' }));
   const context = () => ({ table: getState()?.tableId ?? '', where: where(getState()?.tableId), columns: source.columnsOf(getState()?.tableId), 
@@ -30,6 +31,7 @@ export function createAttributeHost({ I18n, source, getState, flash, directories
   const win = createAttributeWindow({
     I18n, context,
     directories: async () => directoryChoices(await directories(), source.docTables?.() ?? {}),
+    places: async () => placeChoices(await places(), source.docTables?.() ?? {}),
     onCreate: async (template, draft) => {
       // La langue de l'app, pour les libellés d'une table que l'attribut crée (column-labels.js).
       const made = await source.addAttribute(template, { ...draft, lang: I18n.language === 'en' ? 'en' : 'fr' });

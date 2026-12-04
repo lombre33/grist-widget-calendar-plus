@@ -6,12 +6,12 @@ import { TEMPLATES, addAttributeAction, attributeProblem, columnIdFor, isColumnE
 const COLUMNS = [{ id: 'Titre', label: 'Titre' }, { id: 'Debut', label: 'Début' }, { id: 'Niveau_requis', label: 'Niveau requis' }];
 
 test('les sortes d\'attributs : celles de la maquette, dans son ordre ; toutes se créent (Action depuis le choix du porteur du 03/12 : sa table au clic)', () => {
-  assert.deepEqual(TEMPLATES.map(t => t.id), ['tag', 'one', 'act', 'ind', 'link', 'date', 'bool', 'text', 'image', 'person', 'macro'], 'Choix unique à côté du Choix multiple ; Image (retour du 04/12)');
-  assert.deepEqual(TEMPLATES.filter(t => t.ready).map(t => [t.id, t.type]), [['tag', 'ChoiceList'], ['one', 'Choice'], ['act', 'Choice'], ['ind', 'Numeric'], ['link', 'Text'], ['date', 'Date'], ['bool', 'Bool'], ['text', 'Text'], ['image', 'Attachments'], ['person', 'RefList'], ['macro', 'Ref']]);
+  assert.deepEqual(TEMPLATES.map(t => t.id), ['tag', 'one', 'act', 'ind', 'link', 'date', 'bool', 'text', 'image', 'person', 'place', 'macro'], 'Choix unique à côté du Choix multiple ; Image (retour du 04/12) ; Lieu (consigne 017 de GFS)');
+  assert.deepEqual(TEMPLATES.filter(t => t.ready).map(t => [t.id, t.type]), [['tag', 'ChoiceList'], ['one', 'Choice'], ['act', 'Choice'], ['ind', 'Numeric'], ['link', 'Text'], ['date', 'Date'], ['bool', 'Bool'], ['text', 'Text'], ['image', 'Attachments'], ['person', 'RefList'], ['place', 'Ref'], ['macro', 'Ref']]);
   assert.deepEqual(TEMPLATES.filter(t => t.macro).map(t => [t.id, t.withValues]), [['macro', false]], 'Macro-événement (03/12) : une Référence vers Calendrier_Macros, sans valeurs à saisir');
   assert.deepEqual(TEMPLATES.filter(t => t.responses).map(t => [t.id, t.withValues]), [['act', true]], 'Action : une colonne Choix de la table des réponses, avec ses valeurs');
   assert.deepEqual(TEMPLATES.filter(t => t.field).map(t => t.id), ['ind', 'link', 'date', 'text', 'image'], 'les champs de la fiche');
-  assert.deepEqual(TEMPLATES.filter(t => t.directory).map(t => t.id), ['person'], 'seule Personne attend les annuaires de GFS');
+  assert.deepEqual(TEMPLATES.filter(t => t.directory).map(t => [t.id, t.directory]), [['person', 'people'], ['place', 'places']], 'Personne attend les annuaires de GFS, Lieu ses tables de lieux');
   for (const t of TEMPLATES.filter(x => !x.ready)) assert.match(t.reason, /^attr\.reason\./, t.id);
   assert.equal(templateOf('bool').type, 'Bool');
   assert.equal(templateOf('inconnu'), null);

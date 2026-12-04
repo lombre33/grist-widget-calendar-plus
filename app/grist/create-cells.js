@@ -19,8 +19,8 @@ export function fieldKind(column) {
 // colorColumn : la colonne des couleurs (le type), en tête si elle n'est pas un attribut ; attributes : les attributs dans l'ordre de « Colonnes et attributs » ; fields : les champs
 // de la fiche ; skip : les colonnes à laisser de côté (la Personne, qui a sa ligne ; la Description) ; presentation : l'affichage des choix (boutons ou liste, presentation.js).
 // Rend [{ colId, label, kind, choices?, display? }].
-// labels : Map(colId → Map(numéro → texte)) des Références (leurs choix) ; sans eux, une Référence est grisée.
-export function creationFields({ colorColumn = null, attributes = [], fields = [], skip = [], presentation = null, labels = new Map() }) {
+// labels : Map(colId → Map(numéro → texte)) des Références (leurs choix) ; sans eux, une Référence est grisée. allowed : Map(colId → Set(numéro)) des choix limités (consigne 017).
+export function creationFields({ colorColumn = null, attributes = [], fields = [], skip = [], presentation = null, labels = new Map(), allowed = new Map() }) {
   const seen = new Set(skip.filter(Boolean));
   const list = [];
   for (const column of [colorColumn, ...attributes, ...fields]) {
@@ -29,7 +29,8 @@ export function creationFields({ colorColumn = null, attributes = [], fields = [
     let kind = fieldKind(column);
     if (kind === 'ref' || kind === 'refs') {
       const named = labels.get(column.id);
-      const choices = named instanceof Map ? [...named].filter(([, text]) => String(text ?? '').trim()).map(([id, text]) => ({ value: id, label: String(text), fill: null, text: null }))
+      const only = allowed.get(column.id);
+      const choices = named instanceof Map ? [...named].filter(([id, text]) => String(text ?? '').trim() && (!(only instanceof Set) || only.has(id))).map(([id, text]) => ({ value: id, label: String(text), fill: null, text: null }))
         .sort((a, b) => a.label.localeCompare(b.label, 'fr', { sensitivity: 'base' })) : [];
       if (!choices.length) kind = 'locked';
       else { list.push({ colId: column.id, label: column.label ?? column.id, kind, choices, display: displayOf(column.id, choices.length, presentation) }); continue; }

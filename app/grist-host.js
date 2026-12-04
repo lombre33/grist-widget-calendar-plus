@@ -101,6 +101,25 @@ export function directoryOf(GfsLink) {
   return { hosted, choose: titre => GfsLink.choosePerson({ titre }), list, tables: () => tables };
 }
 
+// Les tables de lieux de GFS (consigne 017, `GfsLink.places()`) : demandées au démarrage, puis à chaque ouverture de « Nouvel attribut » ; `known()` rend la dernière réponse (le
+// modèle « Réservation de salles » en pioche les salles), [] hors de GFS, d'un GFS d'avant (`GFS_INCONNU`) ou sans table de lieux.
+export function placesOf(GfsLink) {
+  let known = [];
+  const hosted = () => GfsLink.context?.() != null;
+  async function list() {
+    if (!hosted() || typeof GfsLink.places !== 'function') throw new Error('GFS absent');
+    try {
+      known = await GfsLink.places();
+      return known;
+    } catch (error) {
+      known = [];
+      throw error;
+    }
+  }
+  if (hosted()) list().catch(() => {});
+  return { list, known: () => known };
+}
+
 // La couleur des tables superposées : le fond creusé et le texte gris de la charte (jetons du kit), jamais une couleur écrite ici.
 export function overlayTint(element) {
   try {
@@ -157,7 +176,8 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
     onSaved: made => shell.record({ key: 'setup.saved', vars: {}, undo: made.undo, redo: made.redo, hint: source.keptInView() ? null : 'done.keepHint' }) });
   // Seule une ligne de la table lue se sélectionne ; une ligne superposée (« Table:id ») n'est pas dans la vue de Grist.
   const select = id => { const rowId = seriesIdOf(id); if (typeof rowId !== 'number') return; try { grist.setCursorPos?.({ rowId }); } catch (error) { /* une autre table que celle de la vue : rien à montrer */ } };
-  const attributes = createAttributeHost({ I18n, source, getState: () => state, flash, directories: () => directory.list() });
+  const places = placesOf(GfsLink);
+  const attributes = createAttributeHost({ I18n, source, getState: () => state, flash, directories: () => directory.list(), places: () => places.list() });
 
   const guarded = action => async request => {
     try {
@@ -306,7 +326,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
     const refused = columnsProblem();
     if (refused) flash(refused); else columns.open();
   }
-  const agendaFiles = attachAgendaFiles({ I18n, source, record: entry => shell.record(entry), GfsLink, onOpened: () => columns.close() });
+  const agendaFiles = attachAgendaFiles({ I18n, source, record: entry => shell.record(entry), GfsLink, places: () => places.known(), onOpened: () => columns.close() });
 
   grist.ready({ requiredAccess: 'full', onEditOptions: () => openColumns() });
   GfsLink.onClose?.(() => answerClose(source.pending));

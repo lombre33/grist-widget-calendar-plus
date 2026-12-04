@@ -37,7 +37,7 @@ function logoOf(value, colId) {
 // roleColumns : { title, place } : les colonnes du titre et du lieu ; avec la Description, elles donnent `roles` ({ title, place, description } : { colId, edit, raw }), pour les
 // modifier sur place dans la fiche (retour du 04/12). Absente : la partie se lit seulement.
 // createdBy : { name, email } de qui a créé l'événement, pour l'administration de l'agenda seule (app/provenance/), ou null.
-export function eventDetails({ table, row, attributes = [], fields = [], labels = new Map(), logos = new Map(), colorColumn = null, descriptionColumn = null, roleColumns = {}, words = {}, answers = [], presentation = null,
+export function eventDetails({ table, row, attributes = [], fields = [], labels = new Map(), logos = new Map(), allowed = new Map(), colorColumn = null, descriptionColumn = null, roleColumns = {}, words = {}, answers = [], presentation = null,
   createdBy = null }) {
   const text = column => cellText(row?.[column.id], column, { labels: labels.get(column.id) ?? null, words });
   const all = [...attributes, ...fields, ...(colorColumn ? [colorColumn] : [])];
@@ -52,7 +52,7 @@ export function eventDetails({ table, row, attributes = [], fields = [], labels 
   // Une Référence dont la table visée ne se lit pas se lit seulement (ses choix manquent).
   const editable = column => ({ colId: column.id, edit: ['ref', 'refs'].includes(fieldKind(column)) ? 'locked' : fieldKind(column), raw: editRaw(column, row?.[column.id]) });
   // Un attribut à Référence (tags.js) se remplit comme un Tag, ses choix étant les lignes de la table visée ; illisible, il se lit seulement.
-  const tagOf = column => (isTagColumn(column) ? tagBlock(row, column, logos.get(column.id)) : isRefTagColumn(column) ? refTagBlock(row, column, labels.get(column.id), logos.get(column.id)) : null);
+  const tagOf = column => (isTagColumn(column) ? tagBlock(row, column, logos.get(column.id)) : isRefTagColumn(column) ? refTagBlock(row, column, labels.get(column.id), logos.get(column.id), allowed.get(column.id)) : null);
   const items = row ? attributes.filter(shown).map(column => {
     const tag = tagOf(column);
     return tag ? { type: 'tag', ...tag, display: displayOf(column.id, tag.choices.length, presentation) }

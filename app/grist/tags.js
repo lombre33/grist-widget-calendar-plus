@@ -52,11 +52,13 @@ export function refValues(value, column) {
 // Ce que la fiche montre d'un attribut à Référence : comme un Tag, ses choix sont les lignes de la table visée ({ value: numéro, label: texte, on }), rangées par leur texte.
 // `labels` : Map(numéro → texte) de la colonne montrée ; null quand la table visée ne se lit pas (l'attribut se lit alors seulement).
 // `logos` : Map(numéro → pièce jointe) des logos des valeurs (ref-labels.js) ; un choix qui en a un le porte (`logo`).
-export function refTagBlock(row, column, labels, logos = null) {
+// `allowed` : Set des lignes proposées quand les choix sont limités (les salles de la table des lieux, consigne 017), ou null ; une valeur déjà portée reste montrée.
+export function refTagBlock(row, column, labels, logos = null, allowed = null) {
   if (!(labels instanceof Map)) return null;
   const values = refValues(row?.[column.id], column);
   const logoOf = id => (logos instanceof Map && logos.has(id) ? { logo: logos.get(id) } : {});
-  const choices = [...labels].filter(([, text]) => String(text ?? '').trim()).map(([id, text]) => ({ value: id, label: String(text), on: values.includes(id), fill: null, text: null, ...logoOf(id) }))
+  const offered = id => !(allowed instanceof Set) || allowed.has(id) || values.includes(id);
+  const choices = [...labels].filter(([id, text]) => String(text ?? '').trim() && offered(id)).map(([id, text]) => ({ value: id, label: String(text), on: values.includes(id), fill: null, text: null, ...logoOf(id) }))
     .sort((a, b) => a.label.localeCompare(b.label, 'fr', { sensitivity: 'base' }));
   return { colId: column.id, label: column.label, multi: isRefMulti(column), values, choices };
 }

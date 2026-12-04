@@ -55,7 +55,7 @@ function gallery({ I18n, chosen, onPick }) {
   return group;
 }
 
-// context() : { tables, problem } (problem : la clé d'un refus qui grise « Créer l'agenda », ou null) ; onCreate({ name, template, examples }) → promesse (refusée : la fenêtre dit
+// context() : { tables, problem, resolve? } (problem : la clé d'un refus qui grise « Créer l'agenda », ou null ; resolve(modèle) : le modèle tel qu'il s'installe) ; onCreate({ name, template, examples }) → promesse (refusée : la fenêtre dit
 // pourquoi et reste ouverte) ; refusal(erreur) → la clé de texte d'un refus ; detail(erreur) → le message brut à montrer dessous, ou null.
 export function createAgendaWindow({ I18n, context, onCreate, refusal, detail = () => null }) {
   const t = (key, vars) => I18n.t(key, vars);
@@ -78,7 +78,8 @@ export function createAgendaWindow({ I18n, context, onCreate, refusal, detail = 
     errorLine.replaceChildren(...(key ? [t(key)] : []), ...(key && raw ? [h('small', { class: 'agenda-error-detail' }, raw)] : []));
     errorLine.hidden = !key;
   };
-  const template = () => templateById(chosenId);
+  // Le modèle tel qu'il s'installera ici (`context().resolve` : la Réservation de salles sur la table des lieux de GFS, rooms.js).
+  const template = () => { const chosen = templateById(chosenId); return context().resolve?.(chosen) ?? chosen; };
   const withExamples = () => examples.checked && !examplesProblem(template());
   const problem = () => context().problem ?? templateProblem(context().tables, template()) ?? null;
   const defaultName = item => (item && item.id !== CALENDAR_TEMPLATES[0].id ? item.name[lang(I18n)] : t('agenda.defaultName'));

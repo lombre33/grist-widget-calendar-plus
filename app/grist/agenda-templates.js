@@ -49,7 +49,16 @@ export function parseSettings(raw) {
   if (MODES.includes(value.mode)) settings.mode = value.mode;
   if (typeof value.template === 'string' && value.template) settings.template = value.template;
   if (parseModeration(value.moderation)) settings.moderation = parseModeration(value.moderation);
+  if (Object.keys(choiceFilters(value.choices)).length) settings.choices = choiceFilters(value.choices);
   return Object.keys(settings).length ? settings : null;
+}
+
+// `choices` : les choix d'un attribut à Référence limités aux lignes de la table visée dont une colonne a une valeur ({ colId : { column, value } } ; le modèle « Réservation de
+// salles » ne propose que les salles de réunion de la table des lieux, consigne 017 de GFS). Ce qui n'a pas cette forme n'est pas gardé.
+export function choiceFilters(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const ok = text => typeof text === 'string' && text.trim() !== '';
+  return Object.fromEntries(Object.entries(raw).filter(([colId, rule]) => ok(colId) && ok(rule?.column) && ok(rule?.value)).map(([colId, rule]) => [colId, { column: rule.column, value: rule.value }]));
 }
 
 // Le texte à écrire dans `Settings` ('' pour aucun réglage).
@@ -59,6 +68,8 @@ export const settingsText = settings => (parseSettings(settings) ? JSON.stringif
 export const templateSettings = template => (template?.settings ? parseSettings({ ...template.settings, template: template.id }) : null);
 
 const isMacroRef = column => column.type === `Ref:${MACROS_TABLE}`;
+// Une Référence se compare à sa table visée : `Ref:A` n'est pas `Ref:B`.
+const isRefType = type => /^(Ref|RefList):/.test(String(type ?? ''));
 const eventColumns = tables => tables[EVENTS_TABLE]?.columns ?? eventBaseColumns();
 
 // Pourquoi ce modèle ne peut pas s'installer ici (une clé de texte), ou null.
@@ -67,7 +78,7 @@ export function templateProblem(tables = {}, template = null) {
   const existing = eventColumns(tables);
   for (const wanted of columns) {
     const found = existing.find(column => column.id === wanted.id);
-    if (found && (found.isFormula || (isMacroRef(wanted) ? found.type !== wanted.type : baseType(found.type) !== baseType(wanted.type)))) return 'agenda.templateClash';
+    if (found && (found.isFormula || (isRefType(wanted.type) ? found.type !== wanted.type : baseType(found.type) !== baseType(wanted.type)))) return 'agenda.templateClash';
   }
   if (columns.some(isMacroRef) && macrosInfo(tables).refusal) return 'attr.reason.macrosOther';
   return null;
@@ -112,7 +123,8 @@ export function templateColumnActions(tables = {}, template = null, { lang = 'en
     const options = widgetOptions(wanted, found);
     if (!found) {
       createdColumns.push(wanted.id);
-      const shown = isMacroRef(wanted) && Number.isInteger(nameRef) ? { visibleCol: nameRef } : {};
+      // La colonne montrée : le nom de la macro, ou celle que le modèle donne (`visibleCol` : la salle, rooms.js).
+      const shown = isMacroRef(wanted) && Number.isInteger(nameRef) ? { visibleCol: nameRef } : Number.isInteger(wanted.visibleCol) ? { visibleCol: wanted.visibleCol } : {};
       actions.push(['AddColumn', EVENTS_TABLE, wanted.id, { type: wanted.type, label: columnLabel(wanted.id, lang), isFormula: false, ...(options ? { widgetOptions: options } : {}), ...shown }]);
     } else if ((wanted.choices ?? []).some(c => !found.choices?.some(old => old.value === c.value))) {
       if (!tables[EVENTS_TABLE]) { baseOptions[wanted.id] = options; continue; }
@@ -143,12 +155,13 @@ function templateActionColumns(existing, template, { lang, trigger }) {
   return out;
 }
 
-// Le lot suivant, une fois les tables relues : chaque Référence vers Calendrier_Macros créée ici a sa colonne d'aide (sans quoi Grist montre des numéros ; consigne 004 de GFS :
-// SetDisplayFormula dans un second lot, sur un numéro qui existe déjà).
-export function templateDisplayActions(tables = {}, createdColumns = []) {
+// Le lot suivant, une fois les tables relues : chaque Référence créée ici a sa colonne d'aide (sans quoi Grist montre des numéros ; consigne 004 de GFS : SetDisplayFormula dans
+// un second lot, sur un numéro qui existe déjà) : le nom de la macro, ou la colonne que le modèle dit montrer (`display` : le nom de la salle, consigne 017).
+export function templateDisplayActions(tables = {}, createdColumns = [], template = null) {
   const columns = tables[EVENTS_TABLE]?.columns ?? [];
-  return createdColumns.map(id => columns.find(column => column.id === id)).filter(column => column && isMacroRef(column))
-    .map(column => displayAction(EVENTS_TABLE, column.ref, column.id, MACRO_COLUMNS.name));
+  const shownBy = column => (isMacroRef(column) ? MACRO_COLUMNS.name : template?.columns?.find(wanted => wanted.id === column.id && wanted.type === column.type)?.display ?? null);
+  return createdColumns.map(id => columns.find(column => column.id === id)).filter(column => column && shownBy(column))
+    .map(column => displayAction(EVENTS_TABLE, column.ref, column.id, shownBy(column)));
 }
 
 const SKIP = new Set(['day', 'from', 'to', 'endDay', 'macro', 'key']);
@@ -173,6 +186,7 @@ function cellOf(value, column) {
   const type = baseType(column.type);
   if (type === 'ChoiceList') return Array.isArray(value) && value.length ? ['L', ...value] : null;
   if (type === 'Bool') return Boolean(value);
+  if (type === 'Ref') return Number.isInteger(value) && value > 0 ? value : 0;
   if (type === 'Numeric' || type === 'Int') return typeof value === 'number' ? value : null;
   return value ?? '';
 }

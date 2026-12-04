@@ -42,6 +42,8 @@ const ROOMS = {
     { id: 'Booking', type: 'Choice', choices: [choice('Demandée', '#FDF0D5', '#8A5A00'), choice('Confirmée', '#DFF5E8', '#146C48'), choice('Annulée', '#FDE3E3', '#C53030')] },
   ],
   settings: { fields: ['Resource', 'Booking', 'Person', 'Attendees'], ui: ['view-annee', 'view-gantt', 'undated', 'postpone'], view: 'semaine' },
+  // Dans GFS, avec une table de lieux (consigne 017) : la ressource devient une Référence vers ses salles (rooms.js).
+  places: { replaces: 'Resource' },
   examples: () => ({ macros: [], events: roomEvents() }),
 };
 
