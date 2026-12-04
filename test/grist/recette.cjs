@@ -26,6 +26,8 @@ const DESTRUCTIFS = [
   [/^(Licence|License)/i, 'lien externe'],
   // Ceux qui vident la zone qu'on balaie (après eux, « À modérer » n'a plus rien à montrer).
   [/^(Publier|Publish|Refuser|Reject)$/i, 'essais-modeles.cjs (« À modérer »)'],
+  // « Créer l'agenda » ouvre un second agenda, vide : la suite de la recette ne trouverait plus les exemples du modèle PUI.
+  [/^(Créer l'agenda|Create the calendar)$/i, 'essais-modeles.cjs (« Nouvel agenda… »)'],
 ];
 
 const JOUR = 86400;
@@ -92,7 +94,8 @@ const noter = (zone, regle, detail, extra = {}) => { constats.push({ zone, regle
     const origine = new URL(labo.widget).origin;
     cadre = null;
     for (let i = 0; i < 100 && !cadre; i++) { cadre = page.frames().find(f => f.url().startsWith(origine)); if (!cadre) await page.waitForTimeout(200); }
-    await cadre.locator('#calendar .cal-carte:visible, #calendar .cal-evt:visible, #calendar .cal-fond').first().waitFor({ timeout: 20000 });
+    await cadre.locator('#app-bar').waitFor({ timeout: 20000 });
+    await cadre.locator('#calendar *').first().waitFor({ timeout: 20000 });
     await langue(LANGUE);
   };
   // La langue de l'app : la roue › Langue (hors GFS).
@@ -130,8 +133,10 @@ const noter = (zone, regle, detail, extra = {}) => { constats.push({ zone, regle
   await cadre.click('#app-settings');
   const lignesRoue = await cadre.locator('#app-settings-menu [role^="menuitem"]').evaluateAll(els => els.map(e => ({ id: e.dataset.id, texte: e.innerText.split('\n')[0], grise: e.getAttribute('aria-disabled') === 'true' })));
   await page.keyboard.press('Escape');
+  // « Simplifier l'affichage » : ses cases écrivent le profil de la vue (pour tous) ; cliquées à l'aveugle, elles masquent les vues que la recette ouvre ensuite.
+  // Ses libellés se lisent ici, ses gestes sont dans essais-ui.cjs.
   for (const l of lignesRoue.filter(x => x.id && !x.grise && !/^lang-|^theme-/.test(x.id))) {
-    zones.push({ nom: `roue › ${l.texte}`, ouvrir: async () => menuRoue(l.id), portee: '.pp-modal-box:visible, .app-menu:visible', ouverte: true });
+    zones.push({ nom: `roue › ${l.texte}`, ouvrir: async () => menuRoue(l.id), portee: '.pp-modal-box:visible, .app-menu:visible', ouverte: true, sansClics: l.id === 'simplify' ? 'essais-ui.cjs' : null });
   }
   await cadre.click('#app-views');
   const vues = await cadre.locator('.app-menu [data-id^="view-"]').evaluateAll(els => els.map(e => ({ id: e.dataset.id, texte: e.innerText.split('\n')[0], grise: e.getAttribute('aria-disabled') === 'true' })));
@@ -185,7 +190,8 @@ const noter = (zone, regle, detail, extra = {}) => { constats.push({ zone, regle
     resume.textes = textes.length;
     for (const c of analyserTextes(textes, { langue: LANGUE, colonnes, donnees, permis: PERMIS })) noter(zone.nom, c.regle, c.detail, { texte: c.texte, ou: c.ou });
 
-    if (!CLICS || zone.vue) { bilanZones.push(resume); continue; }
+    if (zone.sansClics) resume.destructifs.push(`toute la zone → ${zone.sansClics}`);
+    if (!CLICS || zone.vue || zone.sansClics) { bilanZones.push(resume); continue; }
     // Clics : la liste des boutons de la zone, puis chacun cliqué depuis la zone fraîchement ouverte.
     const liste = await cadre.locator(zone.portee).first().locator(BOUTONS).evaluateAll(els => els.filter(e => e.checkVisibility?.() ?? true).map((e, i) => ({
       i, texte: (e.innerText || e.getAttribute('aria-label') || e.title || e.value || '').trim().split('\n')[0].slice(0, 60), id: e.id, data: e.dataset.id || e.dataset.tool || e.dataset.choice || '', grise: e.getAttribute('aria-disabled') === 'true' || e.disabled,

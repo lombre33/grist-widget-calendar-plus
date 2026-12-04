@@ -31,7 +31,9 @@ Quelques lignes se passent aussi sur la démonstration (la page ouverte hors de 
 
 ### Ce qui est automatisé
 
-`test/grist/recette.cjs` (vrai Grist) et `test/navigateur/recette.test.mjs` (démonstration) ouvrent chaque zone tour à tour et appliquent les règles T-01 à T-04 à tout ce qu'ils voient. Ils sont arrivés dans `main` au commit `26b6007` ; la colonne « Vérifié par » ne les cite pas, puisqu'ils touchent à tout. Ils ne remplacent pas le « Résultat attendu » de chaque ligne : ils disent qu'un clic a changé l'écran, pas qu'il a fait la bonne chose.
+`test/grist/recette.cjs` (vrai Grist) et `test/navigateur/recette.test.mjs` (démonstration, 700 × 400, français puis anglais) ouvrent chaque zone tour à tour et appliquent les règles T-01 à T-04 à tout ce qu'ils voient ; les règles des libellés sont dans `test/grist/recette-libelles.cjs` (essais : `test/recette-libelles.test.mjs`).
+
+Pour les lancer : `node --test test/recette-libelles.test.mjs test/navigateur/recette.test.mjs` (quelques minutes), puis, Grist du labo lancé, `node test/grist/recette.cjs` (environ 20 minutes : une recharge par bouton). Options : `CAL_ZONES=barre,fiche` (zones par nom), `CAL_CLICS=0` (libellés seuls), `CAL_LANGUE=en`, `CAL_PROFIL=tout` (« Tout réafficher pour tous » d'abord), `CAL_BILAN=<dossier>` (bilan Markdown et JSON, captures des clics sans effet). Ce qui détruit (Supprimer définitivement, Vider la corbeille, Fermer l'agenda), ce qui vide la zone balayée (Publier, Refuser) et les cases de « Simplifier l'affichage » ne se cliquent pas à l'aveugle : leurs essais dédiés sont nommés dans le bilan. Ils sont arrivés dans `main` au commit `26b6007` ; la colonne « Vérifié par » ne les cite pas, puisqu'ils touchent à tout. Ils ne remplacent pas le « Résultat attendu » de chaque ligne : ils disent qu'un clic a changé l'écran, pas qu'il a fait la bonne chose.
 
 ### Comment lire les tableaux
 
@@ -48,10 +50,10 @@ Elles valent pour chaque zone qui suit. Une ligne de zone qui les respecte n'a p
 
 | N° | Élément | Où | Geste | Résultat attendu | Vérifié par |
 |---|---|---|---|---|---|
-| T-01 | Une seule langue à la fois | toute la page : texte, `title`, `aria-label`, `placeholder` | Passer chaque zone en français, puis en anglais (roue › Langue) | En français, aucun mot anglais d'interface ; en anglais, aucun mot français. Seules exceptions : les données saisies, les noms propres (Grist Factory, iCloud), les mots communs aux deux langues (Agenda, Description, Action, Date, Type, Total). | `test/intitules.test.mjs` |
-| T-02 | Aucun identifiant ni nom technique | toute la page | Lire chaque intitulé, chaque phrase | On lit le libellé de la colonne (« Organisateur »), jamais son identifiant (`Organizer`). Jamais `Calendrier_Events`, `Participation_Going`, `DeletedAt`, une clé de texte (`menu.columns`), `undefined`, `{n}`, `#12`, une date ISO (`2026-12-04`). | `test/intitules.test.mjs` (le volet, la fiche et la bulle) ; le reste à couvrir |
-| T-03 | Chaque bouton actif fait quelque chose de visible | tout `button`, `[role="menuitem"]`, `[role="button"]` | Cliquer chaque bouton non grisé | L'écran change : une fenêtre, une bulle, un menu, une vue, un avis. Un clic qui n'écrit qu'en coulisse, ou dont l'effet est hors de l'écran, est un défaut (cas du 04/12 : « Plus d'options » et « Modifier » ne faisaient que sélectionner la ligne dans Grist). | à couvrir |
-| T-04 | Grisé, jamais masqué | `[aria-disabled="true"]` | Survoler, puis cliquer un bouton grisé | Il reste visible ; son infobulle dit pourquoi ; le clic affiche la raison sous lui (`.app-bubble-reason`, `.app-menu-reason`, `.side-hint`). Seules exceptions voulues : le profil « Simplifier l'affichage », et Langue et Thème dans GFS. | `test/navigateur/fiche.test.mjs`, `test/navigateur/annuaire.test.mjs` |
+| T-01 | Une seule langue à la fois | toute la page : texte, `title`, `aria-label`, `placeholder` | Passer chaque zone en français, puis en anglais (roue › Langue) | En français, aucun mot anglais d'interface ; en anglais, aucun mot français. Seules exceptions : les données saisies, les noms propres (Grist Factory, iCloud), les mots communs aux deux langues (Agenda, Description, Action, Date, Type, Total). | `test/intitules.test.mjs`, `test/recette-libelles.test.mjs`, `test/navigateur/recette.test.mjs`, `test/grist/recette.cjs` |
+| T-02 | Aucun identifiant ni nom technique | toute la page | Lire chaque intitulé, chaque phrase | On lit le libellé de la colonne (« Organisateur »), jamais son identifiant (`Organizer`). Jamais `Calendrier_Events`, `Participation_Going`, `DeletedAt`, une clé de texte (`menu.columns`), `undefined`, `{n}`, `#12`, une date ISO (`2026-12-04`). | `test/intitules.test.mjs` (le volet, la fiche et la bulle) ; `test/recette-libelles.test.mjs`, `test/navigateur/recette.test.mjs`, `test/grist/recette.cjs` (toutes les zones ; pas encore `#12` ni les dates ISO) |
+| T-03 | Chaque bouton actif fait quelque chose de visible | tout `button`, `[role="menuitem"]`, `[role="button"]` | Cliquer chaque bouton non grisé | L'écran change : une fenêtre, une bulle, un menu, une vue, un avis. Un clic qui n'écrit qu'en coulisse, ou dont l'effet est hors de l'écran, est un défaut (cas du 04/12 : « Plus d'options » et « Modifier » ne faisaient que sélectionner la ligne dans Grist). | `test/navigateur/recette.test.mjs`, `test/grist/recette.cjs` (capture avant et après chaque clic) |
+| T-04 | Grisé, jamais masqué | `[aria-disabled="true"]` | Survoler, puis cliquer un bouton grisé | Il reste visible ; son infobulle dit pourquoi ; le clic affiche la raison sous lui (`.app-bubble-reason`, `.app-menu-reason`, `.side-hint`). Seules exceptions voulues : le profil « Simplifier l'affichage », et Langue et Thème dans GFS. | `test/navigateur/fiche.test.mjs`, `test/navigateur/annuaire.test.mjs`, `test/navigateur/recette.test.mjs`, `test/grist/recette.cjs` (le clic forcé d'un grisé doit changer l'écran) |
 | T-05 | Annuler et Rétablir à 100 % | `#app-undo`, `#app-redo`, `.app-notice-action` | Après chaque écriture : Annuler, puis Rétablir | Chaque écriture dans Grist se défait et revient, dans Grist comme à l'écran ; l'avis dit « Annulé : … » puis « Rétabli : … ». | `test/history.test.mjs`, `test/grist/essais-modeles.cjs` |
 | T-06 | Panneau de 700 × 400 | le cadre du widget | Régler le widget à 700 × 400 dans Grist, puis l'élargir | Rien ne déborde ; aucun défilement horizontal ; un texte coupé finit par « … » et a son infobulle ; bulles, menus et fenêtres restent dans le cadre. | `test/navigateur/agendas.test.mjs`, `test/navigateur/annuaire.test.mjs` |
 | T-07 | Thèmes clair et sombre | roue › Thème | Passer chaque zone en Clair, puis en Sombre | Tout se lit (contraste) ; aucun fond blanc ni texte noir en dur dans le thème sombre ; les couleurs des catégories restent lisibles. | `test/couleurs-vives.test.mjs` |
@@ -405,3 +407,48 @@ Méthode pour les clés de texte : les 690 clés des dix fichiers de textes (app
 
 34. `app/templates/catalog.js:43` avec `app/ui/profile.js:28` : le profil PUI masque la rubrique « Agendas », donc « Fermer l'agenda » et « Ajouter un agenda » ; hors de GFS, pour revenir à la table de la vue, il faut passer par « Simplifier l'affichage ». À trancher par une carte de décision.
 35. `app/bar/shortcuts.js:89-93` et `app/trash/trash-window.js:25` : dans la Corbeille, Début, Fin et Retour arrière marchent, mais la fenêtre « Raccourcis clavier » ne les dit pas.
+
+## 13. Bilan du passage du 04/12/2026 (0.52.0)
+
+Passée dans le Grist 1.7.19 du labo, sur un agenda créé depuis le modèle PUI avec ses exemples, quatre fois : en français avec le profil PUI, en français profil levé (« Tout réafficher pour tous »), en anglais profil levé (libellés seuls), et sur la démonstration en 700 × 400 (français et anglais). Fenêtre de Grist de 1100 × 760 : le cadre du widget fait environ 810 px de large.
+
+### Ce qui a été testé, et passe
+
+| Zone | Boutons cliqués (vrai Grist) | Sans effet visible | Libellés |
+|---|---|---|---|
+| Barre | 10/10 (profil PUI et profil levé) | 0 | propres, fr et en |
+| Volet | 63/63 | 0 | propres, fr et en |
+| Roue | 10/12 (Licence : lien externe ; la langue déjà choisie) | 0 | propres |
+| Menu des vues | 16/18 (la vue en cours, déjà choisie) | 0 | propres |
+| Ajouter un agenda (profil levé) | 3/3 | 0 | propres |
+| Fiche d'un événement | 19/19 (profil levé) | 1, voir plus bas | propres (plus d'ORGANIZER, STATUS ni Registration) |
+| Bulle de création | 63/63 | 0 | un nom de table, voir plus bas |
+| Nouvel agenda | 13/13 | 0 | noms de tables, voir plus bas |
+| Colonnes et attributs | 19/19 | 1, voir plus bas | un nom de table |
+| Ajouter un attribut | 11/11 | 0 | propres |
+| Corbeille, Raccourcis clavier | 2/3 (Vider la corbeille : essai dédié) | 0 | propres |
+| Simplifier l'affichage | libellés seuls (ses cases écrivent le profil : `essais-ui.cjs`) | 1, voir plus bas | propres |
+| Vues Jour, Semaine, Personnalisée, Mois, Année, Liste, Gantt | libellés seuls | – | propres, fr et en |
+
+Démonstration 700 × 400 (`test/navigateur/recette.test.mjs`) : libellés propres en français et en anglais ; clics : barre, menu des vues, volet, fiche et bulle propres, roue en défaut (ci-dessous).
+
+### Défauts trouvés (envoyés au fil des corrections)
+
+1. **Roue, en 700 × 400** : la raison d'une ligne grisée (« Colonnes et attributs… », « Ajouter un attribut… », « Corbeille… » dans la démonstration) s'affiche de y = 400 à 431, sous le bord du panneau. Le clic ne montre rien. Essai rouge : « clics (roue) ».
+2. **Fiche, hors GFS** : l'icône grisée « Ajouter une personne de l'annuaire » du bandeau ne montre pas sa raison au clic (la fiche du modèle PUI est longue, la raison tombe hors de sa partie visible).
+3. **Colonnes et attributs** : la pastille grisée « Table lue : Calendrier_Events » ne dit rien au clic.
+4. **Simplifier l'affichage** : « Tout réafficher pour moi » ne change rien à l'écran quand rien n'est masqué pour soi (le griser avec sa raison, ou le dire).
+5. **Noms techniques** (tranché le 04/12 par la règle du projet, aucun nom technique à l'écran : le nom de l'agenda les remplace) : « S'écrit dans la table Calendrier_Events » (bulle), « Table lue : Calendrier_Events » (Colonnes et attributs), « à la table Calendrier_Agendas : ses événements dans Calendrier_Events » (Nouvel agenda).
+6. Les 35 points de la partie 12, trouvés en lisant le code.
+
+### Corrigé pendant le passage
+
+- Par le fil des corrections : « Plus d'options » crée l'événement et ouvre sa fiche (0.51.0) ; « Modifier » mort retiré, les valeurs se modifient dans la fiche (0.50.0, 0.52.0) ; intitulés Category, Organizer, Registration… dits en français (0.49.0).
+- Ici : l'essai « Participation » de `essais-modeles.cjs` échouait certains jours de la semaine (le cadre étroit montre un jour à la fois) ; il passe les onglets des jours (vrai Grist 2/2).
+
+### Ce qui reste à passer à la main
+
+- T-06 et T-07 : le panneau de 700 × 400 dans Grist même, et le thème sombre zone par zone (les captures automatiques sont en clair, cadre de 810 px).
+- T-05 : Annuler et Rétablir après chaque écriture (couverts par les essais dédiés, pas par le balayage).
+- Les résultats attendus de chaque ligne : le balayage dit qu'un clic change l'écran, pas qu'il fait la bonne chose.
+- Dans GFS (labo de GFS) : langue et thème réglés par GFS, annuaire, Exporter.

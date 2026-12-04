@@ -42,7 +42,8 @@ function analyserTextes(textes, { langue = 'fr', colonnes = [], donnees = [], pe
   // Une ligne de données se retire telle quelle, et sans sa case de tâche (« - [x] Rédiger » se lit « Rédiger » dans la fiche).
   const lignes = donnees.flatMap(d => String(d ?? '').split('\n')).flatMap(l => [l.trim(), l.replace(/^\s*[-*]\s*\[[ xX]\]\s*/, '').trim()]);
   const retraits = [...new Set([...lignes.filter(s => s.length >= 3), ...libelles, ...permis])].sort((a, b) => b.length - a.length);
-  const identifiants = colonnes.filter(c => c.id && c.label && sansAccents(c.label) !== sansAccents(c.id) && !/^gristHelper_|^manualSort$/.test(c.id));
+  // En anglais, les identifiants (anglais) des colonnes de Calendrier+ sont leurs libellés (« Organizer », « Settings ») : la règle ne vaut qu'en français.
+  const identifiants = langue !== 'fr' ? [] : colonnes.filter(c => c.id && c.label && sansAccents(c.label) !== sansAccents(c.id) && !/^gristHelper_|^manualSort$/.test(c.id));
   const vus = new Set();
   const constats = [];
   const dire = (regle, detail, item) => { const k = `${regle}|${detail}`; if (vus.has(k)) return; vus.add(k); constats.push({ regle, detail, texte: item.texte, ou: item.ou }); };

@@ -64,6 +64,11 @@ test('en anglais, un mot français ou accentué est un défaut ; un mot commun a
   assert.deepEqual(regles(['Week', 'Create an event', 'Agenda', 'Description'], { langue: 'en' }), []);
 });
 
+test('en anglais, un identifiant anglais de colonne est son libellé : « Settings », « Organizer » ne sont pas des défauts ; un nom technique en reste un', () => {
+  assert.deepEqual(regles(['Settings', 'Organizer'], { langue: 'en', colonnes: [...COLONNES, { id: 'Settings', label: 'Réglages' }] }), []);
+  assert.deepEqual(regles(['Participation_Going'], { langue: 'en' }), ['nom technique']);
+});
+
 test('un même défaut n\'est dit qu\'une fois', () => {
   assert.equal(analyserTextes(['Save', 'Save', 'Save'].map(texte => ({ texte })), {}).length, 1);
 });
