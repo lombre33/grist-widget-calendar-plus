@@ -33,7 +33,7 @@ export const editsValues = column => ['Choice', 'ChoiceList'].includes(baseType(
 // Les types qui portent une liste de valeurs : on règle leurs valeurs, leur affichage (boutons ou liste) et ils peuvent être des filtres.
 export const VALUE_KINDS = Object.freeze(['one', 'tag']);
 // Les types qui peuvent être un filtre de la colonne de gauche (une rubrique).
-export const FILTER_KINDS = Object.freeze(['one', 'tag', 'bool', 'person', 'macro', 'ref']);
+export const FILTER_KINDS = Object.freeze(['one', 'tag', 'bool', 'person', 'place', 'macro', 'ref']);
 // Une colonne peut-elle être un attribut (une rubrique ou un champ de la fiche) ?
 export const canBeAttribute = column => Boolean(column) && !column.isFormula && !String(column.id).startsWith('GFS_') && !isAgendaLink(column) && !isActionColumn(column) && !isProvenanceColumn(column)
   && (isAttributeType(column) || isFieldType(column));
@@ -115,7 +115,8 @@ export function moveAttribute(draft, cardKey, to) {
 export function editAttribute(draft, cardKey, change) {
   const key = idOf(cardKey);
   const created = draft.created.find(c => c.key === key);
-  if (created) return { ...draft, created: draft.created.map(c => (c.key === key ? { ...c, ...('label' in change ? { name: change.label } : {}), ...('values' in change ? { values: change.values.join(', ') } : {}), ...('linked' in change ? { linked: change.linked } : {}) } : c)) };
+  if (created) return { ...draft, created: draft.created.map(c => (c.key === key ? { ...c, ...('label' in change ? { name: change.label } : {}), ...('values' in change ? { values: change.values.join(', ') } : {}), ...('linked' in change ? { linked: change.linked } : {}),
+    ...('directory' in change ? { directory: change.directory } : {}) } : c)) };
   return { ...draft, edits: { ...draft.edits, [key]: { ...(draft.edits[key] ?? {}), ...change } } };
 }
 

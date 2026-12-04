@@ -172,7 +172,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   // Grist garde les réglages posés par le widget en attente, avec son propre bouton « Enregistrer » sur la vue (mesuré dans Grist 1.7.19) : on le dit.
   // La fenêtre unique de l'agenda (retours d'Antoine du 03/12) : elle remplace « Table et colonnes ».
   const directory = directoryOf(GfsLink);
-  const columns = createSetupWindow({ I18n, source, directories: () => directory.list(), images,
+  const columns = createSetupWindow({ I18n, source, directories: () => directory.list(), places: () => places.list(), images,
     onSaved: made => shell.record({ key: 'setup.saved', vars: {}, undo: made.undo, redo: made.redo, hint: source.keptInView() ? null : 'done.keepHint' }) });
   // Seule une ligne de la table lue se sélectionne ; une ligne superposée (« Table:id ») n'est pas dans la vue de Grist.
   const select = id => { const rowId = seriesIdOf(id); if (typeof rowId !== 'number') return; try { grist.setCursorPos?.({ rowId }); } catch (error) { /* une autre table que celle de la vue : rien à montrer */ } };
@@ -190,7 +190,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
 
   // Le volet de gauche : ses filtres passent sur les lignes avant le module ; son « … » ouvre la fenêtre des colonnes.
   const side = attachSide({ app: root, I18n, storage, goTo: day => shell.onState(calendar.aller(day)), onFilters: () => afterFilters(), onOpenColumns: () => openColumns(),
-    actions: { addAttribute: attributes.addAttribute, removeAttribute: column => attributes.removeAttribute(column), removeProblem: attributes.removeProblem, agendas: null } });
+    actions: { columnsProblem: () => columnsProblem(), removeAttribute: column => attributes.removeAttribute(column), removeProblem: attributes.removeProblem, agendas: null } });
   // Les agendas en lien (liens .ics relus à l'ouverture) : par-dessus, en lecture seule, au fuseau de la colonne Début.
   const linked = attachFeeds({ I18n, source, getState: () => state, record: entry => shell.record(entry), zone: () => adapter.timeZone() ?? browserZone(), today: () => side.today(),
     onChange: () => render() });
@@ -334,7 +334,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   agendaFiles.start().then(() => render()); // « Nouvel agenda » annulé sur un document sans table datée : la fenêtre des colonnes vient alors
 
   return {
-    menu: { openColumns: () => openColumns(), columnsProblem, addAttribute: attributes.addAttribute, overlays, exportWindow, simplify: { open: () => uiWindow.open() }, trash: trash.menu, keys: { open: () => shell.openKeys() }, ui },
+    menu: { overlays, exportWindow, simplify: { open: () => uiWindow.open() }, trash: trash.menu, keys: { open: () => shell.openKeys() }, ui },
     barEnd: shell.barEnd,
     // Le thème a changé : la couleur des tables superposées suit.
     redraw: () => drawCalendar(),

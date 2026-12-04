@@ -6,7 +6,10 @@ import { openMenu } from '../menu.js';
 import { createValuesEditor } from '../attribute-values.js';
 import { refusalReason } from '../grist/entries.js';
 import { verify } from '../grist/mapping.js';
-import { directoryChoices, parseValues } from '../grist/attribute-actions.js';
+import { directoryChoices, directoryRefusal, parseValues, placeChoices, placesRefusal } from '../grist/attribute-actions.js';
+import { macrosInfo } from '../grist/macros.js';
+import { isSpecial } from '../grist/setup-source.js';
+import { WAITING, kindReason, listRow, readList } from '../kind-lists.js';
 import { linkTargets, linkedRow } from './linked-values.js';
 import { FILTER_KINDS, addCreated, attributeCards, draftProblem, editAttribute, freeColumns, initialDraft, kindOf, moveAttribute, removeAttribute, roleCards, selectCard, setAttributeVisibility, setPresentation, setRole, setValueLogo, useColumns } from './setup-model.js';
 import { withDisplay, withFilter, withPlace, withValueLogos } from '../grist/presentation.js';
@@ -16,13 +19,15 @@ import { previewBlock, sampleRow } from './setup-preview.js';
 import { newTableBlock } from './setup-new-table.js';
 import { browserZone } from '../bar/zone.js';
 
-const failureKey = failure => /(attr|col)\.error\.\w+|valueLogo\.\w+/.exec(String(failure?.message ?? ''))?.[0] ?? refusalReason(failure);
+const failureKey = failure => /(attr|col)\.error\.\w+|valueLogo\.\w+|setup\.specialTable/.exec(String(failure?.message ?? ''))?.[0] ?? refusalReason(failure);
 
 // source : la source de Grist (state, tables(), columnsOf(), propose(), attributeOrder(), saveSetup(brouillon), createTable(), undoTable()) ; onSaved(fait) : { undo, redo } pour la
 // pile de la coquille.
-// directories() : les annuaires que GFS dit (promesse, refusée hors de GFS) : proposés d'abord comme table de valeurs.
+// directories() : les annuaires que GFS dit (promesse, refusée hors de GFS) : proposés d'abord comme table de valeurs, et pour « Nouvel attribut › Personne » ;
+// places() : ses tables de lieux (consigne 017), pour « Nouvel attribut › Lieu ».
 // images : { load(id), preview(fichier) } (attachment-images.js) pour les logos des valeurs tapées ; null hors de Grist.
-export function createSetupWindow({ I18n, source, onSaved = () => {}, directories = async () => { throw new Error('GFS absent'); }, images = null }) {
+const absent = async () => { throw new Error('GFS absent'); };
+export function createSetupWindow({ I18n, source, onSaved = () => {}, directories = absent, places = absent, images = null }) {
   const t = (key, vars) => I18n.t(key, vars);
   const win = ModalBase.create({ id: 'app-setup-window', titleId: 'app-setup-title', size: 'lg' });
   const { cancel, ok } = win.addButtons();
@@ -31,8 +36,9 @@ export function createSetupWindow({ I18n, source, onSaved = () => {}, directorie
   let tab = 'create';
   let picked = [];
   let busy = false;
-  // Les annuaires de GFS, lus à l'ouverture (linked-values.js) ; aucun hors de GFS.
+  // Les annuaires et les tables de lieux de GFS, lus à l'ouverture (linked-values.js, Personne et Lieu) ; aucun hors de GFS.
   let dirs = [];
+  let lists = { people: WAITING, places: WAITING };
   const errorLine = h('p', { class: 'attr-error', role: 'alert' });
   const say = key => { errorLine.textContent = key ? t(key) : ''; errorLine.hidden = !key; };
   // La raison d'un choix grisé de la carte choisie (recette du 04/12 : elle s'écrivait au bas de la fenêtre, hors de la vue) : juste sous la carte, et amenée dans la vue.
@@ -107,7 +113,8 @@ export function createSetupWindow({ I18n, source, onSaved = () => {}, directorie
     if (!key) return [];
     if (key === 'new') {
       const free = freeColumns(draft, columns()).map(c => ({ ...c, kind: kindOf(c) }));
-      return newDetail({ t, tab, free, picked, onTab: next => { tab = next; fill(); }, onKind: tpl => update(addCreated(draft, tpl, { name: t(`attr.tpl.${tpl.id}.name`), values: tpl.withValues ? t(`attr.tpl.${tpl.id}.values`) : '' })),
+      return newDetail({ t, tab, free, picked, reasonOf: kindProblem, onRefused: refuse, onTab: next => { tab = next; fill(); },
+        onKind: tpl => update(addCreated(draft, tpl, { name: t(`attr.tpl.${tpl.id}.name`), values: tpl.withValues ? t(`attr.tpl.${tpl.id}.values`) : '', directory: tpl.directory ? lists[tpl.directory].list[0] ?? null : null })),
         onPickFree: id => { picked = picked.includes(id) ? picked.filter(x => x !== id) : [...picked, id]; fill(); }, onUse: () => { const next = useColumns(draft, picked); picked = []; update({ ...next, selected: null }); } });
     }
     const info = cardsByKey.get(key);
@@ -127,12 +134,37 @@ export function createSetupWindow({ I18n, source, onSaved = () => {}, directorie
         onLogo: (value, file) => update(setValueLogo(draft, id, value, file)) }),
       linking: typed => linkedRow({ t, linked: info.linked, typed, tables: source.state.model?.tables ?? {}, onRefused: refuse, onLink: linked => { change({ linked }); fill(); },
         targets: linkTargets({ tables: source.state.model?.tables ?? {}, eventsTable: draft.tableId, directories: dirs }) }),
+      picking: info.created?.template.directory ? listRow({ t, list: lists[info.created.template.directory].list, chosen: info.created.directory, id: 'setup-directory',
+        word: info.created.template.directory === 'places' ? 'attr.placesTable' : 'attr.directory', onPick: entry => { change({ directory: entry }); fill(); } }) : null,
       visibility: draft.visibility, rights: source.rights?.() ?? null, onVisibility: value => update(setAttributeVisibility(draft, id, value)),
-      onRename: name => { change({ label: name }); fill(); }, onType: on => update(setRole(draft, 'color', on ? info.colId : null)), onRemove: () => update(removeAttribute(draft, key)),
+      onRename: name => { change({ label: name }); later(); }, onType: on => update(setRole(draft, 'color', on ? info.colId : null)), onRemove: () => update(removeAttribute(draft, key)),
       onKind: kind => update(editAttribute(draft, key, { kind })), onFilter: on => update(setPresentation(draft, withFilter(draft.presentation, id, on, filterable))),
       onDisplay: mode => update(setPresentation(draft, withDisplay(draft.presentation, id, mode))),
       onPlace: place => update(setPresentation(draft, withPlace(draft.presentation, id, place, draft.mapping.color ?? null))),
       onValueLogos: column => update(setPresentation(draft, withValueLogos(draft.presentation, id, column))), onRefused: refuse });
+  }
+
+  // Pourquoi une sorte de « Nouvel attribut » est grisée : Personne et Lieu attendent GFS, un Macro-événement sa table (kind-lists.js) ; une Action et un Macro-événement se créent
+  // par leurs propres gestes dans la table lue, prête (setup-source.js).
+  function kindProblem(template) {
+    const tables = source.state.model?.tables ?? {};
+    const own = kindReason(template, lists, macrosInfo(tables));
+    if (own || !isSpecial(template)) return own;
+    return source.addSpecial && source.state.status === 'ready' && draft.tableId === source.state.tableId ? null : 'setup.specialTable';
+  }
+
+  // Les annuaires et les tables de lieux, demandés à chaque ouverture : la réponse d'une ouverture passée ne compte plus.
+  let opening = 0;
+  async function askLists() {
+    const mine = ++opening;
+    lists = { people: WAITING, places: WAITING };
+    const tables = () => source.state.model?.tables ?? {};
+    const [people, found] = await Promise.all([readList(async () => directoryChoices(await directories(), tables()), 'attr.reason.directoryNone', directoryRefusal),
+      readList(async () => placeChoices(await places(), tables()), 'attr.reason.placesNone', placesRefusal)]);
+    if (mine !== opening) return;
+    lists = { people, places: found };
+    dirs = people.list;
+    if (win.isOpen()) fill();
   }
 
   function refreshOk() {
@@ -141,7 +173,11 @@ export function createSetupWindow({ I18n, source, onSaved = () => {}, directorie
     ok.title = problem ? t(problem) : '';
   }
 
+  // Le nom se prend au « change », au moment où la souris appuie sur la carte suivante : redessiner tout de suite perdait ce clic. Le dessin attend le clic (qui redessine), ou un instant.
+  let pending = null;
+  const later = () => { clearTimeout(pending); pending = setTimeout(() => { if (win.isOpen()) fill(); }, 400); };
   function fill() {
+    clearTimeout(pending);
     const name = source.state.agenda?.name ?? draft.tableId;
     win.title.textContent = name ? t('setup.title', { name }) : t('setup.titleNone');
     cancel.textContent = t('app.cancel');
@@ -197,7 +233,7 @@ export function createSetupWindow({ I18n, source, onSaved = () => {}, directorie
       picked = [];
       created = null;
       note = null;
-      directories().then(list => { dirs = directoryChoices(list, source.state.model?.tables ?? {}); if (win.isOpen()) fill(); }).catch(() => { dirs = []; });
+      askLists();
       say(null);
       fill();
       win.show();

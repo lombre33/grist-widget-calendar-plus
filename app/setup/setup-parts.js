@@ -1,7 +1,7 @@
 // Les morceaux de la fenêtre unique d'un agenda, en DOM : les cartes (l'essentiel, les attributs, « Nouvel attribut »), comme la grille de « Nouvel attribut » (retour d'Antoine
 // du 03/12 : « une bonne base »), et le détail de la carte choisie. Sans état : setup-window.js les redessine à chaque geste.
 import { h } from '../../kit/js/dom.js';
-import { TEMPLATES } from '../grist/attribute-actions.js';
+import { TEMPLATES, badgeOf } from '../grist/attribute-actions.js';
 import { choicesFor } from '../grist/mapping.js';
 import { FILTER_KINDS, VALUE_KINDS, usedValue } from './setup-model.js';
 import { kindChoices } from './attribute-kinds.js';
@@ -9,6 +9,9 @@ import { PLACES, displayOf, placeOf } from '../grist/presentation.js';
 import { VISIBILITY_CHOICES, choiceOf, visibilityProblem, visibilityValue } from '../rights/visibility.js';
 import { imageColumns } from '../grist/ref-labels.js';
 import { isRefTagColumn } from '../grist/tags.js';
+
+// Les sortes à créer qui ne sont pas une simple colonne : leur détail dit ce qu'elles sont.
+const SPECIAL_KINDS = Object.freeze(['person', 'place', 'act', 'macro']);
 
 const ROLE_ICONS = { title: 'text', start: 'date', end: 'date', color: 'tag', place: 'text', person: 'person', description: 'text' };
 
@@ -82,7 +85,7 @@ function kindRow(info, { t, rows, isType, onKind, onRefused }) {
 // L'affichage des choix (point 8) : automatique (des boutons jusqu'à 5 choix, une liste avec recherche au-delà), des boutons, ou une liste avec recherche.
 function displayRow(info, { t, presentation, onDisplay, onRefused }) {
   // Les attributs à choix, et ceux dont les choix sont les lignes d'une autre table (une Référence, une Personne).
-  const usable = [...VALUE_KINDS, 'ref', 'person'].includes(info.kind);
+  const usable = [...VALUE_KINDS, 'ref', 'person', 'place'].includes(info.kind);
   const chosen = presentation?.display?.[info.colId ?? info.key] ?? 'auto';
   const reason = usable ? null : t('setup.displayKind');
   const items = ['auto', 'buttons', 'list'].map(mode => ({ value: mode, label: t(`setup.display.${mode}`), disabled: !usable, title: reason ?? t(`setup.display.${mode}Sub`) }));
@@ -125,11 +128,12 @@ function visibilityRow(info, { t, inAgenda, visibility, rights, onVisibility, on
   return chosen === 'all' ? row : [row, h('p', { class: 'attr-note setup-visibility-note' }, t('visibility.note'))];
 }
 
-const typedRow = (info, values, t) => (values && VALUE_KINDS.includes(info.kind) ? h('div', { class: 'attr-row attr-row-values' }, h('span', null, t('attr.values')), values.element) : null);
+// Les valeurs tapées : celles d'un Choix, et les choix d'une Action à créer (« Je participe, Je ne participe pas »).
+const typedRow = (info, values, t) => (values && [...VALUE_KINDS, 'act'].includes(info.kind) ? h('div', { class: 'attr-row attr-row-values' }, h('span', null, t('attr.values')), values.element) : null);
 
 // Le détail d'un attribut : son nom, son type, ses valeurs (une valeur portée par un événement ne se retire pas), filtre à gauche, affichage des choix, « sert de type », et
 // Supprimer ou Retirer. `inAgenda` : la colonne est commune aux événements de tous les agendas (aucun nom de table technique à l'écran).
-export function attributeDetail(info, { t, table, inAgenda = false, rows, isType, values, presentation = {}, typeId = null, typeLabel = null, tables = {}, typedLogos = [], filtered = false, linking = null, visibility = {}, rights = null, onVisibility = () => {}, onRename, onType, onKind = () => {}, onFilter = () => {}, onDisplay = () => {}, onPlace = () => {}, onValueLogos = () => {}, onRefused = () => {}, onRemove }) {
+export function attributeDetail(info, { t, table, inAgenda = false, rows, isType, values, presentation = {}, typeId = null, typeLabel = null, tables = {}, typedLogos = [], filtered = false, linking = null, picking = null, visibility = {}, rights = null, onVisibility = () => {}, onRename, onType, onKind = () => {}, onFilter = () => {}, onDisplay = () => {}, onPlace = () => {}, onValueLogos = () => {}, onRefused = () => {}, onRemove }) {
   const name = h('input', { type: 'text', id: 'setup-name', class: 'attr-input', value: info.label ?? '' });
   name.addEventListener('change', () => onRename(name.value));
   const lost = info.column && info.values ? usedValue(info.column, info.values, rows) : null;
@@ -143,6 +147,9 @@ export function attributeDetail(info, { t, table, inAgenda = false, rows, isType
   return [
     h('p', { class: 'attr-note' }, where),
     h('label', { class: 'attr-row', for: 'setup-name' }, h('span', null, t('attr.name')), name),
+    // Une Personne, un Lieu, une Action, un Macro-événement à créer : ce qu'ils sont, et pour les deux premiers, l'annuaire ou la table des lieux (`picking`).
+    info.isNew && SPECIAL_KINDS.includes(info.kind) ? h('p', { class: 'attr-desc' }, t(`attr.tpl.${info.kind}.desc`)) : null,
+    info.isNew && picking ? picking : null,
     kindRow(info, { t, rows, isType, onKind, onRefused }),
     info.kind !== info.from && !info.isNew ? h('p', { class: 'attr-note', role: 'status' }, t('setup.kindNote')) : null,
     // Un attribut à créer : ses valeurs tapées ici, ou prises dans une table (`linking`, linked-values.js, règle d'interopérabilité du 04/12).
@@ -164,15 +171,20 @@ export function attributeDetail(info, { t, table, inAgenda = false, rows, isType
 }
 
 // « Nouvel attribut » : deux onglets, « Créer une colonne » (les sortes de « Nouvel attribut ») et « Utiliser des colonnes existantes » (une ou plusieurs, en pastilles).
-export function newDetail({ t, tab, free, picked, kind, onTab, onKind, onPickFree, onUse }) {
+// `reasonOf(sorte)` : pourquoi une sorte est grisée (une clé de texte), ou null ; une carte grisée dit pourquoi au clic (onRefused), jamais masquée.
+export function newDetail({ t, tab, free, picked, kind, reasonOf = () => null, onTab, onKind, onPickFree, onUse, onRefused = () => {} }) {
   const tabs = h('div', { class: 'setup-tabs', role: 'tablist' }, ['create', 'use'].map(id => h('button', { type: 'button', role: 'tab', class: 'setup-tab', 'aria-selected': String(tab === id), dataset: { tab: id }, on: { click: () => onTab(id) } }, t(id === 'create' ? 'setup.createTab' : 'setup.useTab'))));
   if (tab === 'use') {
     if (!free.length) return [tabs, h('p', { class: 'attr-note' }, t('setup.useNone'))];
     return [tabs, h('p', { class: 'attr-note' }, t('setup.useHint')), chips({ items: free.map(c => ({ value: c.id, label: c.label, title: t(`attr.tpl.${c.kind}`) })), pressed: picked, label: t('setup.useTab'), onPick: onPickFree }),
       h('button', { type: 'button', class: 'app-link-button', id: 'setup-use', 'aria-disabled': picked.length ? undefined : 'true', on: { click: () => { if (picked.length) onUse(); } } }, picked.length ? t('setup.useAdd', { n: picked.length }) : t('setup.usePick'))];
   }
-  const grid = h('div', { class: 'attr-grid', role: 'group', 'aria-label': t('attr.kinds') }, TEMPLATES.filter(tpl => !tpl.responses && !tpl.macro && !tpl.directory).map(tpl =>
-    h('button', { type: 'button', class: `attr-card attr-icon-${tpl.id}`, 'aria-pressed': String(kind === tpl.id), dataset: { kind: tpl.id }, title: t(`attr.tpl.${tpl.id}.desc`), on: { click: () => onKind(tpl) } },
-      h('span', { class: 'attr-card-top' }, h('span', { class: 'attr-card-icon', 'aria-hidden': 'true' })), t(`attr.tpl.${tpl.id}`))));
+  // Toutes les sortes (retour d'Antoine du 04/12 midi : « Ajouter un attribut » quitte la roue et le volet, Personne, Lieu, Action et Macro-événement viennent ici).
+  const grid = h('div', { class: 'attr-grid', role: 'group', 'aria-label': t('attr.kinds') }, TEMPLATES.map(tpl => {
+    const reason = reasonOf(tpl);
+    return h('button', { type: 'button', class: `attr-card attr-icon-${tpl.id}`, 'aria-pressed': String(kind === tpl.id), 'aria-disabled': reason ? 'true' : undefined, dataset: { kind: tpl.id },
+      title: t(reason ?? `attr.tpl.${tpl.id}.desc`), on: { click: () => (reason ? onRefused(t(reason)) : onKind(tpl)) } },
+    h('span', { class: 'attr-card-top' }, h('span', { class: 'attr-card-icon', 'aria-hidden': 'true' }), reason ? h('span', { class: 'attr-card-badge' }, t(badgeOf(reason))) : null), t(`attr.tpl.${tpl.id}`));
+  }));
   return [tabs, grid];
 }

@@ -25,10 +25,6 @@ export const TEXTS = {
   'app.cancel': { fr: 'Annuler', en: 'Cancel' },
   'app.close': { fr: 'Fermer', en: 'Close' },
   // La roue : un petit menu (app/settings.js, lot A2).
-  'menu.columns': { fr: 'Colonnes et attributs…', en: 'Columns and attributes…' },
-  'menu.columnsSub': { fr: 'La table, l\'essentiel, les attributs et la fiche', en: 'The table, essentials, attributes and the card' },
-  'menu.addAttribute': { fr: 'Ajouter un attribut…', en: 'Add an attribute…' },
-  'menu.addAttributeSub': { fr: 'Une colonne de Grist, créée sur votre geste', en: 'A Grist column, created when you ask' },
   'menu.recap': { fr: 'Temps passé…', en: 'Time spent…' },
   'menu.recapSub': { fr: 'Les heures par type d\'événement ou par les attributs choisis, par jour, semaine ou mois', en: 'Hours per event type or chosen attributes, by day, week or month' },
   'recap.title': { fr: 'Temps passé', en: 'Time spent' },
@@ -237,6 +233,7 @@ export const TEXTS = {
   'done.color': { fr: 'Agenda « {name} » en couleur', en: '"{name}" calendar coloured' },
   'done.uncolor': { fr: 'Agenda « {name} » remis à sa couleur par défaut', en: '"{name}" calendar back to its default colour' },
   'side.columns': { fr: 'Colonnes et attributs…', en: 'Columns and attributes…' },
+  'side.columnsSub': { fr: 'Ajouter et régler ses attributs, l\'essentiel et la fiche', en: 'Add and set its attributes, essentials and card' },
   'side.upcoming': { fr: 'Masquer ce qui est passé', en: 'Hide past events' },
   'bar.pastHide': { fr: 'Masquer ce qui est passé (sinon, il est estompé)', en: 'Hide past events (otherwise they are faded)' },
   'bar.pastShow': { fr: 'Afficher de nouveau ce qui est passé, estompé', en: 'Show past events again, faded' },
@@ -254,7 +251,6 @@ export const TEXTS = {
   'side.emptyRubrics': { fr: 'Sans valeur pour l\'instant : {names}. Remplissez-les depuis la fiche d\'un événement.', en: 'No value yet: {names}. Fill them in from an event\'s card.' },
   'side.hidden': { fr: 'Masquées : {names}', en: 'Hidden: {names}' },
   'side.showAll': { fr: 'Tout afficher', en: 'Show all' },
-  'side.add': { fr: 'Ajouter un attribut', en: 'Add an attribute' },
   // La barre de l'hôte (lot C, app/bar/) : Aujourd'hui, ‹ ›, Annuler et Rétablir, Heures | Événements, le menu des vues, Créer.
   'bar.today': { fr: 'Aujourd\'hui', en: 'Today' },
   'bar.todayTip': { fr: 'Aujourd\'hui (touche T)', en: 'Today (T)' },

@@ -66,7 +66,9 @@ test('un clic sur la roue ouvre son menu ; Échap le ferme et rend le focus à l
   assert.equal(await menu.isVisible(), true);
   assert.equal(await roue.getAttribute('aria-expanded'), 'true');
   const texte = await menu.innerText();
-  for (const attendu of [/Colonnes et attributs…/, /Ajouter un attribut…/, /Langue/, /Thème/, /grist-factory\.fr/, /GNU GPL v3\.0/]) assert.match(texte, attendu);
+  for (const attendu of [/Exporter…/, /Simplifier l'affichage…/, /Corbeille…/, /Raccourcis clavier…/, /Langue/, /Thème/, /grist-factory\.fr/, /GNU GPL v3\.0/]) assert.match(texte, attendu);
+  // Règle d'Antoine du 04/12 midi : la roue ne porte que le général ; « Colonnes et attributs » et « Ajouter un attribut » sont dans le « ⋯ » de l'agenda.
+  for (const absent of [/Colonnes et attributs/, /Ajouter un attribut/]) assert.doesNotMatch(texte, absent);
   assert.doesNotMatch(texte, /lombre33/);
   await page.keyboard.press('Escape');
   assert.equal(await menu.count(), 0);
@@ -84,8 +86,7 @@ test('le menu de la roue tient dans 700 × 400, sous la roue, calé à droite ; 
   const cadre = await page.locator('#app-settings-menu').boundingBox();
   const roue = await page.locator('#app-settings').boundingBox();
   assert.ok(cadre.y >= roue.y + roue.height && cadre.y + cadre.height <= 400 && cadre.x >= 0 && cadre.x + cadre.width <= 700, JSON.stringify(cadre));
-  // Hors de Grist, les deux premières lignes sont grisées : le clavier arrive sur la première utilisable (« Exporter… », qui marche sur la démonstration), et les flèches
-  // passent aussi par les grisées.
+  // Le clavier arrive sur la première ligne (« Exporter… », qui marche sur la démonstration), et les flèches passent aussi par les grisées.
   const actif = () => page.evaluate(() => document.activeElement.textContent);
   assert.match(await actif(), /^Exporter…/);
   await page.keyboard.press('ArrowDown');
@@ -98,9 +99,8 @@ test('le menu de la roue tient dans 700 × 400, sous la roue, calé à droite ; 
   assert.equal(await actif(), 'Français');
   await page.keyboard.press('ArrowDown');
   assert.equal(await actif(), 'English');
-  for (let n = 0; n < 6; n += 1) await page.keyboard.press('ArrowUp');
-  assert.match(await actif(), /^Ajouter un attribut/, 'une ligne grisée reste atteignable (« Superposer… » n\'est plus dans la roue, retour du 03/12)');
-  await page.keyboard.press('ArrowUp');
+  for (let n = 0; n < 5; n += 1) await page.keyboard.press('ArrowUp');
+  assert.match(await actif(), /^Exporter…/, 'on remonte jusqu\'à la première ligne');
   await page.keyboard.press('ArrowUp');
   assert.equal(await actif(), 'grist-factory.fr', 'du haut, on repart du bas : le lien des crédits est la dernière ligne');
   await page.keyboard.press('ArrowUp');
@@ -108,16 +108,16 @@ test('le menu de la roue tient dans 700 × 400, sous la roue, calé à droite ; 
   await page.contexte.close();
 });
 
-test('hors de Grist, « Colonnes et attributs » et « Ajouter un attribut » restent visibles, grisés, et disent pourquoi au clic', async () => {
+test('hors de Grist, la roue ne porte plus « Colonnes et attributs » ni « Ajouter un attribut » (propres à un agenda), et ses lignes grisées disent pourquoi au clic', async () => {
   const page = await ouvrir();
   await page.locator('#app-settings').click();
-  const ligne = page.locator('#app-settings-menu [data-id="attribute"]');
+  assert.equal(await page.locator('#app-settings-menu [data-id="attribute"]').count(), 0);
+  assert.equal(await page.locator('#app-settings-menu [data-id="columns"]').count(), 0);
+  const ligne = page.locator('#app-settings-menu [data-id="trash"]');
   assert.equal(await ligne.getAttribute('aria-disabled'), 'true');
-  assert.match(await ligne.getAttribute('title'), /Dans Grist seulement/);
   await ligne.click({ force: true }); // Playwright ne clique pas d'office un élément aria-disabled ; une personne, si
   assert.equal(await page.locator('#app-settings-menu').isVisible(), true, 'le menu reste ouvert');
   assert.match(await page.locator('.app-menu-reason').innerText(), /Dans Grist seulement/);
-  assert.equal(await page.locator('#app-settings-menu [data-id="columns"]').getAttribute('aria-disabled'), 'true');
   await page.contexte.close();
 });
 
@@ -127,7 +127,7 @@ test('choisir l\'anglais retraduit le calendrier, la roue et le menu sans rechar
   await page.locator('#app-settings-menu .app-menu-radio', { hasText: 'English' }).click();
   assert.equal(await aujourdhui(page).innerText(), 'Today');
   assert.equal(await page.locator('#app-settings').getAttribute('aria-label'), 'Settings');
-  assert.match(await page.locator('#app-settings-menu').innerText(), /Columns and attributes…/);
+  assert.match(await page.locator('#app-settings-menu').innerText(), /Export…/);
   assert.equal(await page.locator('#app-settings-menu .app-menu-radio', { hasText: 'English' }).getAttribute('aria-checked'), 'true');
   assert.equal(await page.evaluate(() => document.activeElement.textContent), 'English', 'le clavier reste sur le choix');
   assert.equal(await page.locator('html').getAttribute('lang'), 'en');

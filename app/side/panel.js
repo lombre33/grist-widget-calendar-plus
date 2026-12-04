@@ -8,7 +8,7 @@ import { shiftMonth } from './month.js';
 import { addAgendaLine, agendaRow } from './agenda-lines.js';
 import { HIDDEN_AGENDAS_KEY, agendaList } from './agendas.js';
 import { hasValue } from './attributes.js';
-import { addLine, emptyLine, hiddenLine, rubricMore, rubricRows } from './rubrics.js';
+import { emptyLine, hiddenLine, rubricMore, rubricRows } from './rubrics.js';
 import { isPlainObject, isTextList, readStore, writeStore } from './store.js';
 import { checkbox, monthView, sectionView } from './views.js';
 
@@ -43,7 +43,7 @@ function agendaSection(panel) {
   const { known, t } = panel;
   if (!known.table) return null;
   const list = agendaList({ table: known.table, rowCount: known.rowCount, ...known.agendaSource, hidden: [...panel.hiddenAgendas] });
-  const actions = { ...(panel.actions.agendas ?? {}), columns: panel.onOpenColumns };
+  const actions = { ...(panel.actions.agendas ?? {}), columns: panel.onOpenColumns, columnsProblem: panel.actions.columnsProblem ?? null };
   const rows = [...list.map(agenda => agendaRow({ agenda, t, actions, onToggle: key => panel.toggleAgenda(key) })), addAgendaLine({ t, actions })];
   return section(panel, 'agendas', t('side.agendas'), rows, { badge: list.filter(agenda => !agenda.shown).length });
 }
@@ -70,7 +70,7 @@ function footLines(panel, searchField) {
   const clear = count ? h('button', { type: 'button', class: 'side-clear', on: { click: () => { searchField.value = ''; panel.changeFilters({ ...emptyFilters(), upcoming: filters.upcoming }); searchField.focus(); } } }, t('side.clear', { n: count })) : null;
   if (!known.table) return [clear];
   const hint = known.attributes.length ? null : h('p', { class: 'side-hint' }, t('side.noAttributes'));
-  return [hint, emptyLine({ columns: empties, t }), recapLine(panel), hiddenLine({ columns: masked, t, onShowAll: () => panel.setHidden(() => masked.forEach(c => panel.hidden.delete(c.id))) }), addLine({ t, addAttribute: panel.actions.addAttribute ?? null }), clear];
+  return [hint, emptyLine({ columns: empties, t }), recapLine(panel), hiddenLine({ columns: masked, t, onShowAll: () => panel.setHidden(() => masked.forEach(c => panel.hidden.delete(c.id))) }), clear];
 }
 
 // « Temps passé… » (retour du 03/12) : le récap des heures par type, sous les rubriques (la roue n'a plus de place dans le panneau de 700 × 400).
@@ -96,7 +96,7 @@ function createArea() {
   };
 }
 
-// actions : { addAttribute: { open(), problem() } | null, removeAttribute(column) | null, removeProblem() → clé | null } (rien hors de Grist : les lignes restent, grisées).
+// actions : { columnsProblem() → clé | null (« Colonnes et attributs… » du « ⋯ » d'un agenda), removeAttribute(column) | null, removeProblem() → clé | null } (rien hors de Grist : les lignes restent, grisées).
 export function createSidePanel({ I18n, storage, onFilters = () => {}, onGoTo = () => {}, onOpenColumns = null, actions = {} }) {
   const t = (key, vars) => I18n.t(key, vars);
   const element = h('aside', { id: 'side', class: 'side', 'aria-label': t('side.label') });

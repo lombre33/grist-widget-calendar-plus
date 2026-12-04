@@ -9,7 +9,10 @@ import { openMenu } from '../menu.js';
 function agendaMenu({ agenda, t, actions, button }) {
   const gristOnly = t('menu.gristOnly');
   const items = [{ id: 'color', label: t('agenda.color'), sub: t('agenda.colorSub'), disabled: !actions.color, reason: gristOnly, onPick: () => actions.color(agenda, button) }];
-  if (agenda.kind === 'main') items.push({ id: 'columns', label: t('side.columns'), disabled: !actions.columns, reason: gristOnly, onPick: () => actions.columns() });
+  // « Colonnes et attributs… » : ses attributs (dont « Nouvel attribut »), l'essentiel et la fiche ; propre à l'agenda, il n'est plus dans la roue (règle d'Antoine du 04/12 midi).
+  // Grisé avec sa raison hors de Grist, et pour qui n'administre pas l'agenda (app/rights/).
+  const columnsWhy = actions.columns ? actions.columnsProblem?.() ?? null : 'menu.gristOnly';
+  if (agenda.kind === 'main') items.push({ id: 'columns', label: t('side.columns'), sub: t('side.columnsSub'), disabled: Boolean(columnsWhy), reason: columnsWhy ? t(columnsWhy) : '', onPick: () => actions.columns() });
   if (agenda.kind === 'main' && actions.closeAgenda && actions.agendaOpen?.()) items.push({ id: 'close', label: t('agenda.close'), sub: t('agenda.closeSub'), onPick: () => actions.closeAgenda() });
   else items.push({ id: 'remove', label: t('agenda.remove'), sub: t(agenda.kind === 'feed' ? 'agenda.removeFeedSub' : 'agenda.removeTableSub'), disabled: !actions.remove, reason: gristOnly, onPick: () => actions.remove(agenda) });
   openMenu({ anchor: button, label: t('agenda.more', { name: agenda.name }), id: 'side-agenda-menu', items });

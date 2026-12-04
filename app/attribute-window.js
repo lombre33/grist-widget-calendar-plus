@@ -8,6 +8,7 @@ import { TEMPLATES, attributeProblem, badgeOf, columnIdFor, directoryRefusal, pa
 import { refusalReason } from './grist/entries.js';
 import { MACROS_TABLE } from './grist/macros.js';
 import { createValuesEditor } from './attribute-values.js';
+import { WAITING, kindReason, listRow, readList } from './kind-lists.js';
 
 const emptyDraft = () => ({ template: null, name: '', values: '', directory: null });
 
@@ -23,14 +24,8 @@ function card(template, chosen, t, reason, onPick) {
 // La clé du refus à dire : celle de la vérification (attr.error.*) ou celle d'un refus de Grist.
 const failureKey = failure => /attr\.error\.\w+/.exec(String(failure?.message ?? ''))?.[0] ?? refusalReason(failure);
 
-// Pourquoi une sorte est grisée (une clé de texte), ou null. Personne et Lieu attendent la réponse de GFS (`lists` : { people, places }, celle de `directories()` et de `places()`).
-// Un Macro-événement attend une table Calendrier_Macros qui soit la nôtre, ou aucune (`macros`, macros.js).
-function reasonOf(template, lists, responses = null, macros = null) {
-  if (template.macro) return macros?.refusal ?? null;
-  if (!template.directory) return template.ready ? null : template.reason;
-  const dirs = lists[template.directory];
-  return dirs.status === 'ready' ? null : dirs.reason ?? (template.directory === 'places' ? 'attr.reason.placesWait' : 'attr.reason.directoryWait');
-}
+// Pourquoi une sorte est grisée : kind-lists.js (la même règle que « Colonnes et attributs »).
+const reasonOf = (template, lists, responses = null, macros = null) => kindReason(template, lists, macros);
 
 // La phrase qui dit exactement ce qui sera créé.
 function summaryOf(t, { template, name: typed, directory, values = '' }, table, responses = null, macros = null) {
@@ -43,15 +38,7 @@ function summaryOf(t, { template, name: typed, directory, values = '' }, table, 
   return t('attr.summary', { name, type: t(`attr.type.${template.widget ?? template.type}`), table });
 }
 
-// L'annuaire d'une Personne, la table des lieux d'un Lieu (`word` : la clé du mot de la ligne) : dit quand il n'y en a qu'un, choisi dans la liste quand GFS en dit plusieurs
-// (onPick(table)).
-function directoryRow(t, list, chosen, onPick, word = 'attr.directory') {
-  if (list.length < 2) return h('p', { class: 'attr-row attr-directory' }, h('span', null, t(word)), h('span', { class: 'attr-directory-name' }, chosen?.name ?? ''));
-  const select = h('select', { id: 'attr-directory', class: 'attr-input', on: { change: () => onPick(list[Number(select.value)] ?? null) } },
-    list.map((entry, index) => h('option', { value: String(index) }, entry.name)));
-  select.value = String(Math.max(0, list.indexOf(chosen)));
-  return h('label', { class: 'attr-row', for: 'attr-directory' }, h('span', null, t(word)), select);
-}
+const directoryRow = (t, list, chosen, onPick, word = 'attr.directory') => listRow({ t, list, chosen, onPick, word });
 
 // Les champs d'une sorte choisie, construits une fois : redessiner pendant la saisie ferait perdre le clavier. onEdit(clé, valeur) à la frappe, onEnter() à Entrée.
 function createFields({ t, onEdit, onEnter }) {
@@ -83,18 +70,6 @@ function formRows({ t, draft, fields, lists, summary, onDirectory }) {
     fields.summary,
   ];
 }
-
-// Les annuaires ou les tables de lieux de GFS, d'une ouverture : { status: 'wait' | 'ready' | 'off', list, reason }. `none` : la raison d'une liste vide ; `refusal(erreur)`.
-async function readList(ask, none, refusal) {
-  try {
-    const list = await ask();
-    return list.length ? { status: 'ready', list } : { status: 'off', list: [], reason: none };
-  } catch (error) {
-    return { status: 'off', list: [], reason: refusal(error) };
-  }
-}
-
-const WAITING = Object.freeze({ status: 'wait', list: [] });
 
 // context() : { table, columns, macros } de la table lue (macros : macrosInfo ; une Action ajoute ses colonnes à la table lue, responses.js) ; onCreate(template, draft) -> promesse (refusée : la fenêtre dit pourquoi et reste ouverte) ; directories() -> promesse des
 // annuaires que la fenêtre propose ([{ name, table, column, ref }], attribute-actions.js), refusée avec l'erreur de GFS ; places() → promesse des tables de lieux (placeChoices).

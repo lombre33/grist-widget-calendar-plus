@@ -36,9 +36,12 @@ export function setupPlan(draft, columns, rows) {
   // Une colonne aux valeurs prises dans une table : la colonne d'aide qui montre leur nom vient dans un second lot, par le numéro que Grist rend (displayAction).
   const shownBy = new Map();
   for (const created of draft.created) {
-    const action = addAttributeAction(tableId, created.template, { name: created.name, values: created.values, linked: created.linked ?? null }, columns);
+    // Une Action, un Macro-événement : créés par leurs propres gestes (isSpecial), pas dans ce lot.
+    if (isSpecial(created.template)) continue;
+    const action = addAttributeAction(tableId, created.template, { name: created.name, values: created.values, linked: created.linked ?? null, directory: created.directory ?? null }, columns);
     createdAt.set(created.key, forward.length);
-    if (created.linked) shownBy.set(created.key, created.linked.column);
+    // Une Personne, un Lieu : la colonne d'aide qui montre le nom, comme des valeurs prises dans une table.
+    if (created.linked || created.directory) shownBy.set(created.key, created.linked?.column ?? created.directory.column);
     forward.push(action);
   }
   for (const [colId, edit] of Object.entries(draft.edits)) {
@@ -71,12 +74,21 @@ export function setupPlan(draft, columns, rows) {
   return { forward, backward, rewrite, restore, createdAt, shownBy };
 }
 
+// Une colonne créée est-elle restée vide ? Une Référence vide vaut 0 dans Grist (un Lieu, des valeurs prises dans une table) : 0 n'y est pas une valeur.
+function createdEmpty(rows, colId, action) {
+  return String(action?.[3]?.type ?? '').startsWith('Ref:') ? (rows ?? []).every(row => !Number(row?.[colId])) : isColumnEmpty(rows, colId);
+}
+
+// Une Action (plusieurs colonnes, responses.js) et un Macro-événement (sa table, macros.js) gardent leurs gestes à eux (source.js : addSpecial, undoAttribute).
+export const isSpecial = template => Boolean(template?.responses || template?.macro);
+
 // Les gestes de la source. saveOption(objet) écrit des réglages de la vue ; currentOptions() les rend ; columnsOf(tableId).
 // Dans un agenda (`state.scope`), la table est la sienne : seuls ses attributs et leur présentation s'enregistrent, dans ses réglages (saveAgenda(liste, présentation) ; retour du
 // porteur du 03/12 : l'admin d'un agenda né d'un modèle doit pouvoir le faire évoluer). Hors agenda, la présentation est le réglage de la vue `keys.presentation`.
 // upload(fichier) → numéro de pièce jointe, et lang() : pour les logos des valeurs tapées (value-logos-source.js).
+// special : { add(template, draft) → ce qui est créé, undo(ce qui est créé) } pour une Action et un Macro-événement ; sans lui, « Enregistrer » les refuse.
 export function setupGestures({ state, port, pending, reload, saveOption, saveAgenda = null, savedAttributes = () => undefined, savedPresentation = () => ({}), currentOptions, columnsOf, keys,
-  upload = null, lang = () => 'en' }) {
+  upload = null, lang = () => 'en', special = null }) {
   return {
     async saveSetup(draft) {
       const inAgenda = Boolean(state.scope);
@@ -93,16 +105,29 @@ export function setupGestures({ state, port, pending, reload, saveOption, saveAg
       // Les logos des valeurs tapées : ce qu'il faut pour les défaire, et les images déjà envoyées (Rétablir ne les renvoie pas).
       let logos = null;
       const sent = new Map();
+      const specials = draft.created.filter(created => isSpecial(created.template));
+      if (specials.length && (!special || draft.tableId !== state.tableId)) throw new Error('écriture refusée : setup.specialTable');
+      let made = new Map();
       // Écrit le lot puis les réglages ; rend les identifiants que Grist a donnés aux colonnes créées (ils peuvent changer d'un Rétablir à l'autre).
+      // Une Action, un Macro-événement d'abord, par leurs gestes (chacun défait ce qu'il a commencé s'il est refusé) ; le lot refusé ensuite, ils repartent.
       const forward = async () => {
-        const answers = plan.forward.length ? await pending.track(port.apply(plan.forward)) : [];
+        made = new Map();
+        for (const created of specials) made.set(created.key, await special.add(created.template, { name: created.name, values: created.values, lang: lang() }));
+        let answers;
+        try {
+          answers = plan.forward.length ? await pending.track(port.apply(plan.forward)) : [];
+        } catch (error) {
+          for (const done of [...made.values()].reverse()) await special.undo(done).catch(() => {});
+          throw error;
+        }
         if (plan.rewrite.length) await pending.track(port.apply(plan.rewrite));
-        const idOf = key => (plan.createdAt.has(key) ? answers?.[plan.createdAt.get(key)]?.colId ?? plan.forward[plan.createdAt.get(key)][2] : key);
+        const idOf = key => (made.has(key) ? made.get(key).colId : plan.createdAt.has(key) ? answers?.[plan.createdAt.get(key)]?.colId ?? plan.forward[plan.createdAt.get(key)][2] : key);
         const names = [...plan.shownBy].map(([key, column]) => displayAction(draft.tableId, answers?.[plan.createdAt.get(key)]?.colRef, idOf(key), column));
         if (names.some(action => !Number.isInteger(action[3]))) throw new Error('écriture refusée : numéro de colonne absent');
         if (names.length) await pending.track(port.apply(names));
         logos = await saveValueLogos({ state, port, pending, reload, upload, lang: lang(), changes: logoChanges(draft.valueLogos, idOf), sent });
-        const list = attributesToSave(draft, draft.attributes.map(idOf));
+        // Une Action n'est pas un attribut de la fiche : ses colonnes se reconnaissent seules (responses.js).
+        const list = attributesToSave(draft, draft.attributes.filter(key => !made.get(key)?.responses).map(idOf));
         const shown = renamedPresentation(draft.presentation ?? {}, new Map([...plan.createdAt.keys()].map(key => [key, idOf(key)])));
         const seen = cleanVisibility(Object.fromEntries(Object.entries(draft.visibility ?? {}).map(([key, value]) => [idOf(key), value])));
         if (inAgenda) await saveAgenda(list, shown, seen);
@@ -114,7 +139,9 @@ export function setupGestures({ state, port, pending, reload, saveOption, saveAg
       return {
         undo: async () => {
           const now = rowsOf(await port.fetchTable(draft.tableId));
-          if (createdIds.some(colId => !isColumnEmpty(now, colId))) throw new Error('écriture refusée : attribut rempli');
+          if (createdIds.some((colId, index) => !createdEmpty(now, colId, plan.forward[[...plan.createdAt.values()][index]]))) throw new Error('écriture refusée : attribut rempli');
+          // Une Action, un Macro-événement : leur « Annuler » vérifie lui-même qu'ils sont vides.
+          for (const done of [...made.values()].reverse()) await special.undo(done);
           await logos?.undo();
           const back = [...createdIds.map(colId => ['RemoveColumn', draft.tableId, colId]), ...plan.backward];
           if (back.length) await pending.track(port.apply(back));

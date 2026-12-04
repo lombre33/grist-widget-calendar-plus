@@ -213,12 +213,10 @@ test('le « … » d\'une rubrique : la masquer (pour soi, gardé à la visite s
   await contexte.close();
 });
 
-test('« Ajouter un attribut » au pied des rubriques : grisé hors de Grist, la raison dite au clic', async () => {
+test('« Ajouter un attribut » n\'est plus au pied des rubriques (04/12 midi : il est dans « Colonnes et attributs » du « ⋯ » de l\'agenda) ; « Ajouter un agenda » reste, grisé hors de Grist', async () => {
   const page = await ouvrir({ largeur: 1200, hauteur: 700 });
-  const ajouter = page.locator('.side-add-line .side-add');
-  assert.equal(await ajouter.getAttribute('aria-disabled'), 'true');
-  await ajouter.click({ force: true });
-  assert.match(await page.locator('.side-add-line .side-hint').innerText(), /Dans Grist seulement/);
+  assert.equal(await page.locator('.side-add-line').count(), 0);
+  assert.equal(await page.locator('[data-focus="add-attribute"]').count(), 0);
   // « Ajouter un agenda » (retour du 03/12) : grisé de même hors de Grist, jamais masqué.
   const agenda = page.locator('.side-add-agenda');
   assert.equal(await agenda.getAttribute('aria-disabled'), 'true');
@@ -270,4 +268,33 @@ test('le mini-mois : chaque jour se lit en toutes lettres (« vendredi 4 décemb
   } finally {
     await page.contexte.close();
   }
+});
+
+// Règle d'Antoine du 04/12 midi : la roue porte le général, le « ⋯ » d'un agenda ce qui ne touche que lui. « Colonnes et attributs… » y est, grisé avec sa raison hors de Grist ou
+// pour qui n'administre pas l'agenda, jamais masqué.
+test('le « ⋯ » de l\'agenda principal porte « Colonnes et attributs… » : prêt, il ouvre la fenêtre ; refusé, grisé avec sa raison', async () => {
+  const page = await ouvrir({ largeur: 1200, hauteur: 700 });
+  const lignes = await page.evaluate(async () => {
+    const { agendaRow } = await import('/app/side/agenda-lines.js');
+    const { I18n } = await import('/kit/js/i18n.js');
+    const t = (key, vars) => I18n.t(key, vars);
+    const agenda = { kind: 'main', key: 't:Notes', name: 'Notes', shown: true, color: null, problem: null };
+    const sortie = [];
+    let ouvert = 0;
+    for (const probleme of [null, 'menu.gristOnly', 'agenda.rights.admin']) {
+      const actions = { color: () => {}, columns: () => { ouvert += 1; }, columnsProblem: () => probleme, remove: () => {} };
+      document.body.append(agendaRow({ agenda, t, actions, onToggle: () => {} }));
+      document.querySelector('.side-agenda-line:last-of-type .side-more').click();
+      const ligne = document.querySelector('#side-agenda-menu [data-id="columns"]');
+      sortie.push([ligne.textContent.split('\n')[0].trim(), ligne.getAttribute('aria-disabled')]);
+      if (!probleme) ligne.click(); else ligne.click();
+      document.querySelector('#side-agenda-menu')?.remove();
+      document.querySelectorAll('.side-agenda-line').forEach(el => el.remove());
+    }
+    return { sortie, ouvert };
+  });
+  assert.deepEqual(lignes.sortie.map(l => l[1]), [null, 'true', 'true']);
+  assert.match(lignes.sortie[0][0], /^Colonnes et attributs…/);
+  assert.equal(lignes.ouvert, 1, 'seule la ligne prête ouvre la fenêtre');
+  await page.contexte.close();
 });

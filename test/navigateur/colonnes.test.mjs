@@ -10,15 +10,17 @@ before(async () => { banc = await demarrer(); });
 after(async () => { await banc?.arreter(); });
 
 // Une source d'essai : `tables` au départ ; createTable ajoute « Evenements », undoTable la retire. Les appels sont gardés dans globalThis.appels.
-async function fenetre(page, tables, { attributs = [], lignes = [] } = {}) {
-  await page.evaluate(async ([depart, attributs, lignes]) => {
+// annuaires, lieux : ce que GFS dit (`directories()`, `places()`), ou 'absent' (l'app seule) ; ready : la source est prête (une Action, un Macro-événement s'y créent).
+async function fenetre(page, tables, { attributs = [], lignes = [], annuaires = 'absent', lieux = 'absent', prete = false } = {}) {
+  await page.evaluate(async ([depart, attributs, lignes, annuaires, lieux, prete]) => {
     const { createSetupWindow } = await import('/app/setup/setup-window.js');
     const { I18n } = await import('/kit/js/i18n.js');
     const { recognize } = await import('/app/grist/mapping.js');
     const modele = { tables: depart };
     globalThis.appels = [];
     const source = {
-      state: { status: 'setup', model: modele, sectionTable: 'Notes', tableId: 'Notes', rows: lignes },
+      state: { status: prete ? 'ready' : 'setup', model: modele, sectionTable: 'Notes', tableId: 'Notes', rows: lignes },
+      ...(prete ? { addSpecial: async () => ({ colId: 'x' }) } : {}),
       attributeOrder: () => ({ ids: attributs, saved: true }),
       tableRows: async () => lignes,
       async saveSetup(brouillon) { globalThis.appels.push(['saveSetup', JSON.parse(JSON.stringify(brouillon))]); return { undo: async () => {}, redo: async () => {} }; },
@@ -33,8 +35,9 @@ async function fenetre(page, tables, { attributs = [], lignes = [] } = {}) {
       },
       async undoTable(id) { globalThis.appels.push(['undoTable', id]); delete modele.tables[id]; },
     };
-    createSetupWindow({ I18n, source, onSaved: fait => globalThis.appels.push(['onSaved', typeof fait.undo]) }).open();
-  }, [tables, attributs, lignes]);
+    const reponse = liste => async () => { if (liste === 'absent') throw new Error('GFS absent'); return liste; };
+    createSetupWindow({ I18n, source, directories: reponse(annuaires), places: reponse(lieux), onSaved: fait => globalThis.appels.push(['onSaved', typeof fait.undo]) }).open();
+  }, [tables, attributs, lignes, annuaires, lieux, prete]);
   return page.locator('#app-setup-window');
 }
 
@@ -168,6 +171,70 @@ test('« Sert de type » : Chips passé en Choix unique peut servir de type sans
     assert.equal(nom, 'saveSetup');
     assert.equal(brouillon.mapping.color, 'Chips');
     assert.equal(brouillon.edits.Chips.kind, 'one');
+    assert.deepEqual(page.erreurs, []);
+  } finally {
+    await page.contexte.close();
+  }
+});
+
+// Retour d'Antoine du 04/12 midi : « Ajouter un attribut » quitte la roue et le volet ; « Nouvel attribut » de l'agenda propose toutes les sortes (Personne, Lieu, Action,
+// Macro-événement), grisées avec leur raison tant que GFS ne dit rien, jamais masquées.
+test('« Nouvel attribut » : douze sortes, Personne et Lieu grisés hors de GFS avec leur raison ; avec GFS, la table dite, un Lieu créé part dans Enregistrer', async () => {
+  const page = await banc.ouvrir({ largeur: 700, hauteur: 400 });
+  try {
+    const avecNumeros = { Notes: { columns: rdv.Notes.columns.map((c, i) => ({ ...c, ref: 10 + i })) } };
+    const win = await fenetre(page, avecNumeros, { annuaires: [{ nom: 'Annuaire', table: 'Notes', colonneNom: 'Titre' }], lieux: [{ nom: 'Lieux', table: 'Notes', colonneNom: 'Titre' }], prete: true,
+      attributs: ['Theme'], lignes: lignesRdv });
+    await win.locator('[data-card="new"]').click();
+    assert.equal(await win.locator('.setup-detail .attr-card').count(), 12, 'toutes les sortes');
+    await page.waitForFunction(() => !document.querySelector('#app-setup-window .attr-card[data-kind="place"] .attr-card-badge'));
+    for (const sorte of ['person', 'place', 'act', 'macro']) assert.equal(await win.locator(`.setup-detail .attr-card[data-kind="${sorte}"]`).getAttribute('aria-disabled'), null, sorte);
+    await win.locator('.setup-detail .attr-card[data-kind="place"]').click();
+    assert.equal(await win.locator('#setup-name').inputValue(), 'Lieu');
+    assert.equal(await win.locator('.attr-directory').innerText(), 'Lieux\nLieux');
+    assert.equal(await win.locator('#setup-name').getAttribute('type'), 'text');
+    await win.locator('.pp-modal-primary').click();
+    await win.locator('.pp-modal-box').waitFor({ state: 'hidden' });
+    const [[nom, brouillon]] = await page.evaluate(() => globalThis.appels);
+    assert.equal(nom, 'saveSetup');
+    assert.deepEqual(brouillon.created.map(c => [c.template.id, c.name, c.directory.table]), [['place', 'Lieu', 'Notes']]);
+    assert.deepEqual(page.erreurs, []);
+  } finally {
+    await page.contexte.close();
+  }
+});
+
+test('« Nouvel attribut » hors de GFS ou sans source prête : Personne, Lieu, Action et Macro-événement grisés, la raison dite sous la grille au clic, rien n\'est créé', async () => {
+  const page = await banc.ouvrir({ largeur: 700, hauteur: 400 });
+  try {
+    const win = await fenetre(page, rdv, { attributs: ['Theme'], lignes: lignesRdv });
+    await win.locator('[data-card="new"]').click();
+    await page.waitForFunction(() => document.querySelector('#app-setup-window .attr-card[data-kind="place"] .attr-card-badge')?.textContent !== 'Vérification…');
+    const attendu = { person: /annuaire/i, place: /lieux/i, act: /agenda lit déjà/, macro: /agenda lit déjà/ };
+    for (const [sorte, motif] of Object.entries(attendu)) {
+      const carte = win.locator(`.setup-detail .attr-card[data-kind="${sorte}"]`);
+      assert.equal(await carte.getAttribute('aria-disabled'), 'true', sorte);
+      await carte.click({ force: true });
+      assert.match(await win.locator('.setup-detail-reason').innerText(), motif, sorte);
+    }
+    assert.equal(await win.locator('#setup-name').count(), 0, 'rien n\'est choisi');
+    assert.deepEqual(page.erreurs, []);
+  } finally {
+    await page.contexte.close();
+  }
+});
+
+// Défaut vu pendant l'essai du 04/12 : taper un nom puis cliquer tout de suite une autre carte perdait le clic (la fenêtre se redessinait quand le nom était pris, entre l'appui et
+// le relâchement de la souris).
+test('taper un nom puis cliquer directement une autre carte : le clic compte, et le nom est gardé', async () => {
+  const page = await banc.ouvrir({ largeur: 700, hauteur: 400 });
+  try {
+    const win = await fenetre(page, rdv, { attributs: ['Theme', 'Budget'], lignes: lignesRdv });
+    await win.locator('[data-card="col:Theme"]').click();
+    await win.locator('#setup-name').fill('Thèmes');
+    await win.locator('[data-card="col:Budget"]').click();
+    assert.equal(await win.locator('#setup-name').inputValue(), 'Budget', 'la carte cliquée est choisie');
+    assert.match(await win.locator('[data-card="col:Theme"] .setup-card-name').innerText(), /Thèmes/, 'le nom tapé est gardé et montré');
     assert.deepEqual(page.erreurs, []);
   } finally {
     await page.contexte.close();
