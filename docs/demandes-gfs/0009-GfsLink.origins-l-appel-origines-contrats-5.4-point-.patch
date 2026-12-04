@@ -1,8 +1,8 @@
-From 93d5f8266a217b774877f8faf442ec032b80cf83 Mon Sep 17 00:00:00 2001
+From 5c2c1e1d8587c8c0fc0f628d5cc404c47024ca80 Mon Sep 17 00:00:00 2001
 From: Calendar+ <noreply@anthropic.com>
 Date: Fri, 4 Dec 2026 10:25:20 +0000
-Subject: [PATCH] GfsLink.origins() : l'appel origines (contrats 5.4, point 18)
- pour les droits par agenda de Calendar+
+Subject: [PATCH 09/10] GfsLink.origins() : l'appel origines (contrats 5.4,
+ point 18) pour les droits par agenda de Calendar+
 
 ---
  CHANGELOG.md           |  5 +++++
@@ -11,7 +11,7 @@ Subject: [PATCH] GfsLink.origins() : l'appel origines (contrats 5.4, point 18)
  3 files changed, 46 insertions(+)
 
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index 0a10aff..8b63139 100644
+index 0e9a49e..a6b9c14 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
 @@ -2,6 +2,11 @@
@@ -23,9 +23,9 @@ index 0a10aff..8b63139 100644
 +- **`GfsLink.origins()`** : l'appel `origines` (contrats 5.4, point 18), que le courtier de GFS sert déjà (`js/broker/file-origins.js`). Rend `{ partage, fichiers: [{ id, type, origine, espace?, droit }] }` nettoyés, ou `{ partage: false, fichiers: null, raison }` ; un GFS d'avant rejette `GFS_INCONNU`, l'app seule rejette `GFS absent`. La même demande en même temps rend la même promesse ; rien n'est gardé. Calendar+ en tire le rôle de la personne dans l'agenda ouvert (administration, contributeur, visiteur) et grise ce qu'elle ne peut pas régler.
 +- **Essais** : `test/gfs-link.test.mjs` (un essai de plus).
 +
- ## 0.42.0 : « toujours enregistré », le moteur de la règle 16 (décision du porteur, 03/12/2026)
+ ## 0.43.0 : la marque blanche (décision du porteur de GFS, 04/12/2026)
  
- Un texte tapé dans un « Nouveau » jamais enregistré a été perdu (Publipostage+ n'écrit son fichier qu'au premier « Enregistrer » nommé ; la page a été reconstruite). Le porteur : « on est cloud : dès que la personne fait une action, on enregistre, toujours, quitte à avoir des fichiers temporaires ; ça doit être dans le kit pour toutes les apps ». Tout est additif : une app qui ne charge pas `js/autosave.js` ne voit rien changer.
+ Le porteur : « tout disparaît, sauf la licence, rien n'est mis à la place ». Le réglage est un paramètre de l'adresse du widget, `marque=0` ; GFS le recopie dans l'adresse du cadre de chaque app, une app seule le lit dans la sienne. Tout est additif : une app qui n'appelle rien ne change pas.
 diff --git a/js/gfs-link.js b/js/gfs-link.js
 index fb5dadf..ca90894 100644
 --- a/js/gfs-link.js

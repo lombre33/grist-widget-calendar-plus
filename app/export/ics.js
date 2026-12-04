@@ -89,10 +89,11 @@ function seriesOnce(lines) {
 
 // lines : les lignes du module ({ id, titre, debut, fin, lieu, categorie, responsables, description }) ; zone : le fuseau des heures (celui de la colonne Début, ou du navigateur) ;
 // source : la table (l'identifiant des événements) ; name : le nom de l'agenda, que la personne voit (la table à défaut) ; now : l'instant de l'export. Rend { text, count, skipped } :
-// `skipped` compte les « Sans date ».
-export function toIcs(lines, { zone = 'UTC', source = '', name = source, now = new Date() } = {}) {
+// `skipped` compte les « Sans date ». whiteLabel : la marque blanche (`?marque=0`, consigne 014 de GFS) : le fichier n'est plus signé « Grist Factory » ; le domaine des UID ne change
+// jamais (un calendrier qui a déjà importé le fichier doit retrouver ses événements).
+export function toIcs(lines, { zone = 'UTC', source = '', name = source, now = new Date(), whiteLabel = false } = {}) {
   const stamp = utcStamp(Math.floor(now.getTime() / 1000));
-  const out = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Grist Factory//Calendrier+//FR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
+  const out = ['BEGIN:VCALENDAR', 'VERSION:2.0', whiteLabel ? 'PRODID:-//Calendrier+//FR' : 'PRODID:-//Grist Factory//Calendrier+//FR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
   if (name) out.push(`X-WR-CALNAME:${escapeText(name)}`);
   if (zone) out.push(`X-WR-TIMEZONE:${zone}`);
   let count = 0;

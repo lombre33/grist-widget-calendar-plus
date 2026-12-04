@@ -149,7 +149,7 @@ async function create(ctx, request, anchor, point = null) {
     try {
       const steps = await adapter.create(demand, { select });
       // Dans un agenda modéré, l'événement naît « Proposé » : l'avis le dit (app/moderation/).
-      // La première fois dans un agenda d'avant la 0.66.0, l'avis dit aussi la colonne « Créé par » ajoutée (app/provenance/).
+      // La première fois dans un agenda d'avant la 0.67.0, l'avis dit aussi la colonne « Créé par » ajoutée (app/provenance/).
       const key = steps?.createdColumn ? 'done.createAgendaNew' : adapter.inAgenda?.() ? 'done.createAgenda' : 'done.create';
       if (steps?.undo) record(ctx, { key, vars: { title: demand.titre.trim(), table: adapter.tableName() ?? '', column: steps.createdColumn ?? '' }, undo: steps.undo, redo: steps.redo,
         hint: adapter.moderation?.().shown ? 'mod.proposedHint' : null });

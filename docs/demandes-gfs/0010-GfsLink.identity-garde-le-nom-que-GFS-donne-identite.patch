@@ -1,9 +1,9 @@
-From 87be4bbcfcf460acb638faf735f320d12297ef52 Mon Sep 17 00:00:00 2001
+From 8eaed5c32b869f7eefb1e54672c4d77d267c48f4 Mon Sep 17 00:00:00 2001
 From: Calendar+ <noreply@anthropic.com>
 Date: Fri, 4 Dec 2026 11:04:29 +0000
-Subject: [PATCH] =?UTF-8?q?GfsLink.identity()=20garde=20le=20nom=20que=20G?=
- =?UTF-8?q?FS=20donne=20(identite.nom)=20pour=20=C2=AB=20Cr=C3=A9=C3=A9=20?=
- =?UTF-8?q?par=20=C2=BB=20de=20Calendar+?=
+Subject: [PATCH 10/10] =?UTF-8?q?GfsLink.identity()=20garde=20le=20nom=20q?=
+ =?UTF-8?q?ue=20GFS=20donne=20(identite.nom)=20pour=20=C2=AB=20Cr=C3=A9?=
+ =?UTF-8?q?=C3=A9=20par=20=C2=BB=20de=20Calendar+?=
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
@@ -15,7 +15,7 @@ Content-Transfer-Encoding: 8bit
  3 files changed, 22 insertions(+), 6 deletions(-)
 
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index 8b63139..0b8cd1a 100644
+index a6b9c14..deff5c6 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
 @@ -6,6 +6,7 @@ Une version = une étiquette Git (`v0.1.0`). Une app avance sa référence au ki
@@ -24,7 +24,7 @@ index 8b63139..0b8cd1a 100644
  - **Essais** : `test/gfs-link.test.mjs` (un essai de plus).
 +- **`GfsLink.identity()` garde le nom** (correctif 0010 de Calendar+) : `{ email, nom? }`, le nom de la personne quand GFS le donne dans `identite` (sans chevrons, 120 caractères au plus) ; sans lui, rien ne change. Calendar+ écrit « Nom <adresse> » dans « Créé par » et « Mis à la corbeille par » des événements d'un agenda (demande du porteur du 04/12) ; le courtier de GFS a à mettre `nom` dans `identite`. Essai de plus dans `test/gfs-link.test.mjs`.
  
- ## 0.42.0 : « toujours enregistré », le moteur de la règle 16 (décision du porteur, 03/12/2026)
+ ## 0.43.0 : la marque blanche (décision du porteur de GFS, 04/12/2026)
  
 diff --git a/js/gfs-link.js b/js/gfs-link.js
 index ca90894..7700e95 100644

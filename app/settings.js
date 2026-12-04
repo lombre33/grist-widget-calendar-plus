@@ -7,9 +7,12 @@
 import { h } from '../kit/js/dom.js';
 import { closeMenu, isMenuOpen, openMenu } from './menu.js';
 
-function credits(t) {
+// En marque blanche (`?marque=0`, consigne 014 de GFS), seule la licence reste : ni le nom ni le site de Grist Factory, rien à leur place.
+function credits(t, whiteLabel) {
+  const license = `${t('app.license')} GNU GPL v3.0`;
+  if (whiteLabel) return h('span', { class: 'app-menu-credits' }, license);
   return h('span', { class: 'app-menu-credits' }, 'Grist Factory · ',
-    h('a', { href: 'https://grist-factory.fr', target: '_blank', rel: 'noopener noreferrer', role: 'menuitem' }, 'grist-factory.fr'), ` · ${t('app.license')} GNU GPL v3.0`);
+    h('a', { href: 'https://grist-factory.fr', target: '_blank', rel: 'noopener noreferrer', role: 'menuitem' }, 'grist-factory.fr'), ` · ${license}`);
 }
 
 // « Colonnes et attributs » : grisé hors de Grist, et quand un agenda de GFS est ouvert (il a ses colonnes à lui).
@@ -39,7 +42,7 @@ function simplifyItem(host, t) {
   return { id: 'simplify', label: t('menu.simplify'), title: t('menu.simplifySub'), disabled: !host.simplify, reason: t('menu.gristOnly'), onPick: () => host.simplify.open() };
 }
 
-export function createSettings({ I18n, Theme, hosted, host = {} }) {
+export function createSettings({ I18n, Theme, hosted, whiteLabel = false, host = {} }) {
   const t = (key, vars) => I18n.t(key, vars);
 
   function items() {
@@ -63,7 +66,7 @@ export function createSettings({ I18n, Theme, hosted, host = {} }) {
           onPick: choice => Theme.set(choice) } },
         { separator: true },
       ]),
-      { note: credits(t) },
+      { note: credits(t, whiteLabel) },
     ].filter(item => !(UI_KEYS[item.id] && host.ui?.has(UI_KEYS[item.id])));
   }
 

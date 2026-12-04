@@ -21,7 +21,8 @@ export async function demarrer() {
   const navigateur = await chromium.launch();
 
   // Une page de l'app autonome (la démonstration), prête quand la barre unique de l'app est là.
-  async function ouvrir({ largeur = 700, hauteur = 400, langue = 'fr', contexte = null } = {}) {
+  // requete : la fin de l'adresse (« ?marque=0 » pour la marque blanche).
+  async function ouvrir({ largeur = 700, hauteur = 400, langue = 'fr', contexte = null, requete = '' } = {}) {
     const ctx = contexte ?? await navigateur.newContext({ viewport: { width: largeur, height: hauteur }, locale: langue });
     const page = await ctx.newPage();
     // Le script d'API de Grist vient de docs.getgrist.com, que le navigateur d'essai ne joint pas : un script vide le remplace (hors de Grist, l'app ne s'en sert pas).
@@ -29,7 +30,7 @@ export async function demarrer() {
     const erreurs = [];
     page.on('pageerror', erreur => erreurs.push(String(erreur)));
     page.on('console', message => { if (['error', 'warning'].includes(message.type())) erreurs.push(message.text()); });
-    await page.goto(`${adresse}/index.html`);
+    await page.goto(`${adresse}/index.html${requete}`);
     await page.waitForSelector('.app-bar');
     page.erreurs = erreurs;
     page.contexte = ctx;

@@ -6,6 +6,8 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 /* Le logo : un rond de 20 px, opacité .85, à 10 px du coin ; la roue juste avant lui. Au bout de la barre de l'app (css/bar.css les y pose) ; ici, leur dessin et leur place de secours. */
 #app-logo { position: absolute; z-index: var(--z-floating-toolbar); top: calc(12px + var(--app-gutter-top, 0px)); right: calc(10px + var(--app-gutter-right, 0px)); width: 20px; height: 20px; border-radius: 50%; opacity: .85; }
 #app-settings { position: absolute; z-index: var(--z-floating-toolbar); top: calc(8px + var(--app-gutter-top, 0px)); right: calc(36px + var(--app-gutter-right, 0px)); width: 28px; height: 28px; padding: 0; border: 1px solid transparent; border-radius: var(--radius-sm, 7px); background: transparent; color: var(--text-muted); cursor: pointer; }
+/* Marque blanche (`?marque=0`, consigne 014 de GFS) : sans logo, la roue prend le coin, sans laisser de vide. */
+html[data-marque="blanche"] #app-settings { right: calc(6px + var(--app-gutter-right, 0px)); }
 #app-settings:hover { background: var(--surface-sunken); color: var(--text); }
 #app-settings:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 #app-settings::before { content: ""; display: block; width: 18px; height: 18px; margin: 4px; background-color: currentColor;
