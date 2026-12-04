@@ -17,6 +17,8 @@ const FR = Object.freeze({
   CreatedBy: 'Créé par', DeletedBy: 'Mis à la corbeille par', ReviewedBy: 'Modéré par',
   // Calendrier_Agendas : les groupes qui administrent un agenda, hors de GFS (app/rights/groups.js)
   Admins: 'Administrateurs',
+  // La table des logos des valeurs tapées (value-logos.js, point 6 du 04/12)
+  Attribute: 'Attribut', Value: 'Valeur', Logo: 'Logo',
 });
 
 // Le libellé d'une colonne créée par Calendrier+ dans la langue `lang` ('fr' ou 'en' ; toute autre : l'identifiant).

@@ -3,7 +3,8 @@
 // - `display` : pour un attribut à choix, ses choix en boutons (`buttons`) ou en liste avec recherche (`list`) ; absent, des boutons jusqu'à 5 choix, une liste au-delà ;
 // - `logo` : la colonne d'images montrée en haut à droite de la fiche, à côté du titre ;
 // - `header` : les attributs du bandeau de la fiche (là où s'affiche le type, « ATELIER »), dans l'ordre ; absent : le type seul ; `subtitle` : l'attribut écrit sous le titre.
-//   Un attribut placé là (ou en logo) quitte l'encadré de la fiche, comme le type aujourd'hui (emplacements de la fiche, retour d'Antoine du 04/12).
+//   Un attribut placé là (ou en logo) quitte l'encadré de la fiche, comme le type aujourd'hui (emplacements de la fiche, retour d'Antoine du 04/12) ;
+// - `logos` : pour un attribut aux valeurs prises dans une table, la colonne Image de cette table qui donne le logo de chaque valeur (ref-labels.js).
 // Dans un agenda, ces clés sont dans ses réglages (`Settings`) ; hors agenda, dans le réglage de la vue `cal_presentation`. Pur : aucun Grist, aucun DOM.
 export const OPTION_PRESENTATION = 'cal_presentation';
 export const DISPLAYS = Object.freeze(['buttons', 'list']);
@@ -25,6 +26,20 @@ export function cleanPresentation(raw) {
   // Un bandeau vide se garde (le type retiré du bandeau) ; un sous-titre est un seul attribut.
   if (strings(value.header)) out.header = strings(value.header);
   if (typeof value.subtitle === 'string' && value.subtitle) out.subtitle = value.subtitle;
+  // Les logos des valeurs d'un attribut à Référence : la colonne Image de la table visée ('' : sans logo ; absent : la première).
+  if (value.logos && typeof value.logos === 'object' && !Array.isArray(value.logos)) {
+    const logos = Object.fromEntries(Object.entries(value.logos).filter(([id, col]) => id && typeof col === 'string'));
+    if (Object.keys(logos).length) out.logos = logos;
+  }
+  return out;
+}
+
+// La colonne des logos des valeurs d'un attribut : une colonne Image, '' pour aucun, null pour revenir au défaut (la première colonne Image de la table visée).
+export function withValueLogos(presentation, colId, imageColId) {
+  const logos = { ...(presentation?.logos ?? {}) };
+  if (typeof imageColId === 'string') logos[colId] = imageColId; else delete logos[colId];
+  const out = { ...presentation, logos };
+  if (!Object.keys(logos).length) delete out.logos;
   return out;
 }
 
@@ -101,5 +116,6 @@ export function renamedPresentation(presentation, rename) {
   if (out.logo) out.logo = id(out.logo);
   if (out.header) out.header = out.header.map(id);
   if (out.subtitle) out.subtitle = id(out.subtitle);
+  if (out.logos) out.logos = Object.fromEntries(Object.entries(out.logos).map(([key, col]) => [id(key), col]));
   return cleanPresentation(out);
 }

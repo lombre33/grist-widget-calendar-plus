@@ -146,12 +146,14 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
 
   // Le rôle de la personne dans l'agenda ouvert (app/rights/) : d'après GFS, ou seule d'après la preuve du propriétaire ; une indication, Grist seul refuse.
   const rights = createRightsHost({ GfsLink, ownerProof: createOwnerProof({ grist }), onChange: () => { if (raw) applyState(); uiWindow.refresh(); } });
+  // Les images des Pièces jointes : le logo de la fiche, les logos des valeurs (lus et envoyés, attachment-images.js).
+  const images = createAttachmentImages({ grist });
   const source = createSource(createGristPort(grist, { hosted: GfsLink.hosted === true || GfsLink.context?.() != null }), { onChange: next => { raw = next; applyState(); }, identity: identityOf(GfsLink, storage),
-    keepAgenda: !(GfsLink.hosted === true || GfsLink.context?.() != null), language: () => I18n.language });
+    keepAgenda: !(GfsLink.hosted === true || GfsLink.context?.() != null), language: () => I18n.language, upload: file => images.upload(file) });
   // Grist garde les réglages posés par le widget en attente, avec son propre bouton « Enregistrer » sur la vue (mesuré dans Grist 1.7.19) : on le dit.
   // La fenêtre unique de l'agenda (retours d'Antoine du 03/12) : elle remplace « Table et colonnes ».
   const directory = directoryOf(GfsLink);
-  const columns = createSetupWindow({ I18n, source, directories: () => directory.list(),
+  const columns = createSetupWindow({ I18n, source, directories: () => directory.list(), images,
     onSaved: made => shell.record({ key: 'setup.saved', vars: {}, undo: made.undo, redo: made.redo, hint: source.keptInView() ? null : 'done.keepHint' }) });
   // Seule une ligne de la table lue se sélectionne ; une ligne superposée (« Table:id ») n'est pas dans la vue de Grist.
   const select = id => { const rowId = seriesIdOf(id); if (typeof rowId !== 'number') return; try { grist.setCursorPos?.({ rowId }); } catch (error) { /* une autre table que celle de la vue : rien à montrer */ } };
@@ -173,7 +175,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   const linked = attachFeeds({ I18n, source, getState: () => state, record: entry => shell.record(entry), zone: () => adapter.timeZone() ?? browserZone(), today: () => side.today(),
     onChange: () => render() });
   const adapter = gristShellAdapter({ getState: () => state, source, side, select, t, today: () => side.today(), language: () => I18n.language, directory, feeds: linked.feeds,
-    images: createAttachmentImages({ grist }) });
+    images });
   // Le profil d'interface : « Pour tous » est le réglage `cal_ui` de la vue, « Pour moi » reste dans le navigateur (app/ui/).
   const ui = createUiProfile({ root, storage });
   const shell = createShell({ root, I18n, storage, side, flash, redraw: () => drawCalendar(), adapter, ui });

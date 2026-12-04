@@ -30,6 +30,7 @@ function logoOf(value, colId) {
 // tags : les attributs Choix et Choix multiple de données (tags.js), remplis ou non : la fiche les fait remplir (retour du 03/12) ; les autres attributs restent des lignes, remplies seulement.
 // items : l'encadré de la fiche (maquette D, choix du porteur du 03/12) : les attributs dans l'ordre de « Colonnes et attributs » ({ type: 'tag', ...tagBlock } ou { type: 'row', ... }),
 // puis les champs remplis ; links : les champs Lien remplis ({ id, label, href }), en boutons dans le pied de la fiche, à côté des Actions.
+// logos : Map(colId → Map(id ou valeur → pièce jointe)) des logos des valeurs : prises dans une table (ref-labels.js) ou tapées (value-logos.js).
 // presentation : l'affichage des choix d'un Tag (boutons ou liste avec recherche, presentation.js), dit par `display` ; les emplacements (presentation.js) : `kind` est le texte des
 // attributs du bandeau (le type par défaut), `subtitle` celui de l'attribut sous le titre, `logo` ({ colId, id }) la première image de la colonne logo ; un attribut placé là
 // quitte l'encadré.
@@ -37,8 +38,8 @@ function logoOf(value, colId) {
 // modifier sur place dans la fiche (retour du 04/12). Absente : la partie se lit seulement.
 // createdBy : { name, email } de qui a créé l'événement, pour l'administration de l'agenda seule (app/provenance/), ou null ; reviews : les décisions de son circuit de
 // validation ([{ status, name, email }], app/moderation/review.js), pour elle seule aussi.
-export function eventDetails({ table, row, attributes = [], fields = [], labels = new Map(), colorColumn = null, descriptionColumn = null, roleColumns = {}, words = {}, answers = [], presentation = null,
-  createdBy = null, reviews = [] }) {
+export function eventDetails({ table, row, attributes = [], fields = [], labels = new Map(), logos = new Map(), colorColumn = null, descriptionColumn = null, roleColumns = {}, words = {}, answers = [],
+  presentation = null, createdBy = null, reviews = [] }) {
   const text = column => cellText(row?.[column.id], column, { labels: labels.get(column.id) ?? null, words });
   const all = [...attributes, ...fields, ...(colorColumn ? [colorColumn] : [])];
   const find = id => all.find(column => column.id === id) ?? null;
@@ -52,7 +53,7 @@ export function eventDetails({ table, row, attributes = [], fields = [], labels 
   // Une Référence dont la table visée ne se lit pas se lit seulement (ses choix manquent).
   const editable = column => ({ colId: column.id, edit: ['ref', 'refs'].includes(fieldKind(column)) ? 'locked' : fieldKind(column), raw: editRaw(column, row?.[column.id]) });
   // Un attribut à Référence (tags.js) se remplit comme un Tag, ses choix étant les lignes de la table visée ; illisible, il se lit seulement.
-  const tagOf = column => (isTagColumn(column) ? tagBlock(row, column) : isRefTagColumn(column) ? refTagBlock(row, column, labels.get(column.id)) : null);
+  const tagOf = column => (isTagColumn(column) ? tagBlock(row, column, logos.get(column.id)) : isRefTagColumn(column) ? refTagBlock(row, column, labels.get(column.id), logos.get(column.id)) : null);
   const items = row ? attributes.filter(shown).map(column => {
     const tag = tagOf(column);
     return tag ? { type: 'tag', ...tag, display: displayOf(column.id, tag.choices.length, presentation) }

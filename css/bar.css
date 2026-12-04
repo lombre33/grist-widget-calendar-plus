@@ -175,6 +175,9 @@
 .app-bubble-heading.has-logo > :not(.app-bubble-logo) { grid-column: 1; }
 .app-bubble-logo { grid-column: 2; grid-row: 1 / span 3; width: 48px; height: 48px; object-fit: contain; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
 .app-bubble-logo[hidden] { display: none; }
+/* Le logo d'une valeur (point 6 du 04/12), devant son texte dans les pastilles et la liste des choix. */
+.app-value-logo { flex: none; width: 16px; height: 16px; margin-right: 4px; object-fit: contain; border-radius: 3px; vertical-align: -3px; }
+.app-value-logo[hidden] { display: none; }
 /* Les heures de la fiche (card-times.js) : les deux champs suivent le jour sur la même ligne, et passent dessous quand la fiche est étroite. */
 .app-bubble-when .app-time-fields { vertical-align: middle; white-space: nowrap; }
 .app-bubble-rows { display: flex; flex-direction: column; gap: 9px; }

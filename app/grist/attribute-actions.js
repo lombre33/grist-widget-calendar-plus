@@ -16,6 +16,8 @@ export const TEMPLATES = [
   { id: 'date', type: 'Date', ready: true, withValues: false, field: true },
   { id: 'bool', type: 'Bool', ready: true, withValues: false },
   { id: 'text', type: 'Text', ready: true, withValues: false, field: true },
+  // Image (retour d'Antoine du 04/12, point 4 et 6) : une Pièce jointe de Grist ; elle peut servir de logo en haut de la fiche (presentation.js), et se remplit dans Grist.
+  { id: 'image', type: 'Attachments', ready: true, withValues: false, field: true },
   { id: 'person', type: 'RefList', ready: true, withValues: false, directory: true },
   { id: 'macro', type: 'Ref', ready: true, withValues: false, macro: true },
 ];
