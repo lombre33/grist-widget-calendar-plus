@@ -27,7 +27,7 @@ const DESTRUCTIFS = [
   // La fiche balayée partirait à la corbeille : les boutons suivants (ses valeurs) ne se retrouveraient plus.
   [/^(Mettre à la corbeille|Move to (the )?trash)/i, 'essais-corbeille.cjs'],
   // Ceux qui vident la zone qu'on balaie (après eux, « À modérer » n'a plus rien à montrer).
-  [/^(Publier|Publish|Refuser|Reject)$/i, 'essais-modeles.cjs (« À modérer »)'],
+  [/^(Publier|Publish|Refuser|Reject|Decline|Valider|Approve)$/i, 'essais-modeles.cjs, essai-circuit.cjs (« À modérer »)'],
   // « Créer l'agenda » ouvre un second agenda, vide : la suite de la recette ne trouverait plus les exemples du modèle PUI.
   [/^(Créer l'agenda|Create the calendar)$/i, 'essais-modeles.cjs (« Nouvel agenda… »)'],
 ];
@@ -94,11 +94,17 @@ const noter = (zone, regle, detail, extra = {}) => { constats.push({ zone, regle
 
   // Les colonnes des tables de l'agenda : un identifiant visible là où la colonne a un autre libellé est un défaut.
   const colonnes = [];
-  for (const t of ['Calendrier_Events', 'Calendrier_Agendas', 'Calendrier_Macros']) for (const c of await doc.api.colonnes(doc.id, t)) colonnes.push({ table: t, id: c.id, label: c.fields.label });
+  const choixDesColonnes = [];
+  for (const t of ['Calendrier_Events', 'Calendrier_Agendas', 'Calendrier_Macros']) for (const c of await doc.api.colonnes(doc.id, t)) {
+    colonnes.push({ table: t, id: c.id, label: c.fields.label });
+    // Les choix d'une colonne sont des données aussi (« Refusé », « Validé par l'établissement » : des valeurs du statut que les infobulles de « À modérer » citent).
+    try { choixDesColonnes.push(...(JSON.parse(c.fields.widgetOptions || '{}').choices ?? []).filter(x => typeof x === 'string')); } catch (e) { /* options illisibles : aucun choix */ }
+  }
 
   // Le texte des données (titres, lieux, réponses…) n'est pas un libellé de l'app : il est retiré avant l'analyse.
   const donnees = [];
   for (const t of ['Calendrier_Events', 'Calendrier_Agendas', 'Calendrier_Macros']) for (const r of await doc.api.table(doc.id, t)) for (const v of Object.values(r.fields)) if (typeof v === 'string') donnees.push(v); else if (Array.isArray(v)) donnees.push(...v.filter(x => typeof x === 'string' && x !== 'L'));
+  donnees.push(...choixDesColonnes);
   // « Créé par », « Mis à la corbeille par », « Modéré par » (« Nom <adresse> ») : la fiche montre le nom seul, une donnée aussi (la personne du labo s'appelle « You »).
   for (const v of [...donnees]) for (const l of v.split('\n')) { const m = /^(?:.* · )?(.+?)\s*<[^<>\s]+@[^<>\s]+>$/.exec(l); if (m) donnees.push(m[1]); }
   const PERMIS = ['Français', 'English', 'Grist Factory', 'Grist'];
@@ -191,7 +197,7 @@ const noter = (zone, regle, detail, extra = {}) => { constats.push({ zone, regle
   const BOUTONS = 'button, [role^="menuitem"], [role="button"], [role="tab"], a[href], input[type="checkbox"], input[type="radio"], input[aria-disabled="true"]';
   // Un choix déjà fait (la vue en cours, la langue choisie) n'a rien à changer quand on le reclique : il n'est pas compté.
   // La période choisie de « Exporter » (un groupe de boutons, un seul enfoncé) aussi.
-  const DEJA_CHOISI = '[aria-current="true"], [role="menuitemradio"][aria-checked="true"], [role="tab"][aria-selected="true"], .export-periods [aria-pressed="true"], .setup-chips .setup-chip[aria-pressed="true"]';
+  const DEJA_CHOISI = '[aria-current="true"], [role="menuitemradio"][aria-checked="true"], [role="tab"][aria-selected="true"], .export-periods [aria-pressed="true"], .setup-chips .setup-chip[aria-pressed="true"], .mod-circuit [aria-pressed="true"]';
   const bilanZones = [];
 
   for (const zone of zones) {

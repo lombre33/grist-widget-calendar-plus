@@ -39,7 +39,7 @@ test('les colonnes à créer : Texte, marquées, libellées dans la langue ; hor
   const plain = provenanceColumnSpec('deleted', { trigger: false, lang: 'fr', trashColId: 'DeletedAt' });
   assert.deepEqual([plain.label, 'formula' in plain, 'recalcWhen' in plain], ['Mis à la corbeille par', false, false], 'dans GFS, une app ne pose pas de formule');
   assert.equal(provenanceColumnSpec('created', { taken: ['createdby', 'CreatedBy2'] }).id, 'CreatedBy3', 'un identifiant pris donne le suivant');
-  assert.deepEqual(KINDS, { created: 'CreatedBy', deleted: 'DeletedBy' });
+  assert.deepEqual(KINDS, { created: 'CreatedBy', deleted: 'DeletedBy', reviewed: 'ReviewedBy' });
 });
 
 test('une colonne de provenance se reconnaît à sa marque (sinon, dans la table, à son identifiant) ; jamais une rubrique, un champ de la fiche ni un candidat de « Colonnes et attributs »', () => {

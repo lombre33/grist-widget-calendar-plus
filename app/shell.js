@@ -39,6 +39,9 @@ export function narrowView(state, { wasWide, wide }) {
   return (state.vue === 'mois' || state.vue === 'annee') && readyViews(state).includes('liste') ? 'liste' : null;
 }
 
+// L'avis d'un événement créé dans un agenda modéré : il attend qu'on le publie (une étape), ou sa validation puis sa publication (deux étapes) ; hors modération, rien.
+export const proposedHint = moderation => (moderation?.shown ? (moderation.steps === 2 ? 'mod.proposedHintTwo' : 'mod.proposedHint') : null);
+
 // Le profil d'interface (app/ui/) masque-t-il cet élément ? Sans profil (essais), rien n'est masqué.
 const hides = (ctx, key) => Boolean(ctx.ui?.has(key));
 
@@ -152,7 +155,7 @@ async function create(ctx, request, anchor, point = null) {
       // La première fois dans un agenda d'avant la 0.67.0, l'avis dit aussi la colonne « Créé par » ajoutée (app/provenance/).
       const key = steps?.createdColumn ? 'done.createAgendaNew' : adapter.inAgenda?.() ? 'done.createAgenda' : 'done.create';
       if (steps?.undo) record(ctx, { key, vars: { title: demand.titre.trim(), table: adapter.tableName() ?? '', column: steps.createdColumn ?? '' }, undo: steps.undo, redo: steps.redo,
-        hint: adapter.moderation?.().shown ? 'mod.proposedHint' : null });
+        hint: proposedHint(adapter.moderation?.()) });
       // « Plus d'options » : la fiche de l'événement neuf s'ouvre une fois la bulle fermée, ses valeurs à remplir (retour du 04/12).
       if (select && steps?.id != null) setTimeout(() => showNew(ctx, steps.id, anchor), 0);
     } catch (error) {

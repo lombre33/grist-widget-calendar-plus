@@ -104,7 +104,7 @@ test('les réglages d\'un agenda (sa cellule Settings) : du JSON, les seules cl�
   for (const raw of ['', '  ', 'pas du json', '[1]', null, 3, '{"view":"siècle"}']) assert.equal(parseSettings(raw), null, String(raw));
   assert.equal(settingsText(null), '');
   assert.deepEqual(JSON.parse(settingsText(templateSettings(PUI))), { fields: PUI.settings.fields, side: PUI.settings.side, ui: PUI.settings.ui, view: 'semaine', mode: 'evenements', template: 'evenements-innovation',
-    moderation: { column: 'Status', proposed: 'Proposé', published: 'Publié', refused: 'Refusé' } });
+    moderation: { column: 'Status', proposed: 'Proposé', published: 'Publié', refused: 'Refusé', validated: 'Validé par l\'établissement', establishment: 'Organizer' } });
   assert.equal(parseSettings({ moderation: { column: 'Status', proposed: 'P' } }), null, 'une modération incomplète ne compte pas');
   assert.equal(parseSettings({ moderation: ['Status'] }), null);
   assert.equal(templateSettings(BLANK), null);
@@ -421,15 +421,24 @@ test('la source, agenda modéré : un événement créé naît « Proposé » ; 
   assert.equal(row().Status, 'Proposé', 'proposé en attendant qu\'on le publie');
   const forced = await source.create({ titre: 'Publié d\'office ?', debut: '2026-12-10T14:00', values: { Status: 'Publié' } });
   assert.equal(port.doc[EVENTS_TABLE].rows.find(r => r.id === forced.id).Status, 'Proposé', 'la bulle n\'écrit jamais le statut d\'un agenda modéré (fiche D du 03/12)');
+  // Le modèle PUI a deux étapes (choix du porteur du 04/12) : l'établissement valide d'abord, et « Modéré par » naît à la première décision.
+  await assert.rejects(source.moderate(made.id, 'published'), /moderation\.changed/, 'publier avant la validation de l\'établissement : refusé');
+  const validated = await source.moderate(made.id, 'validated');
+  assert.equal(row().Status, 'Validé par l\'établissement');
+  assert.equal(validated.createdColumn, 'ReviewedBy', 'libellé dans la langue de l\'app (ici, l\'anglais)');
+  assert.ok(port.doc[EVENTS_TABLE].columns.some(c => c.id === 'ReviewedBy'));
+  await assert.rejects(source.moderate(made.id, 'validated'), /moderation\.changed/, 'déjà validé');
   const published = await source.moderate(made.id, 'published');
   assert.equal(row().Status, 'Publié');
-  assert.deepEqual(published.undo, ['UpdateRecord', EVENTS_TABLE, made.id, { Status: 'Proposé' }]);
+  assert.equal(published.createdColumn, undefined, 'la colonne est déjà là');
+  assert.deepEqual(published.undo, ['UpdateRecord', EVENTS_TABLE, made.id, { Status: 'Validé par l\'établissement' }]);
   await source.replay(published.undo, published.redo);
-  assert.equal(row().Status, 'Proposé', 'Annuler');
+  assert.equal(row().Status, 'Validé par l\'établissement', 'Annuler');
   await source.replay(published.redo, published.undo);
   assert.equal(row().Status, 'Publié', 'Rétablir');
-  await source.moderate(made.id, 'refused');
-  assert.equal(row().Status, 'Refusé');
+  await assert.rejects(source.moderate(made.id, 'refused'), /moderation\.changed/, 'publié : plus rien à décider');
+  await source.moderate(forced.id, 'refused');
+  assert.equal(port.doc[EVENTS_TABLE].rows.find(r => r.id === forced.id).Status, 'Refusé', 'refusé dès l\'étape de l\'établissement');
   await assert.rejects(source.moderate(made.id, 'deleted'), /moderation\.none/);
   await assert.rejects(source.moderate(999, 'published'), /ligne changée/);
   await source.newAgenda({ name: 'Équipe', zone: 'UTC', template: templateById('agenda-simple') });

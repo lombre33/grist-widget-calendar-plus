@@ -226,7 +226,7 @@ const CATALOGUE = JSON.parse(fs.readFileSync(path.join(root, 'modeles/modeles.js
     await page.keyboard.press('Escape');
   });
 
-  await essai('« À modérer » (maquette cible) : les deux exemples proposés se disent sur leur carte et dans la barre ; « Publier » écrit Status ; Annuler le rend', async () => {
+  await essai('« À modérer » (maquette cible) : les deux exemples proposés se disent sur leur carte et dans la barre ; « Valider » puis « Publier » écrivent Status (deux étapes, 0.68.0) ; Annuler le rend', async () => {
     const bouton = cadre.locator('#app-moderate');
     await bouton.waitFor();
     assert.equal(await bouton.getAttribute('aria-label'), 'À modérer (2)');
@@ -238,12 +238,16 @@ const CATALOGUE = JSON.parse(fs.readFileSync(path.join(root, 'modeles/modeles.js
     assert.deepEqual(await fenetre.locator('.trash-title').allInnerTexts(), ['Fresque du numérique', 'Visite du FabLab Coh@bit']);
     await shot('pui-moderer');
     const statut = async titre => (await doc.api.table(doc.id, 'Calendrier_Events')).find(l => l.fields.Title === titre).fields.Status;
+    await fenetre.locator('.trash-item').first().locator('[data-moderate="validate"]').click();
+    assert.ok(await attendre(async () => (await statut('Fresque du numérique')) === 'Validé par l\'établissement'), 'Valider écrit Status (étape de l\'établissement)');
     await fenetre.locator('.trash-item').first().locator('[data-moderate="publish"]').click();
     assert.ok(await attendre(async () => (await statut('Fresque du numérique')) === 'Publié'), 'Publier écrit Status');
     assert.ok(await attendre(async () => (await fenetre.locator('.trash-item').count()) === 1), 'la liste suit');
     await fenetre.locator('.pp-modal-cancel, [data-role="cancel"]').first().click().catch(async () => page.keyboard.press('Escape'));
     await fenetre.locator('.pp-modal-box').waitFor({ state: 'hidden' }).catch(() => page.keyboard.press('Escape'));
     assert.equal(await bouton.getAttribute('aria-label'), 'À modérer (1)');
+    await cadre.click('#app-undo');
+    assert.ok(await attendre(async () => (await statut('Fresque du numérique')) === 'Validé par l\'établissement'), 'Annuler rend « Validé par l\'établissement »');
     await cadre.click('#app-undo');
     assert.ok(await attendre(async () => (await statut('Fresque du numérique')) === 'Proposé'), 'Annuler rend « Proposé »');
     await bouton.click();

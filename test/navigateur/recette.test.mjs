@@ -24,7 +24,7 @@ const PERMIS = ['Français', 'English', 'Grist Factory', 'Grist'];
 const BOUTONS = 'button, [role^="menuitem"], [role="button"], [role="tab"], input[type="checkbox"], input[type="radio"], input[aria-disabled="true"]';
 // Un choix déjà fait (la vue en cours, la langue choisie) n'a rien à changer quand on le reclique : il n'est pas compté.
 // La période choisie de « Exporter » (un groupe de boutons, un seul enfoncé) aussi.
-const DEJA_CHOISI = '[aria-current="true"], [role="menuitemradio"][aria-checked="true"], [role="tab"][aria-selected="true"], .export-periods [aria-pressed="true"]';
+const DEJA_CHOISI = '[aria-current="true"], [role="menuitemradio"][aria-checked="true"], [role="tab"][aria-selected="true"], .export-periods [aria-pressed="true"], .mod-circuit [aria-pressed="true"]';
 // Le volet passe par-dessus le calendrier dans le panneau étroit : il est refermé avant d'ouvrir une autre zone.
 const fermerVolet = async page => { if (await page.locator('#side').isVisible()) await page.click('#app-side-toggle'); };
 // La barre part de la période suivante : « Aujourd'hui » a ainsi quelque chose à faire.

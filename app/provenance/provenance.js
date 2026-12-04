@@ -9,7 +9,8 @@ import { columnLabel } from '../grist/column-labels.js';
 import { hiddenFor } from '../rights/visibility.js';
 
 export const PROVENANCE_KEY = 'calProvenance';
-export const KINDS = Object.freeze({ created: 'CreatedBy', deleted: 'DeletedBy' });
+// « Modéré par » (`reviewed`) : l'historique des décisions du circuit de validation (app/moderation/review.js).
+export const KINDS = Object.freeze({ created: 'CreatedBy', deleted: 'DeletedBy', reviewed: 'ReviewedBy' });
 
 // La personne telle que Grist la donne aux formules : son nom et son adresse, ou l'adresse seule quand le nom n'en dit pas plus.
 export const WHO = '(u"%s <%s>" % (user.Name, user.Email)) if user.Name and user.Name != user.Email else user.Email';
@@ -18,7 +19,7 @@ export const WHO = '(u"%s <%s>" % (user.Name, user.Email)) if user.Name and user
 export const deletedFormula = trashColId => `(value or (${WHO})) if $${trashColId} else ""`;
 
 const optionsOf = column => (column?.options && typeof column.options === 'object' ? column.options : {});
-// La sorte d'une colonne de provenance ('created' ou 'deleted'), ou null.
+// La sorte d'une colonne de provenance ('created', 'deleted' ou 'reviewed'), ou null.
 export const provenanceKind = column => (Object.hasOwn(KINDS, optionsOf(column)[PROVENANCE_KEY]) ? optionsOf(column)[PROVENANCE_KEY] : null);
 export const isProvenanceColumn = column => provenanceKind(column) !== null;
 // La colonne de `kind` d'une table : celle qui porte sa marque, sinon celle de son identifiant (une marque perdue ne fait jamais naître une deuxième colonne).
@@ -27,13 +28,13 @@ export const provenanceColumnOf = (columns, kind) => (columns ?? []).find(column
 export const writable = column => Boolean(column) && !column.isFormula && !column.trigger;
 
 // La colonne à créer : son identifiant (libre dans la table), son libellé dans la langue de l'app, sa marque ; `trigger` : hors de GFS, sa formule déclenchée ; `trashColId` : la
-// colonne de la corbeille (« Mis à la corbeille par » seulement).
-export function provenanceColumnSpec(kind, { trigger = false, lang = 'en', trashColId = null, taken = [] } = {}) {
+// colonne de la corbeille (« Mis à la corbeille par » seulement) ; `formula` : { formula, recalcWhen } d'une autre sorte (« Modéré par » : review.js).
+export function provenanceColumnSpec(kind, { trigger = false, lang = 'en', trashColId = null, taken = [], formula: own = null } = {}) {
   const base = KINDS[kind];
   const used = new Set(taken.map(id => String(id).toLowerCase()));
   let id = base;
   for (let n = 2; used.has(id.toLowerCase()); n += 1) id = `${base}${n}`;
-  const formula = kind === 'created' ? { formula: WHO, recalcWhen: 0 } : { formula: deletedFormula(trashColId), recalcWhen: 2 };
+  const formula = own ?? (kind === 'created' ? { formula: WHO, recalcWhen: 0 } : { formula: deletedFormula(trashColId), recalcWhen: 2 });
   return { id, type: 'Text', label: columnLabel(base, lang), isFormula: false, widgetOptions: JSON.stringify({ [PROVENANCE_KEY]: kind }), ...(trigger ? formula : {}) };
 }
 export const addProvenanceAction = (tableId, { id, ...info }) => ['AddColumn', tableId, id, info];

@@ -186,6 +186,8 @@ export function agendaGestures({ state, port, pending, reload, identity, current
     setAgendaUi: lists => writeSettings(settings => ({ ...settings, ...(Array.isArray(lists) ? { ui: lists } : lists) })),
     // Qui voit un attribut de l'agenda ouvert (app/rights/visibility.js) : `value` 'admins', 'group:<clé>' ou null (tout le monde) ; { undo, redo } ou null.
     setAgendaVisibility: (colId, value) => writeSettings(settings => ({ ...settings, visibility: withVisibility(settings.visibility, colId, value) })),
+    // Le circuit de validation (app/moderation/) : la modération entière, réécrite.
+    setAgendaModeration: moderation => writeSettings(settings => ({ ...settings, moderation })),
     // « Créer l'agenda » : `template` (catalog.js, ou null) et `examples` (avec ses exemples) ; rend { id, undo, redo } ; Annuler retire l'agenda, ses exemples et ce qui est né
     // pour lui (resté vide) tant qu'il n'a pas d'autre événement, et revient à la table de la vue ; Rétablir le recrée tel quel.
     async newAgenda({ name, zone, template = null, examples = false, lang = 'en' }) {

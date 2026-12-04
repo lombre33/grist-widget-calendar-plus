@@ -588,7 +588,7 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
     ...tableGestures({ state, port, pending, reload }),
     ...calendarGestures({ state, port, columns, write, provenance }),
     ...trashGestures({ state, port, pending, write, reload, provenance }),
-    ...moderationGestures({ state, port, write }),
+    ...moderationGestures({ state, port, pending, write, reload, provenance, settings: moderation => agendaFiles.setAgendaModeration(moderation) }),
     ...repeatGestures({ state, port, pending, write, reload }),
     ...responseGestures({ state, port, pending, write, identity }),
     ...agendaFiles,

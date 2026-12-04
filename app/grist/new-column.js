@@ -5,8 +5,9 @@ import { replayConflict } from './entries.js';
 
 // deps : { port, pending, reload, fresh(tableId) → lignes relues, columns(tableId), checked(action, opposite) → écriture gardée, refused(raison) → erreur } ;
 // gesture : { tableId, rowId, colId, add (AddColumn, ou une liste : la corbeille et « Mis à la corbeille par »), put (UpdateRecord de la valeur), clear (UpdateRecord qui la vide),
-// removes (les colonnes qu'Annuler retire quand `colId` ne sert plus qu'à cette ligne ; `colId` seule par défaut) }. Rend { undo(), redo() } après l'écriture.
-export async function gestureWithNewColumn({ port, pending, reload, fresh, columns, checked, refused }, { tableId, rowId, colId, add, put, clear, removes = [colId] }) {
+// removes (les colonnes qu'Annuler retire quand `colId` ne sert plus qu'à cette ligne ; `colId` seule par défaut), used(ligne) (une autre ligne se sert de `colId` : sa valeur
+// par défaut ; « Modéré par » ne compte pas les lignes marquées à sa naissance) }. Rend { undo(), redo() } après l'écriture.
+export async function gestureWithNewColumn({ port, pending, reload, fresh, columns, checked, refused }, { tableId, rowId, colId, add, put, clear, removes = [colId], used = null }) {
   const adds = Array.isArray(add[0]) ? add : [add];
   const create = async () => { await pending.track(port.apply([...adds, put])); await reload(); };
   await create();
@@ -14,7 +15,7 @@ export async function gestureWithNewColumn({ port, pending, reload, fresh, colum
     async undo() {
       const rows = await fresh(tableId);
       if (replayConflict(clear, put, rows, columns(tableId))) throw refused('ligne changée');
-      const alone = rows.every(row => row.id === rowId || !row[colId]);
+      const alone = rows.every(row => row.id === rowId || !(used ? used(row) : row[colId]));
       await pending.track(port.apply(alone ? removal(clear, removes) : [clear]));
       await reload();
     },

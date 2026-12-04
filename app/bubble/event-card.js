@@ -77,7 +77,10 @@ export function eventCardContent({ t, language, line, details, image = null, per
   bottom.prepend(reason);
   // Qui l'a créé, pour l'administration de l'agenda seule (app/provenance/) : le nom, l'adresse en infobulle.
   const origin = details.createdBy ? h('p', { class: 'app-bubble-origin', title: details.createdBy.email ?? undefined }, t('provenance.createdBy', { who: details.createdBy.name })) : null;
-  return [band, head, rows, notes, panel, later, again, origin, bottom].filter(Boolean);
+  // Les décisions de son circuit de validation (« Modéré par », app/moderation/review.js), pour elle seule aussi : « Publié : Nom ».
+  const reviews = (details.reviews ?? []).map(r => h('p', { class: 'app-bubble-origin', dataset: { review: r.status }, title: r.email ?? undefined },
+    t('provenance.reviewed', { status: r.status, who: r.name })));
+  return [band, head, rows, notes, panel, later, again, origin, ...reviews, bottom].filter(Boolean);
 }
 
 // La description : ses tâches se cochent (notesBlock) ; un clic sur « Modifier la description » l'ouvre en entier dans une zone de texte (Ctrl+Entrée enregistre).

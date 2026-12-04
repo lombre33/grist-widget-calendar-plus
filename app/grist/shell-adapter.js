@@ -14,6 +14,7 @@ import { occurrenceLine, occurrenceOfId, repeatColumnsOf, seriesIdOf, seriesMove
 import { repeatProblem } from '../repeat/repeat-source.js';
 import { writeRefusal } from '../rights/rights.js';
 import { provenanceOf } from '../provenance/provenance.js';
+import { reviewsOf } from '../moderation/review.js';
 
 const ready = state => state?.status === 'ready';
 const columnFor = (state, role) => {
@@ -98,7 +99,8 @@ export function detailsOf(state, id, words, me = null) {
   // Dans un agenda ouvert, son nom plutôt que la table commune Calendrier_Events.
   return eventDetails({ table: state.agenda?.name ?? state.tableId, row: state.rows.find(r => r.id === id) ?? null, attributes: state.attributes, fields: state.fields ?? [], labels: state.attributeLabels, colorColumn: columnFor(state, 'color'),
     descriptionColumn: columnFor(state, 'description'), roleColumns: { title: columnFor(state, 'title'), place: columnFor(state, 'place') }, words, answers: answerBlocks(state.actions, state.rows.find(r => r.id === id) ?? null, me),
-    presentation: state.presentation, createdBy: provenanceOf(state, state.rows.find(r => r.id === id) ?? null, 'created') });
+    presentation: state.presentation, createdBy: provenanceOf(state, state.rows.find(r => r.id === id) ?? null, 'created'),
+    reviews: reviewsOf(state, state.rows.find(r => r.id === id) ?? null) });
 }
 
 // Pourquoi on ne peut pas répondre à une Action (une clé de texte), ou null : la lecture seule, une table des réponses illisible, une ligne d'ailleurs.

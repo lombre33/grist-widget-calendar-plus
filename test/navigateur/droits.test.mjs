@@ -88,7 +88,8 @@ test('« À modérer » pour qui n\'administre pas : « Publier » et « Refuser
       globalThis.vus = [];
       const { createModerationWindow } = await import('/app/moderation/moderation-window.js');
       const { I18n } = await import('/kit/js/i18n.js');
-      const win = createModerationWindow({ I18n, info: () => ({ name: 'Événements', column: 'Statut', published: 'Publié', refused: 'Refusé', items: [{ id: 4, titre: 'Salon', debut: '2026-12-08T09:00' }] }),
+      const win = createModerationWindow({ I18n, info: () => ({ name: 'Événements', column: 'Statut', published: 'Publié', refused: 'Refusé', items: [{ id: 4, titre: 'Salon', debut: '2026-12-08T09:00', step: 'publish' }],
+        circuit: { steps: 1, establishment: null, candidates: [], busy: false } }),
         onDecide: async (id, to) => { globalThis.decisions.push([id, to]); }, onView: id => globalThis.vus.push(id), problem: () => 'rights.adminOnly' });
       win.open();
     });

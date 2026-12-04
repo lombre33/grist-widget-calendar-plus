@@ -14,7 +14,9 @@ const FR = Object.freeze({
   // Colonnes créées au premier geste (corbeille, répétition : recette du 04/12)
   DeletedAt: 'Supprimé le', Repeat: 'Répétition', RepeatUntil: 'Fin de la répétition',
   // Qui a créé, qui a mis à la corbeille (app/provenance/, demande du 04/12)
-  CreatedBy: 'Créé par', DeletedBy: 'Mis à la corbeille par',
+  CreatedBy: 'Créé par', DeletedBy: 'Mis à la corbeille par', ReviewedBy: 'Modéré par',
+  // Calendrier_Agendas : les groupes qui administrent un agenda, hors de GFS (app/rights/groups.js)
+  Admins: 'Administrateurs',
 });
 
 // Le libellé d'une colonne créée par Calendrier+ dans la langue `lang` ('fr' ou 'en' ; toute autre : l'identifiant).

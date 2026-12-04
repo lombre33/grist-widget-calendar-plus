@@ -279,6 +279,12 @@
 .app-trash-empty[aria-disabled="true"] { opacity: .45; cursor: default; }
 @media (max-width: 620px) { .trash-item { flex-wrap: wrap; } }
 
+/* « Circuit de validation » de « À modérer » (app/moderation/moderation-window.js) : une ou deux étapes, et l'attribut qui dit l'établissement. */
+.mod-circuit { margin-top: 12px; padding-top: 4px; border-top: 1px solid var(--border); }
+.mod-circuit .app-chips { margin-bottom: 8px; }
+.mod-unit { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; }
+.mod-unit .attr-input { width: auto; min-width: 12em; }
+
 /* Les raccourcis clavier (app/bar/keys-window.js) : les groupes en deux colonnes quand la place le permet. */
 .keys-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 4px 24px; }
 .keys-group-title { margin: 8px 0 4px; font-size: 12px; font-weight: 650; color: var(--text-muted); }

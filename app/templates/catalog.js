@@ -6,6 +6,7 @@ import { EVENTS_PROFILE } from '../ui/profile.js';
 import { MACROS_TABLE } from '../grist/macros.js';
 import { PUI_EVENTS, PUI_MACROS } from './pui-data.js';
 import { OTHER_TEMPLATES } from './others.js';
+import { VALIDATED } from '../moderation/moderation-model.js';
 
 const choice = (value, fill = null, text = null) => ({ value, fill, text });
 
@@ -33,7 +34,8 @@ const PUI = {
     { id: 'Organizer', type: 'Choice', choices: [...new Set(PUI_EVENTS.map(e => e.Organizer))].sort((a, b) => a.localeCompare(b, 'fr')).map(v => choice(v)) },
     { id: 'Partners', type: 'ChoiceList', choices: [...new Set(PUI_EVENTS.flatMap(e => e.Partners ?? []))].sort((a, b) => a.localeCompare(b, 'fr')).map(v => choice(v)) },
     { id: 'Macro', type: `Ref:${MACROS_TABLE}` },
-    { id: 'Status', type: 'Choice', choices: [choice('Proposé', '#FDF0D5', '#8A5A00'), choice('Publié', '#DFF5E8', '#146C48'), choice('Refusé', '#FDE3E3', '#C53030')] },
+    { id: 'Status', type: 'Choice', choices: [choice('Proposé', '#FDF0D5', '#8A5A00'), choice(VALIDATED, '#E3ECFD', '#2A5BD7'), choice('Publié', '#DFF5E8', '#146C48'),
+      choice('Refusé', '#FDE3E3', '#C53030')] },
     { id: 'Registration', type: 'Text', widget: 'HyperLink' },
     { id: 'Seats', type: 'Numeric' },
   ],
@@ -41,8 +43,9 @@ const PUI = {
   // ordre ; le récap montré.
   settings: { fields: ['Category', 'Organizer', 'Partners', 'Audience', 'Macro', 'Seats', 'Status', 'Registration', 'Themes'], side: ['Macro', 'Category', 'Organizer', 'Audience'],
     ui: EVENTS_PROFILE.filter(key => key !== 'recap'), view: 'semaine', mode: 'evenements',
-    // « Proposer un événement » et « À modérer » (maquette cible) : un événement créé naît « Proposé » ; « Publier » et « Refuser » écrivent Status.
-    moderation: { column: 'Status', proposed: 'Proposé', published: 'Publié', refused: 'Refusé' } },
+    // « Proposer un événement » et « À modérer » (maquette cible) : un événement créé naît « Proposé » ; « Publier » et « Refuser » écrivent Status. Le circuit en deux étapes
+    // (choix du porteur du 04/12, 11 h 42) : l'établissement (l'organisateur) valide, puis l'administration publie.
+    moderation: { column: 'Status', proposed: 'Proposé', published: 'Publié', refused: 'Refusé', validated: VALIDATED, establishment: 'Organizer' } },
   // L'Action de la maquette (retour du porteur du 03/12 : « il me manque la partie Action ») : chacun dit s'il vient, depuis la fiche ; les réponses vont dans la ligne de
   // l'événement (responses.js), identifiants anglais, libellés dans la langue de l'app.
   actions: [{ id: 'Participation', label: { fr: 'Participation', en: 'Attendance' },

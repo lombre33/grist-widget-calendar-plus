@@ -5,11 +5,13 @@
 import { EVENTS_TABLE } from '../grist/agenda-files.js';
 import { rowsOf } from '../grist/model.js';
 import { creationSteps, replayConflict } from '../grist/entries.js';
-import { addProvenanceAction, provenanceColumnOf, provenanceColumnSpec, stampOf, stampedAction } from './provenance.js';
+import { addProvenanceAction, provenanceColumnOf, provenanceColumnSpec, stampOf, stampedAction, writable } from './provenance.js';
+import { REVIEW_SEPARATOR, nextReview, parseReview, reviewFormula } from '../moderation/review.js';
 
 const refused = reason => new Error(`écriture refusée : ${reason}`);
 // La colonne telle qu'elle naîtra, pour savoir si Calendar+ y écrit (dans GFS) ou si Grist la remplit (sa formule).
 const born = spec => ({ id: spec.id, label: spec.label, isFormula: false, trigger: Boolean(spec.formula) });
+const NO_REVIEW = Object.freeze({ add: null, colId: null, label: null, values: {}, used: null });
 
 // identity : { hosted() → GFS héberge l'app (pas de formule), who() → « Nom <adresse> » ou l'adresse que GFS dit, ou null } ; lang() : la langue des libellés.
 export function provenanceGestures({ state, port, pending, reload, identity, lang = () => 'en' }) {
@@ -68,6 +70,27 @@ export function provenanceGestures({ state, port, pending, reload, identity, lan
       if (declined) return { add: null, colId: null, label: null, values: {}, clear: {} };
       const made = spec('deleted', trashColId);
       return { add: addProvenanceAction(state.tableId, made), colId: made.id, label: made.label, values: stampOf(born(made), who()), clear: { [made.id]: '' } };
+    },
+    // Une décision du circuit de validation (« Modéré par », review.js) : { add (la colonne à créer, ou null), colId, label, values (à écrire avec le statut : dans GFS),
+    // used(ligne) (une ligne s'en sert encore : Annuler garde alors la colonne) }. `rows` : les lignes de la table, relues ; `rowId` : la ligne décidée ; `status` : le statut écrit.
+    // À sa naissance hors de GFS, la colonne marque « <statut> · » les lignes déjà décidées : sa formule y écrirait sinon la première personne qui les modifie (sonde-moderation).
+    reviewed(moderation, rows, rowId, status) {
+      if (!active() || !moderation) return NO_REVIEW;
+      const previous = (rows ?? []).find(row => row.id === rowId) ?? null;
+      const column = provenanceColumnOf(columns(), 'reviewed');
+      const used = colId => row => parseReview(row[colId]).length > 0;
+      if (column) {
+        const values = writable(column) && who() ? { [column.id]: nextReview(previous?.[column.id], status, who(), moderation.proposed) } : {};
+        return { add: null, colId: column.id, label: column.label, values, used: used(column.id) };
+      }
+      if (declined) return NO_REVIEW;
+      const trigger = !identity.hosted?.();
+      const made = provenanceColumnSpec('reviewed', { trigger, lang: lang(), taken: columns().map(c => c.id),
+        formula: { formula: reviewFormula(moderation.column, moderation.proposed), recalcWhen: 2 } });
+      const decided = trigger ? (rows ?? []).filter(row => row[moderation.column] && row[moderation.column] !== moderation.proposed) : [];
+      const marks = decided.length ? [['BulkUpdateRecord', state.tableId, decided.map(row => row.id), { [made.id]: decided.map(row => `${row[moderation.column]}${REVIEW_SEPARATOR}`) }]] : [];
+      const values = !trigger && who() ? { [made.id]: nextReview('', status, who(), moderation.proposed) } : {};
+      return { add: [addProvenanceAction(state.tableId, made), ...marks], colId: made.id, label: made.label, values, used: used(made.id) };
     },
     // Grist a refusé la colonne neuve : le geste se refait sans elle.
     decline() { declined = true; },

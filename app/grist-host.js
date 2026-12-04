@@ -269,7 +269,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   // Les lignes montrées : celles de la table lue passées par les filtres du volet, puis les superposées et celles des agendas en lien (recherche et « Masquer ce qui est passé » seulement :
   // les cases des rubriques portent sur la table lue) ; sans les agendas cachés, chacune de la couleur de son agenda quand elle n'a pas la sienne (gris de la charte par défaut).
   // L'étiquette d'un événement en attente : la valeur du statut elle-même (« Proposé », « Refusé »), telle que Grist la garde.
-  const statusLabels = () => { const m = moderationOf(state); return { proposed: m?.proposed, refused: m?.refused }; };
+  const statusLabels = () => { const m = moderationOf(state); return { proposed: m?.proposed, validated: m?.validated, refused: m?.refused }; };
   function drawCalendar() {
     const ready = state?.status === 'ready';
     const lines = ready ? agendas.paint([
