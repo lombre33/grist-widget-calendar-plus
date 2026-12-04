@@ -174,6 +174,8 @@ export function agendaGestures({ state, port, pending, reload, identity, current
     // La liste des champs de l'agenda ouvert (même forme que `cal_attributes`), ou undefined : hors agenda, ou un agenda sans liste (les rubriques sont alors reconnues).
     agendaFields: () => (current.get() ? state.agenda?.settings?.fields : undefined),
     setAgendaFields: list => writeSettings(settings => ({ ...settings, fields: list })),
+    // « Enregistrer » de « Colonnes et attributs » : la liste des attributs et leur présentation (filtres, affichage des choix, logo : presentation.js) d'un seul geste.
+    setAgendaSetup: (list, presentation) => writeSettings(({ side, display, logo, ...settings }) => ({ ...settings, fields: list, ...presentation })),
     // Le profil d'interface de l'agenda ouvert, ou undefined (celui de la page vaut alors) ; l'écrire : { undo, redo } ou null. `lists` : { ui?, uiVisitors? } (ce qui est masqué
     // pour les contributeurs, pour les visiteurs : app/rights/rights.js), ou une liste seule pour `ui` ; les deux s'écrivent ensemble, en un geste.
     agendaUi: () => (current.get() ? state.agenda?.settings?.ui : undefined),

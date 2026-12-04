@@ -34,6 +34,7 @@ const withoutStatus = (request, moderation) => (moderation && request?.values &&
 import { repeatGestures } from '../repeat/repeat-source.js';
 import { unnamed } from './unnamed.js';
 import { NO_RIGHTS } from '../rights/rights.js';
+import { OPTION_PRESENTATION, cleanPresentation } from './presentation.js';
 
 export const OPTION_TABLE = 'cal_table';
 export const OPTION_MAPPING = 'cal_mapping';
@@ -435,6 +436,7 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
       if (agendaId) chooseAgendaTable(state, agendaId, port); else { chooseTable(state, options, port); state.agenda = null; }
       const ok = agendaId ? await readAgenda(state, port, agendaId) : state.tableId && state.saved && verify(state.mapping, columns()).ok;
       state.status = ok ? 'ready' : agendaId ? 'agenda' : 'setup';
+      state.presentation = ok ? savedPresentation() : {};
       if (ok) await readLines(state, port, savedAttributes());
       if (ok) await readOverlays(state, port, savedOverlays()); else { state.overlays = []; state.trash = emptyTrash(); }
       state.error = null;
@@ -463,6 +465,8 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
   // Dans un agenda, la liste est celle de ses réglages (`Settings.fields`), sinon les rubriques sont reconnues : la liste enregistrée est celle de la table de la vue.
   const savedAttributes = () => (agendaNow() ? cleanAttributes(state.agenda?.settings?.fields) : cleanAttributes(options?.[OPTION_ATTRIBUTES]));
   const savedOverlays = () => cleanOverlays(options?.[OPTION_OVERLAYS]);
+  // Les filtres, l'affichage des choix et le logo (presentation.js) : ceux de l'agenda ouvert, sinon le réglage de la vue.
+  const savedPresentation = () => cleanPresentation(agendaNow() ? state.agenda?.settings : options?.[OPTION_PRESENTATION]);
   const agendaFiles = agendaGestures({ state, port, pending, reload, identity, current: { get: agendaNow, set: id => { chosenAgenda = id ?? null; } },
     remember: keepAgenda ? async id => { await saveOption({ [OPTION_AGENDA]: id ?? null }); } : null });
   // La liste des attributs, au geste de la personne : dans un agenda, ses réglages (`Settings.fields` : un admin fait évoluer l'agenda né d'un modèle, retour du porteur du 03/12),
@@ -572,8 +576,9 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
       const shown = tableId === state.tableId && state.attributes?.length ? [...state.attributes, ...(state.fields ?? [])] : attributeColumns(state.model.tables[tableId]?.columns ?? [], mapping);
       return { ids: shown.map(c => c.id), saved: false };
     },
-    ...setupGestures({ state, port, pending, reload, saveOption, saveAttributes, savedAttributes, currentOptions: () => ({ [OPTION_TABLE]: options?.[OPTION_TABLE], [OPTION_MAPPING]: options?.[OPTION_MAPPING], [OPTION_ATTRIBUTES]: options?.[OPTION_ATTRIBUTES] }),
-      columnsOf: tableId => state.model.tables[tableId]?.columns ?? [], keys: { table: OPTION_TABLE, mapping: OPTION_MAPPING, attributes: OPTION_ATTRIBUTES } }),
+    ...setupGestures({ state, port, pending, reload, saveOption, saveAgenda: (list, shown) => agendaFiles.setAgendaSetup(list, shown), savedAttributes, savedPresentation,
+      currentOptions: () => ({ [OPTION_PRESENTATION]: options?.[OPTION_PRESENTATION] ?? null, [OPTION_TABLE]: options?.[OPTION_TABLE], [OPTION_MAPPING]: options?.[OPTION_MAPPING], [OPTION_ATTRIBUTES]: options?.[OPTION_ATTRIBUTES] }),
+      columnsOf: tableId => state.model.tables[tableId]?.columns ?? [], keys: { table: OPTION_TABLE, mapping: OPTION_MAPPING, attributes: OPTION_ATTRIBUTES, presentation: OPTION_PRESENTATION } }),
     ...tableGestures({ state, port, pending, reload }),
     ...calendarGestures({ state, port, columns, write }),
     ...trashGestures({ state, port, pending, write, reload }),

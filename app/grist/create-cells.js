@@ -2,6 +2,7 @@
 // cellules qu'ils écrivent. Mêmes colonnes, même ordre et mêmes intitulés que l'encadré de la fiche ; une colonne qui ne se tape pas en une ligne (Référence, formule, pièce
 // jointe, Date et heure) se montre grisée, « se remplit dans la fiche ». Pur : aucun DOM, aucun Grist.
 import { baseType, fromGrist, toGrist } from './dates.js';
+import { displayOf } from './presentation.js';
 
 const SIMPLE = { Choice: 'choice', ChoiceList: 'choices', Bool: 'bool', Numeric: 'number', Int: 'number', Text: 'text', Date: 'date' };
 
@@ -13,8 +14,9 @@ export function fieldKind(column) {
 }
 
 // colorColumn : la colonne des couleurs (le type), en tête si elle n'est pas un attribut ; attributes : les attributs dans l'ordre de « Colonnes et attributs » ; fields : les champs
-// de la fiche ; skip : les colonnes à laisser de côté (la Personne, qui a sa ligne ; la Description). Rend [{ colId, label, kind, choices? }].
-export function creationFields({ colorColumn = null, attributes = [], fields = [], skip = [] }) {
+// de la fiche ; skip : les colonnes à laisser de côté (la Personne, qui a sa ligne ; la Description) ; presentation : l'affichage des choix (boutons ou liste, presentation.js).
+// Rend [{ colId, label, kind, choices?, display? }].
+export function creationFields({ colorColumn = null, attributes = [], fields = [], skip = [], presentation = null }) {
   const seen = new Set(skip.filter(Boolean));
   const list = [];
   for (const column of [colorColumn, ...attributes, ...fields]) {
@@ -22,7 +24,8 @@ export function creationFields({ colorColumn = null, attributes = [], fields = [
     seen.add(column.id);
     const kind = fieldKind(column);
     list.push({ colId: column.id, label: column.label ?? column.id, kind,
-      ...(kind === 'choice' || kind === 'choices' ? { choices: column.choices.map(c => ({ value: c.value, fill: c.fill ?? null, text: c.text ?? null })) } : {}) });
+      ...(kind === 'choice' || kind === 'choices' ? { choices: column.choices.map(c => ({ value: c.value, fill: c.fill ?? null, text: c.text ?? null })),
+        display: displayOf(column.id, column.choices.length, presentation) } : {}) });
   }
   return list;
 }

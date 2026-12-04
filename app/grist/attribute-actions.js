@@ -8,6 +8,8 @@
 // `widget` : le widget de cellule de Grist (un Lien est un Texte montré en lien). `directory` : une Liste de références vers un annuaire de GFS (consigne 004 de GFS), prête seulement quand GFS a dit au moins un annuaire (la fenêtre le demande à l'ouverture).
 export const TEMPLATES = [
   { id: 'tag', type: 'ChoiceList', ready: true, withValues: true },
+  // Choix unique (retour d'Antoine du 04/12, point 4 : « choix unique, choix multiple ») : une valeur par événement ; peut servir de type (couleur).
+  { id: 'one', type: 'Choice', ready: true, withValues: true },
   { id: 'act', type: 'Choice', ready: true, withValues: true, responses: true },
   { id: 'ind', type: 'Numeric', ready: true, withValues: false, field: true },
   { id: 'link', type: 'Text', ready: true, withValues: false, field: true, widget: 'HyperLink' },
