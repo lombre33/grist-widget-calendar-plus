@@ -1,7 +1,7 @@
-// Le circuit de validation de Calendrier+ (0.72.0, choix du porteur du 04/12 : « Un groupe par établissement ») DANS GFS, mesuré dans la copie de GFS (consignes/TESTER-AVEC-GFS.md) : la
+// Le circuit de validation de Calendrier+ (0.73.0, choix du porteur du 04/12 : « Un groupe par établissement ») DANS GFS, mesuré dans la copie de GFS (consignes/TESTER-AVEC-GFS.md) : la
 // vraie app, dans un vrai Grist (grist-static), à 700 × 400, à la vraie souris. À copier dans `prototype/labo/` d'une copie de GFS où `prototype/apps/calendrier` est un lien vers ce dépôt.
 //   1. Le modèle PUI naît en deux étapes (réglages, valeur d'étape dans les choix du statut) ; chaque geste passe le courtier.
-//   2. Un agenda d'avant la 0.72.0 (une étape, la valeur absente des choix) : « Deux étapes » envoie un ModifyColumn seul dans son lot ; ce que le courtier en fait est dit.
+//   2. Un agenda d'avant la 0.73.0 (une étape, la valeur absente des choix) : « Deux étapes » envoie un ModifyColumn seul dans son lot ; ce que le courtier en fait est dit.
 //   3. « Valider » : Status et « Modéré par » dans le même lot ; dans GFS, aucune formule : Calendrier+ écrit la personne que GFS dit. « Publier » ajoute la seconde ligne.
 //   4. La fiche dit les deux décisions ; « Une étape » puis « Deux étapes » : les réglages seuls.
 // LAB_LANG=fr|en ; LAB_SANS_ADRESSE=1 : la création seule, pour une personne dont GFS ne connaît pas l'adresse (consigne 012).
@@ -101,7 +101,7 @@ if (anonymous) {
   process.exit(0);
 }
 
-// 2. Un agenda d'avant la 0.72.0 : une étape, la valeur absente des choix (posé par GFS, qui a l'accès complet), puis « Deux étapes ».
+// 2. Un agenda d'avant la 0.73.0 : une étape, la valeur absente des choix (posé par GFS, qui a l'accès complet), puis « Deux étapes ».
 const settings = JSON.parse((await rowsOf('Calendrier_Agendas'))[0].Settings);
 const { validated, establishment, ...one } = settings.moderation;
 const status = await columnOf('Calendrier_Events', 'Status');

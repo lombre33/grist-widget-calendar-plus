@@ -53,7 +53,7 @@ for (const theme of ['clair', 'sombre']) {
       assert.equal(await roue(page), 'Licence GNU GPL v3.0', 'seule la licence reste, rien à la place du nom et du site');
       assert.equal(await page.locator('#app-settings-menu a[href*="grist-factory"]').count(), 0);
       const tout = await toutLeTexte(page);
-      assert.doesNotMatch(tout, /Grist Factory|grist-factory/i, tout);
+      assert.doesNotMatch(tout, /Grist Factory|grist-factory|\bGFS\b/i, tout);
       if (CAPTURES) await page.screenshot({ path: `${CAPTURES}/marque-blanche-${theme}.png` });
     });
   });
@@ -65,18 +65,21 @@ test('marque=0 en anglais : « License GNU GPL v3.0 », rien d\'autre', async ()
     await page.locator('#app-settings-menu [role="menuitemradio"]', { hasText: 'English' }).click();
     await page.keyboard.press('Escape');
     assert.equal(await roue(page), 'License GNU GPL v3.0');
-    assert.doesNotMatch(await toutLeTexte(page), /Grist Factory|grist-factory/i);
+    assert.doesNotMatch(await toutLeTexte(page), /Grist Factory|grist-factory|\bGFS\b/i);
   });
 });
 
 test('marque=0 : le fichier .ics de « Exporter » est signé « -//Calendrier+//FR » ; ses UID gardent leur domaine', async () => {
   await essai({ largeur: 1440, hauteur: 850 }, async page => {
     await page.locator('#app-export').click();
+    // Consigne 015 : la raison des images et PDF nomme l'hôte par sa fonction, « Explorateur+ », jamais « GFS ».
+    assert.match(await page.locator('#app-export-window .export-pp-note').innerText(), /^Dans Explorateur\+ seulement, et bientôt : .* Explorateur\+ doit d'abord/);
+    assert.doesNotMatch(await toutLeTexte(page), /Grist Factory|grist-factory|\bGFS\b/i);
     const [telechargement] = await Promise.all([page.waitForEvent('download'), page.locator('#app-export-window .export-format[data-format="ics"]').click()]);
     const texte = await readFile(await telechargement.path(), 'utf8');
     assert.match(texte, /\r\nPRODID:-\/\/Calendrier\+\/\/FR\r\n/);
     assert.match(texte, /UID:[^\r]*@calendrier-plus\.grist-factory\.fr/, 'un identifiant déjà donné à un autre agenda ne change jamais');
-    assert.doesNotMatch(texte.replace(/^UID:.*$/gm, ''), /Grist Factory|grist-factory/i);
+    assert.doesNotMatch(texte.replace(/^UID:.*$/gm, ''), /Grist Factory|grist-factory|\bGFS\b/i);
   });
 });
 
@@ -89,6 +92,7 @@ test('sans le paramètre, rien ne change : le logo après la roue, le titre, les
     assert.equal(await roue(page), 'Grist Factory · grist-factory.fr · Licence GNU GPL v3.0');
     await page.keyboard.press('Escape');
     await page.locator('#app-export').click();
+    assert.match(await page.locator('#app-export-window .export-pp-note').innerText(), /^Dans GFS seulement, et bientôt : .* GFS doit d'abord/, 'mot pour mot comme avant');
     const [telechargement] = await Promise.all([page.waitForEvent('download'), page.locator('#app-export-window .export-format[data-format="ics"]').click()]);
     assert.match(await readFile(await telechargement.path(), 'utf8'), /\r\nPRODID:-\/\/Grist Factory\/\/Calendrier\+\/\/FR\r\n/);
   });

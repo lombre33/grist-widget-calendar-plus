@@ -58,7 +58,7 @@ const evenements = { id: 'Evenements', colonnes: [{ id: 'Titre', type: 'Text' },
       await choisir(theme);
       vus[`${langue}-${theme}`] = await roue();
       const tout = await toutLeTexte();
-      assert.doesNotMatch(tout, /Grist Factory|grist-factory/i, `${langue}, ${theme} : ${tout.slice(0, 300)}`);
+      assert.doesNotMatch(tout, /Grist Factory|grist-factory|\bGFS\b/i, `${langue}, ${theme} : ${tout.slice(0, 300)}`);
       await cadre.locator('#app-settings-menu').screenshot({ path: path.join(sortie, `grist-marque-roue-${langue === 'English' ? 'en' : 'fr'}-${theme.toLowerCase()}.png`) });
       await page.keyboard.press('Escape');
     }
@@ -81,7 +81,7 @@ const evenements = { id: 'Evenements', colonnes: [{ id: 'Titre', type: 'Text' },
     const texte = await telecharger();
     assert.match(texte, /\r\nPRODID:-\/\/Calendrier\+\/\/FR\r\n/);
     assert.match(texte, /UID:[^\r]*@calendrier-plus\.grist-factory\.fr/);
-    assert.doesNotMatch(texte.replace(/^UID:.*$/gm, ''), /Grist Factory|grist-factory/i);
+    assert.doesNotMatch(texte.replace(/^UID:.*$/gm, ''), /Grist Factory|grist-factory|\bGFS\b/i);
   });
 
   await essai('sans le paramètre, rien ne change : le logo, les Crédits avec le nom et le site, la signature du .ics', async () => {

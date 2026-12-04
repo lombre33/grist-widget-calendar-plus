@@ -3,7 +3,7 @@ export const KEYS_TEXTS = {
   'keys.menu': { fr: 'Raccourcis clavier…', en: 'Keyboard shortcuts…' },
   'keys.menuSub': { fr: 'Toutes les touches de Calendrier+ (touche ?)', en: 'All of Calendar+\'s keys (? key)' },
   'keys.title': { fr: 'Raccourcis clavier', en: 'Keyboard shortcuts' },
-  'keys.intro': { fr: 'Les mêmes touches que Google Agenda et l\'explorateur de GFS quand elles existent. Elles ne servent pas pendant une saisie.', en: 'The same keys as Google Calendar and the GFS explorer where they exist. They do not apply while typing.' },
+  'keys.intro': { fr: 'Les mêmes touches que Google Agenda et {nom.gfs} quand elles existent. Elles ne servent pas pendant une saisie.', en: 'The same keys as Google Calendar and {nom.gfs} where they exist. They do not apply while typing.' },
   'keys.or': { fr: 'ou', en: 'or' },
   'keys.group.navigate': { fr: 'Se déplacer', en: 'Move around' },
   'keys.group.views': { fr: 'Vues', en: 'Views' },

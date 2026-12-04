@@ -30,8 +30,8 @@ export const EXPORT_TEXTS = {
   'export.ics': { fr: 'Fichier .ics', en: '.ics file' },
   'export.icsSub': { fr: 'Pour Google Agenda, Outlook ou un autre agenda', en: 'For Google Calendar, Outlook or another calendar' },
   // Les images et les PDF : fabriqués par Publipostage+ dans GFS, avec des modèles modifiables (choix du porteur du 30/11, redit le 03/12) ; pas encore possible (consigne 012 de GFS).
-  'export.ppSoon': { fr: 'Bientôt : Publipostage+ fabriquera ces fichiers, avec des modèles que vous pourrez modifier. GFS doit d\'abord lui permettre de faire une image et de répondre à la demande d\'une autre app (demande envoyée à GFS).',
-    en: 'Coming soon: Publipostage+ will make these files, from templates you can edit. GFS must first let it make an image and answer another app\'s request (request sent to GFS).' },
-  'export.ppGfs': { fr: 'Dans GFS seulement, et bientôt : Publipostage+ fabriquera ces fichiers, avec des modèles que vous pourrez modifier. GFS doit d\'abord lui permettre de faire une image et de répondre à la demande d\'une autre app.',
-    en: 'In GFS only, and coming soon: Publipostage+ will make these files, from templates you can edit. GFS must first let it make an image and answer another app\'s request.' },
+  'export.ppSoon': { fr: 'Bientôt : Publipostage+ fabriquera ces fichiers, avec des modèles que vous pourrez modifier. {nom.gfs} doit d\'abord lui permettre de faire une image et de répondre à la demande d\'une autre app (demande envoyée à {nom.gfs}).',
+    en: 'Coming soon: Publipostage+ will make these files, from templates you can edit. {nom.gfs} must first let it make an image and answer another app\'s request (request sent to {nom.gfs}).' },
+  'export.ppGfs': { fr: 'Dans {nom.gfs} seulement, et bientôt : Publipostage+ fabriquera ces fichiers, avec des modèles que vous pourrez modifier. {nom.gfs} doit d\'abord lui permettre de faire une image et de répondre à la demande d\'une autre app.',
+    en: 'In {nom.gfs} only, and coming soon: Publipostage+ will make these files, from templates you can edit. {nom.gfs} must first let it make an image and answer another app\'s request.' },
 };

@@ -166,7 +166,7 @@ const MOI = 'You <labo@example.test>'; // la personne du labo, telle que Grist l
     assert.ok(await attendre(async () => (await reglages()).establishment === 'Organizer'));
   });
 
-  await essai('un agenda modéré d\'avant la 0.72.0 (une étape, la valeur absente des choix) : « Deux étapes » l\'ajoute aux choix puis écrit les réglages ; Annuler retire les deux', async () => {
+  await essai('un agenda modéré d\'avant la 0.73.0 (une étape, la valeur absente des choix) : « Deux étapes » l\'ajoute aux choix puis écrit les réglages ; Annuler retire les deux', async () => {
     const settings = JSON.parse((await doc.api.table(doc.id, 'Calendrier_Agendas'))[0].fields.Settings);
     const { validated, establishment, ...une } = settings.moderation;
     const options = JSON.parse((await meta('Status')).widgetOptions);

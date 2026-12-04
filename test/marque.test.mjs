@@ -5,6 +5,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { applyWhiteLabel } from '../kit/js/marque.js';
+import { NOMS } from '../kit/js/noms.js';
+import { createI18n } from '../kit/js/i18n.js';
 import { toIcs } from '../app/export/ics.js';
 import { createIcsExport } from '../app/export/export-host.js';
 import { viewMenuItems } from '../app/bar/view-menu.js';
@@ -63,4 +65,55 @@ test('le Gantt grisé : sa raison ne nomme pas Grist Factory avec marque=0 (rien
   assert.equal(gantt(false).reason, TEXTS['views.ganttSoon'].fr);
   for (const language of ['fr', 'en']) assert.doesNotMatch(TEXTS['views.ganttSoonPlain'][language], /Grist|Factory/);
   assert.equal(TEXTS['views.ganttSoonPlain'].en, 'Coming soon: the Gantt view comes with the next kit.');
+});
+
+// Consigne 015 de GFS : le nom de la suite à un seul endroit (kit/js/noms.js). Aucune phrase de l'app n'écrit « GFS », « Grist Factory Suite » ni « Grist Factory » en dur :
+// elle écrit {nom.gfs}, {nom.suite} (ou {nom.marque}, seulement sur ce que la marque blanche retire), et I18n.t met le nom.
+const BRAND_ONLY = ['app.logo', 'views.ganttSoon']; // le logo et la raison du Gantt d'avant : jamais montrés en marque blanche (chrome.js, view-menu.js)
+
+test('aucun texte de l\'app n\'écrit « GFS » ni « Grist Factory » en dur, en français et en anglais ; {nom.marque} seulement sur ce que la marque blanche retire', () => {
+  const hard = [];
+  for (const [key, entry] of Object.entries(TEXTS)) {
+    for (const language of ['fr', 'en']) {
+      const text = entry[language] ?? '';
+      if (/\bGFS\b(?!_)|Grist Factory/.test(text)) hard.push(`${key} (${language}) : ${text}`);
+      if (/\{nom\.(marque|site)\}/.test(text) && !BRAND_ONLY.includes(key)) hard.push(`${key} (${language}) : {nom.marque} ou {nom.site} hors d'une ligne que la marque blanche retire`);
+      // « le {nom.gfs} » donnerait « le Explorateur+ », « a {nom.gfs} » « a Explorer+ » : le nom est sujet, ou suit « de », « par », « chez », « dans » (« the {nom.gfs} directory » reste juste).
+      const article = language === 'fr' ? /(^|[^\p{L}])(le|la|les|un|une|ce|cet|cette|du|au|aux) \{nom\.(gfs|suite)\}|l'\{nom\./iu : /\b(a|an|this) \{nom\.(gfs|suite)\}/i;
+      if (article.test(text)) hard.push(`${key} (${language}) : le nom derrière un article`);
+    }
+  }
+  assert.deepEqual(hard, []);
+});
+
+test('sans marque=0, les phrases sont mot pour mot celles d\'avant ; avec, « Explorateur+ » (« Explorer+ »), « de » élidé, et ni « GFS » ni « Grist Factory » nulle part', () => {
+  const say = (white, language, key) => { const i18n = createI18n({ strings: TEXTS, white }); i18n.setLanguage(language); return i18n.t(key); };
+  assert.equal(say(false, 'fr', 'person.notGfs'), 'Dans Grist Factory Suite seulement : l\'annuaire est celui de GFS.');
+  assert.equal(say(false, 'en', 'person.notGfs'), 'In Grist Factory Suite only: the directory belongs to GFS.');
+  assert.equal(say(false, 'fr', 'app.logo'), 'Grist Factory');
+  assert.equal(say(false, 'fr', 'views.ganttSoon'), 'Bientôt : le Gantt arrive avec la prochaine version du kit de Grist Factory.');
+  assert.equal(say(false, 'fr', 'rights.adminOnly'), 'Réservé à l\'administration de cet agenda : une personne qui l\'administre peut vous en donner le droit par « Partager… » de GFS.');
+  assert.equal(say(true, 'fr', 'person.notGfs'), 'Dans Explorateur+ seulement : l\'annuaire est celui d’Explorateur+.');
+  assert.equal(say(true, 'en', 'person.notGfs'), 'In Explorer+ only: the directory belongs to Explorer+.');
+  for (const white of [false, true]) {
+    for (const language of ['fr', 'en']) {
+      const i18n = createI18n({ strings: TEXTS, white });
+      i18n.setLanguage(language);
+      for (const key of Object.keys(TEXTS)) {
+        const text = i18n.t(key);
+        assert.doesNotMatch(text, /\{nom\./, `${key} : un nom laissé en accolade`);
+        if (white && !BRAND_ONLY.includes(key)) assert.doesNotMatch(text, /\bGFS\b|Grist Factory/, `${key} (${language}, marque blanche) : ${text}`);
+      }
+    }
+  }
+});
+
+test('les Crédits et la signature du .ics prennent le nom et le site au seul endroit du kit', async () => {
+  const settings = await read('app/settings.js');
+  const ics = await read('app/export/ics.js');
+  assert.doesNotMatch(settings.replace(/^\s*\/\/.*$/gm, ''), /Grist Factory|grist-factory\.fr/);
+  assert.match(settings, /NOMS\.marque/);
+  assert.match(settings, /NOMS\.site/);
+  assert.match(ics, /PRODID:-\/\/\$\{NOMS\.marque\}\/\/Calendrier\+\/\/FR/);
+  assert.equal(NOMS.marque, 'Grist Factory');
 });
