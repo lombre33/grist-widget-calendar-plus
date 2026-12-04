@@ -471,7 +471,7 @@ function openEvent(ctx, id, anchor) {
   if (!line) return;
   const details = adapter.detailsOf(id);
   ctx.cardLine = line;
-  openEventCard({ host: ctx.root, anchor, minTop: minTop(ctx), pins: ctx.pins, t, language: ctx.I18n.language, line, details, ...cardTools(ctx, line), ...cardGestures(ctx, line, details) });
+  openEventCard({ host: ctx.root, anchor, minTop: minTop(ctx), pins: ctx.pins, t, language: ctx.I18n.language, line, details, image: adapter.image ?? null, ...cardTools(ctx, line), ...cardGestures(ctx, line, details) });
 }
 
 // Un déplacement ou un étirement écrit : « « Point équipe » déplacé au mer. 25 nov., 10 h », ou « … finit à … » quand seul le bas du bloc a bougé.

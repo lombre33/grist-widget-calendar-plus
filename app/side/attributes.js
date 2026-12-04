@@ -33,7 +33,8 @@ export function attributeColumns(columns, mapping, saved) {
 // Les champs de la fiche (Indicateur, Lien, Date, Texte : retour du 03/12) : les colonnes de la liste enregistrée dont les valeurs sont libres, dans son ordre ; jamais reconnues
 // seules (une table a souvent bien des colonnes Texte), jamais une colonne qui tient déjà un rôle (titre, dates, lieu, description…), jamais une rubrique, jamais une colonne d'Action
 // (ses réponses se montrent dans la fiche autrement).
-const FIELD_KINDS = ['Text', 'Numeric', 'Int', 'Date', 'DateTime'];
+// Une Image (Pièces jointes) est un champ : elle se montre en logo de la fiche (emplacements, retour du 04/12), sinon dans l'encadré par son nombre d'images.
+const FIELD_KINDS = ['Text', 'Numeric', 'Int', 'Date', 'DateTime', 'Attachments'];
 export const isFieldType = column => FIELD_KINDS.includes(baseType(column?.type));
 export function fieldColumns(columns, mapping, saved) {
   if (!Array.isArray(saved)) return [];
