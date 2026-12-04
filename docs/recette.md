@@ -172,6 +172,11 @@ La bulle qui s'ouvre par « Créer », la touche C ou un clic sur une case vide 
 | C-14 | Refus de Grist | `.app-create-foot .app-bubble-reason` | Enregistrer avec un compte en lecture seule | La raison en clair (« Non enregistré : vos droits… ») ; la bulle reste ouverte. | `test/navigateur/agendas.test.mjs`, `test/navigateur/annuaire.test.mjs` |
 | C-15 | La bulle dans le cadre | `.app-create` | L'ouvrir depuis une case du bas, en 700 × 400 | Elle reste dans le cadre ; le pied (« Plus d'options », « Enregistrer ») reste visible quand elle défile. | `test/navigateur/bar.test.mjs`, `test/navigateur/creation.test.mjs` |
 | C-16 | Plus d'options quand l'événement neuf ne se voit pas | `.app-create-foot .app-link-button` | Cocher une Catégorie dans le volet, puis créer par « Plus d'options » un événement d'une autre catégorie ; refaire en vue Année, puis sur un jour du Mois déjà plein (« +n ») | La fiche de l'événement neuf s'ouvre quand même, ou un avis dit pourquoi on ne le voit pas. | à couvrir |
+| C-17 | Jour (Day), avec le jour de la semaine à côté | `.app-create input.app-date-start`, `.app-date-weekday` | Changer la date | Le jour change, l'heure du créneau reste ; le jour de la semaine suit. | `test/navigateur/creation.test.mjs`, `test/creation-date.test.mjs`, `test/grist/essais-0312.cjs` |
+| C-18 | Jusqu'au (Until) | `.app-create input.app-date-end` | Sur une journée entière, choisir un jour plus tard | L'événement s'étend sur plusieurs jours ; Début et Fin écrits dans Grist (vrai Grist : 14 → 16 décembre). | `test/navigateur/creation.test.mjs`, `test/grist/essais-0312.cjs` |
+| C-19 | Jusqu'au grisé | `.app-create input.app-date-end[aria-disabled="true"]` | Avec des heures, ou sans colonne Fin : cliquer | Il reste visible, grisé ; sa raison s'affiche dans le pied. | `test/creation-date.test.mjs` |
+| C-20 | Fin avant le début | `.app-create input.app-date-end` | Choisir un jour avant le Jour | Refusé et dit dans le pied ; l'ancienne date revient ; rien n'est écrit. | `test/creation-date.test.mjs` |
+| C-21 | Largeur de la bulle | `.app-create` | L'ouvrir en 700 × 400 et en pleine largeur | 480 px, toujours dans le cadre (passe GFS : 480 × 301 dans le cadre de 700 × 400). | `test/navigateur/creation.test.mjs`, `docs/demandes-gfs/passe-cal-creation.mjs` |
 
 ## 6. Fiche d'événement (disposition D)
 
@@ -199,6 +204,7 @@ La fiche qui s'ouvre au clic sur un événement (`.app-event-card`), de haut en 
 | F-18 | Plus de « Modifier » dans le pied | `.app-bubble-foot` | Regarder | Aucun bouton « Modifier » (retiré en 0.50.0) : tout ce qui se modifie le fait dans la fiche (F-10, F-11). | `test/navigateur/bar.test.mjs`, `test/navigateur/fiche.test.mjs` |
 | F-19 | Raison d'un geste refusé | `.app-event-card .app-bubble-reason` | Clic sur un bouton grisé | La raison s'affiche dans la fiche, dans la langue de l'app. | `test/navigateur/fiche.test.mjs`, `test/navigateur/annuaire.test.mjs` |
 | F-20 | La fiche dans le cadre | `.app-event-card` | Ouvrir un événement du bas, en 700 × 400 | La fiche reste dans le cadre et défile ; le pied reste visible. | `test/grist/essais-repetition.cjs`, `test/grist/essais-corbeille.cjs` |
+| F-21 | Largeur de la fiche | `.app-bubble[role="dialog"]` | L'ouvrir en 700 × 400 et en pleine largeur | 480 px (380 avant la 0.56.0), toujours dans le cadre. | `test/navigateur/creation.test.mjs` |
 
 ## 7. Fenêtres
 

@@ -160,7 +160,8 @@ const noter = (zone, regle, detail, extra = {}) => { constats.push({ zone, regle
     await zone.ouvrir();
     await page.waitForTimeout(400);
   };
-  const BOUTONS = 'button, [role^="menuitem"], [role="button"], [role="tab"], a[href], input[type="checkbox"], input[type="radio"]';
+  // Un champ grisé (« Jusqu'au » d'un événement à heures) se clique aussi : il doit dire sa raison.
+  const BOUTONS = 'button, [role^="menuitem"], [role="button"], [role="tab"], a[href], input[type="checkbox"], input[type="radio"], input[aria-disabled="true"]';
   // Un choix déjà fait (la vue en cours, la langue choisie) n'a rien à changer quand on le reclique : il n'est pas compté.
   const DEJA_CHOISI = '[aria-current="true"], [role="menuitemradio"][aria-checked="true"], [role="tab"][aria-selected="true"]';
   const bilanZones = [];
