@@ -77,9 +77,70 @@ export function purgeSteps(tableId, rows = [], columns = []) {
 }
 
 // La liste de la fenêtre : la dernière mise à la corbeille d'abord. `lines` : les lignes du module des mêmes lignes de Grist (titre, dates) ; `colId` : la colonne de la corbeille ;
-// `byColId` : « Mis à la corbeille par », quand la personne peut la lire (app/provenance/) : `by` vaut alors { name, email } ou null.
-export function trashItems(rows = [], lines = [], colId = null, byColId = null) {
+// `byColId` : « Mis à la corbeille par », quand la personne peut la lire (app/provenance/) : `by` vaut alors { name, email } ou null. `agendas` : les agendas de la table
+// (`Calendrier_Events`, par sa Référence `Agenda`) : [{ id, name }] ; chaque événement dit alors le sien (`agenda` : { id, name }, ou null). `byOf(item)` : la colonne « Mis à la
+// corbeille par » que la personne lit pour cet événement (celle de son agenda), si elle diffère d'un agenda à l'autre.
+export function trashItems(rows = [], lines = [], colId = null, byColId = null, { agendas = null, agendaColId = 'Agenda', byOf = null } = {}) {
   const byId = new Map(lines.map(line => [line.id, line]));
-  return rows.map(row => ({ id: row.id, line: byId.get(row.id) ?? null, deletedAt: Number(row[colId]) || 0, by: byColId ? parseWho(row[byColId]) : null }))
-    .sort((a, b) => b.deletedAt - a.deletedAt || a.id - b.id);
+  const names = new Map((agendas ?? []).map(agenda => [agenda.id, agenda]));
+  return rows.map(row => {
+    const agenda = agendas ? names.get(Number(row[agendaColId])) ?? null : null;
+    const by = byOf ? byOf(agenda) : byColId;
+    return { id: row.id, line: byId.get(row.id) ?? null, deletedAt: Number(row[colId]) || 0, by: by ? parseWho(row[by]) : null, agenda: agenda ? { id: agenda.id, name: agenda.name } : null };
+  }).sort((a, b) => b.deletedAt - a.deletedAt || a.id - b.id);
+}
+
+// Ce que la fenêtre filtre (demande d'Antoine du 04/12 : « la corbeille doit permettre de filtrer, rechercher et voir par agenda ») : `query` (le texte cherché), `agenda`
+// ('all' ou le numéro d'un agenda), `kind` (le type, '' pour tous), `when` (le moment de la suppression : 'all', 'today', 'week', 'month', 'older'), `by` (qui l'a mis à la
+// corbeille, par son adresse ou son nom, '' pour tout le monde).
+export const NO_FILTER = Object.freeze({ query: '', agenda: 'all', kind: '', when: 'all', by: '' });
+export const WHEN_CHOICES = Object.freeze(['all', 'today', 'week', 'month', 'older']);
+const DAY = 86400;
+
+// Un texte pour chercher : minuscules, sans accents, espaces resserrés.
+export const searchable = text => String(text ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+const personKey = by => (by ? by.email || by.name || '' : '');
+
+// Le moment de la suppression dans le choix `when` ; `now` : l'instant (millisecondes), `midnight` : le début du jour de la personne (millisecondes).
+export function deletedWithin(seconds, when, { now = Date.now(), midnight = null } = {}) {
+  if (when === 'all' || !WHEN_CHOICES.includes(when)) return true;
+  const at = Number(seconds) * 1000;
+  if (!at) return when === 'older';
+  if (when === 'today') return at >= (midnight ?? new Date(new Date(now).setHours(0, 0, 0, 0)).getTime());
+  if (when === 'week') return at >= now - 7 * DAY * 1000;
+  if (when === 'month') return at >= now - 30 * DAY * 1000;
+  return at < now - 30 * DAY * 1000;
+}
+
+// Ce qu'un événement de la corbeille donne à la recherche : titre, lieu, type, description, agenda, qui l'y a mis.
+const haystack = item => searchable([item.line?.titre, item.line?.lieu, item.line?.categorie, item.line?.description, item.agenda?.name, item.by?.name, item.by?.email].filter(Boolean).join(' '));
+
+// Les événements que le filtre garde, dans le même ordre ; chaque mot cherché doit s'y trouver.
+export function filterItems(items = [], filter = NO_FILTER, clock = {}) {
+  const words = searchable(filter.query).split(' ').filter(Boolean);
+  return items.filter(item => (filter.agenda === 'all' || item.agenda?.id === Number(filter.agenda))
+    && (!filter.kind || (item.line?.categorie ?? '') === filter.kind)
+    && (!filter.by || personKey(item.by) === filter.by)
+    && deletedWithin(item.deletedAt, filter.when, clock)
+    && words.every(word => haystack(item).includes(word)));
+}
+
+// Le filtre resserre-t-il la liste au-delà de l'agenda choisi ? (la recherche, le type, le moment, la personne)
+export const isNarrowed = (filter = NO_FILTER) => Boolean(searchable(filter.query) || filter.kind || filter.by || (filter.when && filter.when !== 'all'));
+
+// Les choix des listes de la fenêtre, d'après tous les événements de la corbeille : les agendas, les types et les personnes, chacun avec son nombre, dans l'ordre des noms.
+export function filterChoices(items = []) {
+  const count = (key, label) => (map, item) => {
+    const k = key(item);
+    if (k === null || k === undefined || k === '') return map;
+    const entry = map.get(k) ?? { value: k, label: label(item), count: 0 };
+    entry.count += 1;
+    return map.set(k, entry);
+  };
+  const sorted = map => [...map.values()].sort((a, b) => String(a.label).localeCompare(String(b.label), 'fr'));
+  return {
+    agendas: sorted(items.reduce(count(item => item.agenda?.id, item => item.agenda?.name), new Map())),
+    kinds: sorted(items.reduce(count(item => item.line?.categorie, item => item.line?.categorie), new Map())),
+    people: sorted(items.reduce(count(item => personKey(item.by), item => item.by?.name || item.by?.email), new Map())),
+  };
 }

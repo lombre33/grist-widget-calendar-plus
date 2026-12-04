@@ -22,7 +22,7 @@ import { isRefTagColumn, isTagColumn, refTagAction, tagAction } from './tags.js'
 import { editCell } from './create-cells.js';
 import { agendaGestures, chooseAgendaTable, readAgenda } from './agenda-source.js';
 import { splitTrash, trashColumnOf } from '../trash/trash-model.js';
-import { emptyTrash, trashGestures } from '../trash/trash-source.js';
+import { emptyTrash, trashAgendas, trashGestures } from '../trash/trash-source.js';
 import { moderationGestures } from '../moderation/moderation-source.js';
 import { moderationOf, proposedAction } from '../moderation/moderation-model.js';
 import { repeatColumnsOf, seriesOf, withRepeat } from '../repeat/repeat-model.js';
@@ -66,7 +66,9 @@ async function readLines(state, port, savedAttributes) {
   // Un agenda ouvert (consigne 007) : ses seuls événements, ceux dont la Référence `Agenda` le désigne.
   // La corbeille (app/trash/) : les lignes dont la colonne « Supprimé le » est remplie ne se montrent pas ; la fenêtre Corbeille les reprend.
   const trash = trashColumnOf(columns);
-  const { live: rows, trashed } = splitTrash(state.scope ? agendaEvents(all, state.scope.id) : all, trash.column?.id);
+  // La corbeille garde les événements de tous les agendas de la table : la fenêtre les montre par agenda.
+  const { live: rows } = splitTrash(state.scope ? agendaEvents(all, state.scope.id) : all, trash.column?.id);
+  const { trashed } = splitTrash(all, trash.column?.id);
   const [person, place] = ['person', 'place'].map(role => (state.mapping[role] ? columnOf(state.model, state.tableId, state.mapping[role]) : null));
   const attributes = attributeColumns(columns, state.mapping, savedAttributes);
   // Les logos des valeurs (ref-labels.js) : ceux des attributs à Référence vers une autre table (tags.js).
@@ -81,7 +83,8 @@ async function readLines(state, port, savedAttributes) {
   state.rows = rows;
   // Les événements périodiques (app/repeat/) : chaque ligne garde sa répétition ; l'hôte déplie les occurrences sur la fenêtre montrée.
   state.lines = withRepeat(result.lines, seriesOf(rows, repeatColumnsOf(columns)));
-  state.trash = { ...trash, rows: trashed, lines: trashed.length ? toLines(trashed, { mapping: state.mapping, columns, refLabels: labelsOfRole(person), placeLabels: labelsOfRole(place) }).lines : [] };
+  state.trash = { ...trash, rows: trashed, lines: trashed.length ? toLines(trashed, { mapping: state.mapping, columns, refLabels: labelsOfRole(person), placeLabels: labelsOfRole(place) }).lines : [],
+    agendas: await trashAgendas(port, columns, trashed) };
   state.unreadable = result.unreadable;
   state.attributes = attributes;
   state.fields = fieldColumns(columns, state.mapping, savedAttributes);

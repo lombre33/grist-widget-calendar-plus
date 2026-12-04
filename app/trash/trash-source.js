@@ -5,11 +5,27 @@ import { rowsOf } from '../grist/model.js';
 import { replayConflict, undoOfUpdate } from '../grist/entries.js';
 import { gestureWithNewColumn } from '../grist/new-column.js';
 import { addTrashColumnAction, freeColumnId, purgeSteps, restoreAction, trashAction, trashColumnOf, trashColumnPlan } from './trash-model.js';
+import { AGENDA, AGENDAS_TABLE, AGENDA_COLUMNS } from '../grist/agenda-files.js';
+import { unnamedAgenda } from '../grist/unnamed.js';
+import { adminsState } from '../rights/groups.js';
 
 const refused = reason => new Error(`écriture refusée : ${reason}`);
 
-// Ce que la source garde de la corbeille de la table lue : sa colonne, la raison de griser le geste, ses lignes (dans l'agenda ouvert seulement) et leurs lignes du module.
-export const emptyTrash = () => ({ column: null, problem: null, rows: [], lines: [] });
+// Ce que la source garde de la corbeille de la table lue : sa colonne, la raison de griser le geste, ses lignes (de tous les agendas de la table) et leurs lignes du module ;
+// `agendas` : les agendas de la table des événements de Calendrier+ ([{ id, name, admins }]), null pour une autre table.
+export const emptyTrash = () => ({ column: null, problem: null, rows: [], lines: [], agendas: null });
+
+// Les agendas de la corbeille (« voir par agenda », demande d'Antoine du 04/12) : seulement quand la table lue porte la Référence `Agenda` de Calendrier+, et lus seulement quand la
+// corbeille a des événements. `admins` : ce que la cellule `Admins` de chacun dit de la personne (app/rights/groups.js).
+export async function trashAgendas(port, columns, trashed) {
+  if (!columns.some(c => c.id === AGENDA && c.type === `Ref:${AGENDAS_TABLE}`)) return null;
+  if (!trashed.length) return [];
+  try {
+    return rowsOf(await port.fetchTable(AGENDAS_TABLE)).map(row => ({ id: row.id, name: String(row[AGENDA_COLUMNS.name] ?? '').trim() || unnamedAgenda(row.id), admins: adminsState(row) }));
+  } catch (error) {
+    return [];
+  }
+}
 
 // Sans agenda ouvert, « Mis à la corbeille par » n'existe pas (app/provenance/provenance-source.js).
 const NO_PROVENANCE = Object.freeze({ deleted: () => ({ add: null, colId: null, label: null, values: {}, clear: {} }), decline: () => {} });

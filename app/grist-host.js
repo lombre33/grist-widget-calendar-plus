@@ -202,7 +202,8 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   const ui = createUiProfile({ root, storage });
   const shell = createShell({ root, I18n, storage, side, flash, redraw: () => drawCalendar(), adapter, ui });
   // La corbeille (roue › Corbeille…) : restaurer, supprimer définitivement, vider ; chaque geste entre dans la pile Annuler / Rétablir.
-  const trash = createTrashHost({ I18n, source, getState: () => state, record: entry => shell.record(entry), flash, refusal: refusalReason, tableName: () => adapter.tableName() });
+  const trash = createTrashHost({ I18n, source, getState: () => state, record: entry => shell.record(entry), flash, refusal: refusalReason, tableName: () => adapter.tableName(),
+    rightsFor: (id, cell) => rights.forAgenda(id, cell) });
   // « À modérer » (agenda modéré, app/moderation/) : le bouton de la barre lit l'adaptateur ; « Voir » va au jour de l'événement et ouvre sa fiche.
   const moderation = createModerationHost({ I18n, source, getState: () => state, record: entry => shell.record(entry), flash, refusal: refusalReason, show: id => showEvent(id) });
   adapter.moderation = () => moderation.bar();

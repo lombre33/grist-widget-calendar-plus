@@ -49,6 +49,8 @@ export function createRightsHost({ GfsLink, ownerProof = null, onChange = () => 
     current: () => current,
     // Le propriétaire prouvé (true, false), ou null : « Qui administre cet agenda ? » est aux seuls propriétaires.
     owner: () => owner,
+    // Les droits sur un autre agenda du document (la corbeille les montre tous) : d'après la même réponse de GFS et la même preuve, et la cellule `Admins` de cet agenda.
+    forAgenda: (id, cell = null) => (id === agendaId ? current : rightsOf({ origins, agendaId: id, owner, admins: cell })),
     // L'agenda ouvert (son numéro de ligne, ou null) : un autre agenda s'ouvre, ou un agenda vient d'être créé ; ses droits se redemandent. `cell` : ce que dit sa cellule `Admins`
     // ('listed', 'hidden' ou null), relue à chaque lecture de l'agenda.
     follow(id, cell = null) {

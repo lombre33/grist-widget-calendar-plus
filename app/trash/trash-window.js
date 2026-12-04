@@ -1,11 +1,15 @@
 // La fenêtre « Corbeille » (roue › Corbeille…, comme Google Agenda) : les événements mis à la corbeille, le dernier d'abord, chacun avec sa date, le jour de sa suppression,
-// « Restaurer » et « Supprimer définitivement… » ; en bas, « Vider la corbeille… » et « Fermer ». Au clavier, comme la corbeille de GFS : ↑ ↓ Début Fin pour aller d'un
+// « Restaurer » et « Supprimer définitivement… » ; au-dessus, chercher, l'agenda, le type, le moment et la personne (trash-filters.js) ; en bas, « Vider la corbeille… » (ce que
+// la liste montre) et « Fermer ». Au clavier, comme la corbeille de GFS : ↑ ↓ Début Fin pour aller d'un
 // événement à l'autre, Entrée restaure, Suppr (ou Retour arrière) supprime définitivement, après confirmation. Supprimer définitivement demande toujours confirmation
 // (fenêtre du kit, jamais `confirm()`) ; Annuler sous le calendrier remet la ligne. La fenêtre n'écrit rien elle-même : l'hôte le fait (`onRestore`, `onPurge`).
 import { h } from '../../kit/js/dom.js';
 import { Dialogs } from '../../kit/js/dialogs.js';
 import { ModalBase } from '../../kit/js/modal-base.js';
 import { eventWhen } from '../bubble/when.js';
+import { reasonLine } from '../reason.js';
+import { createTrashFilters } from './trash-filters.js';
+import { filterItems, isNarrowed } from './trash-model.js';
 
 const LOCALES = { fr: 'fr-FR', en: 'en-GB' };
 
@@ -25,17 +29,26 @@ export function trashKey(event) {
   return { ArrowDown: 'next', ArrowUp: 'prev', Home: 'first', End: 'last', Enter: 'restore', Delete: 'purge', Backspace: 'purge' }[event.key] ?? null;
 }
 
-// info() : { table, column (le nom de la colonne, ou celui qu'elle prendra), known (la colonne existe), items: [{ id, line, deletedAt, by }] (trash-model.js), agenda (son nom, ou null), zone } ;
-// onRestore(id) et onPurge(ids | null) : des promesses (null : toute la corbeille). confirm : la fenêtre de confirmation (celle du kit ; remplaçable dans les essais).
-export function createTrashWindow({ I18n, info, onRestore, onPurge, confirm = options => Dialogs.confirm(options) }) {
+// info() : { table, column (le nom de la colonne, ou celui qu'elle prendra), known (la colonne existe), items: [{ id, line, deletedAt, by, agenda, problem }] (trash-model.js,
+// trash-host.js), agenda (le nom de l'agenda ouvert, ou null), current (son numéro), byAgenda (la table a des agendas), kindLabel, byLabel, zone } ; onRestore(id) et
+// onPurge(ids, scope) : des promesses (`scope` : 'one', 'all', 'agenda' ou 'shown', pour l'avis). confirm : la fenêtre de confirmation (celle du kit ; remplaçable dans les essais).
+// clock() : { now, midnight } (les essais le fixent).
+export function createTrashWindow({ I18n, info, onRestore, onPurge, confirm = options => Dialogs.confirm(options), clock = () => ({ now: Date.now() }) }) {
   const t = (key, vars) => I18n.t(key, vars);
   const win = ModalBase.create({ id: 'app-trash-window', titleId: 'app-trash-title', size: 'lg' });
   const { first: emptyButton, cancel, ok } = win.addButtons('app-trash-empty');
   ok.remove(); // « Vider la corbeille… » à gauche, « Fermer » à droite : pas de bouton principal
   const list = h('ul', { class: 'trash-list', role: 'list' });
+  const { element: why, show: explain } = reasonLine('attr-note app-ui-why trash-why');
+  const intro = h('p', { class: 'attr-intro' });
+  const status = h('p', { class: 'attr-note trash-count', role: 'status' });
+  const place = h('div', { class: 'trash-place' });
+  const filters = createTrashFilters({ t, onChange: () => { explain(''); show(); }, explain });
+  win.body.append(intro, filters.element, why, status, place);
   let busy = false;
+  let shown = [];
   cancel.addEventListener('click', () => win.hide());
-  emptyButton.addEventListener('click', () => { if (emptyButton.getAttribute('aria-disabled') !== 'true') purge(null); });
+  emptyButton.addEventListener('click', () => purgeShown());
 
   const titleOf = item => item.line?.titre || t('card.untitled');
   const run = async gesture => {
@@ -43,31 +56,59 @@ export function createTrashWindow({ I18n, info, onRestore, onPurge, confirm = op
     busy = true;
     try { await gesture(); } catch (error) { /* l'hôte a dit pourquoi */ } finally { busy = false; }
   };
+  // Ce que la confirmation dit quitter : la table, ou, dans une table d'agendas, les agendas des événements. `n` : null pour un seul événement.
+  function leaving(current, ids, n = null) {
+    const names = current.byAgenda ? [...new Set(current.items.filter(item => ids.includes(item.id)).map(item => item.agenda?.name).filter(Boolean))].map(name => t('trash.quoted', { name })) : [];
+    if (!names.length) return t(n === null ? 'trash.purge.text' : 'trash.emptyAll.text', { n, table: current.table });
+    let joined;
+    try { joined = new Intl.ListFormat(I18n.language, { type: 'conjunction' }).format(names); } catch (error) { joined = names.join(', '); }
+    return t(n === null ? 'trash.purgeAgenda.text' : 'trash.emptyAgendas.text', { n, k: names.length, names: joined });
+  }
   async function purge(item) {
-    const { table, items } = info();
-    const n = item ? 1 : items.length;
-    if (!n) return;
-    const options = item
-      ? { title: t('trash.purge.title', { title: titleOf(item) }), message: t('trash.purge.text', { table }), confirmLabel: t('trash.purge.confirm'), cancelLabel: t('app.cancel'), danger: true }
-      : { title: t('trash.emptyAll.title'), message: t('trash.emptyAll.text', { n, table }), confirmLabel: t('trash.emptyAll.confirm'), cancelLabel: t('app.cancel'), danger: true };
-    if (await confirm(options)) await run(() => onPurge(item ? [item.id] : null));
+    if (item.problem) { explain(t(item.problem)); return; }
+    const options = { title: t('trash.purge.title', { title: titleOf(item) }), message: leaving(info(), [item.id]), confirmLabel: t('trash.purge.confirm'), cancelLabel: t('app.cancel'), danger: true };
+    if (await confirm(options)) await run(() => onPurge([item.id], 'one'));
     if (win.isOpen()) focusAt(0);
   }
-  const restore = item => run(() => onRestore(item.id));
+  const restore = item => (item.problem ? explain(t(item.problem)) : run(() => onRestore(item.id)));
 
-  function itemRow(item, language, zone) {
+  // Ce que « Vider la corbeille… » vide : toute la corbeille, celle de l'agenda choisi, ou les événements montrés quand un filtre resserre la liste ; jamais ceux qu'on lit seulement.
+  function emptyPlan(current = info()) {
+    const filter = filters.current();
+    const ids = shown.filter(item => !item.problem).map(item => item.id);
+    const name = current.items.find(item => item.agenda?.id === Number(filter.agenda))?.agenda?.name ?? current.agenda ?? '';
+    const scope = isNarrowed(filter) ? 'shown' : filter.agenda !== 'all' && current.byAgenda ? 'agenda' : 'all';
+    const label = { all: t('trash.emptyAll'), agenda: t('trash.emptyAgenda', { name }), shown: t('trash.purgeShown', { n: ids.length }) }[scope];
+    const title = { all: t('trash.emptyAll.title'), agenda: t('trash.emptyAgenda.title', { name }), shown: t('trash.purgeShown.title', { n: ids.length }) }[scope];
+    const problem = ids.length ? null : shown.length ? shown[0].problem : current.items.length ? 'trash.noMatch' : 'trash.empty';
+    return { ids, scope, label, title, problem, current };
+  }
+  async function purgeShown() {
+    const plan = emptyPlan();
+    if (plan.problem) { explain(t(plan.problem)); return; }
+    const n = plan.ids.length;
+    const options = { title: plan.title, message: leaving(plan.current, plan.ids, n), confirmLabel: t('trash.emptyAll.confirm'), cancelLabel: t('app.cancel'), danger: true };
+    if (await confirm(options)) await run(() => onPurge(plan.ids, plan.scope));
+    if (win.isOpen()) focusAt(0);
+  }
+
+  // Un bouton d'un événement, grisé (jamais masqué) quand la personne lit seulement son agenda.
+  const chip = (item, key, label, tip, onClick) => h('button', { type: 'button', class: 'app-chip', dataset: { trash: key }, 'aria-disabled': item.problem ? 'true' : undefined,
+    title: item.problem ? t(item.problem) : tip, on: { click: onClick } }, label);
+  function itemRow(item, language, zone, withAgenda) {
     const title = titleOf(item);
     const when = item.line ? eventWhen(item.line, language, { allDay: t('card.allDay'), noDate: t('card.noDate') }) : '';
     const deleted = t('trash.deletedOn', { date: deletedLabel(item.deletedAt, language, zone) });
     // Qui l'y a mis, pour l'administration de l'agenda seule (app/provenance/) : le nom, l'adresse en infobulle.
     const by = item.by ? t('provenance.deletedBy', { who: item.by.name }) : '';
-    const row = h('li', { class: 'trash-item', tabindex: '0', dataset: { id: String(item.id) }, 'aria-label': [title, when, deleted, by].filter(Boolean).join(' · '),
+    const agenda = withAgenda && item.agenda ? t('trash.inAgenda', { name: item.agenda.name }) : '';
+    const row = h('li', { class: 'trash-item', tabindex: '0', dataset: { id: String(item.id) }, 'aria-label': [title, agenda, when, deleted, by].filter(Boolean).join(' · '),
       on: { keydown: event => onKey(event, item, row) } },
-    h('span', { class: 'trash-text' }, h('strong', { class: 'trash-title' }, title), h('small', { class: 'trash-when' }, [when, deleted].filter(Boolean).join(' · ')),
-      by ? h('small', { class: 'trash-by', title: item.by.email ?? undefined }, by) : null),
+    h('span', { class: 'trash-text' }, h('strong', { class: 'trash-title' }, title), agenda ? h('small', { class: 'trash-agenda' }, agenda) : null,
+      h('small', { class: 'trash-when' }, [when, deleted].filter(Boolean).join(' · ')), by ? h('small', { class: 'trash-by', title: item.by.email ?? undefined }, by) : null),
     h('span', { class: 'app-chips' },
-      h('button', { type: 'button', class: 'app-chip', dataset: { trash: 'restore' }, title: t('trash.restoreTip', { title }), on: { click: () => restore(item) } }, t('trash.restore')),
-      h('button', { type: 'button', class: 'app-chip', dataset: { trash: 'purge' }, title: t('trash.purgeTip', { title }), on: { click: () => purge(item) } }, t('trash.purge'))));
+      chip(item, 'restore', t('trash.restore'), t('trash.restoreTip', { title }), () => restore(item)),
+      chip(item, 'purge', t('trash.purge'), t('trash.purgeTip', { title }), () => purge(item))));
     return row;
   }
 
@@ -84,24 +125,39 @@ export function createTrashWindow({ I18n, info, onRestore, onPurge, confirm = op
   }
   const focusAt = index => { const rows = [...list.children]; rows[Math.max(0, Math.min(index, rows.length - 1))]?.focus(); };
 
-  function fill() {
-    const { table, column, items, agenda, zone, known } = info();
-    const language = I18n.language;
+  // La liste que le filtre garde, le nombre montré quand il resserre, et « Vider » qui suit.
+  function show(current = info()) {
+    const filter = filters.current();
+    const inAgenda = current.items.filter(item => filter.agenda === 'all' || item.agenda?.id === Number(filter.agenda));
+    shown = filterItems(current.items, filter, clock());
+    list.setAttribute('aria-label', t('trash.list'));
+    list.replaceChildren(...shown.map(item => itemRow(item, I18n.language, current.zone, filter.agenda === 'all' && current.byAgenda)));
+    const narrowed = isNarrowed(filter);
+    const clear = h('button', { type: 'button', class: 'app-chip trash-clear', on: { click: () => filters.clear(info()) } }, t('trash.clear'));
+    status.replaceChildren(...(narrowed ? [t('trash.count', { n: shown.length, total: inAgenda.length }), ' ', clear] : []));
+    status.hidden = !narrowed;
+    const agendaName = current.items.find(item => item.agenda?.id === Number(filter.agenda))?.agenda?.name ?? current.agenda ?? '';
+    const none = !current.items.length ? t('trash.empty') : narrowed ? t('trash.noMatch') : t('trash.agendaEmpty', { name: agendaName });
+    place.replaceChildren(shown.length ? list : h('p', { class: 'attr-note trash-none' }, none));
+    const plan = emptyPlan(current);
+    emptyButton.textContent = plan.label;
+    emptyButton.setAttribute('aria-disabled', plan.problem ? 'true' : 'false');
+    emptyButton.title = plan.problem ? t(plan.problem) : '';
+  }
+
+  function fill({ reset = false } = {}) {
+    const current = info();
     win.title.textContent = t('trash.title');
     cancel.textContent = t('app.close');
-    emptyButton.textContent = t('trash.emptyAll');
-    emptyButton.setAttribute('aria-disabled', items.length ? 'false' : 'true');
-    emptyButton.title = items.length ? '' : t('trash.empty');
-    list.setAttribute('aria-label', t('trash.list'));
-    list.replaceChildren(...items.map(item => itemRow(item, language, zone)));
-    const intro = h('p', { class: 'attr-intro' }, t(known ? 'trash.intro' : 'trash.introNone', { table, column }));
-    const scope = agenda ? h('p', { class: 'attr-note' }, t('trash.agendaHint', { name: agenda })) : null;
-    win.body.replaceChildren(...[intro, scope].filter(Boolean), items.length ? list : h('p', { class: 'attr-note trash-none' }, t('trash.empty')));
+    const intros = current.byAgenda ? ['trash.introAgendas', 'trash.introNoneAgendas'] : ['trash.intro', 'trash.introNone'];
+    intro.textContent = t(intros[current.known ? 0 : 1], { table: current.table, column: current.column });
+    if (reset) filters.reset(current); else filters.update(current);
+    show(current);
   }
 
   return {
-    open() { fill(); win.show(() => list.firstElementChild ?? cancel); },
-    // La source a changé (un geste, une écriture ailleurs) : la liste suit, le clavier reste à la même place.
+    open() { explain(''); fill({ reset: true }); win.show(() => list.firstElementChild ?? filters.element.querySelector('input') ?? cancel); },
+    // La source a changé (un geste, une écriture ailleurs) : la liste suit, le filtre et le clavier restent.
     refresh() {
       if (!win.isOpen()) return;
       const at = [...list.children].indexOf(document.activeElement);

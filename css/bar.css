@@ -281,6 +281,14 @@
 .trash-item .app-chips { flex: 0 0 auto; }
 .app-trash-empty[aria-disabled="true"] { opacity: .45; cursor: default; }
 @media (max-width: 620px) { .trash-item { flex-wrap: wrap; } }
+/* Chercher, filtrer et voir par agenda (app/trash/trash-filters.js) : une barre qui passe à la ligne dans le panneau de 700 × 400. */
+.trash-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 8px; }
+.trash-tools .trash-search { flex: 1 1 14em; min-width: 10em; width: auto; font-size: 13px; }
+.trash-filter { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-muted); }
+.trash-filter .attr-input { width: auto; max-width: 14em; font-size: 13px; }
+.trash-tools [aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+.trash-agenda { color: var(--text-muted); font-size: 12px; }
+.trash-count { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 6px; }
 
 /* « Circuit de validation » de « À modérer » (app/moderation/moderation-window.js) : une ou deux étapes, et l'attribut qui dit l'établissement. */
 .mod-circuit { margin-top: 12px; padding-top: 4px; border-top: 1px solid var(--border); }
