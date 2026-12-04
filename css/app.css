@@ -110,7 +110,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 /* La fenêtre « Nouvel attribut » (app/attribute-window.js). */
 .attr-intro, .attr-desc, .attr-note { margin: 0 0 8px; color: var(--text-muted); font-size: 12.5px; }
 .attr-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 0 0 8px; }
-.attr-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; padding: 6px 4px; text-align: center; overflow-wrap: anywhere; border: 1px solid var(--border-strong); border-radius: var(--radius-sm, 7px); background: var(--surface); color: var(--text); font: inherit; font-size: 12px; line-height: 1.15; cursor: pointer; }
+.attr-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; padding: 3px 2px; text-align: center; overflow-wrap: break-word; hyphens: manual; border: 1px solid var(--border-strong); border-radius: var(--radius-sm, 7px); background: var(--surface); color: var(--text); font: inherit; font-size: 12px; line-height: 1.15; cursor: pointer; }
 .attr-card:hover { background: var(--surface-sunken); }
 .attr-card[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
 /* Grisée, jamais masquée : fond enfoncé, bord en pointillés, texte atténué et le mot « Bientôt » ; une carte prête garde un fond plein et un bord continu (retour du 03/12). */

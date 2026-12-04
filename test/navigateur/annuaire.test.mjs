@@ -264,3 +264,37 @@ test('cartes de sorte (retour du 03/12) : prête et choisie se distinguent ; tou
     if (process.env.CAL_CAPTURES) await fenetre.locator('.pp-modal-box').screenshot({ path: `${process.env.CAL_CAPTURES}/nouvel-attribut-etats.png` });
   });
 });
+
+// Recette du 04/12 : dans un agenda, la fenêtre « Nouvel attribut » et ses avis disaient « dans la table Calendrier_Events », et la sorte « Macro » portait l'identifiant
+// de la colonne. Aucun nom technique : les événements de tous les agendas (une colonne d'agenda sert à tous), « Macro-événement », « une table des macro-événements ».
+test('Nouvel attribut dans un agenda : aucun nom de table technique dans la phrase ni dans l\'avis ; la sorte se dit « Macro-événement »', async () => {
+  await avecLaPage({}, async page => {
+    const textes = await page.evaluate(async () => {
+      const { createAttributeHost } = await import('/app/attribute-host.js');
+      const { I18n } = await import('/kit/js/i18n.js');
+      const avis = [];
+      const source = { columnsOf: () => [{ id: 'Title', label: 'Titre' }], docTables: () => ({}), addAttribute: async (template, draft) => ({ label: draft.name, tableId: 'Calendrier_Events' }) };
+      const hote = createAttributeHost({ I18n, source, getState: () => ({ status: 'ready', tableId: 'Calendrier_Events', agenda: { id: 1, name: 'PUI' } }),
+        flash: (key, { vars }) => avis.push(I18n.t(key, vars)) });
+      hote.addAttribute.open();
+      const fenetre = document.querySelector('#app-attribute-window');
+      const sortes = [...fenetre.querySelectorAll('.attr-card')].map(carte => carte.textContent);
+      fenetre.querySelector('.attr-card[data-kind="text"], .attr-card:not([aria-disabled="true"])').click();
+      const phrase = fenetre.querySelector('.attr-summary').textContent;
+      fenetre.querySelector('.attr-card[data-kind="macro"]').click();
+      const macro = fenetre.querySelector('.attr-summary').textContent;
+      fenetre.querySelector('.attr-card:not([data-kind="macro"]):not([aria-disabled="true"])').click();
+      fenetre.querySelector('#attr-name').value = 'Salle';
+      fenetre.querySelector('#attr-name').dispatchEvent(new Event('input', { bubbles: true }));
+      fenetre.querySelector('.pp-modal-primary').click();
+      await new Promise(resolu => setTimeout(resolu, 100));
+      return { sortes, phrase, macro, avis };
+    });
+    assert.ok(textes.sortes.some(texte => texte.includes('Macro-événement')), JSON.stringify(textes.sortes));
+    assert.ok(!textes.sortes.some(texte => /Macro(?!-événement)/.test(texte)), 'jamais « Macro » seul');
+    assert.match(textes.phrase, /dans les événements de tous les agendas/);
+    assert.match(textes.macro, /une table des macro-événements .* dans les événements de tous les agendas/);
+    assert.match(textes.avis.join(' '), /créée dans les événements de tous les agendas/);
+    for (const texte of [textes.phrase, textes.macro, ...textes.avis]) assert.doesNotMatch(texte, /Calendrier_/, texte);
+  });
+});

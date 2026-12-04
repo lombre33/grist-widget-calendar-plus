@@ -38,7 +38,7 @@ const evenements = {
     await cadre.click('#app-settings');
     await cadre.click('#app-settings-menu [data-id="attribute"]');
     await cadre.locator('#app-attribute-window .attr-card[data-kind="macro"]').click();
-    assert.match(await cadre.locator('#app-attribute-window .attr-summary').innerText(), /Calendrier_Macros/);
+    assert.match(await cadre.locator('#app-attribute-window .attr-summary').innerText(), /une table des macro-événements/);
     await cadre.locator('#app-attribute-window .pp-modal-primary').click();
     await cadre.locator('#app-attribute-window .pp-modal-box').waitFor({ state: 'hidden' });
     await cadre.locator('.app-notice', { hasText: 'Calendrier_Macros' }).waitFor();

@@ -108,7 +108,8 @@ export function createAttributeWindow({ I18n, context, onCreate, directories = a
 
   const errorLine = h('p', { class: 'attr-error', role: 'alert' });
   const say = key => { errorLine.textContent = key ? t(key) : ''; errorLine.hidden = !key; };
-  const summary = () => summaryOf(t, draft, context().table, context().responses, context().macros);
+  // Où va l'attribut : la phrase de l'hôte (attribute-host.js : un agenda ne nomme pas sa table), sinon « la table <nom> ».
+  const summary = () => summaryOf(t, draft, context().where ?? t('attr.whereTable', { table: context().table }), context().responses, context().macros);
   const edited = () => { say(null); fields.summary.textContent = summary(); };
   const fields = createFields({ t, onEdit: (key, value) => { draft[key] = value; edited(); }, onEnter: () => create() });
 
