@@ -185,7 +185,7 @@ const noter = (zone, regle, detail, extra = {}) => { constats.push({ zone, regle
   const BOUTONS = 'button, [role^="menuitem"], [role="button"], [role="tab"], a[href], input[type="checkbox"], input[type="radio"], input[aria-disabled="true"]';
   // Un choix déjà fait (la vue en cours, la langue choisie) n'a rien à changer quand on le reclique : il n'est pas compté.
   // La période choisie de « Exporter » (un groupe de boutons, un seul enfoncé) aussi.
-  const DEJA_CHOISI = '[aria-current="true"], [role="menuitemradio"][aria-checked="true"], [role="tab"][aria-selected="true"], .export-periods [aria-pressed="true"]';
+  const DEJA_CHOISI = '[aria-current="true"], [role="menuitemradio"][aria-checked="true"], [role="tab"][aria-selected="true"], .export-periods [aria-pressed="true"], .setup-chips .setup-chip[aria-pressed="true"]';
   const bilanZones = [];
 
   for (const zone of zones) {
