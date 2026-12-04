@@ -7,7 +7,8 @@ import { createRecapWindow } from './recap/recap-window.js';
 import { measuresOf } from './recap/measures.js';
 import { createAttributeHost } from './attribute-host.js';
 import { browserZone } from './bar/zone.js';
-import { createIcsExport } from './export/export-host.js';
+import { createIcsExport, saveFile } from './export/export-host.js';
+import { createPpExport } from './export/fabrication.js';
 import { createExportWindow } from './export/export-window.js';
 import { overlayChoices } from './grist/overlay.js';
 import { openOverlayMenu } from './overlay-menu.js';
@@ -228,7 +229,8 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   // « Exporter » (barre et roue) : la fenêtre des formats, sur une période ; le .ics prend les lignes que montrent les filtres, au fuseau de la colonne Début, au nom de l'agenda.
   const exportIcs = createIcsExport({ lines: () => shownLines, zone: () => adapter.timeZone() ?? browserZone(), source: () => state?.tableId ?? '', name: () => adapter.tableName() ?? '', flash,
     refusal: () => (state?.status === 'ready' ? null : 'create.notReady') });
-  const exportWindow = createExportWindow({ I18n, lines: () => shownLines, shown: () => shell.shown(), today: () => side.today(), ics: exportIcs, hosted: GfsLink.hosted === true || GfsLink.context?.() != null });
+  const exportWindow = createExportWindow({ I18n, lines: () => shownLines, shown: () => shell.shown(), today: () => side.today(), ics: exportIcs,
+    pp: createPpExport({ GfsLink, table: () => state?.tableId ?? '', save: saveFile }), name: () => adapter.tableName() ?? '' });
   const lineOf = id => adapter.lineOf(id);
   // « Temps passé… » (roue) : les heures par type, ou par les attributs choisis, des lignes montrées ; rien n'est écrit.
   // « Temps passé » mesure par le type, ou par les attributs que la personne choisit (measures.js, retour d'Antoine du 04/12).

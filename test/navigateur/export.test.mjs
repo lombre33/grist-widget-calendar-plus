@@ -112,7 +112,12 @@ test('images et PDF : grisés, la raison écrite dans la fenêtre (hors de GFS :
     await page.locator('#app-export').click();
     for (const nom of ['image', 'pdf', 'detail']) assert.equal(await format(page, nom).getAttribute('aria-disabled'), 'true', nom);
     const note = fenetre(page).locator('.export-pp-note');
-    assert.match(await note.innerText(), /^Dans GFS seulement, et bientôt : Publipostage\+ fabriquera ces fichiers/);
+    assert.equal(await note.innerText(), 'Dans GFS seulement : Publipostage+ y fabrique ces fichiers d\'après des modèles que vous pouvez modifier.', 'consigne 016 : GFS le permet ; hors de GFS, la raison le dit');
+    for (const modele of ['agenda-linkedin-mois', 'agenda-pdf-detaille']) {
+      const lien = fenetre(page).locator(`.export-model[data-model="${modele}"]`);
+      assert.equal(await lien.getAttribute('aria-disabled'), 'true', `« Modifier le modèle » grisé, jamais masqué : ${modele}`);
+      assert.equal(await lien.getAttribute('title'), await note.innerText());
+    }
     const fond = () => note.evaluate(e => getComputedStyle(e).backgroundColor);
     const avant = await fond();
     assert.equal(await note.getAttribute('data-said'), null);
