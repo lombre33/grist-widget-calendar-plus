@@ -137,6 +137,36 @@ const etablissements = { id: 'Etablissements', colonnes: [{ id: 'Nom', type: 'Te
     await page.keyboard.press('Escape');
   });
 
+  await essai('« Nouvel attribut › Image » crée une colonne Pièces jointes « Logo de l\'atelier », qui peut aussitôt servir de logo (la précédente revient dans l\'encadré) ; la grille de « Nouvel attribut » ne déborde pas', async () => {
+    await cadre.evaluate(() => document.querySelector('#app-settings')?.click());
+    await cadre.locator('[data-id="columns"]').first().click();
+    const fenetre = cadre.locator('#app-setup-window');
+    await fenetre.locator('.pp-modal-box').waitFor();
+    await fenetre.locator('[data-card="new"]').click();
+    const image = fenetre.locator('.attr-card[data-kind="image"]');
+    assert.equal(await image.innerText(), 'Image');
+    await image.click();
+    await fenetre.locator('#setup-name').fill('Logo de l\'atelier');
+    await fenetre.locator('#setup-name').press('Tab');
+    await fenetre.locator('.setup-place .setup-chip[data-value="logo"]').click();
+    await fenetre.locator('.pp-modal-primary').click();
+    await fenetre.locator('.pp-modal-box').waitFor({ state: 'hidden' });
+    const colonne = (await doc.api.colonnes(doc.id, 'Evenements')).find(c => c.fields.label === 'Logo de l\'atelier');
+    assert.equal(colonne?.fields.type, 'Attachments', JSON.stringify(colonne?.fields));
+    assert.equal((await options(doc))?.cal_presentation?.logo, colonne.id);
+    // Les sortes de « Nouvel attribut » tiennent sans défilement de côté (recette du 04/12 : 11 points de trop à dix sortes) ; à 700 × 400 en anglais : test/navigateur/emplacements.test.mjs.
+    await page.setViewportSize({ width: 700 + 240, height: 400 + 160 });
+    await cadre.evaluate(() => document.querySelector('#app-settings')?.click());
+    await cadre.locator('[data-id="columns"]').first().click();
+    await fenetre.locator('.pp-modal-box').waitFor();
+    await fenetre.locator('[data-card="new"]').click();
+    const deborde = await fenetre.locator('.pp-modal-body').evaluate(b => b.scrollWidth - b.clientWidth);
+    assert.ok(deborde <= 1, `déborde de ${deborde} points`);
+    await shot('nouvel-attribut');
+    await fenetre.locator('.pp-modal-actions button', { hasText: /Annuler|Cancel/ }).click();
+    await page.setViewportSize({ width: 1100, height: 700 });
+  });
+
   await essai('aucune violation de la politique de sécurité, aucune erreur de page', async () => {
     assert.deepEqual(labo.violations, []);
   });

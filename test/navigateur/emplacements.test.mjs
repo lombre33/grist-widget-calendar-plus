@@ -178,3 +178,20 @@ test('la fiche : une valeur qui a un logo le montre dans sa pastille, dans les c
     await page.contexte.close();
   }
 });
+
+test('« Nouvel attribut » : la sorte Image est là ; à 700 × 400, en anglais comme en français, la grille tient sans défilement de côté', async () => {
+  for (const langue of ['fr', 'en']) {
+    const page = await banc.ouvrir({ largeur: 700, hauteur: 400, langue });
+    try {
+      const win = await reglages(page);
+      await win.locator('[data-card="new"]').click();
+      assert.equal(await win.locator('.attr-card[data-kind="image"]').innerText(), 'Image');
+      assert.equal(await win.locator('.pp-modal-body').evaluate(b => b.scrollWidth - b.clientWidth) <= 1, true, langue);
+      const cartes = await win.locator('.attr-card').evaluateAll(list => list.map(c => c.scrollWidth - c.clientWidth));
+      assert.ok(cartes.every(d => d <= 1), `${langue} : ${cartes}`);
+      assert.deepEqual(page.erreurs, []);
+    } finally {
+      await page.contexte.close();
+    }
+  }
+});
