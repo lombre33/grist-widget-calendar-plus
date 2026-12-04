@@ -166,7 +166,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   const flash = flasher.flash;
 
   // Le rôle de la personne dans l'agenda ouvert (app/rights/) : d'après GFS, ou seule d'après la preuve du propriétaire ; une indication, Grist seul refuse.
-  const rights = createRightsHost({ GfsLink, ownerProof: createOwnerProof({ grist }), onChange: () => { if (raw) applyState(); uiWindow.refresh(); } });
+  const rights = createRightsHost({ GfsLink, ownerProof: createOwnerProof({ grist }), onChange: () => { if (raw) applyState(); uiWindow.refresh(); uiCardWindow.refresh(); } });
   // Les images des Pièces jointes : le logo de la fiche, les logos des valeurs (lus et envoyés, attachment-images.js).
   const images = createAttachmentImages({ grist });
   const source = createSource(createGristPort(grist, { hosted: GfsLink.hosted === true || GfsLink.context?.() != null }), { onChange: next => { raw = next; applyState(); }, identity: identityOf(GfsLink, storage),
@@ -192,7 +192,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
 
   // Le volet de gauche : ses filtres passent sur les lignes avant le module ; son « … » ouvre la fenêtre des colonnes.
   const side = attachSide({ app: root, I18n, storage, goTo: day => shell.onState(calendar.aller(day)), onFilters: () => afterFilters(), onOpenColumns: () => openColumns(),
-    actions: { columnsProblem: () => columnsProblem(), removeAttribute: column => attributes.removeAttribute(column), removeProblem: attributes.removeProblem, agendas: null } });
+    actions: { columnsProblem: () => columnsProblem(), card: { open: () => uiCardWindow.open() }, removeAttribute: column => attributes.removeAttribute(column), removeProblem: attributes.removeProblem, agendas: null } });
   // Les agendas en lien (liens .ics relus à l'ouverture) : par-dessus, en lecture seule, au fuseau de la colonne Début.
   const linked = attachFeeds({ I18n, source, getState: () => state, record: entry => shell.record(entry), zone: () => adapter.timeZone() ?? browserZone(), today: () => side.today(),
     onChange: () => render() });
@@ -216,7 +216,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
     });
   }
   // « Simplifier l'affichage › Pour tous » : un geste de la pile Annuler / Rétablir, comme une table superposée.
-  const uiWindow = createUiWindow({ I18n, profile: ui, page: {
+  const uiPage = {
     problem: () => pageProblem(state?.status) ?? adminRefusal(state?.rights),
     refusal: refusalReason,
     // Les rôles connus : une colonne par rôle (d'après GFS) ; seule, le propriétaire règle pour tous.
@@ -226,7 +226,10 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
       const steps = await source.setUi(list);
       if (steps) shell.record({ key: 'done.ui', undo: steps.undo, redo: steps.redo, hint: source.keptInView() ? null : 'done.keepHint' });
     },
-  } });
+  };
+  // La roue règle la page ; « Simplifier sa fiche… » du « ⋯ » d'un agenda règle les outils de sa fiche (même liste, chacun ses endroits).
+  const uiWindow = createUiWindow({ I18n, profile: ui, page: uiPage });
+  const uiCardWindow = createUiWindow({ I18n, profile: ui, page: uiPage, scope: 'card' });
   // « Exporter » (barre et roue) : la fenêtre des formats, sur une période ; le .ics prend les lignes que montrent les filtres, au fuseau de la colonne Début, au nom de l'agenda.
   const exportIcs = createIcsExport({ lines: () => shownLines, zone: () => adapter.timeZone() ?? browserZone(), source: () => state?.tableId ?? '', name: () => adapter.tableName() ?? '', flash,
     refusal: () => (state?.status === 'ready' ? null : 'create.notReady') });
@@ -345,6 +348,6 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
     barEnd: shell.barEnd,
     // Le thème a changé : la couleur des tables superposées suit.
     redraw: () => drawCalendar(),
-    refresh() { source.relabel(); render(); columns.retranslate(); side.retranslate(); attributes.window.retranslate(); linked.window.retranslate(); recapWindow.retranslate(); exportWindow.retranslate(); uiWindow.retranslate(); agendaFiles.window.retranslate(); trash.window.retranslate(); moderation.window.retranslate(); admins.window.retranslate(); shell.refresh(); },
+    refresh() { source.relabel(); render(); columns.retranslate(); side.retranslate(); attributes.window.retranslate(); linked.window.retranslate(); recapWindow.retranslate(); exportWindow.retranslate(); uiWindow.retranslate(); uiCardWindow.retranslate(); agendaFiles.window.retranslate(); trash.window.retranslate(); moderation.window.retranslate(); admins.window.retranslate(); shell.refresh(); },
   };
 }

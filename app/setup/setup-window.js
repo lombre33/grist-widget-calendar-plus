@@ -40,7 +40,8 @@ export function createSetupWindow({ I18n, source, onSaved = () => {}, directorie
   let dirs = [];
   let lists = { people: WAITING, places: WAITING };
   const errorLine = h('p', { class: 'attr-error', role: 'alert' });
-  const say = key => { errorLine.textContent = key ? t(key) : ''; errorLine.hidden = !key; };
+  // La raison d'un refus se dit au bas du corps, qui défile : elle est amenée dans la vue (recette du 04/12 : le clic sur « Enregistrer » grisé paraissait mort).
+  const say = key => { errorLine.textContent = key ? t(key) : ''; errorLine.hidden = !key; if (key) errorLine.scrollIntoView?.({ block: 'nearest' }); };
   // La raison d'un choix grisé de la carte choisie (recette du 04/12 : elle s'écrivait au bas de la fenêtre, hors de la vue) : juste sous la carte, et amenée dans la vue.
   const detailReason = h('p', { class: 'attr-error setup-detail-reason', role: 'status', hidden: true });
   const refuse = text => { detailReason.textContent = text ?? ''; detailReason.hidden = !text; if (text) detailReason.scrollIntoView?.({ block: 'nearest' }); };

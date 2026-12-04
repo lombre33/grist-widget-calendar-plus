@@ -201,6 +201,7 @@ export const TEXTS = {
   'refusal.formula': { fr: 'Non enregistré : la colonne est calculée par une formule.', en: 'Not saved: the column is computed by a formula.' },
   'refusal.rights': { fr: 'Non enregistré : vos droits sur ce document ne le permettent pas.', en: 'Not saved: your rights on this document do not allow it.' },
   'refusal.column': { fr: 'Non enregistré : une colonne a changé. Rechargez la page.', en: 'Not saved: a column has changed. Reload the page.' },
+  'refusal.filled': { fr: 'Une colonne créée a déjà des valeurs : Calendrier+ ne la supprime pas. Vous pouvez le faire dans Grist.', en: 'A created column already has values: Calendar+ does not delete it. You can do it in Grist.' },
   'refusal.changed': { fr: 'La ligne a changé depuis dans Grist : Calendrier+ la laisse telle quelle, pour ne rien effacer de ce qui y a été écrit.', en: 'The row has changed in Grist since: Calendar+ leaves it as it is, so that nothing written there is lost.' },
   'refusal.other': { fr: 'Non enregistré : Grist a refusé le changement.', en: 'Not saved: Grist refused the change.' },
   // Le volet de gauche (app/side/) : mini-mois, agenda relié, période et une rubrique par attribut.

@@ -20,6 +20,8 @@ function agendaMenu({ agenda, t, actions, button }) {
     items.push({ id: 'admins', label: t('admins.menu'), sub: t('admins.menuSub'), disabled: !actions.admins || Boolean(problem), reason: actions.admins ? t(problem ?? '') : gristOnly,
       onPick: () => actions.admins.open() });
   }
+  // « Simplifier sa fiche… » (retour du 04/12 midi : la roue règle la page, le « ⋯ » les outils de la fiche de cet agenda) : jamais masqué, grisé hors de Grist.
+  if (agenda.kind === 'main') items.push({ id: 'card', label: t('agenda.card'), sub: t('agenda.cardSub'), disabled: !actions.card, reason: gristOnly, onPick: () => actions.card.open() });
   if (agenda.kind === 'main' && actions.closeAgenda && actions.agendaOpen?.()) items.push({ id: 'close', label: t('agenda.close'), sub: t('agenda.closeSub'), onPick: () => actions.closeAgenda() });
   else items.push({ id: 'remove', label: t('agenda.remove'), sub: t(agenda.kind === 'feed' ? 'agenda.removeFeedSub' : 'agenda.removeTableSub'), disabled: !actions.remove, reason: gristOnly, onPick: () => actions.remove(agenda) });
   openMenu({ anchor: button, label: t('agenda.more', { name: agenda.name }), id: 'side-agenda-menu', items });
