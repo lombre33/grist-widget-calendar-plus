@@ -226,7 +226,7 @@ const CATALOGUE = JSON.parse(fs.readFileSync(path.join(root, 'modeles/modeles.js
     await page.keyboard.press('Escape');
   });
 
-  await essai('« À modérer » (maquette cible) : les deux exemples proposés se disent sur leur carte et dans la barre ; « Valider » puis « Publier » écrivent Status (deux étapes, 0.73.0) ; Annuler le rend', async () => {
+  await essai('« À modérer » (maquette cible) : les deux exemples proposés se disent sur leur carte et dans la barre ; « Valider » puis « Publier » écrivent Status (deux étapes, 0.74.0) ; Annuler le rend', async () => {
     const bouton = cadre.locator('#app-moderate');
     await bouton.waitFor();
     assert.equal(await bouton.getAttribute('aria-label'), 'À modérer (2)');

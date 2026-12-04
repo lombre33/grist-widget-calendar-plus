@@ -11,6 +11,7 @@ import { helperFormulas } from './responses.js';
 import { exampleEventsAction, exampleMacrosAction, parseSettings, settingsText, templateColumnActions, templateDisplayActions, templateSettings } from './agenda-templates.js';
 import { MACROS_TABLE } from './macros.js';
 import { unnamedAgenda } from './unnamed.js';
+import { roomExamples } from '../templates/rooms.js';
 
 const SETTINGS = AGENDA_COLUMNS.settings;
 const blank = value => value === null || value === undefined || value === '' || value === 0 || value === false || (Array.isArray(value) && value.length <= 1);
@@ -71,9 +72,17 @@ async function removalActions(port, made) {
   ];
 }
 
+// Les exemples d'un modèle sur les salles de la table des lieux (rooms.js) : la table relue ; illisible, les exemples restent sans salle.
+async function examplesOf(port, template) {
+  if (!template.rooms) return template.examples();
+  let rows = [];
+  try { rows = rowsOf(await port.fetchTable(template.rooms.table)); } catch (error) { rows = []; }
+  return roomExamples(template.examples(), rows, template.rooms);
+}
+
 // Les exemples d'un modèle (le troisième lot) : les macros d'abord, dont Grist rend les numéros, puis les événements qui les citent. Rend { macros, events } (numéros de lignes).
 async function addExamples({ state, port, pending }, template, agendaId, now) {
-  const examples = template.examples();
+  const examples = await examplesOf(port, template);
   const macroAction = exampleMacrosAction(state.model.tables, examples, now);
   const macros = macroAction ? (await pending.track(port.apply([macroAction])))?.[0] ?? [] : [];
   const macroIds = Object.fromEntries((examples.macros ?? []).map((m, i) => [m.key, macros[i]]));
@@ -121,7 +130,7 @@ export function agendaGestures({ state, port, pending, reload, identity, current
     const made = { id, createdTables, createdSettings, createdColumns: plan.createdColumns, helperColumns: plan.helperColumns, createdMacros: plan.createdMacros, restore: [], macros: [], events: [] };
     try {
       await open(id);
-      const shows = templateDisplayActions(state.model.tables, made.createdColumns);
+      const shows = templateDisplayActions(state.model.tables, made.createdColumns, template);
       if (shows.length) await pending.track(port.apply(shows));
       if (await bestEffort(plan.choiceActions)) made.restore = plan.restore;
       if (examples && template) Object.assign(made, await addExamples({ state, port, pending }, template, id, now));

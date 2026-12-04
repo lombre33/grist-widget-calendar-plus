@@ -244,8 +244,10 @@ test('cartes de sorte (retour du 03/12) : prête et choisie se distinguent ; tou
     await page.waitForFunction(() => document.querySelector('#app-attribute-window .attr-card[data-kind="person"]')?.getAttribute('aria-disabled') === null);
     const style = kind => fenetre.locator(`.attr-card[data-kind="${kind}"]`).evaluate(el => { const c = getComputedStyle(el); return { bord: c.borderTopStyle, fond: c.backgroundColor, couleur: c.color }; });
     assert.equal(await fenetre.locator('.attr-card[data-kind="tag"] .attr-card-badge').count(), 0);
-    // Retours du 03/12 : Indicateur, Lien, Date et Texte se créent (la fiche existe), Action aussi (ses colonnes dans la table lue) ; plus aucune sorte grisée ici.
-    assert.deepEqual(await fenetre.locator('.attr-card[aria-disabled="true"]').evaluateAll(els => els.map(e => e.dataset.kind)), []);
+    // Retours du 03/12 : Indicateur, Lien, Date et Texte se créent (la fiche existe), Action aussi (ses colonnes dans la table lue) ; seul Lieu est grisé ici, sans table de lieux
+    // (consigne 017 : test/navigateur/lieux.test.mjs).
+    await page.waitForFunction(() => document.querySelector('#app-attribute-window .attr-card[data-kind="place"] .attr-card-badge')?.textContent === 'Sans lieux');
+    assert.deepEqual(await fenetre.locator('.attr-card[aria-disabled="true"]').evaluateAll(els => els.map(e => e.dataset.kind)), ['place']);
     await fenetre.locator('.attr-card[data-kind="act"]').click();
     assert.deepEqual(await fenetre.locator('.attr-value').evaluateAll(els => els.map(e => e.dataset.value)), ['Présent·e', 'Peut-être', 'Absent·e'], 'une pastille par valeur');
     assert.match(await fenetre.locator('.attr-summary').textContent(), /une colonne Texte par choix \(Réponse · Présent·e, Réponse · Peut-être, Réponse · Absent·e\)/);

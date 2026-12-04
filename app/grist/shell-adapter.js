@@ -72,7 +72,7 @@ export function creationInfoOf(state, hosted = false, tables = []) {
   // Les attributs de la fiche, dans son ordre (fiche D) ; jamais la Personne (sa ligne à elle), la Description, ni le statut d'un agenda modéré (l'événement naît « Proposé »).
   const color = (state.attributes ?? []).find(column => column.id === state.mapping?.color) ?? columnFor(state, 'color');
   const fields = creationFields({ colorColumn: color, attributes, fields: state.fields ?? [],
-    skip: [state.mapping?.person, state.mapping?.description, moderationOf(state)?.column], presentation: state.presentation, labels: state.attributeLabels ?? new Map() });
+    skip: [state.mapping?.person, state.mapping?.description, moderationOf(state)?.column], presentation: state.presentation, labels: state.attributeLabels ?? new Map(), allowed: state.attributeAllowed ?? new Map() });
   return {
     table: state.tableId,
     agenda: state.agenda?.name ?? state.tableId,
@@ -97,7 +97,7 @@ export function detailsOf(state, id, words, me = null) {
     return eventDetails({ table: split.tableId, row: overlay?.rows.find(r => r.id === split.rowId) ?? null, colorColumn: column('color'), descriptionColumn: column('description'), words });
   }
   // Dans un agenda ouvert, son nom plutôt que la table commune Calendrier_Events.
-  return eventDetails({ table: state.agenda?.name ?? state.tableId, row: state.rows.find(r => r.id === id) ?? null, attributes: state.attributes, fields: state.fields ?? [], labels: state.attributeLabels, logos: state.attributeLogos ?? new Map(), colorColumn: columnFor(state, 'color'),
+  return eventDetails({ table: state.agenda?.name ?? state.tableId, row: state.rows.find(r => r.id === id) ?? null, attributes: state.attributes, fields: state.fields ?? [], labels: state.attributeLabels, logos: state.attributeLogos ?? new Map(), allowed: state.attributeAllowed ?? new Map(), colorColumn: columnFor(state, 'color'),
     descriptionColumn: columnFor(state, 'description'), roleColumns: { title: columnFor(state, 'title'), place: columnFor(state, 'place') }, words, answers: answerBlocks(state.actions, state.rows.find(r => r.id === id) ?? null, me),
     presentation: state.presentation, createdBy: provenanceOf(state, state.rows.find(r => r.id === id) ?? null, 'created'),
     reviews: reviewsOf(state, state.rows.find(r => r.id === id) ?? null) });

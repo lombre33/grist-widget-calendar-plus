@@ -54,5 +54,5 @@
   }],
   "ouverture": { "fichier": true, "nouveau": true, "modele": true },
   "modeles": { "catalogue": "calendrier/modeles.json" },
-  "actions": { "ouvrir": ["agenda"], "choisir": [], "personnes": { "choisir": true, "reference": true } }
+  "actions": { "ouvrir": ["agenda"], "choisir": [], "personnes": { "choisir": true, "reference": true }, "lieux": { "reference": true } }
 }

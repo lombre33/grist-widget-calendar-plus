@@ -8,7 +8,7 @@ const FR = Object.freeze({
   Agenda: 'Agenda', Title: 'Titre', Start: 'Début', End: 'Fin', Category: 'Catégorie', Place: 'Lieu', Person: 'Personne', Description: 'Description',
   // Colonnes des modèles (app/templates/)
   Themes: 'Thématiques', Audience: 'Public cible', Organizer: 'Organisateur', Partners: 'Partenaires', Macro: 'Macro-événement', Status: 'Statut', Registration: 'Inscription',
-  Seats: 'Places', Approval: 'Validation', HalfDay: 'Demi-journée', Resource: 'Ressource', Attendees: 'Participants', Booking: 'Réservation', Project: 'Projet', Stage: 'Étape',
+  Seats: 'Places', Approval: 'Validation', HalfDay: 'Demi-journée', Resource: 'Ressource', Room: 'Salle', Attendees: 'Participants', Booking: 'Réservation', Project: 'Projet', Stage: 'Étape',
   Progress: 'Avancement', Deliverable: 'Livrable', Topic: 'Thème', Materials: 'Supports', Body: 'Instance', AgendaLink: 'Ordre du jour', Minutes: 'Compte rendu',
   Channel: 'Canal', Editorial: 'Étape éditoriale', PublishedLink: 'Lien publié', Duty: 'Service',
   // Colonnes créées au premier geste (corbeille, répétition : recette du 04/12)

@@ -45,9 +45,17 @@ export function logosOf(rows, colId) {
   return logos;
 }
 
+// Les lignes qu'un attribut propose quand ses choix sont limités (`rule` : { column, value }, choiceFilters d'agenda-templates.js) : Set des numéros, ou null (toutes). Une colonne
+// absente de la table visée ne limite rien.
+export function allowedRows(rows, rule) {
+  if (!rule || !(rows ?? []).some(row => Object.hasOwn(row, rule.column))) return null;
+  return new Set(rows.filter(row => row[rule.column] === rule.value).map(row => row.id));
+}
+
 // Le texte des lignes citées par chaque colonne Référence donnée, et les logos des valeurs des attributs (`withLogos` : les colonnes qui en ont). Une table illisible donne null.
-// Rend { labels: Map(colId → Map(id → texte) | null), logos: Map(colId → Map(id → pièce jointe)) }.
-export async function refReads(state, port, columns, withLogos = new Set()) {
+// `filters` : { colId : { column, value } }, les choix limités (les salles d'une table des lieux, consigne 017).
+// Rend { labels: Map(colId → Map(id → texte) | null), logos: Map(colId → Map(id → pièce jointe)), allowed: Map(colId → Set(id)) }.
+export async function refReads(state, port, columns, withLogos = new Set(), filters = {}) {
   const rowsByTable = new Map();
   const read = async tableId => {
     if (!rowsByTable.has(tableId)) {
@@ -57,14 +65,17 @@ export async function refReads(state, port, columns, withLogos = new Set()) {
   };
   const labels = new Map();
   const logos = new Map();
+  const allowed = new Map();
   for (const column of columns) {
     if (!column?.target) continue;
     const rows = await read(column.target);
     labels.set(column.id, rows ? labelsOf(rows, shownColumn(state.model, column)) : null);
     const logo = withLogos.has(column.id) ? logoColumnOf(state.model, column, state.presentation) : null;
     if (rows && logo) logos.set(column.id, logosOf(rows, logo));
+    const only = rows ? allowedRows(rows, filters?.[column.id]) : null;
+    if (only) allowed.set(column.id, only);
   }
-  return { labels, logos };
+  return { labels, logos, allowed };
 }
 
 // Les logos des valeurs tapées (value-logos.js), lus dans la table des valeurs quand elle existe et qu'elle est la nôtre : { rows, logos: Map(colId → Map(valeur → pièce jointe)) }.
