@@ -5,7 +5,8 @@
 //  2. Clics : chaque bouton (actif ou grisé), cliqué, change quelque chose À L'ÉCRAN (capture de toute la page de Grist avant et après) ; un bouton grisé dit sa raison.
 //     C'est ce qui manquait le 04/12 : « Plus d'options » et « Modifier » écrivaient ou sélectionnaient sans que rien ne se voie.
 // Lancer Grist (`sh test/grist/lancer-grist.sh`), puis `node test/grist/recette.cjs`. CAL_ZONES= filtre les zones par nom ; CAL_CLICS=0 saute les clics ;
-// CAL_LANGUE=en passe la recette des libellés en anglais. Le bilan (Markdown, JSON et captures) va dans CAL_BILAN (par défaut le dossier temporaire, calendrier-recette/) : il se reporte à la main dans docs/recette.md.
+// CAL_LANGUE=en passe la recette des libellés en anglais ; CAL_PROFIL=tout passe d'abord « Tout réafficher pour tous » (le profil PUI masque la rubrique Agendas,
+// Heures | Événements, Sans date, les vues Jour, Personnalisée et Gantt : docs/recette.md, partie 1). Le bilan (Markdown, JSON et captures) va dans CAL_BILAN (par défaut le dossier temporaire, calendrier-recette/) : il se reporte à la main dans docs/recette.md.
 const path = require('node:path');
 const fs = require('node:fs');
 const { demarrer, creerDocument, ouvrir } = require('./labo.cjs');
@@ -23,6 +24,8 @@ const DESTRUCTIFS = [
   [/Fermer l'agenda|Close the calendar/i, 'essais-modeles.cjs'],
   [/Tout réafficher pour tous|Show everything again for everyone/i, 'essais-ui.cjs'],
   [/^(Licence|License)/i, 'lien externe'],
+  // Ceux qui vident la zone qu'on balaie (après eux, « À modérer » n'a plus rien à montrer).
+  [/^(Publier|Publish|Refuser|Reject)$/i, 'essais-modeles.cjs (« À modérer »)'],
 ];
 
 const JOUR = 86400;
@@ -64,6 +67,16 @@ const noter = (zone, regle, detail, extra = {}) => { constats.push({ zone, regle
   await win.locator('.pp-modal-box').waitFor({ state: 'hidden', timeout: 30000 });
   await cadre.locator('#calendar .cal-carte:visible, #calendar .cal-evt:visible').first().waitFor({ timeout: 20000 });
   process.stdout.write(`agenda PUI créé (document ${doc.id})\n`);
+  if (process.env.CAL_PROFIL === 'tout') {
+    await cadre.click('#app-settings');
+    await cadre.click('#app-settings-menu [data-id="simplify"]');
+    await cadre.locator('#app-ui-title').waitFor();
+    await cadre.click('.app-ui-action[data-focus="all"]');
+    await cadre.click('.app-ui-action[data-focus="mine"]');
+    await page.keyboard.press('Escape');
+    await attendre(async () => (await cadre.locator('#app').getAttribute('data-hide')) === null);
+    process.stdout.write('profil PUI levé : tout réaffiché pour tous\n');
+  }
 
   // Les colonnes des tables de l'agenda : un identifiant visible là où la colonne a un autre libellé est un défaut.
   const colonnes = [];
@@ -146,7 +159,12 @@ const noter = (zone, regle, detail, extra = {}) => { constats.push({ zone, regle
     const resume = { zone: zone.nom, boutons: 0, cliques: 0, sansEffet: [], destructifs: [], textes: 0 };
     try {
       await retour(zone);
-    } catch (e) { noter(zone.nom, 'ouverture', `la zone ne s'ouvre pas : ${String(e.message).split('\n')[0]}`); bilanZones.push(resume); continue; }
+    } catch (e) {
+      noter(zone.nom, 'ouverture', `la zone ne s'ouvre pas : ${String(e.message).split('\n')[0]}`);
+      await page.screenshot({ path: path.join(sortie, `${LANGUE}-ouverture-${zone.nom.replace(/[^\p{L}\p{N}]+/gu, '-')}.png`) }).catch(() => {});
+      bilanZones.push(resume);
+      continue;
+    }
     await page.screenshot({ path: path.join(sortie, `${LANGUE}-${zone.nom.replace(/[^\p{L}\p{N}]+/gu, '-')}.png`) });
     // Libellés : tout le texte visible du cadre (la zone ouverte et ce qui l'entoure).
     const textes = await cadre.evaluate(() => {

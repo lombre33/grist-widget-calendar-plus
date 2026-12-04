@@ -190,9 +190,16 @@ const CATALOGUE = JSON.parse(fs.readFileSync(path.join(root, 'modeles/modeles.js
     assert.deepEqual(['Participation_Going', 'Participation_Maybe', 'Participation_By'].map(id => colonne(cols, id).fields.label), ['Participation · Je participe', 'Participation · Peut-être', 'Participation · par']);
     assert.deepEqual([colonne(cols, 'Participation_By').fields.formula, colonne(cols, 'Participation_By').fields.recalcWhen], ['user.Email', 2]);
     const lignes = await doc.api.table(doc.id, 'Calendrier_Events');
-    const visibles = (await cadre.locator('.cal-carte:visible').allInnerTexts()).join('\n');
-    const seul = l => lignes.filter(m => m.fields.Title === l.fields.Title).length === 1 && visibles.includes(l.fields.Title);
-    const cible = lignes.find(l => l.fields.Participation_Going && !l.fields.Participation_Maybe && String(l.fields.Participation_Going).split('\n').length === 1 && seul(l));
+    // Le cadre étroit montre un jour à la fois (onglets) : l'exemple cherché peut être un autre jour que celui du lancement. On passe les onglets jusqu'à le voir
+    // (l'essai échouait certains jours de la semaine, recette du 04/12).
+    let cible = null;
+    const onglets = await cadre.locator('.cal-onglet[data-jour]').count();
+    for (let i = -1; i < onglets && !cible; i++) {
+      if (i >= 0) await cadre.locator('.cal-onglet[data-jour]').nth(i).click();
+      const visibles = (await cadre.locator('.cal-carte:visible').allInnerTexts()).join('\n');
+      const seul = l => lignes.filter(m => m.fields.Title === l.fields.Title).length === 1 && visibles.includes(l.fields.Title);
+      cible = lignes.find(l => l.fields.Participation_Going && !l.fields.Participation_Maybe && String(l.fields.Participation_Going).split('\n').length === 1 && seul(l)) ?? null;
+    }
     assert.ok(cible, 'un exemple avec une seule réponse');
     await cadre.locator('.cal-carte:visible', { hasText: cible.fields.Title }).first().click();
     const fiche = cadre.locator('.app-bubble');
