@@ -72,7 +72,7 @@ export function creationInfoOf(state, hosted = false, tables = []) {
   const attributes = (state.attributes ?? []).filter(column => column.id !== state.mapping?.person);
   // Les attributs de la fiche, dans son ordre (fiche D) ; jamais la Personne (sa ligne à elle), la Description, ni le statut d'un agenda modéré (l'événement naît « Proposé »).
   const color = (state.attributes ?? []).find(column => column.id === state.mapping?.color) ?? columnFor(state, 'color');
-  const fields = creationFields({ colorColumn: color, attributes, fields: state.fields ?? [],
+  const fields = creationFields({ colorColumn: color, attributes, fields: state.fields ?? [], order: state.attributeOrder ?? null,
     skip: [state.mapping?.person, state.mapping?.description, moderationOf(state)?.column], presentation: state.presentation, labels: state.attributeLabels ?? new Map(), allowed: state.attributeAllowed ?? new Map() });
   return {
     table: state.tableId,
@@ -101,7 +101,7 @@ export function detailsOf(state, id, words, me = null) {
   return eventDetails({ table: state.agenda?.name ?? state.tableId, row: state.rows.find(r => r.id === id) ?? null, attributes: state.attributes, fields: state.fields ?? [], labels: state.attributeLabels, logos: state.attributeLogos ?? new Map(), allowed: state.attributeAllowed ?? new Map(), colorColumn: columnFor(state, 'color'),
     descriptionColumn: columnFor(state, 'description'), roleColumns: { title: columnFor(state, 'title'), place: columnFor(state, 'place') }, words, answers: answerBlocks(state.actions, state.rows.find(r => r.id === id) ?? null, me),
     presentation: state.presentation, createdBy: provenanceOf(state, state.rows.find(r => r.id === id) ?? null, 'created'),
-    reviews: reviewsOf(state, state.rows.find(r => r.id === id) ?? null) });
+    reviews: reviewsOf(state, state.rows.find(r => r.id === id) ?? null), order: state.attributeOrder ?? null });
 }
 
 // Pourquoi on ne peut pas répondre à une Action (une clé de texte), ou null : la lecture seule, une table des réponses illisible, une ligne d'ailleurs.

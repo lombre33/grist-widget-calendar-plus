@@ -1,5 +1,5 @@
-// Les morceaux de la fenêtre unique d'un agenda, en DOM : les cartes (l'essentiel, les attributs, « Nouvel attribut »), comme la grille de « Nouvel attribut » (retour d'Antoine
-// du 03/12 : « une bonne base »), et le détail de la carte choisie. Sans état : setup-window.js les redessine à chaque geste.
+// Les morceaux de la fenêtre unique d'un agenda, en DOM : le réglage du champ choisi (un rôle, un attribut, « Nouvel attribut »), au milieu de la fenêtre (maquette A+ du
+// 04/12/2026 ; la liste est dans setup-list.js). Sans état : setup-window.js les redessine à chaque geste.
 import { h } from '../../kit/js/dom.js';
 import { TEMPLATES, badgeOf } from '../grist/attribute-actions.js';
 import { choicesFor } from '../grist/mapping.js';
@@ -12,30 +12,6 @@ import { isRefTagColumn } from '../grist/tags.js';
 
 // Les sortes à créer qui ne sont pas une simple colonne : leur détail dit ce qu'elles sont.
 const SPECIAL_KINDS = Object.freeze(['person', 'place', 'act', 'macro']);
-
-const ROLE_ICONS = { title: 'text', start: 'date', end: 'date', color: 'tag', place: 'text', person: 'person', description: 'text' };
-
-// Une carte : son icône, son badge (requis, nouveau, à choisir), son nom et ce qu'elle tient. `pressed` : choisie ; `problem` : bordure d'alerte et raison en infobulle.
-export function card({ key, icon, name, sub = '', badge = null, pressed = false, problem = null, colId = null, isType = false, t, onPick }) {
-  return h('button', {
-    type: 'button', class: `attr-card setup-card attr-icon-${icon}${problem ? ' setup-card-problem' : ''}`, 'aria-pressed': String(pressed), dataset: { card: key, col: colId ?? '', type: isType ? 'true' : undefined },
-    title: problem ? t(problem) : sub, on: { click: () => onPick(key) },
-  }, h('span', { class: 'attr-card-top' }, h('span', { class: 'attr-card-icon', 'aria-hidden': 'true' }), badge ? h('span', { class: 'attr-card-badge' }, badge) : null),
-  h('span', { class: 'setup-card-name' }, name), sub ? h('small', { class: 'setup-card-sub' }, sub) : null);
-}
-
-export function roleCard(info, { t, selected, onPick }) {
-  const badge = info.required ? t('setup.required') : null;
-  return card({ key: info.key, icon: ROLE_ICONS[info.role], name: t(`col.role.${info.role}`), sub: info.label ?? t('setup.unset'), badge, pressed: selected === info.key, problem: info.problem, colId: info.colId, t, onPick });
-}
-
-export function attributeCard(info, { t, selected, onPick, typeId }) {
-  const isType = Boolean(info.colId) && info.colId === typeId;
-  const badge = info.isNew ? t('setup.newBadge') : isType ? t('setup.typeBadge') : null;
-  return card({ key: info.key, icon: info.kind === 'ref' ? 'one' : info.kind, name: info.label || '…', sub: t(`attr.tpl.${info.kind}`), badge, pressed: selected === info.key, colId: info.colId, isType, t, onPick });
-}
-
-export const newCard = ({ t, selected, onPick }) => card({ key: 'new', icon: 'plus', name: t('setup.new'), pressed: selected === 'new', t, onPick });
 
 // Une rangée de pastilles qu'on presse (une colonne pour un rôle ; plusieurs colonnes à utiliser). Une pastille qui ne convient pas reste visible, grisée (charte : grisé, jamais
 // masqué) : son infobulle dit pourquoi, et son clic aussi (onRefused).

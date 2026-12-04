@@ -96,6 +96,8 @@ async function readLines(state, port, savedAttributes) {
     agendas: await trashAgendas(port, columns, trashed) };
   state.unreadable = result.unreadable;
   state.attributes = attributes;
+  // L'ordre de « Colonnes et attributs », attributs et champs mêlés : l'encadré de la fiche et la bulle de création le suivent.
+  state.attributeOrder = Array.isArray(savedAttributes) ? [...savedAttributes] : null;
   state.fields = fieldColumns(columns, state.mapping, savedAttributes);
   state.attributeLabels = labels;
   state.attributeLogos = logos;

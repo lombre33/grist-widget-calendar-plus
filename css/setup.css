@@ -1,13 +1,8 @@
-/* La fenêtre unique d'un agenda (app/setup/) : les cartes de « Nouvel attribut » (css/app.css, .attr-grid, .attr-card), le détail de la carte choisie, l'aperçu de la fiche. */
-.setup-table { margin: 0 0 4px; }
+/* « Colonnes et attributs » d'un agenda (app/setup/), sur la maquette A+ choisie par Antoine le 04/12/2026 : la liste des champs à gauche, le réglage au milieu, l'aperçu de la
+   vraie fiche à droite ; les cartes de « Nouvel attribut » (css/app.css, .attr-grid, .attr-card) dans le réglage. Le cadre est commun (css/fenetres.css). */
 .setup-heading { margin: 12px 0 6px; color: var(--text-muted); font-size: 11px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; }
-.setup-grid { margin: 0; }
-.setup-card { min-height: 58px; }
 .setup-card-name { font-weight: 600; }
 .setup-card-sub { max-width: 100%; overflow: hidden; color: var(--text-muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
-.setup-card[aria-pressed="true"] .setup-card-sub { color: inherit; }
-.setup-card-problem { border-color: var(--danger); }
-.setup-detail:not(:empty) { margin: 10px 0 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm, 7px); background: var(--surface-sunken); }
 .setup-detail .attr-desc, .setup-detail .attr-note { margin: 0 0 8px; }
 .setup-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
 .setup-tabs { display: flex; gap: 4px; margin: 0 0 8px; border-bottom: 1px solid var(--border); }
@@ -16,19 +11,8 @@
 .setup-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .setup-type { margin: 6px 0; padding-left: 0; }
 .setup-remove { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin: 8px 0 0; }
-.setup-preview { padding: 10px 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow-float); }
-.setup-preview-title { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
-.setup-preview-list { margin: 0 0 6px; padding: 0; list-style: none; }
-.setup-preview-row { display: grid; grid-template-columns: 14px minmax(90px, 30%) 1fr; align-items: center; gap: 8px; padding: 5px 6px; border-top: 2px solid transparent; border-radius: var(--radius-sm, 7px); cursor: grab; }
-.setup-preview-row:hover, .setup-preview-row:focus-visible { background: var(--surface-sunken); outline: 0; }
-.setup-preview-row:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
-.setup-preview-row.is-dragged { opacity: .45; }
-.setup-preview-row.is-target { border-top-color: var(--accent); }
-.setup-preview-name { color: var(--text-muted); font-size: 12px; }
-.setup-preview-value { min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
 .setup-grip { width: 14px; height: 14px; background-color: var(--text-muted); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01'/%3E%3C/svg%3E") center / contain no-repeat; }
 .attr-icon-plus .attr-card-icon { -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E") center / contain no-repeat; }
-@media (max-width: 760px) { .attr-grid.setup-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .setup-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-bottom: 4px; }
 .setup-top .columns-new { flex: 1 1 auto; }
 /* Les logos des valeurs tapées (value-logos-row.js, point 6 du 04/12) : une ligne par valeur, sa vignette, « Choisir une image… », « Retirer ». */
@@ -41,3 +25,93 @@
 .setup-logo-value { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 .setup-logo-state { margin: 0; }
 .setup-logo-file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+/* Les trois colonnes : chacune défile à part ; l'en-tête et le pied de la fenêtre ne bougent pas. */
+#app-setup-window .pp-modal-body { position: relative; display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.setup-a { flex: 1 1 auto; display: grid; grid-template-columns: 250px minmax(0, 1fr) minmax(360px, 440px); min-height: 0; }
+.setup-a > * { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.setup-list { padding: 10px 10px 14px 14px; border-right: 1px solid var(--border); }
+.setup-list .setup-heading { margin: 10px 0 4px 6px; }
+.setup-li-group { display: flex; flex-direction: column; gap: 1px; }
+.setup-li { display: flex; align-items: center; gap: 6px; box-sizing: border-box; width: 100%; min-height: 30px; padding: 4px 8px; border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.setup-li:hover { background: var(--surface-sunken); }
+.setup-li[aria-pressed="true"] { border-color: var(--accent-soft-border); background: var(--accent-soft); color: var(--accent-ink); }
+.setup-li.is-problem { box-shadow: inset 3px 0 0 var(--danger); }
+.setup-li.is-problem .setup-card-sub { color: var(--danger-ink); }
+.setup-li.is-target { box-shadow: inset 0 2px 0 var(--accent); }
+.setup-li-attr { cursor: grab; }
+.setup-li .setup-card-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.setup-li .setup-card-sub { flex: 1 1 auto; min-width: 24px; margin-left: auto; text-align: right; }
+.setup-li[aria-pressed="true"] .setup-card-sub { color: inherit; }
+.setup-li-icon { display: inline-flex; flex: none; color: var(--text-muted); }
+.setup-li[aria-pressed="true"] .setup-li-icon { color: inherit; }
+.setup-li .setup-grip { flex: none; opacity: .55; }
+.setup-li-new { margin-top: 6px; border: 1px dashed var(--border-strong); color: var(--accent-ink); }
+.setup-badge { flex: none; padding: 0 5px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-sunken); color: var(--text-muted); font-size: 10.5px; font-weight: 650; line-height: 15px; }
+.setup-badge.is-new { border-color: var(--accent-soft-border); background: var(--accent-soft); color: var(--accent-ink); }
+.setup-mark { flex: none; width: 12px; height: 12px; background-color: currentColor; opacity: .7; -webkit-mask: var(--mark) center / contain no-repeat; mask: var(--mark) center / contain no-repeat; }
+.setup-mark-filter { --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 5h18l-7 8v6l-4 2v-8z'/%3E%3C/svg%3E"); }
+.setup-mark-hidden { --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='11' width='14' height='10' rx='2'/%3E%3Cpath d='M8 11V8a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E"); }
+.setup-list-hint { margin: 10px 4px 0; font-size: 11.5px; }
+.setup-top { margin: 0 0 2px; }
+.setup-table-why { margin: 4px 0; }
+
+/* Le réglage du champ choisi. « Tous les champs » ne sert que sous 560 px de large, où la liste et le réglage se suivent. */
+.setup-editor { padding: 12px 18px 18px; }
+.setup-editor-title { margin: 0 0 6px; font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+.setup-editor-none { margin-top: 4px; }
+.setup-back { display: none; align-items: center; gap: 4px; margin: 0 0 6px -8px; }
+
+/* L'aperçu : la vraie fiche (event-card.js) posée dans la colonne, qu'on règle en cliquant ses parties. */
+.setup-preview { padding: 10px 14px 16px; border-left: 1px solid var(--border); background: var(--surface-sunken); }
+.setup-pv-head { display: flex; flex-direction: column; gap: 6px; margin: 0 0 8px; }
+.setup-pv-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.setup-pv-space { flex: 1 1 auto; }
+.setup-pv-label { color: var(--text-muted); font-size: 12px; }
+.setup-next { display: inline-flex; align-items: center; gap: 2px; padding: 4px 6px; }
+.setup-pv-reason { margin: 0 0 6px; color: var(--accent-ink); }
+.setup-pv-note { margin: 8px 2px 0; font-size: 11.5px; }
+.setup-zones { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0 0 8px; }
+.setup-zones-label { margin-right: 2px; color: var(--text-muted); font-size: 11.5px; }
+.setup-zone { height: 24px; padding: 0 8px; border: 1px dashed var(--border-strong); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
+.setup-zone:hover, .setup-zone.is-target { border-style: solid; border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
+.is-dragging .setup-zone { border-color: var(--accent-soft-border); }
+.setup-fiche.app-bubble { position: relative; z-index: auto; left: auto; top: auto; width: 100%; max-width: 480px; max-height: none; margin: 0 auto; overflow: visible; }
+.setup-fiche .app-bubble-tools { visibility: hidden; }
+.setup-fiche :is(input, textarea, select, button, a, label) { pointer-events: none; }
+.setup-fiche :is(.app-bubble-band, .app-bubble-title, .app-bubble-subtitle, .app-bubble-when, .app-bubble-row, .app-panel-row, .app-bubble-description, .app-bubble-logo) { border-radius: 6px; cursor: pointer; }
+.setup-fiche :is(.app-bubble-band, .app-bubble-title, .app-bubble-subtitle, .app-bubble-when, .app-bubble-row, .app-panel-row, .app-bubble-description, .app-bubble-logo):hover { outline: 2px dashed var(--accent); outline-offset: 1px; }
+.setup-fiche .is-selected { outline: 2px solid var(--accent); outline-offset: 1px; }
+.setup-fiche .app-panel-row[data-col] { cursor: grab; }
+.setup-fiche .app-panel-row.is-target { box-shadow: 0 -2px 0 var(--accent); }
+.setup-filters { display: flex; flex-direction: column; gap: 6px; max-width: 280px; margin: 0 auto; }
+.setup-filter-rubric { display: flex; flex-direction: column; align-items: stretch; width: 100%; padding: 4px 8px 6px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.setup-filter-rubric:hover { border-color: var(--accent-soft-border); }
+.setup-filter-rubric .side-row { cursor: inherit; }
+.setup-filters-more { padding: 2px 4px; color: var(--text-muted); font-size: 11.5px; }
+
+/* « Agrandir » et « Aperçu » : la fiche à sa vraie taille, par-dessus le contenu de la fenêtre (l'en-tête et le pied restent). */
+.setup-big { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 6px; padding: 10px 16px 16px; overflow-y: auto; overscroll-behavior: contain; background: var(--surface-sunken); }
+.setup-big .setup-pv-head { margin: 0; }
+.setup-big .setup-zones { margin: 0; }
+.setup-big-title { font-size: 13.5px; }
+.setup-big .setup-fiche { flex: none; }
+
+/* Moins large : l'aperçu passe sous le bouton « Aperçu » de l'en-tête ; à 700 × 400, la liste et le réglage côte à côte ; plus étroit encore, l'une puis l'autre. */
+@media (min-width: 1040px) { .setup-pv-open { display: none; } }
+@media (max-width: 1039px) {
+  .setup-a { grid-template-columns: 230px minmax(0, 1fr); }
+  .setup-a > .setup-preview { display: none; }
+}
+@media (max-width: 759px) {
+  .setup-a { grid-template-columns: 200px minmax(0, 1fr); }
+  .setup-list { padding-left: 10px; }
+  .setup-li-place { display: none; }
+  .setup-editor { padding: 10px 14px 16px; }
+}
+@media (max-width: 559px) {
+  .setup-a { grid-template-columns: minmax(0, 1fr); }
+  .setup-a[data-nav="list"] > .setup-editor, .setup-a[data-nav="edit"] > .setup-list { display: none; }
+  .setup-list { border-right: 0; }
+  .setup-back { display: inline-flex; }
+}

@@ -1,0 +1,37 @@
+/* Le cadre commun des fenêtres (app/ui/frame.js, refonte du 04/12/2026 sur la maquette A+ choisie par Antoine), par-dessus la base du kit (kit/css/windows.css) qu'on ne
+   modifie pas : l'en-tête porte le titre, une phrase et la croix ; le pied, à gauche, ce qui sera écrit ; la question avant de perdre un brouillon prend la place des boutons.
+   Des boutons et des segments communs : .app-btn (un geste secondaire), .app-seg (un choix parmi quelques-uns). Jetons du kit seulement. */
+.app-win-head { display: flex; align-items: flex-start; gap: 10px; }
+.app-win-titles { flex: 1 1 auto; min-width: 0; }
+.app-win-sub { margin: 3px 0 0; color: var(--text-muted); font-size: 12px; line-height: 1.4; }
+.app-win-sub[hidden] { display: none; }
+.app-win-tools { display: flex; flex: none; align-items: center; gap: 6px; }
+.app-win-tools:empty { display: none; }
+.app-win-x { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 28px; height: 28px; margin: -5px -8px 0 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--text-muted); cursor: pointer; }
+.app-win-x:hover { background: var(--surface-sunken); color: var(--text); }
+/* Ce que « Enregistrer » écrira, ou la règle de la fenêtre : sur deux lignes au plus, à gauche des boutons (il prend la place du ressort). */
+.app-win-note { flex: 1 1 auto; min-width: 0; display: -webkit-box; overflow: hidden; color: var(--text-muted); font-size: 12px; line-height: 1.35; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.app-win-note[hidden] { display: none; }
+.app-win-note.is-error { color: var(--danger-ink); font-weight: 600; }
+.app-win-note:not([hidden]) ~ .pp-modal-spacer { display: none; }
+.pp-modal-actions[hidden] { display: none; }
+.app-win-ask { background: var(--accent-soft); }
+.app-win-ask-text { min-width: 0; color: var(--accent-ink); font-size: 13px; font-weight: 650; }
+
+/* La grande fenêtre : tout le panneau (1240 px au plus), en-tête et pied séparés par un filet, le contenu en colonnes qui défilent chacune. */
+.pp-modal-box.app-win-wide { --pp-modal-w: 1240px; height: calc(100% - 2 * var(--pp-modal-gap)); }
+.app-win-wide > .pp-modal-header { padding: 14px 18px 10px; border-bottom: 1px solid var(--border); }
+.app-win-wide > .pp-modal-actions { padding: 10px 16px 12px; border-top: 1px solid var(--border); }
+@media (max-height: 480px) {
+  .app-win-sub { display: none; }
+  .app-win-head.pp-modal-header { padding-top: 12px; padding-bottom: 8px; }
+}
+
+.app-btn { display: inline-flex; flex: none; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.app-btn:hover { background: var(--surface-sunken); }
+.app-btn .app-icon { width: 14px; height: 14px; }
+.app-seg { display: inline-flex; flex: none; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-sunken); }
+.app-seg-item { height: 24px; padding: 0 9px; border: 0; border-radius: 6px; background: transparent; color: var(--text-muted); font: inherit; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.app-seg-item:hover { color: var(--text); }
+.app-seg-item[aria-checked="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow-card); }
+.app-seg-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }

@@ -93,10 +93,14 @@ test('à 700 × 400 : l\'essentiel et les attributs en cartes, sans défilement 
     const win = await fenetre(page, rdv, { attributs: ['Theme', 'Budget'], lignes: lignesRdv });
     await win.locator('.pp-modal-box').waitFor();
     assert.match(await win.locator('#app-setup-title').innerText(), /Agenda « Notes »/);
-    assert.deepEqual(await win.locator('.setup-grid').first().locator('.setup-card-name').allInnerTexts(), ['Titre', 'Début', 'Fin', 'Lieu', 'Personne', 'Description']);
-    assert.deepEqual(await win.locator('.setup-grid').nth(1).locator('.setup-card-name').allInnerTexts(), ['Thème', 'Budget', 'Nouvel attribut']);
+    // Maquette A+ (04/12) : à 700 × 400, la liste des champs et le réglage côte à côte ; l'aperçu passe sous « Aperçu », dans l'en-tête.
+    assert.deepEqual(await win.locator('.setup-li-group').first().locator('.setup-card-name').allInnerTexts(), ['Titre', 'Début', 'Fin', 'Lieu', 'Personne', 'Description']);
+    assert.deepEqual(await win.locator('.setup-grid .setup-card-name').allInnerTexts(), ['Thème', 'Budget']);
+    assert.equal(await win.locator('[data-card="new"]').innerText(), 'Nouvel attribut');
+    assert.equal(await win.locator('.setup-a > .setup-preview').isVisible(), false);
+    assert.equal(await win.locator('.setup-pv-open').isVisible(), true);
     const corps = win.locator('.pp-modal-body');
-    assert.equal(await corps.evaluate(el => el.scrollWidth <= el.clientWidth), true, 'pas de défilement horizontal');
+    for (const zone of ['.pp-modal-body', '.setup-list', '.setup-editor']) assert.equal(await win.locator(zone).evaluate(el => el.scrollWidth <= el.clientWidth), true, `${zone} : pas de défilement horizontal`);
     await win.locator('[data-card="role:start"]').click();
     const note = win.locator('.setup-chip[data-value="Note"]');
     assert.equal(await note.getAttribute('aria-disabled'), 'true', 'grisée, jamais masquée');
@@ -121,12 +125,18 @@ test('l\'aperçu de la fiche : Alt + flèche haut déplace un attribut ; renomme
   const page = await banc.ouvrir({ largeur: 1100, hauteur: 700 });
   try {
     const win = await fenetre(page, rdv, { attributs: ['Theme', 'Budget'], lignes: lignesRdv });
-    await win.locator('.setup-preview-title', { hasText: 'Exemple : Comité' }).waitFor();
-    assert.deepEqual(await win.locator('.setup-preview-value').allInnerTexts(), ['Soins', '4']);
-    await win.locator('.setup-preview-row[data-key="col:Budget"]').focus();
+    // L'aperçu est la vraie fiche d'un événement de la table (maquette A+ du 04/12), à droite de la liste et du réglage.
+    const fiche = win.locator('.setup-preview .setup-fiche');
+    await fiche.locator('.app-bubble-title', { hasText: 'Comité' }).waitFor();
+    const noms = () => fiche.locator('.app-panel-row .app-panel-label').allTextContents();
+    assert.deepEqual(await noms(), ['Thème', 'Budget']);
+    assert.equal(await win.locator('.app-win-note').innerText(), 'Rien à enregistrer pour l\'instant.');
+    await win.locator('[data-card="col:Budget"]').focus();
     await page.keyboard.press('Alt+ArrowUp');
-    assert.deepEqual(await win.locator('.setup-preview-name').allInnerTexts(), ['Budget', 'Thème']);
-    assert.equal(await page.evaluate(() => document.activeElement?.dataset.key), 'col:Budget', 'le focus suit la ligne déplacée');
+    assert.deepEqual(await win.locator('.setup-grid .setup-card-name').allInnerTexts(), ['Budget', 'Thème']);
+    assert.deepEqual(await noms(), ['Budget', 'Thème'], 'la fiche suit');
+    assert.equal(await page.evaluate(() => document.activeElement?.dataset.card), 'col:Budget', 'le focus suit la ligne déplacée');
+    assert.equal(await win.locator('.app-win-note').innerText(), 'À l\'enregistrement : nouvel ordre de la fiche.');
     await win.locator('[data-card="col:Theme"]').click();
     await win.locator('#setup-name').fill('Thèmes');
     await win.locator('#setup-name').press('Tab');
@@ -134,7 +144,8 @@ test('l\'aperçu de la fiche : Alt + flèche haut déplace un attribut ; renomme
     await win.locator('.setup-tab[data-tab="use"]').click();
     await win.locator('.setup-chip[data-value="Rang"]').click();
     await win.locator('#setup-use').click();
-    assert.deepEqual(await win.locator('.setup-preview-name').allInnerTexts(), ['Budget', 'Thèmes', 'Rang']);
+    assert.deepEqual(await noms(), ['Budget', 'Thèmes', 'Rang']);
+    assert.match(await win.locator('.app-win-note').innerText(), /^À l'enregistrement : « Thème » renommé en « Thèmes » ; nouvel ordre de la fiche/);
     await win.locator('.pp-modal-primary').click();
     await win.locator('.pp-modal-box').waitFor({ state: 'hidden' });
     const [[nom, brouillon], [dit, undo]] = await page.evaluate(() => globalThis.appels);
@@ -251,9 +262,11 @@ test('« Enregistrer » refusé (nom déjà pris) : la raison s\'amène dans la 
     await win.locator('#setup-name').fill('Budget');
     await win.locator('#setup-name').press('Tab');
     await win.locator('.pp-modal-primary').click({ force: true });
-    const raison = win.locator('.pp-modal-body > .attr-error');
+    // Maquette A+ : le refus se dit dans le pied, à côté du bouton, à la place de ce qui sera écrit.
+    const raison = win.locator('.app-win-note.is-error');
     assert.match(await raison.innerText(), /existe déjà/);
-    const [r, c] = [await raison.boundingBox(), await win.locator('.pp-modal-body').boundingBox()];
+    assert.equal(await raison.getAttribute('role'), 'alert');
+    const [r, c] = [await raison.boundingBox(), await win.locator('.pp-modal-box').boundingBox()];
     assert.ok(r.y >= c.y && r.y + r.height <= c.y + c.height + 1, JSON.stringify({ r, c }));
     assert.deepEqual(page.erreurs, []);
   } finally {

@@ -1,45 +1,99 @@
-// L'aperçu de la fiche dans la fenêtre unique d'un agenda (idée d'Antoine du 03/12 : « en bas de cette fenêtre, un aperçu sur un événement des attributs, et on peut les faire
-// glisser pour réagencer leur ordre sur la carte ») : le titre d'un vrai événement, puis une ligne par attribut avec sa valeur. Glisser une ligne la déplace ; au clavier,
-// Alt + flèche haut ou bas fait de même (la souris n'est jamais seule). Sans état : onMove(clé, place) rend la main à la fenêtre, qui redessine.
+// L'aperçu de « Colonnes et attributs » (maquette A+ choisie par Antoine le 04/12/2026) : la vraie fiche d'un événement de l'agenda, dessinée par event-card.js avec le brouillon de la
+// fenêtre, ou la colonne de gauche (ses filtres). Au-dessus : « Voir comme » (administration, contribution, visite), « Autre exemple », « Agrandir » (la fiche à 100 %, par-dessus),
+// et les places où déposer un attribut (En-tête, Sous-titre, Logo, Encadré). Un clic sur une partie de la fiche ouvre son réglage ; glisser une ligne de l'encadré change son rang ;
+// une place cliquée reçoit l'attribut choisi (le clavier n'a pas à glisser). Les boutons de la fiche ne servent pas ici : l'aperçu se lit et se règle, il n'écrit pas.
 import { h } from '../../kit/js/dom.js';
+import { icon } from '../bar/bar.js';
+import { eventCardContent } from '../bubble/event-card.js';
+import { valuesOf } from '../side/attributes.js';
+import { VIEWERS } from './setup-fiche.js';
 
-// La valeur d'un attribut sur la ligne d'exemple, en texte court (une liste : ses valeurs séparées par des virgules ; une Référence : son numéro faute de mieux ; rien : un tiret).
-export function sampleValue(row, colId) {
-  const cell = row?.[colId];
-  if (cell === null || cell === undefined || cell === '' || cell === false) return '—';
-  if (cell === true) return '✓';
-  if (Array.isArray(cell)) return (cell[0] === 'L' ? cell.slice(1) : cell).join(', ') || '—';
-  return String(cell);
+export { sampleRow, sampleValue } from './setup-fiche.js';
+
+export const ZONES = Object.freeze(['header', 'subtitle', 'logo', 'panel']);
+
+// Des onglets en pastilles groupées (le segment du système commun) : `items` [{ id, label }], `current`, onPick(id).
+export function segment({ label, items, current, onPick, cls = '' }) {
+  return h('div', { class: `app-seg ${cls}`.trim(), role: 'radiogroup', 'aria-label': label }, items.map(item => h('button', {
+    type: 'button', role: 'radio', class: 'app-seg-item', 'aria-checked': String(item.id === current), dataset: { seg: item.id }, on: { click: () => onPick(item.id) },
+  }, item.label)));
 }
 
-// La ligne d'exemple : la première qui a un titre (et le plus d'attributs remplis), sinon aucune.
-export function sampleRow(rows, titleId, colIds) {
-  const filled = row => colIds.filter(id => sampleValue(row, id) !== '—').length;
-  return [...(rows ?? [])].filter(row => titleId && row[titleId]).sort((a, b) => filled(b) - filled(a))[0] ?? null;
+// La partie de la fiche sous un élément cliqué (setup-fiche.js, partKey).
+export function partOf(target) {
+  const el = target instanceof Element ? target : null;
+  if (!el) return null;
+  const col = el.closest('[data-col].app-panel-row, [data-action], [data-link]');
+  if (col) return { kind: 'col', colId: col.dataset.col ?? col.dataset.action ?? col.dataset.link };
+  if (el.closest('.app-bubble-band')) return { kind: 'band' };
+  if (el.closest('.app-bubble-subtitle')) return { kind: 'subtitle' };
+  if (el.closest('.app-bubble-logo')) return { kind: 'logo' };
+  if (el.closest('.app-bubble-title')) return { kind: 'title' };
+  if (el.closest('.app-bubble-when')) return { kind: 'when' };
+  if (el.closest('.app-bubble-description')) return { kind: 'description' };
+  const row = el.closest('.app-bubble-row');
+  if (row?.querySelector('.app-icon-pin')) return { kind: 'place' };
+  if (row?.querySelector('.app-icon-person')) return { kind: 'people' };
+  return null;
 }
 
-// cards : les cartes des attributs (setup-model.js, attributeCards), dans l'ordre de la fiche.
-export function previewBlock({ t, cards, row, titleId, onMove }) {
-  const title = row && titleId ? t('setup.previewSample', { title: String(row[titleId]) }) : t('setup.previewNone');
-  if (!cards.length) return h('section', { class: 'setup-preview' }, h('p', { class: 'setup-preview-title' }, title), h('p', { class: 'attr-note' }, t('setup.previewEmpty')));
-  let dragged = null;
-  const list = h('ol', { class: 'setup-preview-list', 'aria-label': t('setup.preview') });
-  cards.forEach((info, index) => {
-    const item = h('li', { class: 'setup-preview-row', draggable: 'true', tabindex: '0', dataset: { key: info.key }, title: t('setup.previewHint') },
-      h('span', { class: 'setup-grip', 'aria-hidden': 'true' }), h('span', { class: 'setup-preview-name' }, info.label || '…'),
-      h('span', { class: 'setup-preview-value' }, info.isNew ? '—' : sampleValue(row, info.colId)));
-    item.addEventListener('dragstart', event => { dragged = info.key; event.dataTransfer?.setData('text/plain', info.key); item.classList.add('is-dragged'); });
-    item.addEventListener('dragend', () => item.classList.remove('is-dragged'));
-    item.addEventListener('dragover', event => { event.preventDefault(); item.classList.add('is-target'); });
-    item.addEventListener('dragleave', () => item.classList.remove('is-target'));
-    item.addEventListener('drop', event => { event.preventDefault(); const key = dragged ?? event.dataTransfer?.getData('text/plain'); if (key && key !== info.key) onMove(key, index); });
-    item.addEventListener('keydown', event => {
-      if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
-      event.preventDefault();
-      const to = index + (event.key === 'ArrowUp' ? -1 : 1);
-      if (to >= 0 && to < cards.length) onMove(info.key, to, true);
-    });
-    list.append(item);
-  });
-  return h('section', { class: 'setup-preview' }, h('p', { class: 'setup-preview-title' }, title), list, h('p', { class: 'attr-note' }, t('setup.previewHint')));
+// La fiche, prête à régler : ses contrôles quittent l'ordre du clavier (la liste de gauche y mène), un clic choisit une partie, les lignes de l'encadré se glissent.
+// fiche : { line, details } (setup-fiche.js) ; onPart(partie) ; drag : { start(colId), drop(colIdVisé, colIdGlissé) }.
+// selected : la clé de la ligne choisie dans la liste (« col:Theme », « new:1 », « role:title »…) : sa partie de la fiche est cerclée.
+const ROLE_PARTS = { 'role:title': '.app-bubble-title', 'role:start': '.app-bubble-when', 'role:end': '.app-bubble-when', 'role:description': '.app-bubble-description' };
+export function ficheBlock({ t, language, fiche, image = null, onPart, drag, big = false, selected = null }) {
+  const content = eventCardContent({ t, language, line: fiche.line, details: fiche.details, image, close: () => {} });
+  const card = h('div', { class: `app-bubble app-event-card setup-fiche${big ? ' is-big' : ''}`, role: 'group', 'aria-label': t('setup.ficheLabel') }, content);
+  for (const el of card.querySelectorAll('button, a, input, textarea, [tabindex]')) el.tabIndex = -1;
+  const col = selected && !selected.startsWith('role:') ? selected.replace(/^col:/, '') : null;
+  const marked = col ? [...card.querySelectorAll('.app-panel-row[data-col], .app-bubble-logo[data-col]')].filter(el => el.dataset.col === col) : [...card.querySelectorAll(ROLE_PARTS[selected] ?? ':not(*)')];
+  for (const el of marked) el.classList.add('is-selected');
+  card.addEventListener('click', event => { event.preventDefault(); event.stopPropagation(); onPart(partOf(event.target)); }, true);
+  for (const row of card.querySelectorAll('.app-panel-row[data-col]')) {
+    row.draggable = true;
+    row.addEventListener('dragstart', event => { event.dataTransfer?.setData('text/plain', row.dataset.col); drag.start(row.dataset.col); });
+    row.addEventListener('dragover', event => { event.preventDefault(); row.classList.add('is-target'); });
+    row.addEventListener('dragleave', () => row.classList.remove('is-target'));
+    row.addEventListener('drop', event => { event.preventDefault(); row.classList.remove('is-target'); drag.drop(row.dataset.col, event.dataTransfer?.getData('text/plain')); });
+  }
+  return card;
+}
+
+// Les places de la fiche : on y dépose un attribut glissé, ou on clique pour y mettre celui qui est choisi. onZone(place, cléGlissée | null).
+export function zonesBlock({ t, onZone }) {
+  return h('div', { class: 'setup-zones', role: 'group', 'aria-label': t('setup.zones') }, h('span', { class: 'setup-zones-label' }, t('setup.zonesLabel')), ZONES.map(place => {
+    const zone = h('button', { type: 'button', class: 'setup-zone', dataset: { zone: place }, title: t('setup.zoneTip', { place: t(`setup.place.${place}`) }), on: { click: () => onZone(place, null) } }, t(`setup.place.${place}`));
+    zone.addEventListener('dragover', event => { event.preventDefault(); zone.classList.add('is-target'); });
+    zone.addEventListener('dragleave', () => zone.classList.remove('is-target'));
+    zone.addEventListener('drop', event => { event.preventDefault(); zone.classList.remove('is-target'); onZone(place, event.dataTransfer?.getData('text/plain') || ''); });
+    return zone;
+  }));
+}
+
+// La colonne de gauche telle que la verront les personnes : une rubrique par attribut filtre, avec les valeurs que portent les événements. Un clic choisit l'attribut.
+// columns : les colonnes des filtres, dans leur ordre (avec les noms du brouillon) ; rows, labels : comme le volet ; onPick(colId).
+export function filtersBlock({ t, columns, rows, labels = new Map(), onPick }) {
+  const words = { yes: t('side.yes'), no: t('side.no'), blank: t('side.blank') };
+  if (!columns.length) return h('p', { class: 'attr-note setup-filters-none' }, t('setup.filtersNone'));
+  return h('div', { class: 'setup-filters', role: 'group', 'aria-label': t('setup.filtersLabel') }, columns.map(column => {
+    const values = column.isNew ? (column.choices ?? []).map(choice => ({ key: choice.value, label: choice.value })) : valuesOf(column, rows, { labels: labels.get(column.id) ?? null, words });
+    return h('button', { type: 'button', class: 'setup-filter-rubric side-section', dataset: { col: column.id }, on: { click: () => onPick(column.id) } },
+      h('span', { class: 'side-head' }, h('span', { class: 'side-head-title' }, column.label), h('span', { class: 'side-chevron side-open', 'aria-hidden': 'true' })),
+      ...(values.length ? values.slice(0, 8).map(v => h('span', { class: 'side-row', role: 'presentation' }, h('span', { class: 'side-check', 'aria-hidden': 'true' }), h('span', { class: 'side-label' }, v.label)))
+        : [h('span', { class: 'side-empty' }, t('side.noValue'))]),
+      values.length > 8 ? h('small', { class: 'setup-filters-more' }, t('setup.filtersMore', { n: values.length - 8 })) : null);
+  }));
+}
+
+// L'en-tête de l'aperçu : Fiche ou Colonne de gauche, Agrandir ; Voir comme, Autre exemple. state : { mode, who, examples } ; on : { mode, who, next, grow }.
+export function previewHead({ t, state, on }) {
+  // « Autre exemple » ne change que la fiche : dans la colonne de gauche, il est grisé et le dit ; avec un seul événement, de même.
+  const why = state.mode === 'filters' ? 'setup.nextFilters' : state.examples > 1 ? null : 'setup.nextNone';
+  const next = h('button', { type: 'button', class: 'app-link-button setup-next', 'aria-disabled': why ? 'true' : undefined, title: t(why ?? 'setup.nextTip'),
+    on: { click: () => on.next(why) } }, t('setup.next'), icon('right'));
+  return h('div', { class: 'setup-pv-head' },
+    h('div', { class: 'setup-pv-row' }, segment({ label: t('setup.pvMode'), items: [{ id: 'fiche', label: t('setup.pvFiche') }, { id: 'filters', label: t('setup.pvFilters') }], current: state.mode, onPick: on.mode }),
+      h('span', { class: 'setup-pv-space' }), h('button', { type: 'button', class: 'app-btn setup-grow', title: t('setup.growTip'), on: { click: () => on.grow() } }, icon('share'), t('setup.grow'))),
+    h('div', { class: 'setup-pv-row' }, h('span', { class: 'setup-pv-label' }, t('setup.viewAs')),
+      segment({ label: t('setup.viewAs'), items: VIEWERS.map(id => ({ id, label: t(`setup.viewer.${id}`) })), current: state.who, onPick: on.who }), h('span', { class: 'setup-pv-space' }), next));
 }

@@ -1,7 +1,10 @@
-// La fenêtre unique d'un agenda (retours d'Antoine du 03/12) : la table lue, l'essentiel (Titre, Début…) et les attributs en cartes, comme « Nouvel attribut » ; le détail de la
-// carte choisie dessous ; puis l'aperçu de la fiche, où l'on fait glisser les attributs pour changer leur ordre. Rien n'est écrit avant « Enregistrer » (setup-source.js).
+// « Colonnes et attributs » d'un agenda (refonte du 04/12/2026 sur la maquette A+ choisie par Antoine) : à gauche la liste des champs de base et des attributs, dans l'ordre de la
+// fiche ; au milieu le réglage de celui qu'on touche ; à droite la vraie fiche d'un événement (ou la colonne de gauche), qui suit chaque changement, avec « Voir comme »,
+// « Autre exemple », « Agrandir » et les places où déposer un attribut. Rien n'est écrit avant « Enregistrer » (setup-source.js) : le pied dit ce qui le sera, et fermer avec des
+// changements demande avant de les perdre. Moins large, « Aperçu » montre la fiche par-dessus ; sous 560 px, la liste puis le réglage (« Tous les champs » pour revenir).
 import { h } from '../../kit/js/dom.js';
-import { ModalBase } from '../../kit/js/modal-base.js';
+import { createFrame } from '../ui/frame.js';
+import { icon } from '../bar/bar.js';
 import { openMenu } from '../menu.js';
 import { createValuesEditor } from '../attribute-values.js';
 import { refusalReason } from '../grist/entries.js';
@@ -14,41 +17,52 @@ import { linkTargets, linkedRow } from './linked-values.js';
 import { FILTER_KINDS, addCreated, attributeCards, draftProblem, editAttribute, freeColumns, initialDraft, kindOf, moveAttribute, removeAttribute, roleCards, selectCard, setAttributeVisibility, setPresentation, setRole, setValueLogo, useColumns } from './setup-model.js';
 import { withDisplay, withFilter, withPlace, withValueLogos } from '../grist/presentation.js';
 import { typedLogosRow } from './value-logos-row.js';
-import { attributeCard, attributeDetail, newCard, newDetail, roleCard, roleDetail } from './setup-parts.js';
-import { previewBlock, sampleRow } from './setup-preview.js';
+import { hiddenFor } from '../rights/visibility.js';
+import { attributeDetail, newDetail, roleDetail } from './setup-parts.js';
+import { listBlock } from './setup-list.js';
+import { ficheBlock, filtersBlock, previewHead, zonesBlock } from './setup-preview.js';
+import { dropProblem, ficheOf, keyOfColumn, partKey, sampleRows } from './setup-fiche.js';
+import { draftChanges } from './setup-changes.js';
 import { newTableBlock } from './setup-new-table.js';
 import { browserZone } from '../bar/zone.js';
+import { reasonLine } from '../reason.js';
 
 const failureKey = failure => /(attr|col)\.error\.\w+|valueLogo\.\w+|setup\.specialTable/.exec(String(failure?.message ?? ''))?.[0] ?? refusalReason(failure);
+const snapshot = draft => JSON.stringify({ ...draft, selected: null });
 
 // source : la source de Grist (state, tables(), columnsOf(), propose(), attributeOrder(), saveSetup(brouillon), createTable(), undoTable()) ; onSaved(fait) : { undo, redo } pour la
-// pile de la coquille.
-// directories() : les annuaires que GFS dit (promesse, refusée hors de GFS) : proposés d'abord comme table de valeurs, et pour « Nouvel attribut › Personne » ;
-// places() : ses tables de lieux (consigne 017), pour « Nouvel attribut › Lieu ».
-// images : { load(id), preview(fichier) } (attachment-images.js) pour les logos des valeurs tapées ; null hors de Grist.
+// pile de la coquille. directories() : les annuaires que GFS dit (promesse, refusée hors de GFS) ; places() : ses tables de lieux (consigne 017).
+// images : { load(id), preview(fichier) } (attachment-images.js) pour les logos ; null hors de Grist.
 const absent = async () => { throw new Error('GFS absent'); };
 export function createSetupWindow({ I18n, source, onSaved = () => {}, directories = absent, places = absent, images = null }) {
   const t = (key, vars) => I18n.t(key, vars);
-  const win = ModalBase.create({ id: 'app-setup-window', titleId: 'app-setup-title', size: 'lg' });
-  const { cancel, ok } = win.addButtons();
-  cancel.addEventListener('click', () => win.hide());
   let draft = null;
+  let start = null;
   let tab = 'create';
   let picked = [];
   let busy = false;
-  // Les annuaires et les tables de lieux de GFS, lus à l'ouverture (linked-values.js, Personne et Lieu) ; aucun hors de GFS.
+  // L'aperçu : la fiche ou la colonne de gauche, qui la regarde, l'exemple montré, la fiche agrandie ; nav : la liste ou le réglage, sous 560 px de large.
+  let view = { mode: 'fiche', who: 'admin', example: 0, big: false };
+  // La colonne de l'aperçu ne se dessine que là où elle se voit (1040 px de large et plus) ; plus étroit, « Aperçu » la montre par-dessus.
+  const wide = globalThis.matchMedia?.('(min-width: 1040px)') ?? null;
+  let nav = 'list';
+  let dragged = null;
   let dirs = [];
   let lists = { people: WAITING, places: WAITING };
-  const errorLine = h('p', { class: 'attr-error', role: 'alert' });
-  // La raison d'un refus se dit au bas du corps, qui défile : elle est amenée dans la vue (recette du 04/12 : le clic sur « Enregistrer » grisé paraissait mort).
-  const say = key => { errorLine.textContent = key ? t(key) : ''; errorLine.hidden = !key; if (key) errorLine.scrollIntoView?.({ block: 'nearest' }); };
-  // La raison d'un choix grisé de la carte choisie (recette du 04/12 : elle s'écrivait au bas de la fenêtre, hors de la vue) : juste sous la carte, et amenée dans la vue.
+  const win = createFrame({ id: 'app-setup-window', titleId: 'app-setup-title', size: 'lg', wide: true,
+    guard: { dirty: () => Boolean(draft) && snapshot(draft) !== start, texts: () => ({ question: t('setup.askClose'), back: t('setup.askBack'), discard: t('setup.askDiscard'), save: t('setup.save') }), save: () => save() } });
+  const { cancel, ok } = win.addButtons();
+  wide?.addEventListener?.('change', () => { if (win.isOpen()) fill(); });
+  cancel.addEventListener('click', () => win.requestClose());
+  ok.addEventListener('click', () => save());
+  // Le refus d'« Enregistrer » se dit dans le pied, à côté du bouton, à la place de ce qui sera écrit (recette du 04/12 : un clic refusé paraissait mort).
+  let failure = null;
+  const say = key => { failure = key; if (draft && win.isOpen()) refreshFoot(); };
   const detailReason = h('p', { class: 'attr-error setup-detail-reason', role: 'status', hidden: true });
   const refuse = text => { detailReason.textContent = text ?? ''; detailReason.hidden = !text; if (text) detailReason.scrollIntoView?.({ block: 'nearest' }); };
+  const { element: pvReason, show: pvSay } = reasonLine('attr-note setup-pv-reason');
   const values = createValuesEditor({ t, onChange: text => change({ values: parseValues(text) }), onEnter: () => {} });
-
   const columns = () => source.columnsOf(draft.tableId);
-  // Les lignes de la table choisie (l'aperçu, et « vide » ou non pour Supprimer) : lues à l'ouverture et à chaque changement de table.
   let sample = { tableId: null, rows: [] };
   const rows = () => (sample.tableId === draft.tableId ? sample.rows : []);
   async function loadRows(tableId) {
@@ -56,25 +70,17 @@ export function createSetupWindow({ I18n, source, onSaved = () => {}, directorie
     try { sample = { tableId, rows: (await source.tableRows?.(tableId)) ?? [] }; } catch (failure) { sample = { tableId, rows: [] }; }
     if (win.isOpen() && draft?.tableId === tableId) fill();
   }
-  // Une carte choisie : son détail vient sous les cartes ; on l'amène à l'écran (le panneau ne fait que 400 px de haut).
-  const update = next => {
-    const picked = next.selected && next.selected !== draft?.selected;
-    draft = next;
-    say(null);
-    fill();
-    loadRows(draft.tableId);
-    if (picked) win.body.querySelector('.setup-detail')?.scrollIntoView?.({ block: 'nearest' });
-  };
-  const change = edit => { draft = editAttribute(draft, draft.selected, edit); say(null); refreshOk(); };
+  const update = next => { draft = next; say(null); pvSay(''); fill(); loadRows(draft.tableId); };
+  const change = edit => { draft = editAttribute(draft, draft.selected, edit); say(null); refreshFoot(); };
+  // Choisir une carte : son réglage s'ouvre (sous 560 px, à la place de la liste) ; la même carte reste ouverte.
+  const pick = key => { nav = 'edit'; update(draft.selected === key ? draft : selectCard(draft, key)); win.body.querySelector('.setup-editor')?.scrollTo?.(0, 0); };
 
-  // Dans un agenda, la pastille est grisée : sa raison se dit juste sous elle, pas au bas de la fenêtre où elle ne se voyait pas (recette du 04/12).
   const tableWhy = h('p', { class: 'attr-note setup-table-why', role: 'status', hidden: true });
   function chooseTable(anchor) {
     if (source.state.scope) { tableWhy.textContent = t('setup.tableAgenda'); tableWhy.hidden = false; return; }
-    openMenu({ anchor, id: 'app-setup-tables', label: t('col.table'), items: source.tables().map(id => ({ id, label: id === source.state.sectionTable ? `${id} (${t('col.viewTable')})` : id, current: id === draft.tableId, onPick: () => update(fresh(id)) })) });
+    openMenu({ anchor, id: 'app-setup-tables', label: t('col.table'), items: source.tables().map(id => ({ id, label: id === source.state.sectionTable ? `${id} (${t('col.viewTable')})` : id, current: id === draft.tableId, onPick: () => { const next = fresh(id); start = snapshot(next); update(next); } })) });
   }
 
-  // « Créer la table Événements » (setup-new-table.js) : la création, puis « Annuler la création », qui revient à la table d'avant.
   let created = null;
   let note = null;
   const fresh = tableId => {
@@ -88,7 +94,9 @@ export function createSetupWindow({ I18n, source, onSaved = () => {}, directorie
       const made = await source.createTable(I18n.language, browserZone());
       created = { tableId: made.tableId, before: draft.tableId };
       note = null;
-      update(fresh(made.tableId));
+      const next = fresh(made.tableId);
+      start = snapshot(next);
+      update(next);
     } catch (failure) {
       note = { key: refusalReason(failure) };
       fill();
@@ -101,49 +109,15 @@ export function createSetupWindow({ I18n, source, onSaved = () => {}, directorie
       const back = source.tables().includes(created.before) ? created.before : source.tables()[0] ?? null;
       created = null;
       note = { key: 'col.new.undone', vars };
-      update(fresh(back));
+      const next = fresh(back);
+      start = snapshot(next);
+      update(next);
     } catch (failure) {
       note = { key: /table remplie/.test(String(failure?.message)) ? 'col.new.filled' : refusalReason(failure), vars };
       fill();
     }
   }
-  const newTable = () => (source.state.scope ? '' : newTableBlock({ source, t, language: I18n.language, created, note, onCreate: createTable, onUndo: undoTable }));
-
-  function detail(cardsByKey) {
-    const key = draft.selected;
-    if (!key) return [];
-    if (key === 'new') {
-      const free = freeColumns(draft, columns()).map(c => ({ ...c, kind: kindOf(c) }));
-      return newDetail({ t, tab, free, picked, reasonOf: kindProblem, onRefused: refuse, onTab: next => { tab = next; fill(); },
-        onKind: tpl => update(addCreated(draft, tpl, { name: t(`attr.tpl.${tpl.id}.name`), values: tpl.withValues ? t(`attr.tpl.${tpl.id}.values`) : '', directory: tpl.directory ? lists[tpl.directory].list[0] ?? null : null })),
-        onPickFree: id => { picked = picked.includes(id) ? picked.filter(x => x !== id) : [...picked, id]; fill(); }, onUse: () => { const next = useColumns(draft, picked); picked = []; update({ ...next, selected: null }); } });
-    }
-    const info = cardsByKey.get(key);
-    if (!info) return [];
-    if (info.role) {
-      const readOnly = verify(draft.mapping, columns()).readOnly.some(r => r.role === info.role);
-      return roleDetail(info, { t, columns: columns(), mapping: draft.mapping, readOnly, onRole: (role, colId) => update(setRole(draft, role, colId)), onRefused: refuse });
-    }
-    if (info.values) values.set(info.values.join(', '));
-    // Les filtres (presentation.js) : la liste enregistrée, sinon tous les attributs qui peuvent l'être, dans l'ordre de la fiche.
-    const filterable = [...cardsByKey.values()].filter(card => !card.role && FILTER_KINDS.includes(card.kind)).map(card => card.colId ?? card.key);
-    const id = info.colId ?? info.key;
-    const filtered = Array.isArray(draft.presentation.side) ? draft.presentation.side.includes(id) : filterable.includes(id);
-    return attributeDetail(info, { t, table: draft.tableId, inAgenda: Boolean(source.state.scope), rows: rows(), isType: Boolean(info.colId) && draft.mapping.color === info.colId, values: info.values ? values : null,
-      presentation: draft.presentation, typeId: draft.mapping.color ?? null, typeLabel: [...cardsByKey.values()].find(card => card.colId && card.colId === draft.mapping.color)?.label ?? null, tables: source.state.model?.tables ?? {}, filtered,
-      typedLogos: typedLogosRow(info, { t, current: source.state.attributeLogos?.get(id) ?? new Map(), chosen: draft.valueLogos?.[id] ?? {}, images, onRefused: refuse,
-        onLogo: (value, file) => update(setValueLogo(draft, id, value, file)) }),
-      linking: typed => linkedRow({ t, linked: info.linked, typed, tables: source.state.model?.tables ?? {}, onRefused: refuse, onLink: linked => { change({ linked }); fill(); },
-        targets: linkTargets({ tables: source.state.model?.tables ?? {}, eventsTable: draft.tableId, directories: dirs }) }),
-      picking: info.created?.template.directory ? listRow({ t, list: lists[info.created.template.directory].list, chosen: info.created.directory, id: 'setup-directory',
-        word: info.created.template.directory === 'places' ? 'attr.placesTable' : 'attr.directory', onPick: entry => { change({ directory: entry }); fill(); } }) : null,
-      visibility: draft.visibility, rights: source.rights?.() ?? null, onVisibility: value => update(setAttributeVisibility(draft, id, value)),
-      onRename: name => { change({ label: name }); later(); }, onType: on => update(setRole(draft, 'color', on ? info.colId : null)), onRemove: () => update(removeAttribute(draft, key)),
-      onKind: kind => update(editAttribute(draft, key, { kind })), onFilter: on => update(setPresentation(draft, withFilter(draft.presentation, id, on, filterable))),
-      onDisplay: mode => update(setPresentation(draft, withDisplay(draft.presentation, id, mode))),
-      onPlace: place => update(setPresentation(draft, withPlace(draft.presentation, id, place, draft.mapping.color ?? null))),
-      onValueLogos: column => update(setPresentation(draft, withValueLogos(draft.presentation, id, column))), onRefused: refuse });
-  }
+  const newTable = () => (source.state.scope ? null : newTableBlock({ source, t, language: I18n.language, created, note, onCreate: createTable, onUndo: undoTable }));
 
   // Pourquoi une sorte de « Nouvel attribut » est grisée : Personne et Lieu attendent GFS, un Macro-événement sa table (kind-lists.js) ; une Action et un Macro-événement se créent
   // par leurs propres gestes dans la table lue, prête (setup-source.js).
@@ -152,6 +126,162 @@ export function createSetupWindow({ I18n, source, onSaved = () => {}, directorie
     const own = kindReason(template, lists, macrosInfo(tables));
     if (own || !isSpecial(template)) return own;
     return source.addSpecial && source.state.status === 'ready' && draft.tableId === source.state.tableId ? null : 'setup.specialTable';
+  }
+
+  // Les filtres de la colonne de gauche (presentation.js) : la liste enregistrée, sinon tous les attributs qui peuvent l'être, dans l'ordre de la fiche.
+  const filterable = cards => cards.filter(card => FILTER_KINDS.includes(card.kind)).map(card => card.colId ?? card.key);
+  const isFiltered = (card, cards) => FILTER_KINDS.includes(card.kind) && (Array.isArray(draft.presentation.side) ? draft.presentation.side : filterable(cards)).includes(card.colId ?? card.key);
+
+  function newEditor() {
+    const free = freeColumns(draft, columns()).map(c => ({ ...c, kind: kindOf(c) }));
+    return newDetail({ t, tab, free, picked, reasonOf: kindProblem, onRefused: refuse, onTab: next => { tab = next; fill(); },
+      onKind: tpl => update(addCreated(draft, tpl, { name: t(`attr.tpl.${tpl.id}.name`), values: tpl.withValues ? t(`attr.tpl.${tpl.id}.values`) : '', directory: tpl.directory ? lists[tpl.directory].list[0] ?? null : null })),
+      onPickFree: id => { picked = picked.includes(id) ? picked.filter(x => x !== id) : [...picked, id]; fill(); }, onUse: () => { const next = useColumns(draft, picked); picked = []; update({ ...next, selected: null }); } });
+  }
+
+  function attributeEditor(info, cards) {
+    if (info.values) values.set(info.values.join(', '));
+    const id = info.colId ?? info.key;
+    const tables = source.state.model?.tables ?? {};
+    return attributeDetail(info, { t, table: draft.tableId, inAgenda: Boolean(source.state.scope), rows: rows(), isType: Boolean(info.colId) && draft.mapping.color === info.colId, values: info.values ? values : null,
+      presentation: draft.presentation, typeId: draft.mapping.color ?? null, typeLabel: cards.find(card => card.colId && card.colId === draft.mapping.color)?.label ?? null, tables, filtered: isFiltered(info, cards),
+      typedLogos: typedLogosRow(info, { t, current: source.state.attributeLogos?.get(id) ?? new Map(), chosen: draft.valueLogos?.[id] ?? {}, images, onRefused: refuse, onLogo: (value, file) => update(setValueLogo(draft, id, value, file)) }),
+      linking: typed => linkedRow({ t, linked: info.linked, typed, tables, onRefused: refuse, onLink: linked => { change({ linked }); fill(); }, targets: linkTargets({ tables, eventsTable: draft.tableId, directories: dirs }) }),
+      picking: info.created?.template.directory ? listRow({ t, list: lists[info.created.template.directory].list, chosen: info.created.directory, id: 'setup-directory',
+        word: info.created.template.directory === 'places' ? 'attr.placesTable' : 'attr.directory', onPick: entry => { change({ directory: entry }); fill(); } }) : null,
+      visibility: draft.visibility, rights: source.rights?.() ?? null, onVisibility: value => update(setAttributeVisibility(draft, id, value)),
+      onRename: name => { change({ label: name }); later(); }, onType: on => update(setRole(draft, 'color', on ? info.colId : null)), onRemove: () => update(removeAttribute(draft, info.key)),
+      onKind: kind => update(editAttribute(draft, info.key, { kind })), onFilter: on => update(setPresentation(draft, withFilter(draft.presentation, id, on, filterable(cards)))),
+      onDisplay: mode => update(setPresentation(draft, withDisplay(draft.presentation, id, mode))), onPlace: place => update(setPresentation(draft, withPlace(draft.presentation, id, place, draft.mapping.color ?? null))),
+      onValueLogos: column => update(setPresentation(draft, withValueLogos(draft.presentation, id, column))), onRefused: refuse });
+  }
+
+  // Le réglage de la carte choisie, sous son titre ; rien de choisi : ce que fait la fenêtre.
+  function editorBlock(byKey, cards) {
+    const key = draft.selected;
+    const info = key && key !== 'new' ? byKey.get(key) : null;
+    const back = h('button', { type: 'button', class: 'app-link-button setup-back', on: { click: () => { nav = 'list'; fill(); } } }, icon('left'), t('setup.backToList'));
+    let heading = t('setup.editorNone');
+    let parts = [h('p', { class: 'attr-note setup-editor-none' }, t('setup.editorHint'))];
+    if (key === 'new') { heading = t('setup.new'); parts = newEditor(); }
+    else if (info?.role) {
+      heading = t(`col.role.${info.role}`);
+      const readOnly = verify(draft.mapping, columns()).readOnly.some(r => r.role === info.role);
+      parts = roleDetail(info, { t, columns: columns(), mapping: draft.mapping, readOnly, onRole: (role, colId) => update(setRole(draft, role, colId)), onRefused: refuse });
+    } else if (info) { heading = info.label || '…'; parts = attributeEditor(info, cards); }
+    return h('section', { class: 'setup-editor', 'aria-label': t('setup.editorLabel') }, back, h('h3', { class: 'setup-editor-title' }, heading), h('div', { class: 'setup-detail' }, ...parts, detailReason));
+  }
+
+  // Le glisser : une ligne de la liste ou de l'encadré sur une autre change son rang ; sur une place de la fiche, elle y va.
+  const keyOf = raw => (raw && (raw.startsWith('col:') || raw.startsWith('new:')) ? raw : raw ? keyOfColumn(raw) : null);
+  const drag = { start: key => { dragged = keyOf(key); win.box.classList.add('is-dragging'); }, drop: (target, raw) => moveTo(keyOf(raw) ?? dragged, keyOf(target)) };
+  win.box.addEventListener('dragend', () => { dragged = null; win.box.classList.remove('is-dragging'); });
+  function moveTo(key, target) {
+    if (!key || !target || key === target) return;
+    const ids = draft.attributes;
+    const idOf = k => (k.startsWith('col:') ? k.slice(4) : k);
+    update(moveAttribute(draft, key, ids.indexOf(idOf(target))));
+  }
+  function placeAt(place, raw) {
+    const key = raw === null ? draft.selected : keyOf(raw) ?? dragged;
+    const card = attributeCards(draft, columns(), rows()).find(c => c.key === key);
+    if (!card) { pvSay(t(raw === null ? 'setup.zonePick' : 'setup.dropUnknown')); return; }
+    const problem = dropProblem(card, place);
+    if (problem) { pvSay(`${card.label} : ${t(problem)}`); return; }
+    update(setPresentation({ ...draft, selected: key }, withPlace(draft.presentation, card.colId ?? card.key, place, draft.mapping.color ?? null)));
+    pvSay(t('setup.placed', { name: card.label, place: t(`setup.place.${place}`) }));
+  }
+
+  // L'aperçu : la fiche (dans l'aperçu, ou agrandie par-dessus) ou la colonne de gauche.
+  function previewParts(cards) {
+    const titleId = draft.mapping.title;
+    const examples = sampleRows(rows(), titleId, cards.map(c => c.colId).filter(Boolean));
+    const row = examples.length ? examples[view.example % examples.length] : null;
+    const fiche = ficheOf({ draft, cards, columns: columns(), row, who: view.who, state: { labels: source.state.attributeLabels, logos: source.state.attributeLogos, allowed: source.state.attributeAllowed },
+      words: { yes: t('side.yes'), no: t('side.no'), language: I18n.language }, agenda: source.state.agenda?.name ?? '', sample: t('setup.previewNone') });
+    const onPart = part => { const key = partKey(part, draft); if (key) { view = { ...view, big: false }; pick(key); } else pvSay(t('setup.partNone')); };
+    return { examples: examples.length, card: big => ficheBlock({ t, language: I18n.language, fiche, image: images ? id => images.load(id) : null, onPart, drag, big, selected: draft.selected }), hidden: fiche.hidden };
+  }
+  function previewBlock(cards) {
+    const parts = previewParts(cards);
+    const head = previewHead({ t, state: { mode: view.mode, who: view.who, examples: parts.examples }, on: {
+      mode: mode => { view = { ...view, mode }; fill(); }, who: who => { view = { ...view, who }; fill(); },
+      next: why => { if (!why) { view = { ...view, example: view.example + 1 }; fill(); } else pvSay(t(why)); }, grow: () => { view = { ...view, big: true }; fill(); } } });
+    // La colonne de gauche cache à chacun ce qui lui est réservé, comme le volet (S-27) : « Voir comme » la change aussi.
+    const filterCols = cards.filter(card => isFiltered(card, cards) && !hiddenFor(draft.visibility?.[card.colId ?? card.key], { role: view.who })).map(card => ({ ...(card.column ?? {}), id: card.colId ?? card.key, label: card.label || '…', isNew: card.isNew, choices: card.isNew ? (card.values ?? []).map(value => ({ value })) : card.column?.choices }));
+    const body = view.mode === 'filters'
+      ? [filtersBlock({ t, columns: filterCols, rows: rows(), labels: source.state.attributeLabels ?? new Map(), onPick: colId => pick(keyOfColumn(colId)) }), h('p', { class: 'attr-note' }, t(`setup.viewerNote.${view.who}`), ' ', t('setup.filtersNote'))]
+      : [zonesBlock({ t, onZone: placeAt }), h('div', { class: 'setup-fiche-zoom' }, parts.card(false)), h('p', { class: 'attr-note setup-pv-note' }, t(`setup.viewerNote.${view.who}`), parts.hidden ? ` ${t('setup.hiddenCount', { n: parts.hidden })}` : '')];
+    return { pane: h('aside', { class: 'setup-preview', 'aria-label': t('setup.previewLabel') }, head, h('div', { class: 'setup-pv-body' }, pvReason, ...body)), parts };
+  }
+  function bigBlock(parts) {
+    const close = h('button', { type: 'button', class: 'app-btn setup-big-close', on: { click: () => { view = { ...view, big: false }; fill(); win.body.querySelector('.setup-grow')?.focus(); } } }, icon('x'), t('setup.growClose'));
+    const head = previewHead({ t, state: { mode: 'fiche', who: view.who, examples: parts.examples }, on: { mode: () => {}, who: who => { view = { ...view, who }; fill(); }, next: why => { if (!why) { view = { ...view, example: view.example + 1 }; fill(); } else pvSay(t(why)); }, grow: () => {} } });
+    head.querySelector('.setup-pv-row')?.replaceChildren(h('b', { class: 'setup-big-title' }, t('setup.growTitle')), h('span', { class: 'setup-pv-space' }), close);
+    return h('div', { class: 'setup-big', role: 'group', 'aria-label': t('setup.growTitle') }, head, zonesBlock({ t, onZone: placeAt }), pvReason, parts.card(true));
+  }
+
+  // Le pied : ce que « Enregistrer » écrira, en mots.
+  function footNote(cards) {
+    const names = new Map([...cards.map(c => [c.colId ?? c.key, c.label]), ...columns().map(c => [c.id, c.label])]);
+    const list = draftChanges(JSON.parse(start), draft, { names, filterable: filterable(cards) });
+    if (!list.length) return t('setup.changesNone');
+    const said = list.slice(0, 2).map(change => t(change.key, { ...change.vars, role: change.vars.role ? t(`col.role.${change.vars.role}`) : '' }));
+    return t('setup.changes', { list: said.join(' ; '), more: list.length > 2 ? t('setup.changesMore', { n: list.length - 2 }) : '' });
+  }
+  function refreshFoot(cards = attributeCards(draft, columns(), rows())) {
+    const problem = draftProblem(draft, columns(), rows());
+    ok.setAttribute('aria-disabled', String(Boolean(problem) || busy));
+    ok.title = problem ? t(problem) : '';
+    win.setTexts({ title: titleText(), sub: t('setup.sub'), note: failure ? t(failure) : footNote(cards), error: Boolean(failure), close: t('setup.closeTip') });
+  }
+  const titleText = () => { const name = source.state.agenda?.name ?? draft.tableId; return name ? t('setup.title', { name }) : t('setup.titleNone'); };
+
+  // Le nom se prend au « change », au moment où la souris appuie sur la ligne suivante : redessiner tout de suite perdait ce clic. Le dessin attend le clic, ou un instant.
+  let pending = null;
+  const later = () => { clearTimeout(pending); pending = setTimeout(() => { if (win.isOpen()) fill(); }, 400); };
+  function fill() {
+    clearTimeout(pending);
+    const active = win.body.contains(document.activeElement) ? document.activeElement.dataset?.card : null;
+    cancel.textContent = t('app.cancel');
+    ok.textContent = t('setup.save');
+    const roles = roleCards(draft, columns());
+    const cards = attributeCards(draft, columns(), rows());
+    const byKey = new Map([...roles, ...cards].map(info => [info.key, info]));
+    tableWhy.hidden = true;
+    refuse('');
+    const table = h('button', { type: 'button', class: 'app-chip setup-table', id: 'setup-table', dataset: { table: draft.tableId ?? '' }, 'aria-haspopup': 'menu', title: source.state.scope ? t('setup.tableAgenda') : t('setup.tableTip'),
+      'aria-disabled': source.state.scope ? 'true' : undefined }, source.state.scope ? t('setup.tableOfAgenda', { name: source.state.agenda?.name ?? '' }) : draft.tableId ? t('setup.table', { table: draft.tableId }) : t('setup.tableNone'));
+    table.addEventListener('click', () => chooseTable(table));
+    const list = listBlock({ t, roles, attributes: cards, selected: draft.selected, typeId: draft.mapping.color, presentation: draft.presentation, visibility: draft.visibility,
+      filteredOf: card => isFiltered(card, cards), onPick: pick, drag, onKey: (key, step) => { const at = draft.attributes.indexOf(key.startsWith('col:') ? key.slice(4) : key) + step; if (at >= 0 && at < draft.attributes.length) { update(moveAttribute(draft, key, at)); win.body.querySelector(`.setup-li[data-card="${key}"]`)?.focus(); } } });
+    list.prepend(h('div', { class: 'setup-top' }, table, newTable()), tableWhy);
+    const preview = wide?.matches === false && !view.big ? null : previewBlock(cards);
+    const grid = h('div', { class: 'setup-a', dataset: { nav } }, list, editorBlock(byKey, cards), preview?.pane ?? h('aside', { class: 'setup-preview', hidden: true }));
+    win.body.replaceChildren(grid, ...(view.big ? [bigBlock(preview.parts)] : []));
+    win.box.classList.toggle('is-big-preview', view.big);
+    win.tools.replaceChildren(h('button', { type: 'button', class: 'app-btn setup-pv-open', on: { click: () => { view = { ...view, big: true }; fill(); } } }, icon('table'), t('setup.previewShort')));
+    refreshFoot(cards);
+    if (view.big) win.body.querySelector('.setup-big-close')?.focus();
+    else if (active) win.body.querySelector(`[data-card="${active}"]`)?.focus();
+  }
+
+  async function save() {
+    if (busy) return;
+    const problem = draftProblem(draft, columns(), rows());
+    if (problem) { say(problem); return; }
+    busy = true;
+    refreshFoot();
+    try {
+      const made = await source.saveSetup(draft);
+      win.hide();
+      onSaved(made);
+    } catch (failure) {
+      say(failureKey(failure));
+    } finally {
+      busy = false;
+      if (win.isOpen()) refreshFoot();
+    }
   }
 
   // Les annuaires et les tables de lieux, demandés à chaque ouverture : la réponse d'une ouverture passée ne compte plus.
@@ -168,74 +298,26 @@ export function createSetupWindow({ I18n, source, onSaved = () => {}, directorie
     if (win.isOpen()) fill();
   }
 
-  function refreshOk() {
-    const problem = draftProblem(draft, columns(), rows());
-    ok.setAttribute('aria-disabled', String(Boolean(problem) || busy));
-    ok.title = problem ? t(problem) : '';
-  }
-
-  // Le nom se prend au « change », au moment où la souris appuie sur la carte suivante : redessiner tout de suite perdait ce clic. Le dessin attend le clic (qui redessine), ou un instant.
-  let pending = null;
-  const later = () => { clearTimeout(pending); pending = setTimeout(() => { if (win.isOpen()) fill(); }, 400); };
-  function fill() {
-    clearTimeout(pending);
-    const name = source.state.agenda?.name ?? draft.tableId;
-    win.title.textContent = name ? t('setup.title', { name }) : t('setup.titleNone');
-    cancel.textContent = t('app.cancel');
-    ok.textContent = t('setup.save');
-    const roles = roleCards(draft, columns());
-    const attributes = attributeCards(draft, columns(), rows());
-    const byKey = new Map([...roles, ...attributes].map(info => [info.key, info]));
-    const pick = key => update(selectCard(draft, key));
-    const table = h('button', { type: 'button', class: 'app-chip setup-table', id: 'setup-table', dataset: { table: draft.tableId ?? '' }, 'aria-haspopup': 'menu', title: source.state.scope ? t('setup.tableAgenda') : t('setup.tableTip'), 'aria-disabled': source.state.scope ? 'true' : undefined },
-      source.state.scope ? t('setup.tableOfAgenda', { name: source.state.agenda?.name ?? '' }) : draft.tableId ? t('setup.table', { table: draft.tableId }) : t('setup.tableNone'));
-    tableWhy.hidden = true;
-    refuse('');
-    table.addEventListener('click', () => chooseTable(table));
-    const row = sampleRow(rows(), draft.mapping.title, attributes.map(a => a.colId).filter(Boolean));
-    win.body.replaceChildren(
-      h('p', { class: 'attr-intro' }, t('setup.intro')), h('div', { class: 'setup-top' }, table, newTable()), tableWhy,
-      h('h3', { class: 'setup-heading' }, t('setup.essentials')),
-      h('div', { class: 'attr-grid setup-grid', role: 'group', 'aria-label': t('setup.essentials') }, roles.map(info => roleCard(info, { t, selected: draft.selected, onPick: pick }))),
-      h('h3', { class: 'setup-heading' }, t('setup.attributes')),
-      h('div', { class: 'attr-grid setup-grid', role: 'group', 'aria-label': t('setup.attributes') }, attributes.map(info => attributeCard(info, { t, selected: draft.selected, onPick: pick, typeId: draft.mapping.color })), newCard({ t, selected: draft.selected, onPick: pick })),
-      h('div', { class: 'setup-detail' }, ...detail(byKey), detailReason),
-      h('h3', { class: 'setup-heading' }, t('setup.preview')),
-      previewBlock({ t, cards: attributes, row, titleId: draft.mapping.title, onMove: (key, to, keyboard) => { update(moveAttribute(draft, key, to)); if (keyboard) win.body.querySelector(`.setup-preview-row[data-key="${key}"]`)?.focus(); } }),
-      errorLine);
-    refreshOk();
-  }
-
-  async function save() {
-    if (busy) return;
-    const problem = draftProblem(draft, columns(), rows());
-    if (problem) { say(problem); return; }
-    busy = true;
-    refreshOk();
-    try {
-      const made = await source.saveSetup(draft);
-      win.hide();
-      onSaved(made);
-    } catch (failure) {
-      say(failureKey(failure));
-    } finally {
-      busy = false;
-      if (win.isOpen()) refreshOk();
-    }
-  }
-  ok.addEventListener('click', save);
+  // « Agrandir » se referme avant la fenêtre : Échap ferme d'abord la fiche agrandie.
+  const requestClose = win.requestClose;
+  win.requestClose = () => { if (view.big && !win.asking()) { view = { ...view, big: false }; fill(); return; } requestClose(); };
 
   return {
     open() {
       draft = fresh(source.state.tableId ?? source.tables()[0] ?? null);
+      start = snapshot(draft);
       sample = { tableId: null, rows: [] };
       loadRows(draft.tableId);
       tab = 'create';
       picked = [];
       created = null;
       note = null;
+      view = { mode: 'fiche', who: 'admin', example: 0, big: false };
+      nav = 'list';
+      failure = null;
       askLists();
       say(null);
+      pvSay('');
       fill();
       win.show();
     },

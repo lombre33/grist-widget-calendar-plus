@@ -14,7 +14,7 @@ function lister(dossier, filtre, relatif = '') {
 }
 const code = texte => texte.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1').replace(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"/g, "''").replace(/`(?:[^`\\]|\\.)*`/g, '``');
 const scripts = lister('app', /\.js$/);
-const feuilles = ['css/app.css', 'css/bar.css'];
+const feuilles = lister('css', /\.css$/);
 
 test('le module du calendrier est celui du kit : plus de dossier calendrier/ ici, la page lie sa feuille et l\'importe', () => {
   assert.throws(() => readdirSync(new URL('calendrier', root)));

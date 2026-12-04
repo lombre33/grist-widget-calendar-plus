@@ -119,3 +119,9 @@ export function renamedPresentation(presentation, rename) {
   if (out.logos) out.logos = Object.fromEntries(Object.entries(out.logos).map(([key, col]) => [id(key), col]));
   return cleanPresentation(out);
 }
+
+// Range `list` dans l'ordre de `order` (des identifiants de colonnes) ; ce que la liste ne nomme pas reste après, dans son ordre.
+export function inOrder(list, order, idOf) {
+  const rank = id => { const at = order.indexOf(id); return at < 0 ? order.length : at; };
+  return list.map((item, i) => [rank(idOf(item)), i, item]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(entry => entry[2]);
+}

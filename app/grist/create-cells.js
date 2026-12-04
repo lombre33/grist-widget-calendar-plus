@@ -2,7 +2,7 @@
 // cellules qu'ils écrivent. Mêmes colonnes, même ordre et mêmes intitulés que l'encadré de la fiche ; une colonne qui ne se tape pas en une ligne (Référence, formule, pièce
 // jointe, Date et heure) se montre grisée, « se remplit dans la fiche ». Pur : aucun DOM, aucun Grist.
 import { baseType, fromGrist, toGrist } from './dates.js';
-import { displayOf } from './presentation.js';
+import { displayOf, inOrder } from './presentation.js';
 import { isRefTagColumn } from './tags.js';
 
 const SIMPLE = { Choice: 'choice', ChoiceList: 'choices', Bool: 'bool', Numeric: 'number', Int: 'number', Text: 'text', Date: 'date' };
@@ -20,10 +20,12 @@ export function fieldKind(column) {
 // de la fiche ; skip : les colonnes à laisser de côté (la Personne, qui a sa ligne ; la Description) ; presentation : l'affichage des choix (boutons ou liste, presentation.js).
 // Rend [{ colId, label, kind, choices?, display? }].
 // labels : Map(colId → Map(numéro → texte)) des Références (leurs choix) ; sans eux, une Référence est grisée. allowed : Map(colId → Set(numéro)) des choix limités (consigne 017).
-export function creationFields({ colorColumn = null, attributes = [], fields = [], skip = [], presentation = null, labels = new Map(), allowed = new Map() }) {
+// order : la liste enregistrée de « Colonnes et attributs » : attributs et champs s'y mêlent, comme dans l'encadré de la fiche.
+export function creationFields({ colorColumn = null, attributes = [], fields = [], skip = [], presentation = null, labels = new Map(), allowed = new Map(), order = null }) {
   const seen = new Set(skip.filter(Boolean));
   const list = [];
-  for (const column of [colorColumn, ...attributes, ...fields]) {
+  const rest = Array.isArray(order) ? inOrder([...attributes, ...fields], order, column => column.id) : [...attributes, ...fields];
+  for (const column of [colorColumn, ...rest]) {
     if (!column || seen.has(column.id)) continue;
     seen.add(column.id);
     let kind = fieldKind(column);

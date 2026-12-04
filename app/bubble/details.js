@@ -6,7 +6,7 @@ import { BLANK, cellKeys } from '../side/attributes.js';
 import { fieldRow, fieldRows } from './fields.js';
 import { editRaw, fieldKind } from '../grist/create-cells.js';
 import { isRefTagColumn, isTagColumn, refTagBlock, tagBlock } from '../grist/tags.js';
-import { displayOf, headerOf } from '../grist/presentation.js';
+import { displayOf, headerOf, inOrder } from '../grist/presentation.js';
 import { unnamed } from '../grist/unnamed.js';
 
 const isRef = column => ['Ref', 'RefList'].includes(baseType(column.type));
@@ -39,7 +39,7 @@ function logoOf(value, colId) {
 // createdBy : { name, email } de qui a créé l'événement, pour l'administration de l'agenda seule (app/provenance/), ou null ; reviews : les décisions de son circuit de
 // validation ([{ status, name, email }], app/moderation/review.js), pour elle seule aussi.
 export function eventDetails({ table, row, attributes = [], fields = [], labels = new Map(), logos = new Map(), allowed = new Map(), colorColumn = null, descriptionColumn = null, roleColumns = {}, words = {},
-  answers = [], presentation = null, createdBy = null, reviews = [] }) {
+  answers = [], presentation = null, createdBy = null, reviews = [], order = null }) {
   const text = column => cellText(row?.[column.id], column, { labels: labels.get(column.id) ?? null, words });
   const all = [...attributes, ...fields, ...(colorColumn ? [colorColumn] : [])];
   const find = id => all.find(column => column.id === id) ?? null;
@@ -65,6 +65,8 @@ export function eventDetails({ table, row, attributes = [], fields = [], labels 
   const filled = fieldRows(fields.filter(shown), row, language);
   rows.push(...filled);
   if (row) items.push(...fields.filter(shown).map(column => ({ type: 'row', ...(fieldRow(column, row[column.id], language) ?? { id: column.id, label: column.label, value: '', kind: 'text', href: null }), ...editable(column) })));
+  // L'encadré suit l'ordre de « Colonnes et attributs », attributs et champs mêlés (`order` : la liste enregistrée ; maquette A+ du 04/12, où l'aperçu montre la vraie fiche).
+  if (Array.isArray(order)) items.splice(0, items.length, ...inOrder(items, order, item => item.colId ?? item.id));
   const links = filled.filter(r => r.href).map(r => ({ id: r.id, label: r.value === r.href ? r.label : r.value, href: r.href }));
   const raw = descriptionColumn && row ? row[descriptionColumn.id] : null;
   const notes = typeof raw === 'string' && raw.trim() ? readChecklist(raw) : null;

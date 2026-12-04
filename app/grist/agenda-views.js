@@ -48,7 +48,7 @@ export function displayedIds(openId, checked, agendas) {
 // réglages (`Settings`) ; sans liste à lui, les attributs reconnus, comme un agenda ouvert seul.
 export function agendaView(agenda, columns, mapping) {
   const saved = cleanAttributes(agenda?.settings?.fields);
-  return { agenda, attributes: attributeColumns(columns, mapping, saved), fields: fieldColumns(columns, mapping, saved), presentation: cleanPresentation(agenda?.settings) };
+  return { agenda, attributes: attributeColumns(columns, mapping, saved), fields: fieldColumns(columns, mapping, saved), order: Array.isArray(saved) ? saved : null, presentation: cleanPresentation(agenda?.settings) };
 }
 
 // L'état vu depuis un agenda affiché : ses seuls événements, ses attributs, ses réglages, ses étiquettes et ses droits (`views` : Map(numéro → vue), posée par la source et
@@ -67,6 +67,7 @@ export function stateFor(state, id) {
     lines: (state.lines ?? []).filter(line => own.has(line.id)),
     attributes: view.attributes,
     fields: view.fields,
+    attributeOrder: view.order ?? null,
     presentation: view.presentation,
     attributeLabels: view.labels ?? state.attributeLabels,
     attributeLogos: view.logos ?? state.attributeLogos,
