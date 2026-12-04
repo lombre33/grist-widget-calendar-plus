@@ -3,7 +3,7 @@
 // Lancer Grist (`sh test/grist/lancer-grist.sh`), puis `node test/grist/essais-macros.cjs` (CAL_ESSAIS= filtre par nom).
 const path = require('node:path');
 const assert = require('node:assert/strict');
-const { demarrer, creerDocument, ouvrir } = require('./labo.cjs');
+const { demarrer, creerDocument, ouvrir, nouvelAttribut } = require('./labo.cjs');
 
 const sortie = process.env.CAL_CAPTURES || path.join(__dirname, 'captures');
 const filtre = (process.env.CAL_ESSAIS || '').split(',').map(x => x.trim()).filter(Boolean);
@@ -34,14 +34,12 @@ const evenements = {
     await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'hidden' });
     await cadre.locator('.cal-evt, .cal-bloc', { hasText: 'Atelier' }).first().waitFor();
   };
+  // 0.78.0 : par « ⋯ › Colonnes et attributs › Nouvel attribut » (plus par la roue) ; la sorte dit ce qu'elle crée, sans nom technique.
   const creerMacro = async cadre => {
-    await cadre.click('#app-settings');
-    await cadre.click('#app-settings-menu [data-id="attribute"]');
-    await cadre.locator('#app-attribute-window .attr-card[data-kind="macro"]').click();
-    assert.match(await cadre.locator('#app-attribute-window .attr-summary').innerText(), /une table des macro-événements/);
-    await cadre.locator('#app-attribute-window .pp-modal-primary').click();
-    await cadre.locator('#app-attribute-window .pp-modal-box').waitFor({ state: 'hidden' });
-    await cadre.locator('.app-notice', { hasText: 'Calendrier_Macros' }).waitFor();
+    const fenetre = await nouvelAttribut(cadre, { sorte: 'macro' });
+    assert.match(await fenetre.locator('.setup-detail .attr-desc').innerText(), /temps fort/);
+    await fenetre.locator('.pp-modal-primary').click();
+    await fenetre.locator('.pp-modal-box').waitFor({ state: 'hidden', timeout: 30000 });
   };
   const attendre = async (fn, ms = 8000) => { const fin = Date.now() + ms; let v; while (Date.now() < fin) { v = await fn(); if (v) return v; await page.waitForTimeout(250); } return v; };
   let doc;

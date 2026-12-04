@@ -6,7 +6,7 @@
 const path = require('node:path');
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
-const { demarrer, creerDocument, ouvrir } = require('./labo.cjs');
+const { demarrer, creerDocument, ouvrir, menuAgenda } = require('./labo.cjs');
 
 const root = path.resolve(__dirname, '../..');
 const sortie = process.env.CAL_CAPTURES || path.join(__dirname, 'captures');
@@ -125,14 +125,16 @@ const CATALOGUE = JSON.parse(fs.readFileSync(path.join(root, 'modeles/modeles.js
     await doc.api.actions(doc.id, ids.map(id => ['ModifyColumn', 'Calendrier_Events', id, { label: cols.find(c => c.id === id).fields.label }]));
   });
 
-  await essai('retours du 04/12 dans l\'agenda PUI : « Ajouter un attribut » et « Colonnes et attributs » sont là ; « Places » se modifie dans la fiche et s\'écrit dans Grist ; Annuler la rend ; plus de « Modifier » mort', async () => {
+  // 0.78.0 (règle d'Antoine du 04/12 midi) : la roue ne porte que le général ; « Colonnes et attributs… » (et son « Nouvel attribut ») est dans le « ⋯ » de l'agenda.
+  await essai('retours du 04/12 dans l\'agenda PUI : « Colonnes et attributs » est au « ⋯ » de l\'agenda, plus dans la roue ; « Places » se modifie dans la fiche et s\'écrit dans Grist ; Annuler la rend ; plus de « Modifier » mort', async () => {
     await cadre.click('#app-settings');
     const roue = cadre.locator('#app-settings-menu');
     await roue.waitFor();
     const entrees = (await roue.locator('[role="menuitem"]').allInnerTexts()).join(' | ');
-    assert.ok(/Colonnes et attributs/.test(entrees) && /Ajouter un attribut/.test(entrees), entrees);
+    assert.ok(!/Colonnes et attributs/.test(entrees) && !/Ajouter un attribut/.test(entrees), entrees);
+    await page.keyboard.press('Escape');
     // Recette du 04/12 : la pastille de la table, grisée dans un agenda, dit l'agenda et sa raison juste sous elle.
-    await roue.locator('[data-id="columns"]').click();
+    await (await menuAgenda(cadre, 'columns')).click();
     const fenetre = cadre.locator('#app-setup-window');
     await fenetre.locator('#setup-table').waitFor();
     assert.equal((await fenetre.locator('#setup-table').innerText()).trim(), 'Agenda : Événements PUI');
@@ -142,7 +144,7 @@ const CATALOGUE = JSON.parse(fs.readFileSync(path.join(root, 'modeles/modeles.js
     await page.keyboard.press('Escape');
     await fenetre.locator('.pp-modal-box').waitFor({ state: 'hidden' });
     await volet(cadre);
-    assert.ok(await cadre.locator('.side-add-line').isVisible(), '« Ajouter un attribut » au volet');
+    assert.equal(await cadre.locator('.side-add-line').count(), 0, 'plus de « + Ajouter un attribut » au pied du volet');
     const carte = cadre.locator('#calendar .cal-carte:visible').first();
     const titre = (await carte.locator('.cal-carte-titre, .cal-titre').first().innerText().catch(() => '')).trim();
     await carte.click();
