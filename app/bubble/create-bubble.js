@@ -4,12 +4,12 @@
 // et « Enregistrer ». Entrée enregistre, Échap ferme. Rien ne s'écrit sans titre.
 import { h } from '../../kit/js/dom.js';
 import { icon } from '../bar/bar.js';
-import { DURATIONS, draftFrom, draftTimes, isPicked, pickDuration, requestOf, setEnd, setStart } from './draft.js';
+import { DURATIONS, draftFrom, draftTimes, isPicked, pickDuration, requestOf, setDay, setEnd, setEndDay, setStart } from './draft.js';
 import { timeFields } from './time-fields.js';
 import { createFields } from './create-fields.js';
-import { longDay } from './when.js';
 import { reasonLine } from '../reason.js';
 import { openBubble } from './popover.js';
+import { weekdayOf } from './when.js';
 
 const durationLabel = (t, minutes) => (minutes ? t(`create.min${minutes}`) : t('create.allDay'));
 
@@ -19,6 +19,28 @@ function chip({ label, on, disabled, reason, onPick, explain }) {
     on: { click: () => (disabled ? explain(reason) : onPick()) },
   }, label);
   return button;
+}
+
+// Un champ de jour (retour d'Antoine du 04/12, point 10 : « on ne peut pas changer la date ») : le sélecteur de date du navigateur, grisé avec sa raison quand il ne sert pas.
+// onPick(jour) rend true quand la bulle le garde ; sinon le jour d'avant revient.
+function dayField({ name, label, language, onPick, explain }) {
+  const input = h('input', { type: 'date', class: `app-bubble-date app-date-field app-date-${name}`, 'aria-label': label, title: label, required: true });
+  const weekday = h('span', { class: 'app-date-weekday', 'aria-hidden': 'true' });
+  let reason = null;
+  input.addEventListener('click', () => { if (reason) explain(reason); });
+  input.addEventListener('change', () => { if (reason || !onPick(input.value)) input.value = input.dataset.shown ?? ''; });
+  return {
+    element: h('span', { class: 'app-date-pair' }, input, weekday),
+    set(value, why = null) {
+      reason = why;
+      input.value = value;
+      weekday.textContent = weekdayOf(value, language);
+      input.dataset.shown = value;
+      input.readOnly = Boolean(why);
+      input.setAttribute('aria-disabled', why ? 'true' : 'false');
+      input.title = why ?? label;
+    },
+  };
 }
 
 // La ligne « Personne » : le nom choisi (avec de quoi le retirer) et « Choisir dans l'annuaire… », grisé avec sa raison (`refused`, déjà traduite) hors de GFS ou sans colonne.
@@ -50,7 +72,9 @@ function personRow({ t, refused, explain, pickPerson }) {
 export function createBubbleContent({ t, language, request, info, save, more, close, pickPerson = async () => null }) {
   let draft = draftFrom(request, { timed: info.timed });
   const title = h('input', { type: 'text', class: 'app-create-title', 'aria-label': t('create.titleLabel'), placeholder: t('create.title'), autocomplete: 'off' });
-  const day = h('span', { class: 'app-create-day' });
+  const dated = (next, refusal) => { if (next) draft = next; explain(next ? '' : t(refusal)); render(); return Boolean(next); };
+  const day = dayField({ name: 'start', label: t('create.day'), language, explain: text => explain(text), onPick: value => dated(setDay(draft, value), 'create.dayUnreadable') });
+  const until = dayField({ name: 'end', label: t('create.until'), language, explain: text => explain(text), onPick: value => dated(setEndDay(draft, value), 'create.untilBefore') });
   const durations = h('div', { class: 'app-chips app-chips-indent' });
   const { element: reason, show: explain } = reasonLine('app-bubble-reason');
   // Une durée demande une colonne Début qui garde l'heure et une colonne Fin ; « Journée » marche toujours.
@@ -71,7 +95,9 @@ export function createBubbleContent({ t, language, request, info, save, more, cl
   });
 
   function render() {
-    day.textContent = `${longDay(draft.day, language, { withYear: false })} ·`;
+    day.set(draft.day);
+    // Le dernier jour : pour une journée seulement (avec des heures, l'événement finit le jour de son heure de fin), et seulement avec une colonne Fin.
+    until.set(draft.endDay ?? draft.day, !info.withEnd ? t('create.noEnd') : draft.minute !== null ? t('create.untilTimed') : null);
     times.set(draftTimes(draft));
     durations.replaceChildren(...[...DURATIONS, 0].map(minutes => chip({
       label: durationLabel(t, minutes), on: isPicked(draft, minutes), explain, disabled: Boolean(minutes && durationReason), reason: durationReason,
@@ -103,7 +129,9 @@ export function createBubbleContent({ t, language, request, info, save, more, cl
     h('div', { class: 'app-create-foot-buttons' }, moreButton, h('button', { type: 'button', class: 'app-primary', on: { click: () => submit(save) } }, t('create.save'))));
   return {
     title,
-    content: [kind, title, h('div', { class: 'app-bubble-row app-create-when' }, icon('clock'), day, times.element), durations,
+    content: [kind, title,
+      h('div', { class: 'app-create-when' }, h('div', { class: 'app-bubble-row' }, icon('clock'), day.element, times.element),
+        h('div', { class: 'app-bubble-row app-create-until' }, h('span', { class: 'app-create-until-label' }, t('create.until')), until.element), durations),
       fields.element, person.element,
       h('p', { class: 'app-create-note' }, info.demo ? t('create.noteDemo') : info.inAgenda ? t('create.noteAgenda', { agenda: info.agenda }) : t('create.note', { table: info.table })), foot].filter(Boolean),
   };
