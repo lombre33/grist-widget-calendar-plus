@@ -8,6 +8,7 @@ import { nestCreatedPages } from './pages.js';
 import { AGENDAS_TABLE, AGENDA_COLUMNS, EVENTS_TABLE, agendaEvents, agendaRow, agendaTablesProblem, newAgendaActions } from './agenda-files.js';
 import { exampleEventsAction, exampleMacrosAction, parseSettings, settingsText, templateColumnActions, templateDisplayActions, templateSettings } from './agenda-templates.js';
 import { MACROS_TABLE } from './macros.js';
+import { unnamedAgenda } from './unnamed.js';
 
 const SETTINGS = AGENDA_COLUMNS.settings;
 const blank = value => value === null || value === undefined || value === '' || value === 0 || value === false || (Array.isArray(value) && value.length <= 1);
@@ -37,7 +38,7 @@ export async function readAgenda(state, port, id) {
   if (!verify(state.mapping, tables[EVENTS_TABLE].columns).ok) return fail('agenda.badEvents');
   const row = agendaRow(rowsOf(await port.fetchTable(AGENDAS_TABLE)), id);
   if (!row) return fail('agenda.missing');
-  state.agenda = { id, name: String(row[AGENDA_COLUMNS.name] ?? '').trim() || `#${id}`, problem: null, settings: parseSettings(row[SETTINGS]) };
+  state.agenda = { id, name: String(row[AGENDA_COLUMNS.name] ?? '').trim() || unnamedAgenda(id), problem: null, settings: parseSettings(row[SETTINGS]) };
   return true;
 }
 

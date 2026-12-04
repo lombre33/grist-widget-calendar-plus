@@ -6,6 +6,7 @@
 import { baseType, fromGrist, isDateType } from './dates.js';
 import { AGENDAS_TABLE } from './agenda-files.js';
 import { columnLabel } from './column-labels.js';
+import { unnamed } from './unnamed.js';
 
 const NAMES = {
   start: ['start', 'debut', 'début', 'date', 'startdate', 'datedebut'],
@@ -83,7 +84,7 @@ export function macroItems(rows, spec, ids = null) {
   return (rows ?? []).filter(row => !wanted || wanted.has(row.id)).map(row => {
     const start = dayOf(fromGrist(row[spec.start], spec.types.start));
     const end = spec.end ? dayOf(fromGrist(row[spec.end], spec.types.end)) : null;
-    const name = spec.name && filled(row[spec.name]) ? String(row[spec.name]) : `#${row.id}`;
+    const name = spec.name && filled(row[spec.name]) ? String(row[spec.name]) : unnamed(row.id);
     const place = spec.place && typeof row[spec.place] === 'string' && row[spec.place].trim() ? row[spec.place].trim() : null;
     return start ? { id: row.id, name, start, end: end && end >= start ? end : start, place } : null;
   }).filter(Boolean).sort((a, b) => a.start.localeCompare(b.start) || a.id - b.id);

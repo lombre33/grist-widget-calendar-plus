@@ -6,13 +6,14 @@ import { BLANK, cellKeys } from '../side/attributes.js';
 import { fieldRow, fieldRows } from './fields.js';
 import { editRaw, fieldKind } from '../grist/create-cells.js';
 import { isTagColumn, tagBlock } from '../grist/tags.js';
+import { unnamed } from '../grist/unnamed.js';
 
 const isRef = column => ['Ref', 'RefList'].includes(baseType(column.type));
 
 // Le texte d'une cellule d'attribut : ses valeurs séparées par des virgules ; une référence par le texte de la ligne citée ; Oui / non par `words`.
 export function cellText(value, column, { labels = null, words = {} } = {}) {
   if (baseType(column.type) === 'Bool') return value === true ? words.yes ?? 'Oui' : words.no ?? 'Non';
-  return cellKeys(value, column).filter(key => key !== BLANK).map(key => (isRef(column) ? labels?.get(Number(key)) ?? `#${key}` : key)).join(', ');
+  return cellKeys(value, column).filter(key => key !== BLANK).map(key => (isRef(column) ? labels?.get(Number(key)) ?? unnamed(key) : key)).join(', ');
 }
 
 // table : la table lue ; row : la ligne de Grist ; attributes : les colonnes des rubriques ; labels : Map(colId → Map(id → texte)) des références ; colorColumn : la colonne des couleurs ;

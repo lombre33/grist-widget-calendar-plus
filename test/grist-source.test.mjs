@@ -160,8 +160,8 @@ test('sans réponse d\'options de Grist : la source démarre quand même', async
   assert.equal(source.state.status, 'setup');
 });
 
-test('labelsOf : le nom affiché, ou #id quand il est vide', () => {
-  assert.deepEqual([...labelsOf([{ id: 1, Nom: 'Ada' }, { id: 2, Nom: '' }], 'Nom')], [[1, 'Ada'], [2, '#2']]);
+test('labelsOf : le nom affiché, ou « Sans nom (ligne 2) » quand il est vide (recette du 04/12)', () => {
+  assert.deepEqual([...labelsOf([{ id: 1, Nom: 'Ada' }, { id: 2, Nom: '' }], 'Nom')], [[1, 'Ada'], [2, 'Sans nom (ligne 2)']]);
 });
 
 test('les attributs : la Référence « Qui » devient une rubrique, ses textes viennent de la table visée, lue une seule fois', async () => {
@@ -384,4 +384,19 @@ test('setCell : seules les colonnes de la fiche (attributs, champs, titre, lieu,
   port.applied.length = 0;
   await assert.rejects(source.setCell(1, 'Qui', 2), /se remplit dans la fiche/);
   assert.deepEqual(port.applied, []);
+});
+
+// Recette du 04/12 (point 20) : une ligne citée sans nom s'écrivait « #12 ». Un nom lisible, dans la langue de l'app, avec le numéro pour distinguer deux lignes sans nom.
+test('une ligne sans nom : « Sans nom (ligne 12) », « Untitled (row 12) » en anglais ; un agenda sans nom aussi', async () => {
+  const { unnamed, unnamedAgenda, setUnnamedLanguage } = await import('../app/grist/unnamed.js');
+  assert.equal(unnamed(12), 'Sans nom (ligne 12)');
+  assert.equal(unnamed(12, 'en'), 'Untitled (row 12)');
+  assert.equal(unnamedAgenda(3), 'Agenda sans nom (n° 3)');
+  let language = 'en';
+  setUnnamedLanguage(() => language);
+  try {
+    assert.deepEqual([...labelsOf([{ id: 12, Nom: null }], 'Nom')], [[12, 'Untitled (row 12)']], 'la langue de l\'app');
+    language = 'fr';
+    assert.deepEqual([...labelsOf([{ id: 12, Nom: '' }], 'Nom')], [[12, 'Sans nom (ligne 12)']]);
+  } finally { setUnnamedLanguage(() => 'fr'); }
 });

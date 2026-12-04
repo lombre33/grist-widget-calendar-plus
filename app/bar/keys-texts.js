@@ -21,6 +21,7 @@ export const KEYS_TEXTS = {
   'keys.undo': { fr: 'Annuler', en: 'Undo' },
   'keys.redo': { fr: 'Rétablir', en: 'Redo' },
   'keys.trashMove': { fr: 'Passer d\'un événement à l\'autre', en: 'Go from one event to the next' },
+  'keys.trashEnds': { fr: 'Aller au premier ou au dernier', en: 'Go to the first or the last' },
   'keys.trashRestore': { fr: 'Restaurer', en: 'Restore' },
   'keys.trashPurge': { fr: 'Supprimer définitivement (après confirmation)', en: 'Delete forever (after confirmation)' },
 };

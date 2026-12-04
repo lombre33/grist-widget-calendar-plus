@@ -32,6 +32,7 @@ import { repeatColumnsOf, seriesOf, withRepeat } from '../repeat/repeat-model.js
 const withoutStatus = (request, moderation) => (moderation && request?.values && moderation.column in request.values
   ? { ...request, values: Object.fromEntries(Object.entries(request.values).filter(([colId]) => colId !== moderation.column)) } : request);
 import { repeatGestures } from '../repeat/repeat-source.js';
+import { unnamed } from './unnamed.js';
 
 export const OPTION_TABLE = 'cal_table';
 export const OPTION_MAPPING = 'cal_mapping';
@@ -54,7 +55,7 @@ export function labelsOf(rows, colId) {
   const labels = new Map();
   for (const row of rows) {
     const value = colId ? row[colId] : null;
-    labels.set(row.id, value === null || value === undefined || value === '' ? `#${row.id}` : String(value));
+    labels.set(row.id, value === null || value === undefined || value === '' ? unnamed(row.id) : String(value));
   }
   return labels;
 }

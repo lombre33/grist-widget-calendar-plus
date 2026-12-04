@@ -117,9 +117,9 @@ test('details : une ligne introuvable (relue entre-temps) ne montre que la table
   assert.deepEqual(eventDetails({ table: 'E', row: null, attributes: [typeCol], colorColumn: typeCol }), { agenda: 'E', kind: '', rows: [], notes: null });
 });
 
-test('details : une référence sans texte connu s\'écrit « #id »', async () => {
+test('details : une référence sans texte connu s\'écrit « Sans nom (ligne 5) », jamais « #5 » (recette du 04/12, point 20)', async () => {
   const { cellText } = await import('../app/bubble/details.js');
-  assert.equal(cellText(['L', 2, 5], colD('Qui', 'RefList:Gens'), { labels: new Map([[2, 'Ada']]) }), 'Ada, #5');
+  assert.equal(cellText(['L', 2, 5], colD('Qui', 'RefList:Gens'), { labels: new Map([[2, 'Ada']]) }), 'Ada, Sans nom (ligne 5)');
   assert.equal(cellText(false, colD('Fait', 'Bool'), { words: { yes: 'Yes', no: 'No' } }), 'No');
 });
 

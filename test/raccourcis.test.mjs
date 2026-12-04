@@ -102,3 +102,20 @@ test('les textes des raccourcis : français et anglais pour chaque clé, vouvoie
     assert.equal(TEXTS[key], value, key);
   }
 });
+
+// Recette du 04/12 (point 35) : dans la Corbeille, Début, Fin et Retour arrière marchaient, mais la fenêtre « Raccourcis clavier » ne les disait pas.
+test('la fenêtre des raccourcis dit chaque touche de la Corbeille, dans les deux langues', async () => {
+  const { trashKey } = await import('../app/trash/trash-window.js');
+  const shown = { fr: { ArrowUp: '↑', ArrowDown: '↓', Home: 'Début', End: 'Fin', Enter: 'Entrée', Delete: 'Suppr', Backspace: 'Retour arrière' },
+    en: { ArrowUp: '↑', ArrowDown: '↓', Home: 'Home', End: 'End', Enter: 'Enter', Delete: 'Delete', Backspace: 'Backspace' } };
+  for (const language of ['fr', 'en']) {
+    const listed = shortcutList(language).find(g => g.group === 'trash').items;
+    for (const [key, name] of Object.entries(shown[language])) {
+      const gesture = trashKey(press(key));
+      assert.ok(gesture, key);
+      const item = listed.find(i => i.keys.includes(name));
+      assert.ok(item, `${language} : ${name} absente`);
+      assert.equal(item.label, { next: 'keys.trashMove', prev: 'keys.trashMove', first: 'keys.trashEnds', last: 'keys.trashEnds', restore: 'keys.trashRestore', purge: 'keys.trashPurge' }[gesture], name);
+    }
+  }
+});

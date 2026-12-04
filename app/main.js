@@ -13,10 +13,12 @@ import { startGrist } from './grist-host.js';
 import { createSettings } from './settings.js';
 import { TEXTS } from './texts.js';
 import { onThemeShift } from './theme-watch.js';
+import { setUnnamedLanguage } from './grist/unnamed.js';
 
 Theme.init({ storageKey: 'cal_theme' });
 I18n.add(TEXTS);
 I18n.init({ storageKey: 'cal_lang' });
+setUnnamedLanguage(() => I18n.language);
 I18n.translateDom();
 GfsLink.onLanguage(language => I18n.setLanguage(language));
 Ambiance.start();

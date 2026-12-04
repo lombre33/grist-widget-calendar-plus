@@ -59,8 +59,8 @@ export function shortcutOf(event, { language, typing = false, blocked = false, c
 
 // Les noms des touches, tels qu'un clavier français ou anglais les écrit.
 const KEY_NAMES = {
-  fr: { enter: 'Entrée', delete: 'Suppr', backspace: 'Retour arrière', escape: 'Échap', shift: 'Maj' },
-  en: { enter: 'Enter', delete: 'Delete', backspace: 'Backspace', escape: 'Esc', shift: 'Shift' },
+  fr: { enter: 'Entrée', delete: 'Suppr', backspace: 'Retour arrière', escape: 'Échap', shift: 'Maj', home: 'Début', end: 'Fin' },
+  en: { enter: 'Enter', delete: 'Delete', backspace: 'Backspace', escape: 'Esc', shift: 'Shift', home: 'Home', end: 'End' },
 };
 
 // La liste de la fenêtre « Raccourcis clavier » : des groupes { group, items: [{ keys: [texte…], label: clé de texte }] }, tirés des mêmes tables que `shortcutOf`. `mac` : ⌘ à la
@@ -87,9 +87,11 @@ export function shortcutList(language, { mac = false } = {}) {
       { keys: [`${mod}+Y`, `${mod}+${name.shift}+Z`], label: 'keys.redo' },
     ] },
     { group: 'trash', items: [
+      // Toutes les touches de trashKey (trash-window.js), recette du 04/12 : Début, Fin et Retour arrière manquaient.
       { keys: ['↑', '↓'], label: 'keys.trashMove' },
+      { keys: [name.home, name.end], label: 'keys.trashEnds' },
       { keys: [name.enter], label: 'keys.trashRestore' },
-      { keys: [name.delete], label: 'keys.trashPurge' },
+      { keys: [name.delete, name.backspace], label: 'keys.trashPurge' },
     ] },
   ];
 }

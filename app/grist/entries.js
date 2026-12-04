@@ -5,6 +5,7 @@ import { verify } from './mapping.js';
 import { withTask } from './checklist.js';
 import { personCell } from './people.js';
 import { createCells } from './create-cells.js';
+import { unnamed } from './unnamed.js';
 
 const EMPTY = value => value === null || value === undefined || value === '';
 const isList = value => Array.isArray(value) && value[0] === 'L';
@@ -27,18 +28,18 @@ function colorOf(value, column) {
   return choice && (choice.fill || choice.text) ? { fond: choice.fill, texte: choice.text } : null;
 }
 
-// Le lieu : le texte d'une colonne Texte ou Choix, ou celui de la ligne citée par une Référence (« #id » quand sa table ne se lit pas).
+// Le lieu : le texte d'une colonne Texte ou Choix, ou celui de la ligne citée par une Référence (« Sans nom (ligne 4) » quand sa table ne se lit pas).
 function placeOf(value, column, labels) {
   if (!column || EMPTY(value)) return '';
   if (baseType(column.type) !== 'Ref') return textOf(value);
-  return typeof value === 'number' && value > 0 ? String(labels?.get(value) ?? `#${value}`) : '';
+  return typeof value === 'number' && value > 0 ? String(labels?.get(value) ?? unnamed(value)) : '';
 }
 
 function peopleOf(value, column, labels) {
   if (!column || EMPTY(value)) return [];
   const base = baseType(column.type);
   const items = listItems(value);
-  if (base === 'Ref' || base === 'RefList') return items.filter(id => typeof id === 'number' && id > 0).map(id => labels?.get(id) ?? `#${id}`);
+  if (base === 'Ref' || base === 'RefList') return items.filter(id => typeof id === 'number' && id > 0).map(id => labels?.get(id) ?? unnamed(id));
   return items.filter(item => !EMPTY(item)).map(String);
 }
 

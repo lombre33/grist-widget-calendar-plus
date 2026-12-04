@@ -77,11 +77,11 @@ test('cases d\'une rubrique Choix : tous les choix dans leur ordre avec leurs co
   assert.deepEqual(valuesOf(cat, []).map(v => v.key), ['Atelier', 'Conférence'], 'un choix jamais utilisé reste une case');
 });
 
-test('cases d\'une rubrique Référence : les lignes citées par ordre alphabétique de leur texte, #id quand le texte manque', () => {
+test('cases d\'une rubrique Référence : les lignes citées par ordre alphabétique de leur texte, « Sans nom (ligne 9) » quand le texte manque', () => {
   const parts = COLUMNS.find(c => c.id === 'Partenaires');
   const labels = new Map([[3, 'Université'], [5, 'Bordeaux INP']]);
   const rows = [{ id: 1, Partenaires: ['L', 3, 5] }, { id: 2, Partenaires: ['L', 9] }, { id: 3, Partenaires: ['L', 3] }];
-  assert.deepEqual(valuesOf(parts, rows, { labels }).map(v => [v.key, v.label]), [['9', '#9'], ['5', 'Bordeaux INP'], ['3', 'Université']]);
+  assert.deepEqual(valuesOf(parts, rows, { labels }).map(v => [v.key, v.label]), [['5', 'Bordeaux INP'], ['9', 'Sans nom (ligne 9)'], ['3', 'Université']]);
 });
 
 test('cases d\'une rubrique Oui / non : toujours les deux, dans la langue donnée', () => {

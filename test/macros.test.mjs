@@ -64,7 +64,7 @@ test('macroSpecs : une Référence vers une table datée est un macro-événemen
   assert.deepEqual(macroSpecs(null, TABLES), []);
 });
 
-test('macroItems : des jours, triés par début ; sans fin, la fin est le début ; une fin avant le début est ignorée ; sans début, pas de macro ; sans nom, « #id »', () => {
+test('macroItems : des jours, triés par début ; sans fin, la fin est le début ; une fin avant le début est ignorée ; sans début, pas de macro ; sans nom, « Sans nom (ligne 4) »', () => {
   const spec = macroSpecs(TABLES.Evenements.columns, TABLES, { tableId: 'Evenements', mapping: MAPPING })[0];
   const rows = [
     { id: 2, Name: 'Semaine de l\'innovation', Start: day('2026-11-23'), End: day('2026-11-27'), Place: ' Bordeaux ' },
@@ -75,7 +75,7 @@ test('macroItems : des jours, triés par début ; sans fin, la fin est le début
   assert.deepEqual(macroItems(rows, spec), [
     { id: 1, name: 'Forum', start: '2026-10-05', end: '2026-10-05', place: null },
     { id: 2, name: 'Semaine de l\'innovation', start: '2026-11-23', end: '2026-11-27', place: 'Bordeaux' },
-    { id: 4, name: '#4', start: '2026-12-10', end: '2026-12-10', place: null },
+    { id: 4, name: 'Sans nom (ligne 4)', start: '2026-12-10', end: '2026-12-10', place: null },
   ]);
   assert.deepEqual(macroItems(rows, spec, [2]).map(i => i.id), [2]);
   assert.deepEqual([...referenced([{ Macro: 2 }, { Macro: 0 }, { Macro: null }, { Macro: 2 }, { Macro: 5 }], 'Macro')], [2, 5]);

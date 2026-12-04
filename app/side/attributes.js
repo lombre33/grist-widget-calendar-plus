@@ -5,6 +5,7 @@ import { baseType } from '../grist/dates.js';
 import { AGENDAS_TABLE } from '../grist/agenda-files.js';
 import { isRepeatColumn } from '../repeat/repeat-model.js';
 import { isActionColumn } from '../grist/responses.js';
+import { unnamed } from '../grist/unnamed.js';
 
 export const OPTION_ATTRIBUTES = 'cal_attributes';
 export const BLANK = '';
@@ -73,7 +74,7 @@ export function valuesOf(column, rows, { labels = null, words = {}, keep = null 
   if (base === 'Bool') {
     list = [{ key: 'true', label: words.yes ?? 'Oui', fill: null, text: null }, { key: 'false', label: words.no ?? 'Non', fill: null, text: null }];
   } else if (isRef(column)) {
-    list = [...present].map(key => ({ key, label: labels?.get(Number(key)) ?? `#${key}`, fill: null, text: null })).sort((a, b) => a.label.localeCompare(b.label, 'fr'));
+    list = [...present].map(key => ({ key, label: labels?.get(Number(key)) ?? unnamed(key), fill: null, text: null })).sort((a, b) => a.label.localeCompare(b.label, 'fr'));
   } else {
     const choices = (column.choices ?? []).map(c => ({ key: c.value, label: c.value, fill: c.fill ?? null, text: c.text ?? null }));
     const known = new Set(choices.map(c => c.key));
