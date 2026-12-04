@@ -438,7 +438,7 @@ Démonstration 700 × 400 (`test/navigateur/recette.test.mjs`) : libellés propr
 2. **Fiche, hors GFS** : l'icône grisée « Ajouter une personne de l'annuaire » du bandeau ne montre pas sa raison au clic (la fiche du modèle PUI est longue, la raison tombe hors de sa partie visible).
 3. **Colonnes et attributs** : la pastille grisée « Table lue : Calendrier_Events » ne dit rien au clic.
 4. **Simplifier l'affichage** : « Tout réafficher pour moi » ne change rien à l'écran quand rien n'est masqué pour soi (le griser avec sa raison, ou le dire).
-5. **Noms techniques** (à trancher avec toi, ce sont les vrais noms des tables dans Grist) : « S'écrit dans la table Calendrier_Events » (bulle), « Table lue : Calendrier_Events » (Colonnes et attributs), « à la table Calendrier_Agendas : ses événements dans Calendrier_Events » (Nouvel agenda).
+5. **Noms techniques** (tranché le 04/12 par la règle du projet, aucun nom technique à l'écran : le nom de l'agenda les remplace) : « S'écrit dans la table Calendrier_Events » (bulle), « Table lue : Calendrier_Events » (Colonnes et attributs), « à la table Calendrier_Agendas : ses événements dans Calendrier_Events » (Nouvel agenda).
 6. Les 35 points de la partie 12, trouvés en lisant le code.
 
 ### Corrigé pendant le passage
