@@ -7,7 +7,8 @@ import { createValuesEditor } from '../attribute-values.js';
 import { refusalReason } from '../grist/entries.js';
 import { verify } from '../grist/mapping.js';
 import { parseValues } from '../grist/attribute-actions.js';
-import { addCreated, attributeCards, draftProblem, editAttribute, freeColumns, initialDraft, kindOf, moveAttribute, removeAttribute, roleCards, selectCard, setRole, useColumns } from './setup-model.js';
+import { FILTER_KINDS, addCreated, attributeCards, draftProblem, editAttribute, freeColumns, initialDraft, kindOf, moveAttribute, removeAttribute, roleCards, selectCard, setPresentation, setRole, useColumns } from './setup-model.js';
+import { withDisplay, withFilter } from '../grist/presentation.js';
 import { attributeCard, attributeDetail, newCard, newDetail, roleCard, roleDetail } from './setup-parts.js';
 import { previewBlock, sampleRow } from './setup-preview.js';
 import { newTableBlock } from './setup-new-table.js';
@@ -63,7 +64,7 @@ export function createSetupWindow({ I18n, source, onSaved = () => {} }) {
   const fresh = tableId => {
     const mapping = source.propose(tableId).mapping;
     const order = source.attributeOrder(tableId, mapping);
-    return initialDraft({ tableId, mapping, attributes: order.ids, saved: order.saved });
+    return initialDraft({ tableId, mapping, attributes: order.ids, saved: order.saved, presentation: tableId === source.state.tableId ? source.state.presentation : {} });
   };
   async function createTable() {
     try {
@@ -106,12 +107,19 @@ export function createSetupWindow({ I18n, source, onSaved = () => {} }) {
       return roleDetail(info, { t, columns: columns(), mapping: draft.mapping, readOnly, onRole: (role, colId) => update(setRole(draft, role, colId)), onRefused: text => { errorLine.textContent = text; errorLine.hidden = false; } });
     }
     if (info.values) values.set(info.values.join(', '));
-    return attributeDetail(info, { t, table: draft.tableId, rows: rows(), isType: Boolean(info.colId) && draft.mapping.color === info.colId, values: info.values ? values : null,
-      onRename: name => { change({ label: name }); fill(); }, onType: on => update(setRole(draft, 'color', on ? info.colId : null)), onRemove: () => update(removeAttribute(draft, key)) });
+    // Les filtres (presentation.js) : la liste enregistrée, sinon tous les attributs qui peuvent l'être, dans l'ordre de la fiche.
+    const filterable = [...cardsByKey.values()].filter(card => !card.role && FILTER_KINDS.includes(card.kind)).map(card => card.colId ?? card.key);
+    const id = info.colId ?? info.key;
+    const filtered = Array.isArray(draft.presentation.side) ? draft.presentation.side.includes(id) : filterable.includes(id);
+    return attributeDetail(info, { t, table: draft.tableId, inAgenda: Boolean(source.state.scope), rows: rows(), isType: Boolean(info.colId) && draft.mapping.color === info.colId, values: info.values ? values : null,
+      presentation: draft.presentation, filtered,
+      onRename: name => { change({ label: name }); fill(); }, onType: on => update(setRole(draft, 'color', on ? info.colId : null)), onRemove: () => update(removeAttribute(draft, key)),
+      onKind: kind => update(editAttribute(draft, key, { kind })), onFilter: on => update(setPresentation(draft, withFilter(draft.presentation, id, on, filterable))),
+      onDisplay: mode => update(setPresentation(draft, withDisplay(draft.presentation, id, mode))), onRefused: text => { errorLine.textContent = text; errorLine.hidden = !text; } });
   }
 
   function refreshOk() {
-    const problem = draftProblem(draft, columns());
+    const problem = draftProblem(draft, columns(), rows());
     ok.setAttribute('aria-disabled', String(Boolean(problem) || busy));
     ok.title = problem ? t(problem) : '';
   }
@@ -145,7 +153,7 @@ export function createSetupWindow({ I18n, source, onSaved = () => {} }) {
 
   async function save() {
     if (busy) return;
-    const problem = draftProblem(draft, columns());
+    const problem = draftProblem(draft, columns(), rows());
     if (problem) { say(problem); return; }
     busy = true;
     refreshOk();

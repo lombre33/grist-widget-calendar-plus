@@ -86,7 +86,7 @@
 #app[data-side-mode="over"] .app-bar #app-logo { margin: 0 4px; }
 /* Plus le cadre est étroit, plus la période passe avant le reste : Heures | Événements part sous 1416 px (le menu des vues le garde), la recherche sous 1226 px (le volet la reprend),
    le nom de la table sous 1096 px (le volet le montre ; « Sans date » y devient un bouton rond, le nombre en pastille), « Masquer ce qui est passé » sous 976 px (le menu des vues le garde).
-   Chaque seuil a pris 36 px avec le bouton « Exporter » de la 0.58.0 (avant : 1380, 1190, 1060 et 940 px). */
+   Chaque seuil a pris 36 px avec le bouton « Exporter » de la 0.59.0 (avant : 1380, 1190, 1060 et 940 px). */
 @media (max-width: 1415px) { #app[data-bar="on"] .app-bar-mode { display: none; } }
 @media (max-width: 975px) { #app[data-bar="on"] .app-bar-past { display: none; } }
 /* Sous 976 px (le panneau de 700 × 400 compris), même sans « Masquer ce qui est passé », la plus longue semaine (« 28 déc. 2026 – 3 janv. 2027 · S53 ») ne tiendrait pas :
@@ -294,3 +294,17 @@
 /* Le pied de la fiche sans boutons n'existe que pour dire une raison (recette du 04/12). */
 .app-bubble-foot-reason:has(> .app-bubble-reason[hidden]) { display: none; }
 .app-bubble-foot > .app-bubble-reason { margin: 0; }
+/* Les choix en liste avec recherche (app/bubble/choice-list.js, point 8 du 04/12) : le champ « Rechercher », puis la liste, cochée, qui défile au-delà de six lignes. */
+.app-choice-list { display: flex; flex-direction: column; gap: 4px; width: 100%; max-width: 260px; }
+.app-panel-editor.is-list:not([hidden]) { display: block; }
+.app-choice-search { box-sizing: border-box; width: 100%; height: 28px; padding: 0 8px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm, 7px); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; }
+.app-choice-search:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.app-choice-options { display: flex; flex-direction: column; max-height: 156px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-sm, 7px); background: var(--surface); }
+.app-choice-option { display: flex; align-items: center; gap: 6px; min-height: 26px; padding: 0 8px; border: 0; background: none; color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.app-choice-option:hover:not([aria-disabled="true"]), .app-choice-option:focus-visible { background: var(--accent-soft); outline: none; }
+.app-choice-option[aria-selected="true"] { color: var(--accent); font-weight: 600; }
+.app-choice-option[aria-disabled="true"] { color: var(--text-muted); cursor: default; }
+.app-choice-check { display: inline-flex; width: 14px; flex: none; }
+.app-choice-check svg { width: 14px; height: 14px; }
+.app-choice-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-choice-none { padding: 4px 8px; color: var(--text-muted); font-size: 12px; font-style: italic; }

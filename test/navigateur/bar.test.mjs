@@ -82,7 +82,7 @@ test('de 700 à 1440 px, la semaine au titre le plus long : la période n\'est j
         assert.ok(mesure.coupee <= 0, `${ou} : la période est coupée de ${mesure.coupee} px (${mesure.largeurs})`);
         assert.ok(mesure.deborde <= 0, `${ou} : la barre déborde de ${mesure.deborde} px`);
         assert.ok(mesure.fin <= mesure.roue + 1, `${ou} : rien ne passe sous la roue`);
-        assert.equal(mesure.mode, largeur >= 1416, `${ou} : Heures | Événements (le menu des vues le garde ; chaque seuil a pris 36 px avec le bouton « Exporter » de la 0.58.0)`);
+        assert.equal(mesure.mode, largeur >= 1416, `${ou} : Heures | Événements (le menu des vues le garde ; chaque seuil a pris 36 px avec le bouton « Exporter » de la 0.59.0)`);
         assert.equal(mesure.passe, largeur >= 976, `${ou} : « Masquer ce qui est passé » (le menu des vues le garde)`);
         assert.equal(mesure.recherche, largeur >= 1226, `${ou} : la recherche de la barre`);
         assert.equal(mesure.exporter, largeur >= 976, `${ou} : « Exporter » (la roue le garde)`);

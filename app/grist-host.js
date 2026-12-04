@@ -33,6 +33,7 @@ import { createTrashHost } from './trash/trash-host.js';
 import { createModerationHost } from './moderation/moderation-host.js';
 import { markStatus, moderationOf } from './moderation/moderation-model.js';
 import { expandAll, needsRecenter, repeatWindow, seriesIdOf, seriesMove } from './repeat/repeat-model.js';
+import { filterColumns } from './grist/presentation.js';
 
 const VIEW_KEY = 'cal_view';
 
@@ -63,9 +64,9 @@ export function noticeFor(state) {
 // Ce que le volet de gauche montre de la source : la table lue, ses lignes et ses rubriques quand elle est prête, rien sinon (accès, colonnes à choisir, erreur).
 export function sideDataOf(state, today) {
   if (state?.status !== 'ready') return { table: null, rowCount: 0, attributes: [], rows: [], labels: new Map(), today };
-  // Les rubriques du volet : celles que l'agenda ouvert choisit (Settings.side, dans son ordre), sinon toutes ; les autres restent dans la fiche.
-  const chosen = state.agenda?.settings?.side;
-  const attributes = Array.isArray(chosen) ? chosen.map(id => state.attributes.find(column => column.id === id)).filter(Boolean) : state.attributes;
+  // Les rubriques du volet : celles que la présentation choisit (`side`, dans son ordre : réglages de l'agenda ou de la vue, presentation.js), sinon toutes ; les autres restent
+  // dans la fiche.
+  const attributes = filterColumns(state.attributes, state.presentation ?? state.agenda?.settings);
   return { table: state.tableId, rowCount: state.rows.length, attributes, rows: state.rows, labels: state.attributeLabels, today };
 }
 

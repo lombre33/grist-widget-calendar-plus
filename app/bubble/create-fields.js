@@ -2,22 +2,30 @@
 // d'un clic (un second le retire), un Choix multiple en prend plusieurs, Oui/Non est une pastille, un nombre, un texte ou un jour se tapent. Ce qui ne se tape pas en une ligne
 // (Référence, formule…) est grisé, jamais masqué : « Se remplit dans la fiche ». Rien n'est écrit ici : `read()` rend ce qui est rempli, que la bulle passe à l'hôte.
 import { h } from '../../kit/js/dom.js';
+import { choiceList } from './choice-list.js';
 
 const readNumber = text => Number(String(text).trim().replace(/\s/g, '').replace(',', '.'));
 
-// Des pastilles de choix : `multi` en garde plusieurs. Le point prend la couleur du choix dans Grist.
-function choiceInput(field, { multi }) {
+// Des pastilles de choix : `multi` en garde plusieurs. Le point prend la couleur du choix dans Grist. Réglé en liste (`display`, presentation.js), une liste avec recherche.
+function choiceInput(field, { multi, t }) {
   let picked = [];
+  const toggle = value => { picked = picked.includes(value) ? picked.filter(v => v !== value) : multi ? [...picked, value] : [value]; };
+  const value = () => (multi ? (picked.length ? picked : undefined) : picked[0]);
+  if (field.display === 'list') {
+    const states = () => field.choices.map(choice => ({ ...choice, on: picked.includes(choice.value) }));
+    const list = choiceList({ label: field.label, choices: states(), t, onPick: chosen => { toggle(chosen); list.draw(states()); } });
+    return { element: list.element, value };
+  }
   const box = h('span', { class: 'app-chips' });
   const draw = () => box.replaceChildren(...field.choices.map(choice => {
     const chip = h('button', { type: 'button', class: 'app-chip app-create-choice', 'aria-pressed': String(picked.includes(choice.value)), dataset: { choice: choice.value },
-      on: { click: () => { picked = picked.includes(choice.value) ? picked.filter(v => v !== choice.value) : multi ? [...picked, choice.value] : [choice.value]; draw(); } } },
+      on: { click: () => { toggle(choice.value); draw(); } } },
     choice.text || choice.fill ? h('span', { class: 'app-chip-dot', 'aria-hidden': 'true' }) : null, choice.value);
     if (choice.text || choice.fill) chip.style.setProperty('--chip-dot', choice.text || choice.fill);
     return chip;
   }));
   draw();
-  return { element: box, value: () => (multi ? (picked.length ? picked : undefined) : picked[0]) };
+  return { element: box, value };
 }
 
 function boolInput(field, { t }) {
@@ -35,7 +43,7 @@ function typedInput(field, { onEnter }) {
 }
 
 function inputOf(field, options) {
-  if (field.kind === 'choice' || field.kind === 'choices') return choiceInput(field, { multi: field.kind === 'choices' });
+  if (field.kind === 'choice' || field.kind === 'choices') return choiceInput(field, { multi: field.kind === 'choices', t: options.t });
   if (field.kind === 'bool') return boolInput(field, options);
   if (['number', 'text', 'date'].includes(field.kind)) return typedInput(field, options);
   return { element: h('span', { class: 'app-panel-empty', title: options.t('create.fillInCardTip') }, options.t('create.fillInCard')), value: () => undefined };
