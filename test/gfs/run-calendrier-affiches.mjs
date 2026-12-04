@@ -6,7 +6,9 @@
 //   2. Cocher « PUI » : son événement s'ajoute, d'une autre couleur ; le courtier ne refuse rien ; rien n'est écrit.
 //   3. La fiche de chaque événement dit son agenda ; la bulle propose les deux, « PUI » choisi : l'événement s'y écrit, le courtier laisse faire.
 //   4. Le « ⋯ » de « PUI » › « Colonnes et attributs… » : « PUI » passe en tête, sa fenêtre s'ouvre.
-//   5. Le double-clic sur « Équipe » dans l'explorateur l'ouvre seul (la case de « PUI » ne le suit pas).
+//   5. Le double-clic sur « Équipe » dans l'explorateur le rouvre avec « PUI », coché avec lui (lot 3, 0.84.0, choix du 04/12 : les agendas cochés reviennent avec l'agenda, par
+//      personne) : GFS garde la case (clé `cal_shown`, `stockage.ecrire`), le courtier ne refuse rien, rien dans le navigateur ; recharger la page les rend de même ; décocher
+//      « PUI » puis rouvrir : « Équipe » seul ; un agenda jamais réglé (« PUI » rouvert) s'ouvre seul.
 // LAB_LANG=fr|en.
 import { startLab } from './lab-setup.mjs';
 import { say, check } from './lab-common.mjs';
@@ -165,12 +167,43 @@ check('« ⋯ » de « PUI » › « Colonnes et attributs… » : « PUI » pas
 await lab.shotPanel(run, '4-colonnes', frame);
 await page.keyboard.press('Escape');
 
-// 5. Le double-clic de l'explorateur ouvre « Équipe » seul.
-await showFiles();
-await row('Équipe').dblclick();
-await page.waitForTimeout(3000);
-const alone = await until(async () => (await visible('Réunion')) && !(await visible('Salon')), 15000);
-check('le double-clic sur « Équipe » l\'ouvre seul : « Salon » ne le suit pas', Boolean(alone));
-await lab.shotPanel(run, '5-seul', frame);
+// 5. Le double-clic de l'explorateur rouvre « Équipe » avec « PUI » (les cases reviennent avec l'agenda, gardées par GFS).
+const openedFromFiles = async name => {
+  await showFiles();
+  await row(name).dblclick();
+  await page.waitForTimeout(3000);
+  app = await lab.appFrame(APP_URL);
+  await app.locator('body').press('5');
+};
+const kept = () => app.evaluate(async () => {
+  const { GfsLink } = await import(new URL('./kit/js/gfs-link.js', location.href));
+  return GfsLink.storageGet('cal_shown');
+});
+const inBrowser = () => app.evaluate(() => { try { return Object.keys(localStorage).filter(key => /shown|agenda/i.test(key)); } catch (error) { return []; } });
+const before5 = refused().length;
+await openedFromFiles('Équipe');
+const back = await until(async () => (await visible('Réunion')) && (await visible('Salon')), 15000);
+check('le double-clic sur « Équipe » le rouvre avec « PUI », coché avec lui (gardé par GFS)', Boolean(back));
+const stored = JSON.parse((await kept()) ?? 'null');
+check('GFS garde la case : la clé `cal_shown` dit « Équipe » avec « PUI » (et « PUI » avec « Équipe », rangé en tête)', Array.isArray(stored) && stored.some(([id, ids]) => id === equipe && ids.includes(pui)), stored);
+check('rien dans le navigateur, le courtier ne refuse pas l\'écriture', (await inBrowser()).length === 0 && refused().length === before5, { navigateur: await inBrowser(), refus: refused() });
+await lab.shotPanel(run, '5-rouvert', frame);
+
+// 6. Recharger la page : les cases reviennent ; décocher « PUI », rouvrir : « Équipe » seul ; « PUI » (jamais réglé seul) s'ouvre seul.
+await restart();
+app = await lab.appFrame(APP_URL);
+await app.locator('body').press('5');
+const reloaded = await until(async () => (await visible('Réunion')) && (await visible('Salon')), 15000);
+check('recharger la page : « PUI » est toujours coché avec l\'agenda ouvert', Boolean(reloaded));
+await side();
+await line(pui).locator('[role="checkbox"]').click();
+check('décocher « PUI » retire « Salon »', Boolean(await until(async () => !(await visible('Salon')))));
+await openedFromFiles('PUI');
+const alone = await until(async () => (await visible('Salon')) && (await visible('Réunion')), 8000);
+check('« PUI » rouvert garde « Équipe » avec lui (la case de « PUI », réglée en dernier, est celle d\'« Équipe »)', Boolean(alone));
+await openedFromFiles('Équipe');
+const solo = await until(async () => (await visible('Réunion')) && !(await visible('Salon')), 15000);
+check('« Équipe » rouvert après avoir décoché « PUI » : seul', Boolean(solo));
+await lab.shotPanel(run, '6-seul', frame);
 check('aucun refus du courtier, aucune erreur de l\'app', refused().length === 0 && errors.length === 0, { refus: refused(), errors });
 await lab.browser.close();

@@ -219,9 +219,9 @@ export const TEXTS = {
   'agenda.more': { fr: 'Agenda « {name} » : options', en: 'Calendar "{name}": options' },
   'agenda.show': { fr: 'Montrer cet agenda', en: 'Show this calendar' },
   'agenda.hide': { fr: 'Cacher cet agenda (pour vous seulement)', en: 'Hide this calendar (for you only)' },
-  // Les agendas du document (lot 1 des agendas multiples) : la case les affiche avec les autres, pour vous et pour cette visite.
-  'agenda.showIt': { fr: 'Afficher cet agenda avec les autres (pour vous, le temps de cette visite)', en: 'Show this calendar with the others (for you, during this visit)' },
-  'agenda.unshow': { fr: 'Retirer cet agenda de l\'affichage (pour vous, le temps de cette visite)', en: 'Remove this calendar from the display (for you, during this visit)' },
+  // Les agendas du document (lot 1 des agendas multiples) : la case les affiche avec les autres, pour vous ; dans GFS, elle revient avec l'agenda (lot 3).
+  'agenda.showIt': { fr: 'Afficher cet agenda avec les autres (pour vous)', en: 'Show this calendar with the others (for you)' },
+  'agenda.unshow': { fr: 'Retirer cet agenda de l\'affichage (pour vous)', en: 'Remove this calendar from the display (for you)' },
   'agenda.groupMine': { fr: 'Mes agendas', en: 'My calendars' },
   'agenda.groupShared': { fr: 'Partagés avec moi', en: 'Shared with me' },
   'agenda.groupSpace': { fr: 'De l\'Espace {space}', en: 'From the {space} Space' },
@@ -255,6 +255,9 @@ export const TEXTS = {
   'side.hide': { fr: 'Masquer cette rubrique', en: 'Hide this section' },
   'side.hideSub': { fr: 'Pour vous seulement : la colonne reste dans Grist', en: 'For you only: the column stays in Grist' },
   'side.remove': { fr: 'Retirer l\'attribut', en: 'Remove the attribute' },
+  'side.common': { fr: 'Commun', en: 'Shared' },
+  'side.removeShared': { fr: 'Cet attribut sert à plusieurs agendas affichés : retirez-le de chacun, par son « ⋯ › Colonnes et attributs… ».',
+    en: 'This attribute is used by several calendars shown: remove it from each one, with its "⋯ › Columns and attributes…".' },
   'side.removeSub': { fr: 'Pour toute la vue : la colonne {col} reste dans Grist', en: 'For the whole view: the column {col} stays in Grist' },
   'side.emptyRubrics': { fr: 'Sans valeur pour l\'instant : {names}. Remplissez-les depuis la fiche d\'un événement.', en: 'No value yet: {names}. Fill them in from an event\'s card.' },
   'side.hidden': { fr: 'Masquées : {names}', en: 'Hidden: {names}' },

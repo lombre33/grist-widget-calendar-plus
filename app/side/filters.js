@@ -48,6 +48,14 @@ export function filterLines(lines, rows, filters, { columns = [], today }) {
 // « Masquer ce qui est passé » n'est plus un filtre du volet mais une bascule de la barre (retour du 03/12) : il ne compte pas, et « Effacer les filtres » le garde.
 export const activeCount = filters => Object.values(filters.picked).reduce((n, keys) => n + keys.length, 0) + (normalize(filters.query) ? 1 : 0);
 
+// Plusieurs agendas affichés (lot 3) : les cases d'une rubrique qui quitte le volet (son agenda décoché) se mettent de côté et reviennent avec elle (« ses filtres reviennent avec
+// lui »). `parked` : { colonne: clés } mis de côté. Rend { filters, parked }, neufs.
+export function parkColumns(filters, parked, colIds) {
+  const back = Object.fromEntries(Object.entries(parked ?? {}).filter(([colId]) => colIds.includes(colId) && !(colId in filters.picked)));
+  const away = entries => Object.fromEntries(entries.filter(([colId]) => !colIds.includes(colId)));
+  return { filters: keepColumns({ ...filters, picked: { ...filters.picked, ...back } }, colIds), parked: { ...away(Object.entries(parked ?? {})), ...away(Object.entries(filters.picked)) } };
+}
+
 // Retirer les cases d'une colonne qui n'est plus une rubrique (attribut retiré, table changée).
 export function keepColumns(filters, colIds) {
   const picked = Object.fromEntries(Object.entries(filters.picked).filter(([colId]) => colIds.includes(colId)));

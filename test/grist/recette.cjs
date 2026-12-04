@@ -208,6 +208,40 @@ const noter = (zone, regle, detail, extra = {}) => { constats.push({ zone, regle
     zones.push({ nom: `vue ${v.texte}`, ouvrir: async () => { await cadre.click('#app-views'); await cadre.locator(`.app-menu [data-id="${v.id}"]`).click(); }, portee: '#calendar', vue: true });
   }
 
+  // Plusieurs agendas affichés (lots 1 et 3) : un second agenda, « Absences » (modèle « Congés et absences », avec ses exemples : il a des attributs à lui, « Approbation »…),
+  // créé à la première zone qui en a besoin, puis coché : le volet montre « Commun » et une rubrique par agenda, « À modérer » ajoute le nom de l'agenda à chaque événement.
+  let secondAgenda = null;
+  const deuxAgendas = async () => {
+    await agendas();
+    if (secondAgenda === null) {
+      await cadre.click('.side-add-agenda');
+      await cadre.locator('#side-add-agenda-menu [data-id="new"]').click();
+      const fen = cadre.locator('#app-agenda-window');
+      await fen.locator('.pp-modal-box').waitFor();
+      await fen.locator('#agenda-template [data-template="conges-absences"]').click();
+      await fen.locator('#agenda-name').fill('Absences');
+      await fen.locator('#agenda-examples').check();
+      await fen.locator('.pp-modal-primary').click();
+      await fen.locator('.pp-modal-box').waitFor({ state: 'hidden', timeout: 30000 });
+      secondAgenda = (await doc.api.table(doc.id, 'Calendrier_Agendas')).find(r => r.fields.Name === 'Absences').id;
+      // Les données du second agenda (ses choix et ses événements d'exemple, en français) ne sont pas des libellés de l'app : elles rejoignent celles qu'on retire de l'analyse.
+      for (const c of await doc.api.colonnes(doc.id, 'Calendrier_Events')) {
+        try { donnees.push(...(JSON.parse(c.fields.widgetOptions || '{}').choices ?? []).filter(x => typeof x === 'string')); } catch (e) { /* options illisibles : aucun choix */ }
+      }
+      for (const r of await doc.api.table(doc.id, 'Calendrier_Events')) for (const v of Object.values(r.fields)) if (typeof v === 'string') donnees.push(v);
+      await agendas();
+    }
+    // Une case à la fois : cocher recompte la liste (un localisateur par numéro de rang se perdrait).
+    for (let i = 0; i < 5 && await cadre.locator('.side-agenda-line[data-agenda] [role="checkbox"][aria-checked="false"]').count(); i++) {
+      await cadre.locator('.side-agenda-line[data-agenda] [role="checkbox"][aria-checked="false"]').first().click();
+      await page.waitForTimeout(500);
+    }
+    await attendre(async () => (await cadre.locator('.side-agenda-line[data-agenda] [role="checkbox"][aria-checked="false"]').count()) === 0);
+    await cadre.locator('.side-section[data-key="filters:common"]').waitFor({ timeout: 20000 });
+  };
+  zones.push({ nom: 'volet, plusieurs agendas', ouvrir: async () => { await deuxAgendas(); await volet(); }, portee: '#side' });
+  zones.push({ nom: 'À modérer, plusieurs agendas', ouvrir: async () => { await deuxAgendas(); await cadre.click('#app-moderate'); }, portee: fenetre('#app-moderation-window') });
+
   const retour = async zone => {
     for (let i = 0; i < 3; i++) await page.keyboard.press('Escape');
     await fermerVolet();

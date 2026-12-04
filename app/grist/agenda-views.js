@@ -9,7 +9,7 @@ import { parseSettings } from './agenda-templates.js';
 import { unnamedAgenda } from './unnamed.js';
 import { adminsState } from '../rights/groups.js';
 import { attributeColumns, cleanAttributes, fieldColumns } from '../side/attributes.js';
-import { cleanPresentation } from './presentation.js';
+import { cleanPresentation, filterColumns } from './presentation.js';
 import { writeRefusal } from '../rights/rights.js';
 
 // Les agendas du document que la personne lit (les lignes de `Calendrier_Agendas` que Grist lui donne), dans l'ordre de la table : { id, name, settings, admins }.
@@ -81,16 +81,17 @@ export const agendaOfEvent = (state, id) => (state?.scope ? agendaOfRow((state.r
 // L'état vu depuis l'agenda de l'événement `id` (stateFor) ; l'état tel quel quand l'événement n'est pas d'un agenda affiché.
 export const stateOfEvent = (state, id) => stateFor(state, agendaOfEvent(state, id));
 
-// Les lignes de chaque agenda affiché, passées par ce qui dépend de lui : `each(état de l'agenda, rubriques qui le filtrent)` rend ses lignes. Les rubriques du volet sont celles de
-// l'agenda ouvert ; une rubrique filtre un agenda qui a cet attribut, jamais un autre (un filtre ne retire aucun événement d'un agenda qui n'a pas l'attribut). Hors agenda : l'état
-// entier et toutes les rubriques.
+// Les rubriques d'un agenda (son état vu par stateFor) : celles que sa présentation choisit (`side`), sinon tous ses attributs.
+export const rubricsOf = view => filterColumns(view?.attributes ?? [], view?.presentation ?? view?.agenda?.settings);
+
+// Les lignes de chaque agenda affiché, passées par ce qui dépend de lui : `each(état de l'agenda, rubriques qui le filtrent)` rend ses lignes. Plusieurs agendas affichés : chacun
+// est filtré par ses propres rubriques (filter-layout.js, lot 3) : un filtre ne retire aucun événement d'un agenda qui n'a pas cette rubrique. Un seul agenda, ou hors agenda :
+// l'état entier et tous ses attributs.
 export function perAgenda(state, each) {
-  const rubrics = state?.attributes ?? [];
-  if (!state?.scope || !state.views?.size) return each(state, rubrics);
+  if (!severalShown(state) || !state.views?.size) return each(state, state?.attributes ?? []);
   return [...state.views.keys()].flatMap(id => {
     const view = stateFor(state, id);
-    const own = new Set((view.attributes ?? []).map(column => column.id));
-    return each(view, rubrics.filter(column => own.has(column.id)));
+    return each(view, rubricsOf(view));
   });
 }
 

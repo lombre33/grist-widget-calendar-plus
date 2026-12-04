@@ -32,6 +32,11 @@ export const MODERATION_TEXTS = {
   'mod.stepValidateOf': { fr: 'Étape 1 sur 2 : validation par l\'établissement ({unit})', en: 'Step 1 of 2: approval by the organisation ({unit})' },
   'mod.stepPublish': { fr: 'Étape 2 sur 2 : publication', en: 'Step 2 of 2: publication' },
   'mod.circuit': { fr: 'Circuit de validation', en: 'Review steps' },
+  // Plusieurs agendas affichés (lot 3) : « À modérer » de tous les agendas modérés affichés ; le circuit se règle agenda par agenda.
+  'mod.introSeveral': { fr: 'Les événements proposés des agendas affichés ({names}) attendent une décision. Chaque décision écrit leur statut dans la colonne de leur agenda ; seule l\'administration de chaque agenda décide pour lui, et c\'est Grist qui décide qui peut le faire.',
+    en: 'Events proposed in the calendars shown ({names}) are waiting for a decision. Each decision writes their status in their calendar\'s column; only each calendar\'s administrators decide for it, and Grist decides who can do it.' },
+  'mod.circuitAgenda': { fr: 'Agenda dont le circuit se règle', en: 'Calendar whose review steps are set' },
+  'mod.circuitAgendaTip': { fr: 'Régler le circuit de « {name} » (il passe en tête de la page au premier changement)', en: 'Set the review steps of "{name}" (it leads the page at the first change)' },
   'mod.oneStep': { fr: 'Une étape', en: 'One step' },
   'mod.oneStepTip': { fr: 'L\'administration de l\'agenda publie ou refuse chaque événement proposé.', en: 'The calendar\'s administrators publish or decline each proposed event.' },
   'mod.twoSteps': { fr: 'Deux étapes', en: 'Two steps' },

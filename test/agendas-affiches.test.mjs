@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AGENDAS_TABLE, EVENTS_TABLE } from '../app/grist/agenda-files.js';
+import { matchesPicks } from '../app/side/filters.js';
 import { agendaGroups, agendaOfEvent, agendaOfRow, agendasOf, creationAgenda, creationAgendas, displayedIds, eventsOfAgendas, perAgenda, severalShown, stateFor, stateOfEvent } from '../app/grist/agenda-views.js';
 import { cachedPort } from '../app/grist/agenda-views-source.js';
 import { createSource } from '../app/grist/source.js';
@@ -192,12 +193,16 @@ test('l\'état vu depuis un agenda : ses lignes, ses attributs, sa présentation
   assert.equal(severalShown(state), true);
 });
 
-test('une rubrique ne filtre que les agendas qui ont l\'attribut : les événements des autres restent', async () => {
+test('une rubrique ne filtre que les agendas qui ont l\'attribut : les événements des autres restent ; chaque agenda est filtré par ses propres rubriques (lot 3)', async () => {
   const { source, state } = await opened(1);
   await source.showAgenda(2, true);
   const seen = [];
-  const lines = perAgenda(state, (own, rubrics) => { seen.push([own.agenda.id, rubrics.map(c => c.id)]); return own.lines.filter(line => !rubrics.length || own.rows.find(r => r.id === line.id)?.Public === 'Élèves'); });
-  assert.deepEqual(seen, [[1, ['Public']], [2, []]], '« Public » ne filtre pas « Communication », qui ne l\'a pas');
+  const picked = { Public: ['Élèves'] };
+  const lines = perAgenda(state, (own, rubrics) => {
+    seen.push([own.agenda.id, rubrics.map(c => c.id)]);
+    return own.lines.filter(line => matchesPicks(own.rows.find(r => r.id === line.id), picked, rubrics));
+  });
+  assert.deepEqual(seen, [[1, ['Public']], [2, ['Canal']]], 'chacun ses rubriques : « Public » ne filtre pas « Communication », qui ne l\'a pas');
   assert.deepEqual(ids(lines), [11, 21, 22]);
   const table = { status: 'ready', attributes: [{ id: 'X' }], lines: [{ id: 1 }] };
   assert.deepEqual(perAgenda(table, (own, rubrics) => [own === table, rubrics.length]), [true, 1], 'hors agenda : l\'état entier, toutes les rubriques');

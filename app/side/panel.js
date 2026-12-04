@@ -3,7 +3,8 @@
 // (`onGoTo`), et fait les gestes sur les attributs (`actions`). Ses choix d'affichage (rubriques repliées ou masquées) restent dans le navigateur de la personne, par le stockage du kit.
 import { h } from '../../kit/js/dom.js';
 import { reasonLine } from '../reason.js';
-import { activeCount, emptyFilters, keepColumns } from './filters.js';
+import { activeCount, emptyFilters, keepColumns, parkColumns } from './filters.js';
+import { emptyColumns, filterGroups } from './filter-groups.js';
 import { shiftMonth } from './month.js';
 import { addAgendaLine, agendaGroupTitle, agendaRow } from './agenda-lines.js';
 import { HIDDEN_AGENDAS_KEY, agendaList } from './agendas.js';
@@ -81,8 +82,10 @@ function footLines(panel, searchField) {
   const { known, t, filters } = panel;
   const count = activeCount(filters);
   const masked = known.attributes.filter(column => panel.hidden.has(column.id));
-  const empties = known.attributes.filter(column => !panel.hidden.has(column.id) && !isFilled(panel, column));
-  const clear = count ? h('button', { type: 'button', class: 'side-clear', on: { click: () => { searchField.value = ''; panel.changeFilters({ ...emptyFilters(), upcoming: filters.upcoming }); searchField.focus(); } } }, t('side.clear', { n: count })) : null;
+  const empties = known.layout ? emptyColumns(panel) : known.attributes.filter(column => !panel.hidden.has(column.id) && !isFilled(panel, column));
+  // « Effacer les filtres » efface tout, les cases mises de côté avec leur agenda décoché comprises (conception du 04/12, section 4).
+  const clearAll = () => { searchField.value = ''; panel.parked = {}; panel.changeFilters({ ...emptyFilters(), upcoming: filters.upcoming }); searchField.focus(); };
+  const clear = count ? h('button', { type: 'button', class: 'side-clear', on: { click: clearAll } }, t('side.clear', { n: count })) : null;
   if (!known.table) return [clear];
   const hint = known.attributes.length ? null : h('p', { class: 'side-hint' }, t('side.noAttributes'));
   return [hint, emptyLine({ columns: empties, t }), recapLine(panel), hiddenLine({ columns: masked, t, onShowAll: () => panel.setHidden(() => masked.forEach(c => panel.hidden.delete(c.id))) }), clear];
@@ -111,14 +114,23 @@ function createArea() {
   };
 }
 
+// Les cases d'une colonne qui n'est plus une rubrique se mettent de côté, celles d'une colonne qui revient lui sont rendues ; vrai quand les filtres ont changé.
+function parkPicks(panel, colIds) {
+  const { filters, parked } = parkColumns(panel.filters, panel.parked, colIds);
+  const changed = JSON.stringify(filters.picked) !== JSON.stringify(panel.filters.picked);
+  panel.filters = filters;
+  panel.parked = parked;
+  return changed;
+}
+
 // actions : { columnsProblem() → clé | null (« Colonnes et attributs… » du « ⋯ » d'un agenda), removeAttribute(column) | null, removeProblem() → clé | null } (rien hors de Grist : les lignes restent, grisées).
 export function createSidePanel({ I18n, storage, onFilters = () => {}, onGoTo = () => {}, onOpenColumns = null, actions = {} }) {
   const t = (key, vars) => I18n.t(key, vars);
   const element = h('aside', { id: 'side', class: 'side', 'aria-label': t('side.label') });
   // Les rubriques ouvertes ou repliées par la personne ({ clé: true | false } ; sans choix, plus de huit cases commencent repliées), et celles qu'elle a masquées.
   const panel = {
-    t, I18n, storage, actions, onGoTo, onOpenColumns, filters: emptyFilters(), month: null,
-    known: { table: null, rowCount: 0, agendaSource: {}, attributes: [], rows: [], labels: new Map(), view: 'mois', current: null, today: null, create: null },
+    t, I18n, storage, actions, onGoTo, onOpenColumns, filters: emptyFilters(), parked: {}, month: null,
+    known: { table: null, rowCount: 0, agendaSource: {}, attributes: [], rows: [], labels: new Map(), layout: null, view: 'mois', current: null, today: null, create: null },
     choices: readStore(storage, SECTIONS_KEY, isPlainObject, {}), hidden: new Set(readStore(storage, HIDDEN_KEY, isTextList, [])),
     hiddenAgendas: new Set(readStore(storage, HIDDEN_AGENDAS_KEY, isTextList, [])),
   };
@@ -139,7 +151,9 @@ export function createSidePanel({ I18n, storage, onFilters = () => {}, onGoTo = 
   };
   panel.changeFilters = next => { panel.filters = next; onFilters(next); panel.render(); };
   panel.setHidden = change => { change(); writeStore(storage, HIDDEN_KEY, [...panel.hidden]); panel.changeFilters(keepColumns(panel.filters, shown().map(c => c.id))); };
-  panel.renderSections = () => redraw(body, [agendaSection(panel), ...shown().filter(column => isFilled(panel, column)).map(column => attributeSection(panel, column)), ...footLines(panel, searchField)]);
+  // Plusieurs agendas affichés : « Commun », puis une rubrique par agenda (filter-groups.js) ; sinon une rubrique par attribut.
+  const rubrics = () => filterGroups(panel, section) ?? shown().filter(column => isFilled(panel, column)).map(column => attributeSection(panel, column));
+  panel.renderSections = () => redraw(body, [agendaSection(panel), ...rubrics(), ...footLines(panel, searchField)]);
   panel.render = () => {
     element.setAttribute('aria-label', t('side.label'));
     createSlot.render(panel.known.create);
@@ -175,13 +189,11 @@ export function createSidePanel({ I18n, storage, onFilters = () => {}, onGoTo = 
       const { [colId]: dropped, ...picked } = panel.filters.picked;
       panel.changeFilters({ ...panel.filters, picked });
     },
-    // L'hôte donne ce qu'il sait ; les cases d'une colonne qui n'est plus une rubrique tombent (et l'hôte en est prévenu).
+    // L'hôte donne ce qu'il sait ; les cases d'une colonne qui n'est plus une rubrique se mettent de côté, et reviennent avec elle (un agenda décoché, puis recoché : lot 3) ;
+    // l'hôte est prévenu du changement.
     update(next) {
       panel.known = { ...panel.known, ...next };
-      const kept = keepColumns(panel.filters, shown().map(c => c.id));
-      const changed = JSON.stringify(kept.picked) !== JSON.stringify(panel.filters.picked);
-      panel.filters = kept;
-      if (changed) onFilters(kept);
+      if (parkPicks(panel, shown().map(c => c.id))) onFilters(panel.filters);
       panel.render();
     },
     // Les gestes sur les agendas (couleur, retirer, ajouter) : donnés par l'hôte de Grist après sa naissance ; sans eux, les lignes restent grisées avec leur raison.
