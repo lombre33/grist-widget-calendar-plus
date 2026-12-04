@@ -42,11 +42,15 @@ function reasonText(reason, t) {
   return t(`col.reason.${kind}`, other ? { role: t(`col.role.${other}`) } : {});
 }
 
+const TYPE_WORDS = ['Text', 'Numeric', 'Int', 'Bool', 'Date', 'DateTime', 'Choice', 'ChoiceList', 'Ref', 'RefList', 'Attachments', 'Any'];
+
 // Le détail d'un rôle : la phrase de ce qu'il fait, puis toutes les colonnes de la table en pastilles, celles qui ne conviennent pas grisées avec leur raison (type, déjà prise),
 // et « Aucune » quand il n'est pas requis. `readOnly` : une colonne à formule se lit sans s'écrire, on le dit.
 export function roleDetail(info, { t, columns, mapping, readOnly, onRole, onRefused }) {
   const all = choicesFor(info.role, columns, mapping).filter(choice => choice.value !== '');
-  const items = all.map(c => ({ value: c.value, label: c.label, disabled: c.disabled, title: c.reason ? `${c.type} · ${reasonText(c.reason, t)}` : c.type }));
+  // Le type en mots (recette du 04/12 : l'infobulle montrait « Choice », « DateTime », « Ref »).
+  const typeText = type => (TYPE_WORDS.includes(type) ? t(`attr.type.${type}`) : type);
+  const items = all.map(c => ({ value: c.value, label: c.label, disabled: c.disabled, title: c.reason ? `${typeText(c.type)} · ${reasonText(c.reason, t)}` : typeText(c.type) }));
   if (!info.required) items.push({ value: '', label: t('setup.roleNone') });
   return [
     h('p', { class: 'attr-desc' }, t(`col.consequence.${info.role}`)),
@@ -63,7 +67,7 @@ export function attributeDetail(info, { t, table, rows, isType, values, onRename
   const canType = info.column ? info.column.type === 'Choice' : info.created?.template.type === 'Choice';
   const remove = info.isNew ? ['setup.dropNew', null] : info.empty ? ['setup.delete', 'setup.deleteSub'] : ['setup.detach', 'setup.detachSub'];
   return [
-    h('p', { class: 'attr-note' }, info.isNew ? t('setup.columnNew', { table }) : t('setup.column', { column: info.colId, table })),
+    h('p', { class: 'attr-note' }, info.isNew ? t('setup.columnNew', { table }) : t('setup.column', { column: info.label ?? info.colId, table })),
     h('label', { class: 'attr-row', for: 'setup-name' }, h('span', null, t('attr.name')), name),
     values && (info.isNew ? info.created.template.withValues : editsValues(info.column)) ? h('div', { class: 'attr-row attr-row-values' }, h('span', null, t('attr.values')), values.element) : null,
     lost ? h('p', { class: 'attr-error', role: 'status' }, t('setup.valueUsed', { value: lost })) : null,

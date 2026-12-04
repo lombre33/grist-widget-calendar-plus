@@ -2,6 +2,7 @@
 // date du geste dans une colonne « Supprimé le » de la table lue. Aucune table de plus (règle d'Antoine : le moins de tables possible) ; la colonne naît au premier geste, au clic,
 // avec Annuler. Une ligne dont cette colonne est remplie n'est plus montrée ; la fenêtre « Corbeille » la restaure (la colonne se vide) ou la supprime définitivement (la ligne
 // quitte la table, Annuler la remet telle quelle tant que la page reste ouverte). Rien n'est supprimé tout seul. Pur : aucun Grist, aucun DOM.
+import { columnLabel } from '../grist/column-labels.js';
 import { baseType } from '../grist/dates.js';
 import { normalize } from '../grist/mapping.js';
 
@@ -21,7 +22,8 @@ export function trashColumnOf(columns = []) {
 
 // La colonne à créer au premier geste : en anglais dans les tables de Calendrier+ (`Calendrier_Events`, comme ses autres colonnes), sinon dans la langue de l'interface.
 export function trashColumnPlan(tableId, language = 'fr') {
-  if (/^Calendrier_/.test(String(tableId))) return { id: 'DeletedAt', label: 'DeletedAt' };
+  // Le libellé suit la langue (recette du 04/12 : « colonne « DeletedAt » » se lisait dans une phrase française).
+  if (/^Calendrier_/.test(String(tableId))) return { id: 'DeletedAt', label: columnLabel('DeletedAt', String(language).startsWith('en') ? 'en' : 'fr') };
   return String(language).startsWith('en') ? { id: 'Deleted_at', label: 'Deleted at' } : { id: 'Supprime_le', label: 'Supprimé le' };
 }
 

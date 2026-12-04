@@ -95,11 +95,10 @@ export function startDemo({ root, main, slot, I18n, storage, creerCalendrier }) 
       toggleTask: async (id, task) => { const made = demo.toggleTask(id, task); refresh(); return made ? steps(made) : null; },
       moveRefusal: () => null,
       move: async (id, dates) => { const made = demo.move(id, dates); refresh(); return steps(made); },
-      showInGrist: null,
       creationInfo: () => ({ table: t('app.demoTable'), agenda: t('app.demoTable'), timed: true, withEnd: true, fields: creationFields({ colorColumn: DEMO_ATTRIBUTES[0] }), person: 'person.notGfs', demo: true }),
       // L'annuaire est celui de Grist Factory Suite : la démonstration (jamais hébergée par GFS) le montre grisé, avec sa raison.
       personRefusal: () => 'person.notGfs',
-      create: async demand => { const made = demo.create(demand); refresh(); return steps(made); },
+      create: async demand => { const made = demo.create(demand); refresh(); return { id: made.id, ...steps(made) }; },
       refusal: () => 'refusal.other',
       query: () => side.panel.query,
       setQuery: text => side.panel.setQuery(text),

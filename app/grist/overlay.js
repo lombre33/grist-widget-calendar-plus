@@ -48,10 +48,13 @@ export function overlayProblem(model, mainTable, tableId, chosen = []) {
   return null;
 }
 
+const NOT_EVENTS = ['Calendrier_Agendas', 'Calendrier_Macros'];
+
 // Les lignes du menu « Superposer une table » : chaque table du document, cochée si elle est superposée, grisée avec sa raison sinon. La table lue vient en tête, grisée.
 export function overlayChoices(model, mainTable, chosen) {
   const list = cleanOverlays(chosen);
-  return Object.keys(model?.tables ?? {})
+  // Les tables des agendas et des macro-événements ne sont pas des tables d'événements à superposer (recette du 04/12) : elles ne sont pas proposées.
+  return Object.keys(model?.tables ?? {}).filter(tableId => !NOT_EVENTS.includes(tableId))
     .sort((a, b) => Number(b === mainTable) - Number(a === mainTable) || a.localeCompare(b))
     .map(tableId => ({ tableId, on: list.includes(tableId), problem: list.includes(tableId) ? null : overlayProblem(model, mainTable, tableId, list) }));
 }

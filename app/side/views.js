@@ -13,6 +13,11 @@ export function checkbox({ label, sub, on, swatch, ink, focus, onClick }) {
     box, h('span', { class: 'side-label' }, label, sub ? h('small', null, sub) : null));
 }
 
+// Le nom lu d'un jour (« vendredi 4 décembre 2026 ») plutôt que « 2026-12-04 » (recette du 04/12).
+const spoken = (day, language) => {
+  try { return new Intl.DateTimeFormat(language, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${day}T00:00:00Z`)); } catch (error) { return day; }
+};
+
 // Le mini-mois qui contient `shown` : flèches, noms des jours, numéros de semaine, et un bouton par jour (data : today, view, current).
 export function monthView({ t, language, shown, data, onShift, onPick }) {
   const m = miniMonth(shown, { today: data.today, view: data.view, current: data.current, language, firstDay: data.firstDay ?? 1 });
@@ -23,7 +28,7 @@ export function monthView({ t, language, shown, data, onShift, onPick }) {
     h('span', { class: 'side-week', title: t('side.week', { n: week.number }) }, String(week.number)),
     week.days.map(d => h('button', {
       type: 'button', class: ['side-day', d.out && 'side-day-out', d.today && 'side-day-today', d.shown && 'side-day-shown'].filter(Boolean).join(' '),
-      'aria-label': d.day, 'aria-current': d.today ? 'date' : undefined, dataset: { focus: d.day }, on: { click: () => onPick(d.day) },
+      'aria-label': spoken(d.day, language), 'aria-current': d.today ? 'date' : undefined, dataset: { focus: d.day }, on: { click: () => onPick(d.day) },
     }, String(d.n)))));
   return h('section', { class: 'side-month', 'aria-label': t('side.month') }, head, names, rows);
 }

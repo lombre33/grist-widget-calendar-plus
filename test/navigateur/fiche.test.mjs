@@ -403,3 +403,26 @@ test('le titre et le lieu sans le droit : grisés, le clic dit pourquoi ; un lie
     assert.equal(await f.locator('[data-edit="Place"]').innerText(), 'Ajouter un lieu');
   });
 });
+
+// Recette du 04/12/2026 : sur une fiche longue qui défile, la raison d'un outil grisé du bandeau (« Ajouter une personne de l'annuaire ») s'écrivait hors de la vue.
+test('une fiche longue : la raison d\'un outil grisé du bandeau se voit dans le pied, sans défiler ; sans raison, pas de pied vide', async () => {
+  await avecLaPage({ largeur: 1440, hauteur: 850 }, async page => {
+    await page.evaluate(async () => {
+      const { eventCardContent } = await import('/app/bubble/event-card.js');
+      const { cardPins } = await import('/app/bubble/fold.js');
+      const { I18n } = await import('/kit/js/i18n.js');
+      const items = Array.from({ length: 20 }, (_, i) => ({ type: 'row', id: `C${i}`, colId: `C${i}`, label: `Champ ${i}`, value: `valeur ${i}`, kind: 'tag', href: null, edit: 'locked', raw: '' }));
+      const boite = Object.assign(document.createElement('div'), { id: 'longue', className: 'app-bubble app-event-card' });
+      boite.style.cssText = 'position: fixed; left: 8px; top: 8px; z-index: 50; width: 400px; max-height: 380px; background: var(--surface);';
+      boite.append(...eventCardContent({ t: (k, v) => I18n.t(k, v), language: 'fr', line: { id: 3, titre: 'Atelier', debut: '2026-12-04T10:00', fin: '2026-12-04T11:00' },
+        details: { agenda: 'Agenda PUI', kind: 'Atelier', rows: [], notes: null, items }, person: { disabled: true, reason: 'Dans GFS seulement.' }, pins: cardPins(), close: () => {} }));
+      document.body.append(boite);
+    });
+    const f = page.locator('#longue');
+    assert.equal(await f.locator('.app-bubble-foot').isVisible(), false, 'pas de pied vide');
+    await f.locator('[data-tool="person-plus"]').click({ force: true });
+    const [raison, boite] = [await f.locator('.app-bubble-reason').boundingBox(), await f.boundingBox()];
+    assert.equal(await f.locator('.app-bubble-reason').innerText(), 'Dans GFS seulement.');
+    assert.ok(raison && raison.y + raison.height <= boite.y + boite.height + 1, JSON.stringify({ raison, boite }));
+  });
+});

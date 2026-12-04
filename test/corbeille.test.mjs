@@ -27,7 +27,8 @@ test('la colonne : reconnue par son nom (français ou anglais, accents et casse 
 });
 
 test('la colonne à créer : en anglais dans les tables de Calendrier+, sinon dans la langue ; un identifiant pris donne le suivant, comme Grist', () => {
-  assert.deepEqual(trashColumnPlan('Calendrier_Events', 'fr'), { id: 'DeletedAt', label: 'DeletedAt' });
+  assert.deepEqual(trashColumnPlan('Calendrier_Events', 'fr'), { id: 'DeletedAt', label: 'Supprimé le' }, 'le libellé suit la langue (recette du 04/12)');
+  assert.deepEqual(trashColumnPlan('Calendrier_Events', 'en'), { id: 'DeletedAt', label: 'DeletedAt' });
   assert.deepEqual(trashColumnPlan('Evenements', 'fr'), { id: 'Supprime_le', label: 'Supprimé le' });
   assert.deepEqual(trashColumnPlan('Events', 'en'), { id: 'Deleted_at', label: 'Deleted at' });
   assert.equal(freeColumnId('Supprime_le', [col('Titre', 'Text')]), 'Supprime_le');

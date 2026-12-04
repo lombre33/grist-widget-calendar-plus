@@ -159,8 +159,6 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   const moderation = createModerationHost({ I18n, source, getState: () => state, record: entry => shell.record(entry), flash, refusal: refusalReason, show: id => showEvent(id) });
   adapter.moderation = () => moderation.bar();
   adapter.openModeration = () => moderation.window.open();
-  // « Plus d'options » de la bulle de création : la fiche de l'événement neuf s'ouvre, où ses valeurs se remplissent (retour du 04/12).
-  adapter.showEvent = id => showEvent(id);
   function showEvent(id) {
     const day = String(lineOf(id)?.debut ?? '').slice(0, 10);
     if (day) shell.onState(calendar.aller(day));

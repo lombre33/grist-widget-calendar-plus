@@ -1,6 +1,6 @@
 // La fiche d'un événement en bulle près de lui (choix du porteur du 01/12 : « Bulle près de l'événement » ; mise en page D du 03/12) : un bandeau de la couleur de l'événement
 // avec son type et son agenda, son titre, sa date, son lieu, ses personnes, sa description, puis l'encadré des attributs (card-panel.js), « Reporter », « Répéter », et le pied
-// des boutons : les Actions, les liens, « Modifier » (sélectionne la ligne dans Grist, où sa fiche complète se lit et se modifie).
+// des boutons : les Actions et les liens. Tout se modifie sur place (retours du 04/12/2026).
 import { h } from '../../kit/js/dom.js';
 import { icon } from '../bar/bar.js';
 import { reasonLine } from '../reason.js';
@@ -26,13 +26,13 @@ function tool({ name, label, disabled, reason, run, showReason }) {
 }
 
 // trash (« Mettre à la corbeille », app/trash/) : { disabled, reason, run }, ou null quand le profil d'interface le masque.
-// line : la ligne du module ; details : { agenda, kind, rows, notes } (details.js) ; showInGrist (null : masqué par le profil d'interface) et person (« Ajouter une personne de l'annuaire », dans GFS) : { disabled, reason, run } ;
+// line : la ligne du module ; details : { agenda, kind, rows, notes } (details.js) ; person (« Ajouter une personne de l'annuaire », dans GFS) : { disabled, reason, run } ;
 // tasks (cocher une tâche de la description) : { disabled, reason, toggle({ line, done }) } ; postpone (« Reporter ») : { disabled, reason, today, format, run(jour) } ; close : fermer la bulle. La fiche se ferme avant la fenêtre de l'annuaire : l'avis sous le calendrier dit ensuite ce qui est écrit, avec « Annuler ».
 // answer (répondre aux Actions) : { disabled, reason, respond(colId, valeur), latest() } (card-parts.js).
 // tag (remplir un Tag) : { disabled, reason, set(colId, valeur), latest() } ; pins : les parties épinglées ouvertes (fold.js).
 // repeat (« Répéter », app/repeat/) : { disabled, reason, untilDisabled, untilReason, format(jour), set(change) }, ou null quand le profil d'interface le masque.
 // times (les heures dans la ligne de la date, card-times.js) : { refused, timed, withEnd, move(ligne, dates) }, ou null (la date seule).
-export function eventCardContent({ t, language, line, details, showInGrist, person = null, trash = null, tasks = null, postpone = null, repeat = null, times = null, answer = null, tag = null, cell = null, pins = cardPins(), close }) {
+export function eventCardContent({ t, language, line, details, person = null, trash = null, tasks = null, postpone = null, repeat = null, times = null, answer = null, tag = null, cell = null, pins = cardPins(), close }) {
   const { element: reason, show: showReason } = reasonLine('app-bubble-reason');
   const band = h('div', { class: 'app-bubble-band' }, h('span', { class: 'app-bubble-band-text' }, [details.kind, details.agenda].filter(Boolean).join(' · ')),
     h('span', { class: 'app-bubble-tools' },
@@ -61,7 +61,11 @@ export function eventCardContent({ t, language, line, details, showInGrist, pers
   const later = postpone ? postponeRow(line, { t, postpone, showReason, pins }) : null;
   const again = repeat ? repeatFold(line, { t, repeat, showReason, pins }) : null;
   const foot = footBlock({ answers: details.answers, links: details.links, answer, t, showReason });
-  return [band, head, rows, notes, panel, later, again, reason, foot].filter(Boolean);
+  // La raison d'un geste grisé vit dans le pied collant, visible même quand la fiche défile (recette du 04/12 : « Ajouter une personne » grisé ne disait rien sur une
+  // fiche longue) ; sans boutons au pied, un pied pour elle seule, qui ne se montre qu'avec une raison.
+  const bottom = foot ?? h('div', { class: 'app-bubble-foot app-bubble-foot-reason' });
+  bottom.prepend(reason);
+  return [band, head, rows, notes, panel, later, again, bottom].filter(Boolean);
 }
 
 // La description : ses tâches se cochent (notesBlock) ; un clic sur « Modifier la description » l'ouvre en entier dans une zone de texte (Ctrl+Entrée enregistre).
@@ -71,10 +75,10 @@ function notesEdit(notes, role, { tasks, cell, t, showReason }) {
     empty: t('card.descriptionEmpty'), label: t('card.descriptionLabel'), className: 'app-description-edit', multiline: true, display: shownOf, separate: t('card.descriptionEdit'), cell, t, showReason }));
 }
 
-export function openEventCard({ host, anchor, minTop, t, language, line, details, showInGrist, person = null, trash = null, tasks = null, postpone = null, repeat = null, times = null, answer = null, tag = null, cell = null, pins = cardPins() }) {
+export function openEventCard({ host, anchor, minTop, t, language, line, details, person = null, trash = null, tasks = null, postpone = null, repeat = null, times = null, answer = null, tag = null, cell = null, pins = cardPins() }) {
   let bubble = null;
   const close = options => bubble?.close(options);
-  const content = eventCardContent({ t, language, line, details, showInGrist, person, trash, tasks, postpone, repeat, times, answer, tag, cell, pins, close });
+  const content = eventCardContent({ t, language, line, details, person, trash, tasks, postpone, repeat, times, answer, tag, cell, pins, close });
   bubble = openBubble({ host, anchor, minTop, label: line.titre || t('card.untitled'), className: 'app-event-card', content });
   return bubble;
 }

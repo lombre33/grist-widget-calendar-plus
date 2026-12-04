@@ -65,11 +65,13 @@ export function createUiWindow({ I18n, profile, page }) {
       dataset: { focus }, on: { click: () => (disabled ? explain(t(disabled)) : run()) } }, label);
     const actions = h('div', { class: 'app-ui-actions' },
       action(t('ui.events'), () => setPage(EVENTS_PROFILE), problem, 'events'),
-      action(t('ui.showAllForAll'), () => setPage([]), problem, 'all'),
-      action(t('ui.showAllForMe'), () => profile.setMine([]), null, 'mine'));
+      // Rien à réafficher : grisé, avec sa raison (recette du 04/12 : le clic ne changeait rien à l'écran).
+      action(t('ui.showAllForAll'), () => setPage([]), problem ?? (profile.page().length ? null : 'ui.nothingForAll'), 'all'),
+      action(t('ui.showAllForMe'), () => profile.setMine([]), profile.mine().length ? null : 'ui.nothingForMe', 'mine'));
     const head = h('tr', null, h('th', { scope: 'col' }, t('ui.element')), h('th', { scope: 'col' }, t('ui.forAll')), h('th', { scope: 'col' }, t('ui.forMe')));
     const table = h('div', { class: 'app-ui-scroll' }, h('table', { class: 'app-ui-table' }, h('thead', null, head), h('tbody', null, rows({ t, profile, problem, setPage, explain }))));
-    win.body.replaceChildren(h('p', { class: 'attr-intro' }, t('ui.intro')), actions, table, why);
+    // La raison d'un clic grisé se dit sous les boutons, visible sans défiler (recette du 04/12).
+    win.body.replaceChildren(h('p', { class: 'attr-intro' }, t('ui.intro')), actions, why, table);
     if (active) [...win.body.querySelectorAll('[data-focus]')].find(el => el.dataset.focus === active)?.focus();
   }
 

@@ -149,10 +149,10 @@ async function create(ctx, request, anchor, point = null) {
     try {
       const steps = await adapter.create(demand, { select });
       // Dans un agenda modéré, l'événement naît « Proposé » : l'avis le dit (app/moderation/).
-      if (steps?.undo) record(ctx, { key: 'done.create', vars: { title: demand.titre.trim(), table: adapter.tableName() ?? '' }, undo: steps.undo, redo: steps.redo,
+      if (steps?.undo) record(ctx, { key: adapter.inAgenda?.() ? 'done.createAgenda' : 'done.create', vars: { title: demand.titre.trim(), table: adapter.tableName() ?? '' }, undo: steps.undo, redo: steps.redo,
         hint: adapter.moderation?.().shown ? 'mod.proposedHint' : null });
       // « Plus d'options » : la fiche de l'événement neuf s'ouvre une fois la bulle fermée, ses valeurs à remplir (retour du 04/12).
-      if (select && steps?.id != null) setTimeout(() => adapter.showEvent?.(steps.id), 0);
+      if (select && steps?.id != null) setTimeout(() => showNew(ctx, steps.id, anchor), 0);
     } catch (error) {
       throw Object.assign(new Error('refusé'), { reasonText: t(adapter.refusal(error)) });
     }
@@ -439,17 +439,27 @@ export function cardGestures(ctx, line, details) {
   };
 }
 
-// Les outils de la fiche qui dépendent de l'hôte : « Afficher dans Grist », grisé hors de Grist, et « Ajouter une personne de l'annuaire », grisé avec la raison que rend
+// Les outils de la fiche qui dépendent de l'hôte : « Ajouter une personne de l'annuaire », grisé avec la raison que rend
 // `personRefusal(ligne)`. Une raison `null` veut dire « actif » (consigne 003 de GFS) ; un adaptateur sans `personRefusal` est hors de GFS.
 export function cardTools(ctx, line) {
   const { adapter, t } = ctx;
-  const shown = adapter.showInGrist ? adapter.showRefusal?.(line) ?? null : 'card.demoGrist';
-  const showInGrist = shown ? { disabled: true, reason: t(shown) } : { run: () => adapter.showInGrist(line.id) };
   const refused = typeof adapter.personRefusal === 'function' ? adapter.personRefusal(line) : 'person.notGfs';
   const person = refused ? { disabled: true, reason: t(refused) } : { run: () => addPerson(ctx, line) };
   const trashRefused = adapter.trashRefusal ? adapter.trashRefusal(line) : 'card.demoGrist';
   const trash = trashRefused ? { disabled: true, reason: t(trashRefused) } : { run: () => trashLine(ctx, line) };
-  return { showInGrist: hides(ctx, 'showInGrist') ? null : showInGrist, person: hides(ctx, 'person') ? null : person, trash: hides(ctx, 'trash') ? null : trash };
+  return { person: hides(ctx, 'person') ? null : person, trash: hides(ctx, 'trash') ? null : trash };
+}
+
+// « Plus d'options » : la fiche de l'événement neuf, près de lui quand il se voit (le calendrier va à son jour) ; sinon (vue Année, « +n », filtre, recherche, agenda caché),
+// près de l'endroit de la création, pour qu'elle s'ouvre toujours (recette du 04/12).
+function showNew(ctx, id, fallback) {
+  const day = String(ctx.adapter.lineOf(id)?.debut ?? '').slice(0, 10);
+  if (day && ctx.calendar) show(ctx, ctx.calendar.aller(day));
+  requestAnimationFrame(() => {
+    const element = [...ctx.root.querySelectorAll(`#calendar [data-id="${CSS.escape(String(id))}"]`)].find(el => el.offsetParent);
+    const anchor = element ?? (fallback?.isConnected ? fallback : ctx.root.querySelector('#app-create'));
+    if (anchor) openEvent(ctx, id, anchor);
+  });
 }
 
 // La fiche d'un événement en bulle, près de l'élément cliqué.
@@ -470,10 +480,10 @@ function recordMove(ctx, line, { debut, fin }, steps) {
 }
 
 // adapter : readOnly() → clé de la raison, ou null ; tableName() ; timeZone() → le fuseau des heures, ou null (celui du navigateur) ; demo ; lineOf(id) ; detailsOf(id) ;
-//   showInGrist(id) ou null hors de Grist ; creationInfo() ; personRefusal(ligne) → la raison de griser l'annuaire de GFS, ou null ; choosePerson(titre) → la personne ou null ;
+//   creationInfo() ; personRefusal(ligne) → la raison de griser l'annuaire de GFS, ou null ; choosePerson(titre) → la personne ou null ;
 //   personReason(erreur) → clé de texte ; addPerson(id, nom) → promesse de { undo, redo }, ou null quand la personne y était déjà ;
 //   create(demande, { select }) → promesse de { undo, redo } ; refusal(erreur) → clé de texte ; query() et setQuery(texte) : la recherche du volet ; today() ;
-//   showRefusal(ligne) → la raison de griser « Afficher dans Grist », ou null ; taskRefusal(ligne) → la raison de griser les tâches, ou null ; toggleTask(id, { line, done }) → promesse de { undo, redo } ou null ; moveRefusal(ligne) → la raison de griser
+//   taskRefusal(ligne) → la raison de griser les tâches, ou null ; toggleTask(id, { line, done }) → promesse de { undo, redo } ou null ; moveRefusal(ligne) → la raison de griser
 //   « Reporter », ou null ; move(id, { debut, fin }) → promesse de { undo, redo }.
 // flash(clé, { vars, action, text }) : l'avis passager de l'hôte ; redraw() : redessiner le module avec les options neuves.
 // ui : le profil d'interface (app/ui/apply.js), ou null.

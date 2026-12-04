@@ -5,7 +5,6 @@ import { h } from '../kit/js/dom.js';
 import { ModalBase } from '../kit/js/modal-base.js';
 import { TEMPLATES, attributeProblem, badgeOf, columnIdFor, directoryRefusal, parseValues } from './grist/attribute-actions.js';
 import { refusalReason } from './grist/entries.js';
-import { actionColumnId } from './grist/responses.js';
 import { MACROS_TABLE } from './grist/macros.js';
 import { createValuesEditor } from './attribute-values.js';
 
@@ -37,7 +36,7 @@ function summaryOf(t, { template, name: typed, directory, values = '' }, table, 
   const name = columnIdFor(typed) || '…';
   if (template.macro) return t(macros?.exists ? 'attr.summaryMacroMore' : 'attr.summaryMacro', { name, table, macros: MACROS_TABLE });
   // Une Action : une colonne par choix dans la table lue (responses.js).
-  if (template.responses) return t('attr.summaryResponses', { name, table, columns: (parseValues(values).length ? parseValues(values).map(v => actionColumnId(typed, v)) : ['…']).join(', ') });
+  if (template.responses) return t('attr.summaryResponses', { name, table, columns: (parseValues(values).length ? parseValues(values).map(v => `${String(typed ?? '').trim() || '…'} · ${v}`) : ['…']).join(', ') });
   if (template.directory) return t('attr.summaryPerson', { name, table, target: directory?.table ?? '…', shown: directory?.column ?? '…' });
   return t('attr.summary', { name, type: t(`attr.type.${template.widget ?? template.type}`), table });
 }

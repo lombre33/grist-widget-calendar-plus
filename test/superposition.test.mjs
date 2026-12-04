@@ -200,3 +200,8 @@ test('setColor (retours du 03/12) : un geste écrit le seul réglage cal_colors,
   const notReady = await start(fakePort(null));
   await assert.rejects(notReady.setColor('table:Taches', '#ef4444'), /pas prête/);
 });
+
+test('recette du 04/12 : « Depuis une autre table » ne propose ni Calendrier_Agendas ni Calendrier_Macros', () => {
+  const model = { tables: { Calendrier_Agendas: { columns: [] }, Calendrier_Macros: { columns: [] }, Calendrier_Events: { columns: [] }, Taches: { columns: [] } } };
+  assert.deepEqual(overlayChoices(model, 'Calendrier_Events', []).map(c => c.tableId), ['Calendrier_Events', 'Taches']);
+});

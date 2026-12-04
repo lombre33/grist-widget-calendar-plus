@@ -262,11 +262,10 @@ test('la fiche : un adaptateur dont personRefusal() rend null laisse « Ajouter 
   const enabled = cardTools({ t, adapter: { personRefusal: () => null, showInGrist: () => {} } }, line);
   assert.equal(enabled.person.disabled, undefined);
   assert.equal(typeof enabled.person.run, 'function');
-  assert.equal(typeof enabled.showInGrist.run, 'function');
+  assert.equal('showInGrist' in enabled, false, '« Afficher dans Grist » a quitté la fiche (04/12)');
   assert.deepEqual(cardTools({ t, adapter: { personRefusal: () => 'person.noColumn' } }, line).person, { disabled: true, reason: '«person.noColumn»' });
   const demo = cardTools({ t, adapter: {} }, line);
   assert.deepEqual(demo.person, { disabled: true, reason: '«person.notGfs»' });
-  assert.deepEqual(demo.showInGrist, { disabled: true, reason: '«card.demoGrist»' });
 });
 
 test('Heures | Événements : seulement dans les vues que le module dit (vuesEnCartes, correctif 0012), sinon le Jour et la Semaine', async () => {

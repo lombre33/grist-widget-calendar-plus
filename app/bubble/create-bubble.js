@@ -96,8 +96,8 @@ export function createBubbleContent({ t, language, request, info, save, more, cl
   render();
   const kind = h('div', { class: 'app-bubble-band app-create-head' }, h('span', { class: 'app-bubble-band-text app-create-kind' }, [t('create.kind'), info.agenda].filter(Boolean).join(' · ')),
     h('button', { type: 'button', class: 'app-bubble-tool', 'aria-label': t('card.close'), title: t('card.close'), dataset: { tool: 'x' }, on: { click: () => close({ focusAnchor: true }) } }, icon('x')));
-  const moreButton = h('button', { type: 'button', class: 'app-link-button', 'aria-disabled': info.demo ? 'true' : 'false', title: info.demo ? t('create.moreDemo') : t('create.moreTip'),
-    on: { click: () => (info.demo ? explain(t('create.moreDemo')) : submit(more)) } }, t('create.more'));
+  // « Plus d'options » crée l'événement et ouvre sa fiche, démonstration comprise (recette du 04/12 : grisé en démonstration alors que la fiche y existe).
+  const moreButton = h('button', { type: 'button', class: 'app-link-button', title: t('create.moreTip'), on: { click: () => submit(more) } }, t('create.more'));
   // La raison d'un refus vit dans le pied, qui reste visible quand la bulle défile (retour du 04/12/2026 : sans titre, « Plus d'options » semblait ne rien faire).
   const foot = h('div', { class: 'app-create-foot' }, reason,
     h('div', { class: 'app-create-foot-buttons' }, moreButton, h('button', { type: 'button', class: 'app-primary', on: { click: () => submit(save) } }, t('create.save'))));
@@ -105,7 +105,7 @@ export function createBubbleContent({ t, language, request, info, save, more, cl
     title,
     content: [kind, title, h('div', { class: 'app-bubble-row app-create-when' }, icon('clock'), day, times.element), durations,
       fields.element, person.element,
-      h('p', { class: 'app-create-note' }, info.demo ? t('create.noteDemo') : t('create.note', { table: info.table })), foot].filter(Boolean),
+      h('p', { class: 'app-create-note' }, info.demo ? t('create.noteDemo') : info.inAgenda ? t('create.noteAgenda', { agenda: info.agenda }) : t('create.note', { table: info.table })), foot].filter(Boolean),
   };
 }
 

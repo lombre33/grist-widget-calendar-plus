@@ -89,3 +89,19 @@ test('dans le panneau de 700 × 400, la fenêtre tient et défile ; « Créer »
     assert.equal(await page.locator('.app-bubble-create, #app-create-bubble').count(), 0);
   });
 });
+
+// Recette du 04/12/2026 : « Tout réafficher pour moi » ne changeait rien quand rien n'était masqué pour moi. Grisé, avec sa raison dite sous les boutons, visible.
+test('« Tout réafficher » grisé quand rien n\'est masqué, sa raison sous les boutons ; actif dès qu\'un élément est masqué', async () => {
+  await essai({}, async page => {
+    await ouvrirFenetre(page);
+    const win = page.locator('#app-ui-window');
+    const pourMoi = win.locator('[data-focus="mine"]');
+    assert.equal(await pourMoi.getAttribute('aria-disabled'), 'true');
+    await pourMoi.click({ force: true });
+    assert.equal(await win.locator('.app-ui-why').innerText(), 'Rien n\'est masqué pour vous.');
+    const [raison, actions] = [await win.locator('.app-ui-why').boundingBox(), await win.locator('.app-ui-actions').boundingBox()];
+    assert.ok(raison.y >= actions.y + actions.height - 1 && raison.y < actions.y + actions.height + 40, 'juste sous les boutons');
+    await win.locator('[data-focus="me:search"]').click();
+    assert.equal(await win.locator('[data-focus="mine"]').getAttribute('aria-disabled'), null);
+  });
+});

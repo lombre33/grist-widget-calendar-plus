@@ -36,7 +36,8 @@ test('« Nouvel agenda » : le nom proposé, la phrase des tables qui manquent ;
     assert.equal(await win.locator('h2').innerText(), 'Nouvel agenda');
     const nom = win.locator('#agenda-name');
     assert.equal(await nom.inputValue(), 'Agenda');
-    assert.match(await win.locator('.attr-summary').innerText(), /crée Calendrier_Agendas, Calendrier_Events, puis l'agenda « Agenda »/);
+    assert.match(await win.locator('.attr-summary').innerText(), /prépare ce document pour ses agendas \(une table des agendas, une table de leurs événements\), puis crée l'agenda « Agenda »/);
+    assert.doesNotMatch(await win.locator('.attr-summary').innerText(), /Calendrier_/, 'aucun nom de table (recette du 04/12)');
     const ok = win.locator('.pp-modal-primary');
     await nom.fill('   ');
     assert.equal(await ok.getAttribute('aria-disabled'), 'true');
@@ -60,7 +61,7 @@ test('« Nouvel agenda » : un refus de Grist se dit et la fenêtre reste ; des 
   const page = await banc.ouvrir({});
   try {
     let win = await fenetre(page, { refus: true, tables: { Calendrier_Agendas: {}, Calendrier_Events: {} } });
-    assert.match(await win.locator('.attr-summary').innerText(), /ajoute l'agenda « Agenda » à la table Calendrier_Agendas/);
+    assert.match(await win.locator('.attr-summary').innerText(), /ajoute l'agenda « Agenda » aux agendas de ce document/);
     await win.locator('.pp-modal-primary').click();
     assert.equal(await win.locator('.attr-error').innerText(), 'Non enregistré : vos droits sur ce document ne le permettent pas.');
     assert.equal(await win.isVisible(), true);
@@ -142,7 +143,7 @@ test('« Nouvel agenda » : une galerie de modèles comme celle de GFS (vierge d
     assert.equal(await win.locator('.agenda-detail-title').innerText(), await win.locator('[data-template="conges-absences"] .agenda-card-name').innerText());
     assert.equal(await win.locator('#agenda-name').inputValue(), await win.locator('.agenda-detail-title').innerText(), 'le nom qu\'on n\'a pas changé suit le modèle');
     assert.equal(await exemples.isChecked(), true, 'un modèle qui a des exemples les coche');
-    assert.match(await win.locator('.attr-summary').innerText(), /ajoute à Calendrier_Events, pour tous les agendas : Approval, HalfDay\..*Puis \d+ événements d'exemple\./s);
+    assert.match(await win.locator('.attr-summary').innerText(), /ajoute aux événements, pour tous les agendas : Validation, Demi-journée\..*Puis \d+ événements d'exemple\./s);
     await exemples.uncheck();
     assert.doesNotMatch(await win.locator('.attr-summary').innerText(), /exemple/);
     await exemples.check();
@@ -162,7 +163,7 @@ test('« Nouvel agenda » : une galerie de modèles comme celle de GFS (vierge d
     assert.equal(await win.locator('[data-template="evenements-innovation"]').getAttribute('aria-checked'), 'true');
     assert.equal(await win.locator('#agenda-name').inputValue(), 'Agenda d\'événements innovation');
     assert.equal(await win.locator('#agenda-examples').isChecked(), true);
-    assert.match(await win.locator('.attr-summary').innerText(), /crée Calendrier_Agendas, Calendrier_Events, Calendrier_Macros, puis l'agenda.*Puis 47 événements d'exemple/s);
+    assert.match(await win.locator('.attr-summary').innerText(), /prépare ce document pour ses agendas, puis crée l'agenda.*Puis 47 événements d'exemple/s);
     for (const part of ['.agenda-gallery', '.agenda-detail', '.pp-modal-primary']) {
       const r = await win.locator(part).boundingBox();
       assert.ok(r && r.width > 0 && r.y + Math.min(r.height, 24) <= 400, `${part} visible : ${JSON.stringify(r)}`);

@@ -258,3 +258,15 @@ test('la rubrique « Agendas » ne compte pas les événements : le nom seul, sa
     await page.contexte.close();
   }
 });
+
+// Recette du 04/12/2026 : un lecteur d'écran lisait « 2026-12-04 » sur chaque jour du mini-mois.
+test('le mini-mois : chaque jour se lit en toutes lettres (« vendredi 4 décembre 2026 »), jamais « 2026-12-04 »', async () => {
+  const page = await banc.ouvrir({ largeur: 1440, hauteur: 850 });
+  try {
+    const labels = await page.locator('.side-day').evaluateAll(list => list.map(el => el.getAttribute('aria-label')));
+    assert.ok(labels.length >= 28);
+    assert.ok(labels.every(l => !/^\d{4}-\d{2}-\d{2}$/.test(l) && /\d{4}$/.test(l)), labels.slice(0, 3).join(' | '));
+  } finally {
+    await page.contexte.close();
+  }
+});

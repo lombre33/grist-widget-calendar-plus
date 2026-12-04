@@ -36,7 +36,7 @@ async function bulle(page, fields = FIELDS) {
     boite.style.cssText = 'position: fixed; left: 8px; top: 8px; z-index: 50; background: var(--surface);';
     globalThis.demandes = [];
     const { content } = createBubbleContent({ t: (cle, vars) => I18n.t(cle, vars), language: 'fr', request: { debut: '2026-12-04', fin: '2026-12-04' },
-      info: { table: 'Calendrier_Events', agenda: 'Agenda PUI', timed: true, withEnd: true, fields, person: null, demo: false },
+      info: { table: 'Calendrier_Events', agenda: 'Agenda PUI', inAgenda: true, timed: true, withEnd: true, fields, person: null, demo: false },
       save: async demande => { globalThis.demandes.push(demande); }, more: async () => {}, close: () => {} });
     boite.append(...content);
     document.body.append(boite);
@@ -52,6 +52,7 @@ test('la bulle de création : le bandeau dit l\'agenda ; l\'encadré suit l\'ord
     assert.equal(await b.locator('[data-col="Orga"] .app-panel-empty').textContent(), 'Se remplit dans la fiche');
     assert.match(await b.locator('[data-col="Orga"] .app-panel-empty').getAttribute('title'), /une fois l'événement créé/);
     assert.equal(await b.locator('[data-col="Limite"] input').getAttribute('type'), 'date');
+    assert.equal(await b.locator('.app-create-note').innerText(), 'S\'écrit dans l\'agenda « Agenda PUI » de ce document Grist.', 'jamais Calendrier_Events (recette du 04/12)');
   });
 });
 
@@ -143,4 +144,21 @@ test('une bulle longue : sans titre, « Plus d\'options » et « Enregistrer » 
     await page.waitForFunction(() => globalThis.plus.length === 1);
     assert.equal(await page.evaluate(() => globalThis.plus[0].titre), 'Pitch');
   });
+});
+
+// Recette du 04/12/2026 : dans la démonstration, « Plus d'options » était grisé (« la démonstration n'a pas de fiche ») ; et la fiche de l'événement neuf ne s'ouvrait que s'il se
+// voyait. Il crée et ouvre la fiche, même en vue Année où aucun élément ne porte l'événement.
+test('« Plus d\'options » crée l\'événement et ouvre sa fiche, dans la démonstration, en Semaine comme en Année', async () => {
+  for (const touche of ['s', 'a']) {
+    await avecLaPage({ largeur: 1440, hauteur: 850 }, async page => {
+      await page.keyboard.press(touche);
+      await page.locator('#app-create:visible, #side-create:visible').first().click(); // volet ouvert à cette largeur : « Créer » y est
+      const b = page.locator('.app-create');
+      await b.locator('.app-create-title').fill(`Revue ${touche}`);
+      await b.locator('.app-create-foot .app-link-button').click();
+      const fiche = page.locator('.app-bubble.app-event-card');
+      await fiche.waitFor({ timeout: 5000 });
+      assert.equal((await fiche.locator('.app-bubble-title').innerText()).trim(), `Revue ${touche}`);
+    });
+  }
 });

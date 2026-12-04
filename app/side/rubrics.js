@@ -26,7 +26,7 @@ export function rubricMore({ column, t, onHide, onRemove }) {
     anchor: button, label: name, id: 'side-rubric-menu',
     items: [
       { id: 'hide', label: t('side.hide'), sub: t('side.hideSub'), onPick: () => onHide(column.id) },
-      { id: 'remove', label: t('side.remove'), sub: t('side.removeSub', { col: column.id }), disabled: !onRemove, reason: t('menu.gristOnly'), onPick: () => onRemove(column) },
+      { id: 'remove', label: t('side.remove'), sub: t('side.removeSub', { col: column.label ?? column.id }), disabled: !onRemove, reason: t('menu.gristOnly'), onPick: () => onRemove(column) },
     ],
   }));
   return button;

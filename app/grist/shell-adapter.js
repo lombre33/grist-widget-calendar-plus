@@ -70,6 +70,8 @@ export function creationInfoOf(state, hosted = false, tables = []) {
   return {
     table: state.tableId,
     agenda: state.agenda?.name ?? state.tableId,
+    // Dans un agenda, la bulle dit l'agenda, pas la table commune Calendrier_Events (recette du 04/12).
+    inAgenda: Boolean(state.agenda),
     fields,
     timed: baseType(start?.type) === 'DateTime',
     withEnd: Boolean(end && !end.isFormula),
@@ -156,13 +158,13 @@ export function gristShellAdapter({ getState, source, side, select, t, today, fe
     readOnly: () => createRefusal(getState()),
     // Un agenda de GFS ouvert se dit par son nom, pas par sa table.
     tableName: () => (ready(getState()) ? getState().agenda?.name ?? getState().tableId : null),
+    inAgenda: () => Boolean(getState()?.agenda),
     // Le fuseau de la colonne Début quand elle a des heures ; une colonne Date n'en a pas : celui du navigateur.
     timeZone: () => (ready(getState()) ? timeZoneOf(columnFor(getState(), 'start')?.type) : null),
     lineOf: id => (feeds?.isFeed(id) ? (ready(getState()) ? feeds.lineOf(id) : null) : lineOf(getState(), id)),
     detailsOf: id => (feeds?.isFeed(id) ? feeds.detailsOf(id) : detailsOf(getState(), seriesIdOf(id), words(), source.me?.() ?? null)),
     answerRefusal: line => answerRefusal(getState(), line),
     async respond(id, colId, value) { return stepsOf(await source.respond(seriesIdOf(id), colId, value)); },
-    showInGrist: id => select(seriesIdOf(id)),
     // Grist ne place le curseur que dans la table de la vue : une ligne superposée ne s'y montre pas.
     showRefusal: line => (foreign(line) ? 'overlay.noShow' : null),
     creationInfo: () => creationInfoOf(getState(), directory.hosted(), directoryTables()),

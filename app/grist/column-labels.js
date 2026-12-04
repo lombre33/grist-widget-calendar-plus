@@ -11,6 +11,8 @@ const FR = Object.freeze({
   Seats: 'Places', Approval: 'Validation', HalfDay: 'Demi-journée', Resource: 'Ressource', Attendees: 'Participants', Booking: 'Réservation', Project: 'Projet', Stage: 'Étape',
   Progress: 'Avancement', Deliverable: 'Livrable', Topic: 'Thème', Materials: 'Supports', Body: 'Instance', AgendaLink: 'Ordre du jour', Minutes: 'Compte rendu',
   Channel: 'Canal', Editorial: 'Étape éditoriale', PublishedLink: 'Lien publié', Duty: 'Service',
+  // Colonnes créées au premier geste (corbeille, répétition : recette du 04/12)
+  DeletedAt: 'Supprimé le', Repeat: 'Répétition', RepeatUntil: 'Fin de la répétition',
 });
 
 // Le libellé d'une colonne créée par Calendrier+ dans la langue `lang` ('fr' ou 'en' ; toute autre : l'identifiant).

@@ -279,3 +279,6 @@
 .app-description-edit { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .app-description-edit > .app-bubble-notes { align-self: stretch; }
 .app-bubble-row > .app-inplace { flex: 1 1 auto; }
+/* Le pied de la fiche sans boutons n'existe que pour dire une raison (recette du 04/12). */
+.app-bubble-foot-reason:has(> .app-bubble-reason[hidden]) { display: none; }
+.app-bubble-foot > .app-bubble-reason { margin: 0; }

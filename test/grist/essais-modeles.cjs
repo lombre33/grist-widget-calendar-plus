@@ -131,7 +131,16 @@ const CATALOGUE = JSON.parse(fs.readFileSync(path.join(root, 'modeles/modeles.js
     await roue.waitFor();
     const entrees = (await roue.locator('[role="menuitem"]').allInnerTexts()).join(' | ');
     assert.ok(/Colonnes et attributs/.test(entrees) && /Ajouter un attribut/.test(entrees), entrees);
+    // Recette du 04/12 : la pastille de la table, grisée dans un agenda, dit l'agenda et sa raison juste sous elle.
+    await roue.locator('[data-id="columns"]').click();
+    const fenetre = cadre.locator('#app-setup-window');
+    await fenetre.locator('#setup-table').waitFor();
+    assert.equal((await fenetre.locator('#setup-table').innerText()).trim(), 'Agenda : Événements PUI');
+    await fenetre.locator('#setup-table').click({ force: true });
+    assert.match(await fenetre.locator('.setup-table-why').innerText(), /fermez l'agenda dans le volet/);
+    assert.ok(await fenetre.locator('.setup-table-why').isVisible());
     await page.keyboard.press('Escape');
+    await fenetre.locator('.pp-modal-box').waitFor({ state: 'hidden' });
     await volet(cadre);
     assert.ok(await cadre.locator('.side-add-line').isVisible(), '« Ajouter un attribut » au volet');
     const carte = cadre.locator('#calendar .cal-carte:visible').first();

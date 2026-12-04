@@ -65,6 +65,7 @@ test('l\'hôte : la bulle reçoit les attributs de la fiche et le nom de l\'agen
     agenda: { name: 'Agenda PUI', settings: { moderation: { column: 'Statut', proposed: 'Proposé', published: 'Publié', refused: 'Refusé' } } } };
   const info = creationInfoOf(state);
   assert.equal(info.agenda, 'Agenda PUI');
+  assert.equal(info.inAgenda, true, 'la bulle dit l\'agenda, pas Calendrier_Events (recette du 04/12)');
   assert.deepEqual(info.fields.map(f => f.colId), ['Type', 'Public', 'Places'], 'ni le statut modéré, ni la Description');
   const libre = creationInfoOf({ ...state, agenda: { name: 'Agenda PUI', settings: {} } });
   assert.deepEqual(libre.fields.map(f => f.colId), ['Type', 'Statut', 'Public', 'Places'], 'sans modération, le statut se choisit');

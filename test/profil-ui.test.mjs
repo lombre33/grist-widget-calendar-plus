@@ -157,13 +157,13 @@ const ctxWith = hidden => ({
   I18n: { language: 'fr' },
 });
 
-test('cardTools et cardGestures : « Afficher dans Grist », l\'annuaire et « Reporter » disparaissent de la fiche quand le profil les masque', () => {
+test('cardTools et cardGestures : l\'annuaire et « Reporter » disparaissent de la fiche quand le profil les masque', () => {
   const line = { id: 1, titre: 'Atelier', debut: '2026-12-02' };
   const shown = cardTools(ctxWith([]), line);
-  assert.ok(shown.showInGrist && shown.person);
+  assert.ok(shown.person);
   assert.ok(cardGestures(ctxWith([]), line, { notes: null }).postpone);
-  const hidden = cardTools(ctxWith(['showInGrist', 'person']), line);
-  assert.deepEqual([hidden.showInGrist, hidden.person], [null, null]);
+  const hidden = cardTools(ctxWith(['person']), line);
+  assert.equal(hidden.person, null);
   assert.equal(cardGestures(ctxWith(['postpone']), line, { notes: null }).postpone, null);
 });
 
@@ -186,5 +186,19 @@ test('applyUi : masquer la recherche la vide, masquer « passé » relâche le f
 test('« Colonnes et attributs » et « Ajouter un attribut » ne se masquent jamais, même par un profil enregistré avant le 04/12', () => {
   assert.ok(!EVENTS_PROFILE.includes('addAttribute') && !EVENTS_PROFILE.includes('columns'));
   assert.ok(!ELEMENTS.some(e => ['addAttribute', 'columns'].includes(e.key)), 'absents de « Simplifier l\'affichage »');
-  assert.deepEqual(cleanHidden(['agendas', 'addAttribute', 'columns', 'recap']), ['agendas', 'recap']);
+  assert.deepEqual(cleanHidden(['agendas', 'addAttribute', 'columns', 'recap']), ['recap']);
+});
+
+// Recette du 04/12 (point 34) : le modèle PUI masquait la rubrique « Agendas », et avec elle « Ajouter un agenda » et « Fermer l'agenda » : introuvables. Tranché le 04/12 :
+// la rubrique se montre ; un agenda PUI déjà créé (Settings.ui qui la nomme) la retrouve.
+test('la rubrique « Agendas » ne se masque plus, ni par le profil des événements ni par un profil enregistré', () => {
+  assert.ok(!EVENTS_PROFILE.includes('agendas'));
+  assert.ok(!ELEMENTS.some(e => e.key === 'agendas'), 'absente de « Simplifier l\'affichage »');
+  assert.deepEqual(cleanHidden(['mode', 'agendas', 'person']), ['mode', 'person']);
+});
+
+test('recette du 04/12 : « Simplifier l\'affichage » ne propose plus « Superposer » ni « Afficher dans Grist », dont la case ne changeait rien ; une liste enregistrée qui les nomme est lue sans eux', () => {
+  assert.ok(!ELEMENTS.some(e => ['overlay', 'showInGrist'].includes(e.key)));
+  assert.ok(!EVENTS_PROFILE.includes('overlay'));
+  assert.deepEqual(cleanHidden(['overlay', 'showInGrist', 'postpone']), ['postpone']);
 });

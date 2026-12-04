@@ -104,7 +104,8 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .app-menu-radio:focus-visible, .app-menu-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .app-menu-note { padding: 4px 8px 2px; color: var(--text-muted); font-size: 11.5px; }
 .app-menu-note a { color: var(--accent-ink); }
-.app-menu-reason { margin: 4px 8px; color: var(--text-muted); font-size: 12px; }
+/* La raison d'une entrée grisée reste collée au bas du menu, visible même quand le menu défile (recette du 04/12, panneau de 700 × 400). */
+.app-menu-reason { position: sticky; bottom: -4px; margin: 4px -4px -4px; padding: 6px 12px; border-top: 1px solid var(--border); background: var(--surface); color: var(--text-muted); font-size: 12px; }
 #app-settings[aria-expanded="true"] { background: var(--surface-sunken); color: var(--text); }
 /* La fenêtre « Nouvel attribut » (app/attribute-window.js). */
 .attr-intro, .attr-desc, .attr-note { margin: 0 0 8px; color: var(--text-muted); font-size: 12.5px; }
@@ -209,7 +210,6 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 #app[data-hide~="mode"] .app-bar > .app-bar-mode, #app[data-hide~="past"] #app-past, #app[data-hide~="undated"] #app-undated,
 #app[data-hide~="create"] #app-create, #app[data-hide~="create"] .side-create-slot,
 #app[data-hide~="side"] #side, #app[data-hide~="side"] #app-side-toggle, #app[data-hide~="month"] .side-month-slot,
-#app[data-hide~="agendas"] .side-section[data-key="agendas"],
 #app[data-hide~="rubrics"] .side-section[data-key^="attr:"], #app[data-hide~="rubrics"] .side-empty-rubrics, #app[data-hide~="rubrics"] .side-hidden,
 #app[data-hide~="recap"] .side-recap { display: none; }
 /* La fenêtre : une ligne par élément, deux cases ; une case grisée reste visible, sa raison au clic. */

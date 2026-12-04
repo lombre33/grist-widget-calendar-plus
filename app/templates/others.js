@@ -27,7 +27,7 @@ const LEAVE = {
     { id: 'Approval', type: 'Choice', choices: [choice('Demandé', '#FDF0D5', '#8A5A00'), choice('Validé', '#DFF5E8', '#146C48'), choice('Refusé', '#FDE3E3', '#C53030')] },
     { id: 'HalfDay', type: 'Bool' },
   ],
-  settings: { fields: ['Category', 'Approval', 'Person', 'HalfDay'], ui: ['mode', 'view-jour', 'view-semaine', 'overlay', 'recap'], view: 'mois' },
+  settings: { fields: ['Category', 'Approval', 'Person', 'HalfDay'], ui: ['mode', 'view-jour', 'view-semaine', 'recap'], view: 'mois' },
   examples: () => ({ macros: [], events: leaveEvents() }),
 };
 

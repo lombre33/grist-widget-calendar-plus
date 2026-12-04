@@ -275,7 +275,7 @@ test('Créer : volet ouvert en grand, « + » laisse sa place à « Créer » en
     await page.locator('#side-create').click();
     assert.equal(await page.locator('.app-create').isVisible(), true);
     assert.match(await page.locator('.app-create-note').innerText(), /Démonstration : la ligne reste dans cette page/);
-    assert.equal(await page.locator('.app-create-foot .app-link-button').getAttribute('aria-disabled'), 'true', 'Plus d\'options : dans Grist seulement');
+    assert.equal(await page.locator('.app-create-foot .app-link-button').getAttribute('aria-disabled'), null, 'Plus d\'options : actif en démonstration aussi (recette du 04/12)');
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('.app-create').count(), 0);
     assert.equal(await page.evaluate(() => document.activeElement.id), 'side-create');
@@ -355,5 +355,26 @@ test('en anglais : la barre, le menu des vues et la bulle de création parlent a
     assert.equal(await bulle.locator('.app-primary').innerText(), 'Save');
     assert.equal(await bulle.locator('.app-create-foot .app-link-button').innerText(), 'More options');
     assert.equal(await bulle.locator('.app-create-title').getAttribute('placeholder'), 'Add a title');
+  });
+});
+
+// Défaut trouvé par la recette le 04/12/2026 : dans le panneau de 700 × 400, la raison d'une entrée grisée de la roue s'écrivait sous la dernière entrée, hors du panneau : le clic
+// semblait ne rien faire. La raison reste collée au bas du menu, visible.
+test('700 × 400 : cliquer une entrée grisée de la roue montre sa raison dans le menu visible, sans défiler', async () => {
+  await avecLaBarre({ largeur: 700, hauteur: 400 }, async page => {
+    await page.locator('#app-settings').click();
+    const menu = page.locator('.app-menu[data-menu="app-settings-menu"]');
+    await menu.waitFor();
+    let vues = 0;
+    for (const id of ['columns', 'attribute', 'trash']) {
+      const entree = menu.locator(`[data-id="${id}"]`);
+      if ((await entree.getAttribute('aria-disabled')) !== 'true') continue;
+      await entree.click({ force: true });
+      const [raison, boite] = [await menu.locator('.app-menu-reason').boundingBox(), await menu.boundingBox()];
+      assert.ok(raison && raison.height > 0 && raison.y >= boite.y && raison.y + raison.height <= boite.y + boite.height + 1 && raison.y + raison.height <= 400, `${id} : ${JSON.stringify({ raison, boite })}`);
+      assert.ok((await menu.locator('.app-menu-reason').innerText()).length > 0);
+      vues += 1;
+    }
+    assert.ok(vues >= 2, 'la démonstration grise ces entrées');
   });
 });

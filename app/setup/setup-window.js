@@ -50,8 +50,10 @@ export function createSetupWindow({ I18n, source, onSaved = () => {} }) {
   };
   const change = edit => { draft = editAttribute(draft, draft.selected, edit); say(null); refreshOk(); };
 
+  // Dans un agenda, la pastille est grisée : sa raison se dit juste sous elle, pas au bas de la fenêtre où elle ne se voyait pas (recette du 04/12).
+  const tableWhy = h('p', { class: 'attr-note setup-table-why', role: 'status', hidden: true });
   function chooseTable(anchor) {
-    if (source.state.scope) { say('setup.tableAgenda'); return; }
+    if (source.state.scope) { tableWhy.textContent = t('setup.tableAgenda'); tableWhy.hidden = false; return; }
     openMenu({ anchor, id: 'app-setup-tables', label: t('col.table'), items: source.tables().map(id => ({ id, label: id === source.state.sectionTable ? `${id} (${t('col.viewTable')})` : id, current: id === draft.tableId, onPick: () => update(fresh(id)) })) });
   }
 
@@ -123,12 +125,13 @@ export function createSetupWindow({ I18n, source, onSaved = () => {} }) {
     const attributes = attributeCards(draft, columns(), rows());
     const byKey = new Map([...roles, ...attributes].map(info => [info.key, info]));
     const pick = key => update(selectCard(draft, key));
-    const table = h('button', { type: 'button', class: 'app-chip setup-table', id: 'setup-table', dataset: { table: draft.tableId ?? '' }, 'aria-haspopup': 'menu', title: t('setup.tableTip'), 'aria-disabled': source.state.scope ? 'true' : undefined },
-      draft.tableId ? t('setup.table', { table: draft.tableId }) : t('setup.tableNone'));
+    const table = h('button', { type: 'button', class: 'app-chip setup-table', id: 'setup-table', dataset: { table: draft.tableId ?? '' }, 'aria-haspopup': 'menu', title: source.state.scope ? t('setup.tableAgenda') : t('setup.tableTip'), 'aria-disabled': source.state.scope ? 'true' : undefined },
+      source.state.scope ? t('setup.tableOfAgenda', { name: source.state.agenda?.name ?? '' }) : draft.tableId ? t('setup.table', { table: draft.tableId }) : t('setup.tableNone'));
+    tableWhy.hidden = true;
     table.addEventListener('click', () => chooseTable(table));
     const row = sampleRow(rows(), draft.mapping.title, attributes.map(a => a.colId).filter(Boolean));
     win.body.replaceChildren(
-      h('p', { class: 'attr-intro' }, t('setup.intro')), h('div', { class: 'setup-top' }, table, newTable()),
+      h('p', { class: 'attr-intro' }, t('setup.intro')), h('div', { class: 'setup-top' }, table, newTable()), tableWhy,
       h('h3', { class: 'setup-heading' }, t('setup.essentials')),
       h('div', { class: 'attr-grid setup-grid', role: 'group', 'aria-label': t('setup.essentials') }, roles.map(info => roleCard(info, { t, selected: draft.selected, onPick: pick }))),
       h('h3', { class: 'setup-heading' }, t('setup.attributes')),

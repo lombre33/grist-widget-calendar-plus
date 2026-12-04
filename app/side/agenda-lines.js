@@ -20,7 +20,7 @@ export function agendaRow({ agenda, t, actions, onToggle }) {
   const check = h('button', {
     type: 'button', class: `side-row side-agenda${agenda.color ? ' side-row-color' : ''}`, role: 'checkbox', 'aria-checked': String(agenda.shown), dataset: { focus: `agenda:${agenda.key}` },
     title: t(agenda.shown ? 'agenda.hide' : 'agenda.show'), vars: agenda.color ? { '--side-swatch': agenda.color, '--side-ink': agenda.color, '--side-tick': ColorMath.inkOn(agenda.color) } : undefined, on: { click: () => onToggle(agenda.key) },
-  }, h('span', { class: 'side-check', 'aria-hidden': 'true' }), h('span', { class: 'side-label' }, agenda.name, agenda.problem ? h('small', null, t('agenda.problem')) : null));
+  }, h('span', { class: 'side-check', 'aria-hidden': 'true' }), h('span', { class: 'side-label' }, agenda.name, agenda.problem ? h('small', { title: t(agenda.problem) }, t('agenda.problem')) : null));
   const name = t('agenda.more', { name: agenda.name });
   const more = h('button', { type: 'button', class: 'side-more', 'aria-label': name, title: name, 'aria-haspopup': 'menu', 'aria-expanded': 'false', dataset: { focus: `agenda-more:${agenda.key}` } },
     h('span', { class: 'side-icon side-icon-more', 'aria-hidden': 'true' }));

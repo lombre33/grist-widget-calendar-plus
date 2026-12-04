@@ -13,19 +13,20 @@ export const ELEMENTS = Object.freeze([
   { key: 'search', group: 'bar' }, { key: 'undo', group: 'bar' }, { key: 'mode', group: 'bar' }, { key: 'past', group: 'bar' }, { key: 'undated', group: 'bar' }, { key: 'create', group: 'bar' },
   { key: 'view-jour', group: 'views' }, { key: 'view-semaine', group: 'views' }, { key: 'view-personnalisee', group: 'views' }, { key: 'view-mois', group: 'views' }, { key: 'view-annee', group: 'views' }, { key: 'view-liste', group: 'views' },
   { key: 'view-gantt', group: 'views' },
-  { key: 'side', group: 'side' }, { key: 'month', group: 'side' }, { key: 'agendas', group: 'side' }, { key: 'rubrics', group: 'side' },
+  { key: 'side', group: 'side' }, { key: 'month', group: 'side' }, { key: 'rubrics', group: 'side' },
   { key: 'recap', group: 'side' },
-  { key: 'overlay', group: 'gear' }, { key: 'export', group: 'gear' }, { key: 'trashBin', group: 'gear' },
-  { key: 'postpone', group: 'card' }, { key: 'showInGrist', group: 'card' }, { key: 'person', group: 'card' }, { key: 'trash', group: 'card' }, { key: 'repeat', group: 'card' }, { key: 'times', group: 'card' },
+  { key: 'export', group: 'gear' }, { key: 'trashBin', group: 'gear' },
+  { key: 'postpone', group: 'card' }, { key: 'person', group: 'card' }, { key: 'trash', group: 'card' }, { key: 'repeat', group: 'card' }, { key: 'times', group: 'card' },
 ]);
 export const GROUPS = Object.freeze(['bar', 'views', 'side', 'gear', 'card']);
 const KEYS = ELEMENTS.map(element => element.key);
 const VIEW_KEYS = KEYS.filter(key => key.startsWith('view-'));
 
 // Le profil « agenda d'événements » (la maquette de l'agenda PUI) : les cartes et la liste, sans les outils de l'agenda de tous les jours.
-// Les outils de qui gère l'agenda (« Colonnes et attributs… », « Ajouter un attribut ») ne se masquent jamais (retour du porteur du 04/12 : « Gérer les attributs a disparu ») :
+// « Superposer » (quitté la roue le 03/12) et « Afficher dans Grist » (quitté la fiche le 04/12) ne sont plus proposés : leur case ne changeait rien (recette du 04/12).
+// Les outils de qui gère l'agenda (« Colonnes et attributs… », « Ajouter un attribut », la rubrique « Agendas » et son « Ajouter un agenda », recette du 04/12) ne se masquent jamais (retour du porteur du 04/12 : « Gérer les attributs a disparu ») :
 // ils se grisent, avec leur raison, pour qui n'a pas le droit de modifier le document. Une liste enregistrée qui les nomme encore est lue sans eux (cleanHidden).
-export const EVENTS_PROFILE = Object.freeze(['mode', 'undated', 'view-jour', 'view-personnalisee', 'view-gantt', 'agendas', 'recap', 'overlay', 'postpone', 'person']);
+export const EVENTS_PROFILE = Object.freeze(['mode', 'undated', 'view-jour', 'view-personnalisee', 'view-gantt', 'recap', 'postpone', 'person']);
 
 // Une liste lue (réglage de la vue, navigateur, d'une autre version) : les seules clés connues, sans doublon, dans l'ordre de la fenêtre. Toutes les vues masquées ne se peut pas :
 // les vues retombent toutes visibles.

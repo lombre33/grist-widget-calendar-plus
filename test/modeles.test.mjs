@@ -232,13 +232,24 @@ test('une ouverture de GFS « Depuis un modèle » ouvre la fenêtre sur ce mod�
   const t = (key, vars = {}) => `${key}${JSON.stringify(vars)}`;
   const text = agendaSummary(t, 'PUI', {}, PUI, true);
   assert.match(text, /agenda\.summaryTablesShort\{"name":"PUI","tables":"Calendrier_Agendas, Calendrier_Events, Calendrier_Macros"\}/);
-  assert.match(text, /agenda\.summaryColumns\{"columns":"Themes, Audience, Organizer, Partners, Macro, Status, Registration, Seats, Participation_Going, Participation_Maybe","table":"Calendrier_Events"\}/, 'l\'aide de l\'Action n\'est pas nommée');
+  assert.match(text, /agenda\.summaryColumns\{"columns":"Thématiques, Public cible, Organisateur, Partenaires, Macro-événement, Statut, Inscription, Places, Participation · Je participe, Participation · Peut-être","table":"Calendrier_Events"\}/, 'les libellés, jamais les identifiants (recette du 04/12) ; l\'aide de l\'Action n\'est pas nommée');
+  assert.match(agendaSummary(t, 'PUI', {}, PUI, true, 'en'), /"columns":"Themes, Audience, Organizer/, 'en anglais, les libellés anglais');
   assert.match(agendaSummary(t, 'Congés', { Calendrier_Agendas: {}, Calendrier_Events: { columns: eventBaseColumns() } }, templateById('conges-absences')), /^agenda\.summaryRowShort/);
   assert.match(text, /agenda\.summaryExamples\{"count":47\}/);
   assert.doesNotMatch(agendaSummary(t, 'PUI', {}, PUI, false), /Examples/);
   assert.equal(agendaSummary(t, 'A', {}, BLANK, true), agendaSummary(t, 'A', {}));
   assert.equal(examplesProblem(BLANK), 'agenda.noExamples');
   assert.equal(examplesProblem(PUI), null);
+});
+
+// Recette du 04/12 : la fenêtre « Nouvel agenda » nommait les tables (Calendrier_Agendas, Calendrier_Events, Calendrier_Macros) : aucun nom technique à l'écran.
+test('la phrase de « Nouvel agenda » ne nomme aucune table, en français comme en anglais', () => {
+  for (const language of ['fr', 'en']) {
+    const t = (key, vars = {}) => TEXTS[key][language].replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
+    const lines = [agendaSummary(t, 'PUI', {}, PUI, true, language), agendaSummary(t, 'A', {}), agendaSummary(t, 'A', { Calendrier_Agendas: {}, Calendrier_Events: { columns: eventBaseColumns() } }),
+      agendaSummary(t, 'Congés', { Calendrier_Agendas: {}, Calendrier_Events: { columns: eventBaseColumns() } }, templateById('conges-absences'), false, language)];
+    for (const line of lines) assert.doesNotMatch(line, /Calendrier_|\{/, `${language} : ${line}`);
+  }
 });
 
 test('la vue d\'ouverture d\'un agenda : une fois, quand il vient de s\'ouvrir', () => {

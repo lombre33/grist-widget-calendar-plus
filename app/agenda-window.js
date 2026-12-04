@@ -9,17 +9,20 @@ import { MACROS_TABLE } from './grist/macros.js';
 import { CALENDAR_TEMPLATES, templateById } from './templates/catalog.js';
 
 // La phrase de ce qui sera créé : les tables qui manquent encore, puis la ligne de l'agenda ; avec un modèle, les colonnes qu'il ajoute et ses exemples. `tables` : model.js.
-export function agendaSummary(t, name, tables = {}, template = null, examples = false) {
+// lang : la langue des libellés des colonnes nommées (recette du 04/12 : la phrase listait « Themes, Audience, Organizer… »).
+export function agendaSummary(t, name, tables = {}, template = null, examples = false, lang = 'fr') {
   const missing = [AGENDAS_TABLE, EVENTS_TABLE].filter(id => !tables[id]);
   const shown = agendaName(name) || '…';
-  const plan = template?.columns.length && !templateProblem(tables, template) ? templateColumnActions(tables, template) : null;
+  const plan = template?.columns.length && !templateProblem(tables, template) ? templateColumnActions(tables, template, { lang }) : null;
   if (!plan) return missing.length ? t('agenda.summaryTables', { name: shown, tables: missing.join(', ') }) : t('agenda.summaryRow', { name: shown, table: AGENDAS_TABLE });
   // Avec un modèle, la phrase courte : les tables (celle des macros comprise), les colonnes ajoutées, puis les exemples.
   const created = [...missing, ...(plan.createdMacros ? [MACROS_TABLE] : [])];
   const parts = [created.length ? t('agenda.summaryTablesShort', { name: shown, tables: created.join(', ') }) : t('agenda.summaryRowShort', { name: shown, table: AGENDAS_TABLE })];
   // La colonne d'aide d'une Action (hors de GFS) est technique : elle n'est pas nommée.
   const named = plan.createdColumns.filter(id => !plan.helperColumns.includes(id));
-  if (named.length) parts.push(t('agenda.summaryColumns', { columns: named.join(', '), table: EVENTS_TABLE }));
+  // Chaque colonne par le libellé qu'elle aura dans Grist (celui de son AddColumn), jamais par son identifiant.
+  const labelOf = id => plan.actions.find(action => action[0] === 'AddColumn' && action[2] === id)?.[3]?.label ?? id;
+  if (named.length) parts.push(t('agenda.summaryColumns', { columns: named.map(labelOf).join(', '), table: EVENTS_TABLE }));
   const sample = examples ? template.examples() : null;
   if (sample?.events.length) parts.push(t('agenda.summaryExamples', { count: sample.events.length }));
   return parts.join(' ');
@@ -92,7 +95,7 @@ export function createAgendaWindow({ I18n, context, onCreate, refusal, detail = 
     const noSample = examplesProblem(chosen);
     examples.setAttribute('aria-disabled', String(Boolean(noSample)));
     examples.title = noSample ? t(noSample) : '';
-    summary.textContent = agendaSummary(t, name.value, context().tables, chosen, withExamples());
+    summary.textContent = agendaSummary(t, name.value, context().tables, chosen, withExamples(), lang(I18n));
     const refused = problem();
     ok.setAttribute('aria-disabled', String(Boolean(refused) || busy || !agendaName(name.value)));
     ok.title = refused ? t(refused) : agendaName(name.value) ? '' : t('agenda.noName');
