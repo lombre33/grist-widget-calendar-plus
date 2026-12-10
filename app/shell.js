@@ -528,11 +528,14 @@ function openEvent(ctx, id, anchor) {
   openEventCard({ host: ctx.root, anchor, minTop: minTop(ctx), pins: ctx.pins, t, language: ctx.I18n.language, line, details, image: adapter.image ?? null, ...cardTools(ctx, line), ...cardGestures(ctx, line, details) });
 }
 
-// Un déplacement ou un étirement écrit : « « Point équipe » déplacé au mer. 25 nov., 10 h », ou « … finit à … » quand seul le bas du bloc a bougé.
+// Un déplacement ou un étirement écrit : « « Point équipe » déplacé au mer. 25 nov., 10 h », « … finit le … » quand seul le bas du bloc ou la poignée de droite du Gantt a bougé, « … commence
+// le … » quand seule la poignée de gauche du Gantt a bougé (une Fin absente vaut le jour du Début).
 function recordMove(ctx, line, { debut, fin }, steps) {
   if (!steps?.undo) return;
-  const resized = Boolean(line) && line.debut === debut;
-  record(ctx, { key: resized ? 'done.resize' : 'done.move', vars: { title: line?.titre || ctx.t('card.untitled'), when: shortWhen(resized ? fin : debut, ctx.I18n.language) }, ...steps });
+  const endOnly = Boolean(line) && line.debut === debut;
+  const startOnly = Boolean(line) && !endOnly && (line.fin || line.debut) === fin;
+  const key = endOnly ? 'done.resize' : startOnly ? 'done.resizeStart' : 'done.move';
+  record(ctx, { key, vars: { title: line?.titre || ctx.t('card.untitled'), when: shortWhen(endOnly ? fin : debut, ctx.I18n.language) }, ...steps });
 }
 
 // adapter : readOnly() → clé de la raison, ou null ; tableName() ; timeZone() → le fuseau des heures, ou null (celui du navigateur) ; demo ; lineOf(id) ; detailsOf(id) ;

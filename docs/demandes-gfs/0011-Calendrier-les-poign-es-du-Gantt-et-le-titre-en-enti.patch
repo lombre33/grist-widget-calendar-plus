@@ -1,0 +1,651 @@
+From df4354d94b34a8465ac5f9e278a36de867424491 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 10 Dec 2026 20:16:10 +0000
+Subject: [PATCH] =?UTF-8?q?Calendrier=20:=20les=20poign=C3=A9es=20du=20Gan?=
+ =?UTF-8?q?tt=20et=20le=20titre=20en=20entier=20=C3=A0=20c=C3=B4t=C3=A9=20?=
+ =?UTF-8?q?d'une=20barre=20trop=20courte=20(demande=20du=20porteur=20de=20?=
+ =?UTF-8?q?Calendar+,=2010/12/2026)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Une barre modifiable du Gantt porte une poignée à chaque bout : on la tire (souris, doigt) pour changer le début ou la fin, la barre suit le jour sous le curseur, l'hôte écrit au lâcher par onDeplacer (refusé, la barre revient) ; Maj + ← / → change la fin, Maj + Alt + ← / → le début. Noyau : redimensionner (un jour au moins, heures gardées).
+
+Un titre trop long pour sa barre se pose en entier à côté d'elle (à droite, ou à gauche au bout du mois), mesuré après chaque dessin et quand la taille change.
+
+Essais : 9 sous Node, 11 dans Chromium (vraie souris, vrai clavier) ; l'essai du glisser saisit la barre hors de ses poignées.
+---
+ CHANGELOG.md                              |  11 ++
+ css/calendrier.css                        |  15 +-
+ js/calendrier/index.js                    |  19 ++-
+ js/calendrier/noyau/deplacement.js        |  20 +++
+ js/calendrier/textes.js                   |   2 +-
+ js/calendrier/vue/gantt-bords.js          |  76 ++++++++++
+ js/calendrier/vue/gantt-etiquette.js      |  34 +++++
+ js/calendrier/vue/gantt.js                |  26 ++--
+ navigateur/scenarios-calendrier-gantt.mjs | 163 +++++++++++++++++++++-
+ test/calendrier-deplacement.test.mjs      |  63 ++++++++-
+ 10 files changed, 412 insertions(+), 17 deletions(-)
+ create mode 100644 js/calendrier/vue/gantt-bords.js
+ create mode 100644 js/calendrier/vue/gantt-etiquette.js
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index d2d43a1..bf991fc 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -2,6 +2,17 @@
+ 
+ Une version = une étiquette Git (`v0.1.0`). Une app avance sa référence au kit quand elle le décide ; chaque ligne ci-dessous dit ce qui change pour elle.
+ 
++## Prochaine version : les poignées du Gantt, et le titre en entier à côté d'une barre trop courte (demande du porteur de Calendar+, 10/12/2026)
++
++Onzième correctif de Calendar+ (`docs/demandes-gfs/0011-*.patch` de son dépôt, à appliquer sur la 0.48.0). Le porteur, devant une barre d'un jour qui disait « A… » : « il faut trouver un moyen de pouvoir afficher en entier ou un peu plus les titres » et « toujours avoir des poignées pour agrandir l'événement à gauche et à droite ». Tout est additif pour l'API : aucun rappel ni option de plus (`onDeplacer({ id, debut, fin })` porte aussi ces gestes) ; le numéro de version est à choisir par GFS.
++
++- **Poignées** (`vue/gantt-bords.js`, neuf) : une barre modifiable porte une poignée à chaque bout (un trait, visible sans survol ; curseur `ew-resize`) ; on la tire à la souris ou au doigt, la barre suit le jour sous le curseur pendant le geste, le début ou la fin passe à l'hôte au lâcher par `onDeplacer` (refusé, la barre revient). Pas de poignée du côté où l'événement continue hors du mois, ni en lecture seule. Un bord ne dépasse pas l'autre (un événement dure un jour au moins), les heures sont gardées. Un simple clic sur une poignée ouvre la fiche, comme sur la barre ; le glisser de la barre (la déplacer) ne démarre pas quand on tire une poignée.
++- **Clavier** : Maj + → / ← allonge ou raccourcit la fin d'un jour, Maj + Alt + → / ← avance ou recule le début ; Alt + → / ← seul décale toujours la barre entière. Le clavier reste sur la barre.
++- **Titre en entier** (`vue/gantt-etiquette.js`, neuf) : un titre trop long pour sa barre se pose à côté d'elle, en entier, à droite (à gauche quand la droite est plus étroite : une barre au bout du mois), tant qu'il reste 48 px de place ; sinon il reste dans la barre, coupé. Mesuré après chaque dessin et quand la taille de la vue change ; un clic sur lui ouvre l'événement ; les lecteurs d'écran lisent la barre (son `aria-label` dit déjà le titre et les dates).
++- **Noyau** : `redimensionner(evenement, bord, jour)` (`noyau/deplacement.js`) : pur, rend `{ id, debut, fin }` ou `null`. Vue : `ctx.redimensionner`.
++- **Feuille** : `.cal-gantt-poignee*`, `.cal-gantt-etiquette`, `.cal-gantt-deborde`, `.cal-gantt-etq-gauche`, `.cal-gantt-etire` ; des jetons seulement, aucun z-index. L'infobulle d'une barre dit les nouveaux gestes (`cal.ganttDecaler`, français et anglais).
++- **Essais** : sous Node, 9 de plus dans `test/calendrier-deplacement.test.mjs` (`redimensionner` : bords, plancher d'un jour, heures, fins de mois, non modifiable) ; dans le navigateur, 11 de plus dans `navigateur/scenarios-calendrier-gantt.mjs` (titre à droite et à gauche, largeur qui change, 700 × 400 en français et en anglais, poignées visibles, tirer à droite et à gauche à la vraie souris, plancher et heures, clic sans mouvement, refus de l'hôte, Maj + flèches, lecture seule). L'essai du glisser saisit la barre hors de ses poignées.
++
+ ## 0.48.0 : « Réserver » une salle, et les répétitions reprises de Calendrier+ (décisions du porteur de GFS, 09/12/2026)
+ 
+ Le porteur de GFS, sur sa carte « Ajouter « Réserver » sur une salle libre, qui ouvre Calendar+ ? » : « Oui, avec la salle et le créneau » ; sur sa carte « Que faire des réservations qui se répètent ? » : « Calendar+ partage sa règle ». Deux gestes de ce kit.
+diff --git a/css/calendrier.css b/css/calendrier.css
+index a1b9948..5fb17bd 100644
+--- a/css/calendrier.css
++++ b/css/calendrier.css
+@@ -318,9 +318,22 @@ button.cal-agenda-date:hover { background: var(--surface); }
+ .cal-gantt-piste { display: grid; grid-template-columns: repeat(var(--cal-n), minmax(0, 1fr)); }
+ .cal-gantt-case { grid-row: 1; grid-column: var(--cal-col); }
+ .cal-gantt-case + .cal-gantt-case { border-left: 1px solid var(--border); }
+-.cal-gantt-barre { grid-row: 1; grid-column: var(--cal-col) / span var(--cal-span); align-self: center; margin: 3px 2px; padding: 1px 6px; min-width: 0; min-height: 18px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
++.cal-gantt-barre { position: relative; grid-row: 1; grid-column: var(--cal-col) / span var(--cal-span); align-self: center; margin: 3px 2px; padding: 1px 10px; min-width: 0; min-height: 18px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+   font-weight: 600; background: var(--cal-fond, var(--accent-soft)); color: var(--cal-texte, var(--accent-ink)); border-left: 3px solid var(--cal-texte, var(--accent)); border-radius: var(--radius-xs, 4px); cursor: grab; }
+ .cal-gantt-barre:hover { filter: brightness(.96); }
+ .cal-gantt-barre:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+ .cal-gantt-barre.cal-grise { cursor: default; }
++/* Les poignées (une à chaque bout, vues sans survol : on ne devine pas qu'une barre s'étire) : la barre suit le jour sous le curseur pendant le geste (.cal-gantt-etire). */
++.cal-gantt-poignee { position: absolute; top: 0; bottom: 0; width: min(8px, 33%); cursor: ew-resize; touch-action: none; }
++.cal-gantt-poignee-debut { left: 0; }
++.cal-gantt-poignee-fin { right: 0; }
++.cal-gantt-poignee::after { content: ""; position: absolute; top: 50%; left: 50%; width: 2px; height: 10px; margin: -5px 0 0 -1px; border-radius: 1px; background: var(--cal-texte, var(--accent-ink)); opacity: .45; }
++.cal-gantt-barre:hover .cal-gantt-poignee::after, .cal-gantt-barre:focus-visible .cal-gantt-poignee::after, .cal-gantt-poignee:hover::after, .cal-gantt-etire .cal-gantt-poignee::after { opacity: 1; }
++.cal-gantt-etire { cursor: ew-resize; box-shadow: var(--shadow-float); }
++/* Le titre d'une barre trop courte pour le porter, posé à côté d'elle (gantt-etiquette.js) : caché tant que la mesure ne l'a pas demandé, il prend le reste de la piste, à droite de la barre
++   ou à sa gauche (.cal-gantt-etq-gauche) ; le titre de la barre devient transparent (il reste là pour la mesure). */
++.cal-gantt-etiquette { display: none; grid-row: 1; grid-column: calc(var(--cal-fin) + 2) / -1; align-self: center; min-width: 0; padding: 0 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; color: var(--text); cursor: pointer; }
++.cal-gantt-deborde .cal-gantt-etiquette { display: block; }
++.cal-gantt-deborde .cal-gantt-barre { color: transparent; }
++.cal-gantt-etq-gauche .cal-gantt-etiquette { grid-column: 1 / calc(var(--cal-debut) + 1); justify-self: end; text-align: right; }
+ @container cal (max-width: 560px) { .cal-gantt { --cal-gantt-nom: 120px; } }
+diff --git a/js/calendrier/index.js b/js/calendrier/index.js
+index 6642d1d..bf1e822 100644
+--- a/js/calendrier/index.js
++++ b/js/calendrier/index.js
+@@ -5,7 +5,7 @@
+ // Rend { element, definir, aller, aujourdhui, naviguer, changerVue, basculerPlateau, etat, detruire }. Le module ne parle jamais à Grist : il reçoit des lignes ({ id, titre, debut, fin,
+ // avecHeure, statut, couleur, responsables, modifiable, categorie, lieu }, dates en AAAA-MM-JJ ou AAAA-MM-JJTHH:mm) et rend des gestes par les rappels, que l'hôte exécute (docs/plan.md,
+ // section 3). `categorie` et `lieu` (des textes, facultatifs) s'écrivent sur les cartes et dans la Liste.
+-//   onOuvrir(id, { ancre }) · onDeplacer({ id, debut, fin }) -> promesse (refusée ou `false` : l'événement revient) · onAjouter({ debut, titre }) -> promesse
++//   onOuvrir(id, { ancre }) · onDeplacer({ id, debut, fin }) -> promesse (refusée ou `false` : l'événement revient ; elle porte aussi un bloc étiré et un bord de barre du Gantt tiré) · onAjouter({ debut, titre }) -> promesse
+ //   onCreer({ debut, fin, ancre }) -> promesse (options.saisie : 'hote') · onEtat({ vue, jourCourant, titre, debut, fin, sansDate, plateau, vues })
+ // options : debutSemaine (1 = lundi), vue ('mois' | 'semaine' | 'jour' | 'annee' | 'liste' | 'gantt' | 'personnalisee'), jourCourant, langue ('fr' | 'en'), maintenant (horloge injectée), lectureSeule, maxPistes,
+ //   barre (false : l'hôte dessine la barre), saisie ('hote' : l'hôte ouvre sa propre bulle de création, par onCreer), plageHoraire ({ debut: 8, fin: 20 }), weekEnds (false : la
+@@ -16,7 +16,7 @@
+ import { h } from './lien-kit.js';
+ import { creerTraduction } from './textes.js';
+ import { aujourdhui as aujourdhuiDe, estJour, joursVisiblesValides } from './noyau/dates.js';
+-import { deplacer } from './noyau/deplacement.js';
++import { deplacer, redimensionner } from './noyau/deplacement.js';
+ import { deplacerHoraire, etirerHoraire, plageValide } from './noyau/horaire.js';
+ import { normaliser } from './noyau/evenements.js';
+ import { formatHeure, titreDeLaPeriode } from './noyau/format.js';
+@@ -27,6 +27,7 @@ import { construireBarre } from './vue/barre.js';
+ import { construireCartes } from './vue/cartes.js';
+ import { construireAnneeEnCartes, construireMoisEnCartes } from './vue/cartes-periode.js';
+ import { construireGantt } from './vue/gantt.js';
++import { ajusterEtiquettes } from './vue/gantt-etiquette.js';
+ import { construireListe } from './vue/liste.js';
+ import { HEURE_AU_DEFILEMENT, placerMaintenant } from './vue/horaire.js';
+ import { construirePlateau } from './vue/plateau.js';
+@@ -91,8 +92,16 @@ function creerDeplacements({ rappels, glisse, lectureSeule, lire, surcharger, re
+     const resultat = evenement ? etirerHoraire(evenement, jour, minuteFin) : null;
+     if (resultat) avecRetour(resultat); else redessiner();
+   };
++  // Tirer le début ou la fin d'une barre du Gantt (poignées, Maj + flèche) : le calcul est celui du noyau, l'effet est immédiat, refusé par l'hôte la barre revient.
++  const redimensionnerBord = (id, bord, jour) => {
++    if (lectureSeule()) return;
++    const evenement = lire().evenements.find(e => String(e.id) === String(id));
++    const resultat = evenement ? redimensionner(evenement, bord, jour) : null;
++    if (resultat) avecRetour(resultat); else redessiner();
++  };
+   return {
+     etirer,
++    redimensionner: redimensionnerBord,
+     deposer: jour => deposerAvec((evenement, enCours) => deplacer(evenement, enCours.jourSaisi, jour)),
+     deposerHoraire: (jour, minute) => deposerAvec((evenement, enCours) => deplacerHoraire(evenement, enCours.saisi || { jour: enCours.jourSaisi || jour, minute: 0 }, { jour, minute })),
+   };
+@@ -169,6 +178,7 @@ function creerRendu(element, ctx) {
+     element.replaceChildren(...[barre, avis, h('div', { class: 'cal-milieu' }, h('div', { class: `cal-principal cal-vue-${etat.vue}${cartes ? ' cal-mode-cartes' : ''}` }, principal), plateau), flottant].filter(Boolean));
+     if (retrouver) { const cible = element.querySelector(retrouver); if (cible) cible.focus(); }
+     remettre();
++    if (etat.vue === 'gantt') ajusterEtiquettes(element);   // le titre d'une barre trop courte se pose à côté : il faut que la vue soit dans la page pour le mesurer
+     const heures = element.querySelector('.cal-heures');
+     if (heures) {
+       const etiquette = element.querySelector('.cal-etiquette');
+@@ -189,7 +199,9 @@ function creerRendu(element, ctx) {
+     }
+   }
+ 
+-  const observateur = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (mesurer() && mesurer() !== hauteurLigne) rendre(); }) : null;
++  // La taille change : la grille du mois redessine quand le nombre de barres qui tiennent change ; le Gantt repose seulement les titres trop longs à côté de leur barre.
++  const observateur = typeof ResizeObserver === 'function'
++    ? new ResizeObserver(() => { if (ctx.etat.vue === 'gantt') ajusterEtiquettes(element); else if (mesurer() && mesurer() !== hauteurLigne) rendre(); }) : null;
+   if (observateur) observateur.observe(element);
+   // L'heure avance : la ligne suit ; le jour change (minuit passé) : le calendrier se redessine, pour que la colonne et la case d'aujourd'hui suivent aussi.
+   let jourVu = ctx.aujourdhui();
+@@ -276,6 +288,7 @@ export function creerCalendrier(rappels = {}) {
+     plage: () => plageValide(options.plageHoraire),
+     ecrireHeure: minutes => formatHeure(minutes, traduction.language, options.formatHeure),
+     etirer: deplacements.etirer,
++    redimensionner: deplacements.redimensionner,
+     peutAjouter: () => typeof (parHote() ? rappels.onCreer : rappels.onAjouter) === 'function' && !options.lectureSeule,
+     ouvrir: (id, ancre) => { if (typeof rappels.onOuvrir === 'function') rappels.onOuvrir(id, { ancre }); },
+     ajouter: async demandeAjout => { if (await rappels.onAjouter(demandeAjout) === false) throw new Error('refusé'); },
+diff --git a/js/calendrier/noyau/deplacement.js b/js/calendrier/noyau/deplacement.js
+index 9943c3e..a77d93c 100644
+--- a/js/calendrier/noyau/deplacement.js
++++ b/js/calendrier/noyau/deplacement.js
+@@ -15,3 +15,23 @@ export function deplacer(evenement, jourSaisi, jourDepose) {
+     fin: ecrireMoment(ajouterJours(evenement.fin, ecart), evenement.heureFin),
+   };
+ }
++
++// Une fin qui ne précède pas le début : un jour plus tard, ou le même jour avec une heure de fin qui ne précède pas celle du début (la règle de `normaliser`).
++const bienOrdonne = (evenement, debut, fin) => debut < fin || (debut === fin && (evenement.heureDebut || '') <= (evenement.heureFin || ''));
++
++// Allonger ou raccourcir un événement en tirant l'un de ses bords (les poignées de la vue Gantt, demande du porteur de Calendrier+ du 10/12/2026) : `bord` vaut 'debut' ou 'fin', `jour`
++// est le jour où le bord est posé. L'autre bord et les heures ne bougent pas. Un événement dure un jour au moins : le bord tiré s'arrête au jour de l'autre, ou un jour avant (après)
++// quand l'heure l'y oblige. Rend { id, debut, fin } (des textes AAAA-MM-JJ ou AAAA-MM-JJTHH:mm), ou null quand rien ne change.
++export function redimensionner(evenement, bord, jour) {
++  if (evenement.modifiable === false || evenement.sansDate || (bord !== 'debut' && bord !== 'fin')) return null;
++  let { debut, fin } = evenement;
++  if (bord === 'debut') {
++    debut = jour < fin ? jour : fin;
++    if (!bienOrdonne(evenement, debut, fin)) debut = ajouterJours(fin, -1);
++  } else {
++    fin = jour > debut ? jour : debut;
++    if (!bienOrdonne(evenement, debut, fin)) fin = ajouterJours(debut, 1);
++  }
++  if (debut === evenement.debut && fin === evenement.fin) return null;
++  return { id: evenement.id, debut: ecrireMoment(debut, evenement.heureDebut), fin: ecrireMoment(fin, evenement.heureFin) };
++}
+diff --git a/js/calendrier/textes.js b/js/calendrier/textes.js
+index d565e8f..6080a81 100644
+--- a/js/calendrier/textes.js
++++ b/js/calendrier/textes.js
+@@ -59,7 +59,7 @@ export const TEXTES = {
+   'cal.gantt': { fr: 'Gantt', en: 'Gantt' },
+   'cal.ganttEvenement': { fr: 'Événement', en: 'Event' },
+   'cal.ganttVide': { fr: 'Rien ce mois-ci.', en: 'Nothing this month.' },
+-  'cal.ganttDecaler': { fr: 'glissez la barre, ou Alt + ← / → pour la décaler d\'un jour', en: 'drag the bar, or Alt + ← / → to shift it by a day' },
++  'cal.ganttDecaler': { fr: 'glissez la barre pour la déplacer, ou un de ses bords pour changer le début ou la fin · Alt + ← / → la décale d\'un jour, Maj + ← / → change la fin, Maj + Alt + ← / → le début', en: 'drag the bar to move it, or one of its edges to change the start or the end · Alt + ← / → shifts it by a day, Shift + ← / → changes the end, Shift + Alt + ← / → the start' },
+   'cal.ecartees': { fr: '{n|Une tâche écartée : date illisible ou fin avant le début|{n} tâches écartées : date illisible ou fin avant le début}', en: '{n|One task left out: unreadable date or end before start|{n} tasks left out: unreadable date or end before start}' },
+ };
+ 
+diff --git a/js/calendrier/vue/gantt-bords.js b/js/calendrier/vue/gantt-bords.js
+new file mode 100644
+index 0000000..f2b0e90
+--- /dev/null
++++ b/js/calendrier/vue/gantt-bords.js
+@@ -0,0 +1,76 @@
++// Les bords d'une barre du Gantt (demande du porteur de Calendrier+ du 10/12/2026 : « avoir des poignées pour agrandir l'événement à gauche et à droite ») : une poignée à chaque bout, que
++// l'on tire à la souris ou au doigt (la barre suit le jour sous le curseur pendant le geste, le début ou la fin s'écrit au lâcher) ; au clavier, Maj + ← / → allonge ou raccourcit la fin
++// d'un jour, Maj + Alt + ← / → le début. Le calcul est celui du noyau (deplacement.js, `redimensionner`) : l'hôte l'exécute par onDeplacer, comme un déplacement ; refusé, la barre revient.
++import { h } from '../lien-kit.js';
++import { ajouterJours } from '../noyau/dates.js';
++import { ajusterPiste } from './gantt-etiquette.js';
++import { jourSousLeCurseur } from './glisser.js';
++
++// Place la barre sur les colonnes données (depuis 0) ; la piste garde les mêmes bornes pour l'étiquette posée à côté.
++function poser(piste, barre, debut, fin) {
++  barre.style.setProperty('--cal-col', debut + 1);
++  barre.style.setProperty('--cal-span', fin - debut + 1);
++  piste.style.setProperty('--cal-debut', debut);
++  piste.style.setProperty('--cal-fin', fin);
++  ajusterPiste(piste);
++}
++
++// Les colonnes pendant le geste : le bord tiré suit le jour sous le curseur, sans passer l'autre bord (un événement dure un jour au moins).
++const colonnesPendant = (bord, ligne, colonne) => (bord === 'fin' ? [ligne.colDebut, Math.max(ligne.colDebut, colonne)] : [Math.min(ligne.colFin, colonne), ligne.colFin]);
++
++// À appeler avant `rendreGlissable` : tant qu'un bord est tiré, le glisser HTML5 de la barre ne démarre pas (et son écouteur, après celui-ci, n'est pas appelé).
++export function ajouterPoignees(ctx, barre, { ligne, jours, piste }) {
++  const { evenement } = ligne;
++  let geste = null;
++  let etoufferLeClic = false;   // le clic qui suit un geste où le bord a bougé n'ouvre pas la fiche ; un simple clic sur une poignée l'ouvre, comme sur la barre
++  barre.addEventListener('dragstart', glisser => {
++    if (!geste) return;
++    glisser.preventDefault();
++    glisser.stopImmediatePropagation();
++  });
++  const finir = valider => {
++    if (!geste) return;
++    const { bord, jour, deplace } = geste;
++    etoufferLeClic = deplace;
++    geste = null;
++    barre.classList.remove('cal-gantt-etire');
++    if (valider && jour && jour !== evenement[bord]) ctx.redimensionner(evenement.id, bord, jour);
++    else poser(piste, barre, ligne.colDebut, ligne.colFin);
++  };
++  // La barre ne montre pas le bord d'un événement qui continue hors du mois : pas de poignée de ce côté.
++  for (const bord of ['debut', 'fin'].filter(b => !(b === 'debut' ? ligne.avant : ligne.apres))) {
++    const poignee = h('span', { class: `cal-gantt-poignee cal-gantt-poignee-${bord}`, 'aria-hidden': 'true', draggable: 'false' });
++    poignee.addEventListener('pointerdown', appui => {
++      if (appui.button !== 0) return;
++      appui.preventDefault();
++      appui.stopPropagation();
++      if (poignee.setPointerCapture) poignee.setPointerCapture(appui.pointerId);
++      geste = { bord, jour: null, deplace: false };
++      barre.classList.add('cal-gantt-etire');
++    });
++    poignee.addEventListener('pointermove', mouvement => {
++      if (!geste) return;
++      geste.jour = jourSousLeCurseur(piste, jours, mouvement.clientX);
++      const colonne = jours.indexOf(geste.jour);
++      if (colonne !== (bord === 'fin' ? ligne.colFin : ligne.colDebut)) geste.deplace = true;
++      poser(piste, barre, ...colonnesPendant(bord, ligne, colonne));
++    });
++    poignee.addEventListener('pointerup', () => finir(true));
++    poignee.addEventListener('pointercancel', () => finir(false));
++    poignee.addEventListener('click', clic => {
++      if (!etoufferLeClic) return;
++      etoufferLeClic = false;
++      clic.stopPropagation();
++    });
++    barre.append(poignee);
++  }
++}
++
++// Maj + ← / → : la fin un jour plus tôt ou plus tard ; Maj + Alt + ← / → : le début. Rend vrai quand la touche est prise.
++export function bordAuClavier(ctx, evenement, touche) {
++  if (!touche.shiftKey || (touche.key !== 'ArrowLeft' && touche.key !== 'ArrowRight')) return false;
++  touche.preventDefault();
++  const bord = touche.altKey ? 'debut' : 'fin';
++  ctx.redimensionner(evenement.id, bord, ajouterJours(evenement[bord], touche.key === 'ArrowLeft' ? -1 : 1));
++  return true;
++}
+diff --git a/js/calendrier/vue/gantt-etiquette.js b/js/calendrier/vue/gantt-etiquette.js
+new file mode 100644
+index 0000000..872e612
+--- /dev/null
++++ b/js/calendrier/vue/gantt-etiquette.js
+@@ -0,0 +1,34 @@
++// Le titre d'une barre du Gantt trop courte pour le porter (une barre d'un jour : « A… », demande du porteur de Calendrier+ du 10/12/2026) se pose à côté d'elle, en entier, là où la
++// ligne est libre : à sa droite, ou à sa gauche quand la droite est plus étroite (une barre au bout du mois). Une ligne ne porte qu'un événement : tout le reste de la piste est libre.
++// Il faut mesurer le texte, donc le faire une fois la vue dans la page (après chaque dessin, et quand la largeur change) ; le dessin porte déjà l'étiquette, cachée par la feuille.
++const PLACE_MINI = 48;   // en dessous, la place à côté ne dirait presque rien du titre : il reste dans la barre, coupé
++
++// La place libre de chaque côté de la barre et la largeur dont le titre a besoin, ou null quand le titre tient (ou quand rien ne se mesure : vue cachée).
++function mesurer(piste) {
++  const barre = piste.querySelector('.cal-gantt-barre');
++  if (!barre || !barre.clientWidth || barre.scrollWidth <= barre.clientWidth) return null;
++  const [dans, sur] = [piste.getBoundingClientRect(), barre.getBoundingClientRect()];
++  return { besoin: barre.scrollWidth, droite: dans.right - sur.right, gauche: sur.left - dans.left };
++}
++
++// 'droite', 'gauche' ou null (le titre reste dans la barre).
++function choisir(mesure) {
++  if (!mesure) return null;
++  const cote = mesure.droite >= mesure.besoin || mesure.droite >= mesure.gauche ? 'droite' : 'gauche';
++  return mesure[cote] >= PLACE_MINI ? cote : null;
++}
++
++function poser(piste, cote) {
++  piste.classList.toggle('cal-gantt-deborde', cote !== null);
++  piste.classList.toggle('cal-gantt-etq-gauche', cote === 'gauche');
++}
++
++// Une ligne (pendant qu'on tire un bord de sa barre).
++export function ajusterPiste(piste) { poser(piste, choisir(mesurer(piste))); }
++
++// Toutes les lignes : toutes les mesures d'abord, les classes ensuite (une mise en page, pas une par ligne).
++export function ajusterEtiquettes(racine) {
++  const pistes = [...racine.querySelectorAll('.cal-gantt-piste')];
++  const choix = pistes.map(piste => choisir(mesurer(piste)));
++  pistes.forEach((piste, i) => poser(piste, choix[i]));
++}
+diff --git a/js/calendrier/vue/gantt.js b/js/calendrier/vue/gantt.js
+index 7777fc9..6708b9a 100644
+--- a/js/calendrier/vue/gantt.js
++++ b/js/calendrier/vue/gantt.js
+@@ -1,10 +1,12 @@
+ // La vue Gantt (idée du porteur de Calendrier+ du 02/12/2026) : à gauche le titre de chaque événement, à droite les jours du mois en colonnes et sa barre du début à la fin ; les
+-// événements groupés par catégorie. Une barre s'ouvre au clic ou à Entrée, se glisse sur un autre jour de sa ligne, ou se décale d'un jour au clavier (Alt + ← / →) ; le calcul est
+-// celui du noyau (deplacement.js), refusé par l'hôte elle revient. Aucun rôle de tableau : chaque ligne est un groupe, chaque barre un bouton qui dit ses dates.
++// événements groupés par catégorie. Une barre s'ouvre au clic ou à Entrée, se glisse sur un autre jour de sa ligne, ou se décale d'un jour au clavier (Alt + ← / →) ; ses deux poignées
++// (et Maj + ← / →, Maj + Alt + ← / →) changent la fin ou le début (gantt-bords.js) ; un titre trop long pour la barre se pose à côté d'elle (gantt-etiquette.js). Le calcul est celui du
++// noyau (deplacement.js), refusé par l'hôte elle revient. Aucun rôle de tableau : chaque ligne est un groupe, chaque barre un bouton qui dit ses dates.
+ import { h } from '../lien-kit.js';
+ import { ajouterJours, estWeekEnd } from '../noyau/dates.js';
+ import { libelleJour, nomCourt, numeroDuJour } from '../noyau/format.js';
+ import { joursDuGantt, lignesDuGantt } from '../noyau/gantt.js';
++import { ajouterPoignees, bordAuClavier } from './gantt-bords.js';
+ import { accepterDepots, rendreGlissable } from './glisser.js';
+ 
+ const classesDuJour = (ctx, jour) => [estWeekEnd(jour) ? 'cal-gantt-we' : '', jour === ctx.aujourdhui() ? 'cal-gantt-aujourdhui' : ''].filter(Boolean).join(' ');
+@@ -16,9 +18,10 @@ function entete(ctx, jours) {
+   return h('div', { class: 'cal-gantt-entete', 'aria-hidden': 'true' }, h('div', { class: 'cal-gantt-coin' }, ctx.t('cal.ganttEvenement')), h('div', { class: 'cal-gantt-jours' }, cases));
+ }
+ 
+-// Alt + ← / → : un jour plus tôt ou plus tard, par le même chemin qu'un glisser (le jour saisi est le début, le dépôt le jour d'à côté).
++// Alt + ← / → : un jour plus tôt ou plus tard, par le même chemin qu'un glisser (le jour saisi est le début, le dépôt le jour d'à côté). Avec Maj en plus, c'est le début qui change
++// (gantt-bords.js).
+ function decalerAuClavier(ctx, evenement, touche) {
+-  if (!touche.altKey || (touche.key !== 'ArrowLeft' && touche.key !== 'ArrowRight')) return;
++  if (!touche.altKey || touche.shiftKey || (touche.key !== 'ArrowLeft' && touche.key !== 'ArrowRight')) return;
+   touche.preventDefault();
+   ctx.glisse.courant = { id: evenement.id, jourSaisi: evenement.debut };
+   ctx.deposer(ajouterJours(evenement.debut, touche.key === 'ArrowLeft' ? -1 : 1));
+@@ -39,11 +42,14 @@ function barre(ctx, ligne, jours, piste) {
+       click: () => ctx.ouvrir(evenement.id, element),
+       keydown: touche => {
+         if (touche.key === 'Enter' || touche.key === ' ') { touche.preventDefault(); ctx.ouvrir(evenement.id, element); return; }
+-        if (modifiable) decalerAuClavier(ctx, evenement, touche);
++        if (modifiable && !bordAuClavier(ctx, evenement, touche)) decalerAuClavier(ctx, evenement, touche);
+       },
+     },
+   }, evenement.titre || ctx.t('cal.sansTitre'));
+-  if (modifiable) rendreGlissable(element, { id: evenement.id, jours, zone: piste, glisse: ctx.glisse });
++  if (modifiable) {
++    ajouterPoignees(ctx, element, { ligne, jours, piste });   // avant le glisser : son écouteur de dragstart passe le premier
++    rendreGlissable(element, { id: evenement.id, jours, zone: piste, glisse: ctx.glisse });
++  }
+   ctx.appliquerCouleur(element, evenement);
+   return element;
+ }
+@@ -51,8 +57,12 @@ function barre(ctx, ligne, jours, piste) {
+ function ligneDuGantt(ctx, ligne, jours) {
+   const { evenement } = ligne;
+   const cases = jours.map((jour, i) => h('div', { class: `cal-gantt-case ${classesDuJour(ctx, jour)}`.trim(), 'aria-hidden': 'true', dataset: { jour }, vars: { '--cal-col': i + 1 } }));
+-  const piste = h('div', { class: 'cal-gantt-piste' }, cases);
+-  piste.append(barre(ctx, ligne, jours, piste));
++  const piste = h('div', { class: 'cal-gantt-piste', vars: { '--cal-debut': ligne.colDebut, '--cal-fin': ligne.colFin } }, cases);
++  const element = barre(ctx, ligne, jours, piste);
++  // Le titre en entier, à côté de la barre quand elle est trop courte pour le porter (la feuille le cache, et gantt-etiquette.js le montre après la mesure) ; la barre le dit déjà aux
++  // lecteurs d'écran.
++  const etiquette = h('span', { class: 'cal-gantt-etiquette', 'aria-hidden': 'true', on: { click: () => ctx.ouvrir(evenement.id, element) } }, evenement.titre || ctx.t('cal.sansTitre'));
++  piste.append(element, etiquette);
+   accepterDepots(piste, jours, ctx.glisse, {
+     survol: jour => cases.forEach(c => c.classList.toggle('cal-survol', c.dataset.jour === jour)),
+     depose: jour => ctx.deposer(jour),
+diff --git a/navigateur/scenarios-calendrier-gantt.mjs b/navigateur/scenarios-calendrier-gantt.mjs
+index 33ebd5e..42888de 100644
+--- a/navigateur/scenarios-calendrier-gantt.mjs
++++ b/navigateur/scenarios-calendrier-gantt.mjs
+@@ -1,6 +1,7 @@
+ // La vue Gantt (correctif 0006, idée du porteur de Calendrier+ du 02/12/2026), dans un vrai navigateur (Chromium, Playwright) : les jours du mois en colonnes, une barre par événement
+ // à sa place, les groupes par catégorie, aujourd'hui et les week-ends, ouvrir (clic, Entrée), glisser sur un autre jour, Alt + ← / → au clavier, refus de l'hôte, lecture seule,
+-// le panneau de 700 × 400 qui défile, l'anglais. Demande de Calendar+.
++// le panneau de 700 × 400 qui défile, l'anglais. Demande de Calendar+. Demande du porteur du 10/12/2026 : le titre en entier à côté d'une barre trop courte, et des poignées à chaque bout
++// pour changer le début ou la fin (souris, clavier, refus de l'hôte, lecture seule).
+ import assert from 'node:assert/strict';
+ import { check } from './aide.mjs';
+ import { ouvrirCalendrier } from './scenarios-calendrier-gestes.mjs';
+@@ -58,8 +59,9 @@ const ESSAIS = [
+     const barre = page.locator('.cal-gantt-barre[data-id="1"]');
+     const boite = await barre.boundingBox();
+     const cible = await page.locator('.cal-gantt-ligne[data-id="1"] .cal-gantt-case[data-jour="2026-11-11"]').boundingBox();
++    // On saisit la barre dans sa première colonne, hors de ses poignées (8 px à chaque bout : un geste sur elles change le début ou la fin).
+     await page.dragAndDrop('.cal-gantt-barre[data-id="1"]', '.cal-gantt-ligne[data-id="1"] .cal-gantt-piste', {
+-      sourcePosition: { x: 6, y: boite.height / 2 }, targetPosition: { x: cible.x - (await page.locator('.cal-gantt-ligne[data-id="1"] .cal-gantt-piste').boundingBox()).x + cible.width / 2, y: 10 },
++      sourcePosition: { x: 20, y: boite.height / 2 }, targetPosition: { x: cible.x - (await page.locator('.cal-gantt-ligne[data-id="1"] .cal-gantt-piste').boundingBox()).x + cible.width / 2, y: 10 },
+     });
+     assert.deepEqual(await appels(page, 'deplacer'), [{ id: 1, debut: '2026-11-11', fin: '2026-11-15' }]);
+     const autre = await ouvrir({ ...LARGE, lignes: PROJET, options: GANTT });
+@@ -107,8 +109,163 @@ const ESSAIS = [
+   }],
+ ];
+ 
++// Les colonnes (depuis 1) que couvre une barre, lues dans ses variables : celles que la feuille et le geste posent.
++const colonnes = (page, id) => page.locator(`.cal-gantt-barre[data-id="${id}"]`).evaluate(e => ({ col: Number(e.style.getPropertyValue('--cal-col')), span: Number(e.style.getPropertyValue('--cal-span')) }));
++// Le centre horizontal d'un jour dans la ligne d'un événement.
++const centreDuJour = async (page, id, jour) => { const c = await page.locator(`.cal-gantt-ligne[data-id="${id}"] .cal-gantt-case[data-jour="${jour}"]`).boundingBox(); return { x: c.x + c.width / 2, y: c.y + c.height / 2 }; };
++// Tirer la poignée d'un bord jusqu'au jour donné, à la vraie souris ; `lacher: false` garde le bouton enfoncé (pour voir la barre suivre).
++async function tirer(page, id, bord, jour, { lacher = true } = {}) {
++  const poignee = await page.locator(`.cal-gantt-barre[data-id="${id}"] .cal-gantt-poignee-${bord}`).boundingBox();
++  const cible = await centreDuJour(page, id, jour);
++  await page.mouse.move(poignee.x + poignee.width / 2, poignee.y + poignee.height / 2);
++  await page.mouse.down();
++  await page.mouse.move(cible.x, cible.y, { steps: 6 });
++  if (lacher) await page.mouse.up();
++}
++const ETIQUETTES = [
++  { id: 11, titre: 'Atelier de restitution des travaux', debut: '2026-11-10' },
++  { id: 12, titre: 'Fin de mois : bilan et perspectives de l\'équipe', debut: '2026-11-30' },
++  { id: 13, titre: 'Rédaction', debut: '2026-11-09', fin: '2026-11-20' },
++  { id: 14, titre: 'Comité de pilotage', debut: '2026-11-03', fin: '2026-11-06' },
++];
++
++const ESSAIS_BORDS = [
++  ['le titre d\'une barre trop courte se pose en entier à côté d\'elle (à droite, ou à gauche au bout du mois) ; une barre qui le porte garde le sien', async ({ ouvrir }) => {
++    const page = await ouvrir({ ...LARGE, lignes: ETIQUETTES, options: GANTT });
++    const etiquette = id => page.locator(`.cal-gantt-ligne[data-id="${id}"] .cal-gantt-etiquette`);
++    const barre = id => page.locator(`.cal-gantt-barre[data-id="${id}"]`);
++    assert.equal(await etiquette(11).isVisible(), true);
++    assert.equal(await etiquette(11).innerText(), 'Atelier de restitution des travaux');
++    assert.equal(await etiquette(11).evaluate(e => e.scrollWidth <= e.clientWidth), true, 'le titre n\'est pas coupé : la place est libre');
++    const [b, e] = [await barre(11).boundingBox(), await etiquette(11).boundingBox()];
++    assert.ok(e.x >= b.x + b.width - 1, `à droite de la barre : ${JSON.stringify({ b, e })}`);
++    assert.equal(await barre(11).evaluate(x => getComputedStyle(x).color), 'rgba(0, 0, 0, 0)', 'le titre de la barre, trop court, est ôté de la vue');
++    assert.equal(await barre(11).getAttribute('aria-label'), 'Atelier de restitution des travaux · mardi 10 novembre 2026', 'les lecteurs d\'écran lisent la barre, pas l\'étiquette');
++    assert.equal(await etiquette(11).getAttribute('aria-hidden'), 'true');
++    assert.equal(await etiquette(12).isVisible(), true);
++    const [fin, g] = [await barre(12).boundingBox(), await etiquette(12).boundingBox()];
++    assert.ok(g.x + g.width <= fin.x + 1, `au bout du mois, à gauche de la barre : ${JSON.stringify({ fin, g })}`);
++    assert.equal(await etiquette(12).innerText(), 'Fin de mois : bilan et perspectives de l\'équipe');
++    assert.equal(await etiquette(13).isVisible(), false, 'douze jours portent « Rédaction » : rien à côté');
++    assert.notEqual(await barre(13).evaluate(x => getComputedStyle(x).color), 'rgba(0, 0, 0, 0)');
++    assert.deepEqual(page.erreurs, []);
++  }],
++  ['le titre se repose quand la largeur change, et un clic sur lui ouvre l\'événement comme la barre', async ({ ouvrir }) => {
++    const page = await ouvrir({ ...LARGE, lignes: ETIQUETTES, options: GANTT });
++    const ligne = page.locator('.cal-gantt-ligne[data-id="14"] .cal-gantt-etiquette');
++    assert.equal(await ligne.isVisible(), false, 'à 1200 px, quatre jours portent « Comité de pilotage »');
++    await page.evaluate(() => { document.getElementById('cadre').style.width = '600px'; });
++    await page.waitForFunction(() => getComputedStyle(document.querySelector('.cal-gantt-ligne[data-id="14"] .cal-gantt-etiquette')).display !== 'none');
++    assert.equal(await ligne.innerText(), 'Comité de pilotage');
++    await ligne.click();
++    assert.deepEqual(await appels(page, 'ouvrir'), [14]);
++    assert.equal(await page.evaluate(() => kit.ancres.at(-1).matches('.cal-gantt-barre[data-id="14"]')), true, 'l\'ancre est la barre');
++    await page.evaluate(() => { document.getElementById('cadre').style.width = '1200px'; });
++    await page.waitForFunction(() => getComputedStyle(document.querySelector('.cal-gantt-ligne[data-id="14"] .cal-gantt-etiquette')).display === 'none');
++  }],
++  ['700 × 400 : le titre d\'une barre d\'un jour est lisible en entier à côté d\'elle, en français et en anglais', async ({ ouvrir }) => {
++    for (const langue of ['fr', 'en']) {
++      const page = await ouvrir({ lignes: ETIQUETTES, options: { ...GANTT, langue } });
++      const etiquette = page.locator('.cal-gantt-ligne[data-id="11"] .cal-gantt-etiquette');
++      assert.equal(await etiquette.isVisible(), true, langue);
++      const [e, cadre] = [await etiquette.boundingBox(), await page.locator('.cal-gantt').boundingBox()];
++      assert.ok(e.x + e.width <= cadre.x + cadre.width + 1 || (await page.locator('.cal-gantt').evaluate(d => d.scrollWidth > d.clientWidth)), langue);
++      assert.equal(await etiquette.evaluate(x => x.scrollWidth <= x.clientWidth), true, `${langue} : le titre entier tient dans la piste`);
++      assert.deepEqual(page.erreurs, [], langue);
++    }
++  }],
++  ['chaque barre modifiable a une poignée à gauche et à droite, visible sans survol ; aucune sur une barre en lecture seule, ni du côté où l\'événement continue hors du mois', async ({ ouvrir }) => {
++    const page = await ouvrir({ ...LARGE, lignes: PROJET, options: GANTT });
++    assert.equal(await page.locator('.cal-gantt-barre[data-id="2"] .cal-gantt-poignee').count(), 2);
++    for (const bord of ['debut', 'fin']) {
++      const boite = await page.locator(`.cal-gantt-barre[data-id="2"] .cal-gantt-poignee-${bord}`).boundingBox();
++      assert.ok(boite.width >= 6 && boite.height >= 12, `la poignée ${bord} se saisit : ${JSON.stringify(boite)}`);
++      const trait = await page.locator(`.cal-gantt-barre[data-id="2"] .cal-gantt-poignee-${bord}`).evaluate(e => ({ opacite: Number(getComputedStyle(e, '::after').opacity), curseur: getComputedStyle(e).cursor }));
++      assert.ok(trait.opacite > 0, 'le trait de la poignée se voit sans survol');
++      assert.equal(trait.curseur, 'ew-resize');
++    }
++    assert.equal(await page.locator('.cal-gantt-barre[data-id="4"] .cal-gantt-poignee').count(), 0, 'début et fin de « Long chantier » sont hors de novembre');
++    await porte(page, 'naviguer', 1);
++    assert.deepEqual(await page.locator('.cal-gantt-barre[data-id="4"] .cal-gantt-poignee').evaluateAll(l => l.map(e => e.className.replace('cal-gantt-poignee ', ''))), ['cal-gantt-poignee-fin'], 'en décembre : la fin est visible, pas le début');
++    const lecture = await ouvrir({ ...LARGE, lignes: PROJET, options: { ...GANTT, lectureSeule: true } });
++    assert.equal(await lecture.locator('.cal-gantt-poignee').count(), 0);
++  }],
++  ['tirer la poignée de droite change la fin ; la barre suit pendant le geste, rien ne s\'ouvre, le début ne bouge pas', async ({ ouvrir }) => {
++    const page = await ouvrir({ ...LARGE, lignes: PROJET, options: GANTT });
++    await tirer(page, 2, 'fin', '2026-11-24', { lacher: false });
++    assert.deepEqual(await colonnes(page, 2), { col: 9, span: 16 }, 'la barre suit le curseur jusqu\'au 24');
++    assert.deepEqual(await appels(page, 'deplacer'), [], 'rien n\'est écrit avant le lâcher');
++    await page.mouse.up();
++    assert.deepEqual(await appels(page, 'deplacer'), [{ id: 2, debut: '2026-11-09', fin: '2026-11-24' }]);
++    assert.deepEqual(await colonnes(page, 2), { col: 9, span: 16 });
++    assert.deepEqual(await appels(page, 'ouvrir'), [], 'tirer un bord n\'ouvre pas la fiche');
++    assert.deepEqual(page.erreurs, []);
++  }],
++  ['tirer la poignée de gauche change le début ; la fin ne bouge pas', async ({ ouvrir }) => {
++    const page = await ouvrir({ ...LARGE, lignes: PROJET, options: GANTT });
++    await tirer(page, 1, 'debut', '2026-11-04');
++    assert.deepEqual(await appels(page, 'deplacer'), [{ id: 1, debut: '2026-11-04', fin: '2026-11-06' }]);
++    assert.deepEqual(await colonnes(page, 1), { col: 4, span: 3 });
++    await tirer(page, 2, 'debut', '2026-11-05');
++    assert.deepEqual((await appels(page, 'deplacer')).at(-1), { id: 2, debut: '2026-11-05', fin: '2026-11-20' }, 'allonger vers la gauche');
++    assert.deepEqual(await appels(page, 'ouvrir'), []);
++  }],
++  ['un bord ne dépasse pas l\'autre : un événement dure un jour au moins ; une heure est gardée', async ({ ouvrir }) => {
++    const page = await ouvrir({ ...LARGE, lignes: PROJET, options: GANTT });
++    await tirer(page, 1, 'fin', '2026-11-01');
++    assert.deepEqual(await appels(page, 'deplacer'), [{ id: 1, debut: '2026-11-02', fin: '2026-11-02' }], 'la fin s\'arrête au jour du début');
++    await tirer(page, 3, 'fin', '2026-11-14');
++    assert.deepEqual((await appels(page, 'deplacer')).at(-1), { id: 3, debut: '2026-11-12T14:00', fin: '2026-11-14T16:00' }, 'les heures sont gardées');
++  }],
++  ['un geste sans mouvement n\'écrit rien : un clic sur une poignée ouvre la fiche comme sur la barre', async ({ ouvrir }) => {
++    const page = await ouvrir({ ...LARGE, lignes: PROJET, options: GANTT });
++    await page.locator('.cal-gantt-barre[data-id="2"] .cal-gantt-poignee-fin').click();
++    assert.deepEqual(await appels(page, 'deplacer'), []);
++    assert.deepEqual(await appels(page, 'ouvrir'), [2]);
++    assert.deepEqual(await colonnes(page, 2), { col: 9, span: 12 });
++  }],
++  ['un geste que l\'hôte refuse ramène la barre ; la barre ne se glisse pas quand on tire sa poignée', async ({ ouvrir }) => {
++    const page = await ouvrir({ ...LARGE, lignes: PROJET, options: GANTT });
++    await page.evaluate(() => { kit.reponse = 'refus'; });
++    await tirer(page, 2, 'fin', '2026-11-26');
++    await page.waitForFunction(() => kit.appels.some(a => a.nom === 'deplacer'));
++    await page.waitForFunction(() => document.querySelector('.cal-gantt-barre[data-id="2"]').style.getPropertyValue('--cal-span') === '12');
++    assert.deepEqual(await appels(page, 'deplacer'), [{ id: 2, debut: '2026-11-09', fin: '2026-11-26' }], 'un seul appel, et c\'est un changement de fin : la barre n\'a pas été glissée');
++    assert.equal(await page.locator('.cal-glisse').count(), 0);
++  }],
++  ['au clavier : Maj + → allonge la fin d\'un jour, Maj + ← la raccourcit, Maj + Alt + ← recule le début, Maj + Alt + → l\'avance ; Alt + → seul décale encore ; le clavier reste sur la barre', async ({ ouvrir }) => {
++    const page = await ouvrir({ ...LARGE, lignes: PROJET, options: GANTT });
++    await page.locator('.cal-gantt-barre[data-id="2"]').focus();
++    await page.keyboard.press('Shift+ArrowRight');
++    await page.keyboard.press('Shift+ArrowLeft');
++    await page.keyboard.press('Shift+Alt+ArrowLeft');
++    await page.keyboard.press('Shift+Alt+ArrowRight');
++    await page.keyboard.press('Alt+ArrowRight');
++    assert.deepEqual(await appels(page, 'deplacer'), [
++      { id: 2, debut: '2026-11-09', fin: '2026-11-21' },
++      { id: 2, debut: '2026-11-09', fin: '2026-11-20' },
++      { id: 2, debut: '2026-11-08', fin: '2026-11-20' },
++      { id: 2, debut: '2026-11-09', fin: '2026-11-20' },
++      { id: 2, debut: '2026-11-10', fin: '2026-11-21' },
++    ]);
++    assert.equal(await page.evaluate(() => document.activeElement.dataset.id), '2', 'le clavier reste sur la barre');
++    const un = await ouvrir({ ...LARGE, lignes: PROJET, options: GANTT });
++    await un.locator('.cal-gantt-barre[data-id="3"]').focus();
++    await un.keyboard.press('Shift+ArrowLeft');
++    assert.deepEqual(await appels(un, 'deplacer'), [], 'un événement d\'un jour ne rétrécit pas');
++    assert.deepEqual(un.erreurs, []);
++  }],
++  ['en lecture seule, Maj + flèche ne change rien', async ({ ouvrir }) => {
++    const page = await ouvrir({ ...LARGE, lignes: PROJET, options: { ...GANTT, lectureSeule: true } });
++    await page.locator('.cal-gantt-barre[data-id="2"]').focus();
++    await page.keyboard.press('Shift+ArrowRight');
++    await page.keyboard.press('Shift+Alt+ArrowLeft');
++    assert.deepEqual(await appels(page, 'deplacer'), []);
++  }],
++];
++
+ export async function gantt(env) {
+-  for (const [nom, essai] of ESSAIS) {
++  for (const [nom, essai] of [...ESSAIS, ...ESSAIS_BORDS]) {
+     const ouvertes = [];
+     try {
+       await essai({ ouvrir: options => ouvrirCalendrier(env, ouvertes, options) });
+diff --git a/test/calendrier-deplacement.test.mjs b/test/calendrier-deplacement.test.mjs
+index 05ef5e5..ed9a9eb 100644
+--- a/test/calendrier-deplacement.test.mjs
++++ b/test/calendrier-deplacement.test.mjs
+@@ -1,6 +1,6 @@
+ import { test } from 'node:test';
+ import assert from 'node:assert/strict';
+-import { deplacer } from '../js/calendrier/noyau/deplacement.js';
++import { deplacer, redimensionner } from '../js/calendrier/noyau/deplacement.js';
+ import { normaliser } from '../js/calendrier/noyau/evenements.js';
+ 
+ const un = ligne => normaliser([ligne]);
+@@ -48,3 +48,64 @@ test('une ligne non modifiable ne bouge pas, sans date comprise', () => {
+   assert.equal(deplacer(evenement({ id: 1, debut: '2026-11-03', modifiable: false }), '2026-11-03', '2026-11-10'), null);
+   assert.equal(deplacer(un({ id: 1, modifiable: false }).sansDate[0], null, '2026-11-10'), null);
+ });
++
++// Allonger ou raccourcir par un bord (poignées de la vue Gantt, demande du porteur de Calendrier+ du 10/12/2026).
++test('redimensionner : la fin s\'allonge ou se raccourcit, le début ne bouge pas', () => {
++  const e = evenement({ id: 1, debut: '2026-11-03', fin: '2026-11-06' });
++  assert.deepEqual(redimensionner(e, 'fin', '2026-11-10'), { id: 1, debut: '2026-11-03', fin: '2026-11-10' });
++  assert.deepEqual(redimensionner(e, 'fin', '2026-11-04'), { id: 1, debut: '2026-11-03', fin: '2026-11-04' });
++});
++
++test('redimensionner : le début s\'avance ou se recule, la fin ne bouge pas', () => {
++  const e = evenement({ id: 1, debut: '2026-11-03', fin: '2026-11-06' });
++  assert.deepEqual(redimensionner(e, 'debut', '2026-10-30'), { id: 1, debut: '2026-10-30', fin: '2026-11-06' });
++  assert.deepEqual(redimensionner(e, 'debut', '2026-11-05'), { id: 1, debut: '2026-11-05', fin: '2026-11-06' });
++});
++
++test('redimensionner : un événement dure un jour au moins, le bord tiré s\'arrête au jour de l\'autre', () => {
++  const e = evenement({ id: 1, debut: '2026-11-03', fin: '2026-11-06' });
++  assert.deepEqual(redimensionner(e, 'fin', '2026-10-01'), { id: 1, debut: '2026-11-03', fin: '2026-11-03' });
++  assert.deepEqual(redimensionner(e, 'debut', '2026-12-01'), { id: 1, debut: '2026-11-06', fin: '2026-11-06' });
++});
++
++test('redimensionner : rien ne change (null) quand le bord est reposé là où il est, ou ne peut pas aller plus loin', () => {
++  const e = evenement({ id: 1, debut: '2026-11-03', fin: '2026-11-06' });
++  assert.equal(redimensionner(e, 'fin', '2026-11-06'), null);
++  assert.equal(redimensionner(e, 'debut', '2026-11-03'), null);
++  const un = evenement({ id: 2, debut: '2026-11-03' });
++  assert.equal(redimensionner(un, 'fin', '2026-11-01'), null, 'un événement d\'un jour ne rétrécit pas');
++  assert.equal(redimensionner(un, 'debut', '2026-11-09'), null);
++});
++
++test('redimensionner : un événement d\'un jour s\'allonge des deux côtés, la fin absente devient écrite', () => {
++  const e = evenement({ id: 1, debut: '2026-11-03' });
++  assert.deepEqual(redimensionner(e, 'fin', '2026-11-05'), { id: 1, debut: '2026-11-03', fin: '2026-11-05' });
++  assert.deepEqual(redimensionner(e, 'debut', '2026-11-01'), { id: 1, debut: '2026-11-01', fin: '2026-11-03' });
++});
++
++test('redimensionner : les heures sont gardées', () => {
++  const e = evenement({ id: 1, debut: '2026-11-03T09:00', fin: '2026-11-03T17:30' });
++  assert.deepEqual(redimensionner(e, 'fin', '2026-11-05'), { id: 1, debut: '2026-11-03T09:00', fin: '2026-11-05T17:30' });
++  assert.deepEqual(redimensionner(e, 'debut', '2026-11-01'), { id: 1, debut: '2026-11-01T09:00', fin: '2026-11-03T17:30' });
++});
++
++test('redimensionner : quand l\'heure l\'exige, le bord s\'arrête un jour avant ou après l\'autre (jamais une fin avant le début)', () => {
++  const soiree = evenement({ id: 1, debut: '2026-11-03T14:00', fin: '2026-11-05T10:00' });
++  assert.deepEqual(redimensionner(soiree, 'debut', '2026-11-05'), { id: 1, debut: '2026-11-04T14:00', fin: '2026-11-05T10:00' }, '14 h le 5 serait après 10 h le 5');
++  assert.deepEqual(redimensionner(soiree, 'fin', '2026-11-03'), { id: 1, debut: '2026-11-03T14:00', fin: '2026-11-04T10:00' }, '10 h le 3 serait avant 14 h le 3');
++  const meme = evenement({ id: 2, debut: '2026-11-03T09:00', fin: '2026-11-05T17:00' });
++  assert.deepEqual(redimensionner(meme, 'fin', '2026-11-03'), { id: 2, debut: '2026-11-03T09:00', fin: '2026-11-03T17:00' }, '17 h le 3 est après 9 h le 3 : permis');
++});
++
++test('redimensionner : le calcul traverse les fins de mois, d\'année et de février bissextile', () => {
++  const e = evenement({ id: 1, debut: '2026-12-30', fin: '2026-12-31' });
++  assert.deepEqual(redimensionner(e, 'fin', '2027-01-02'), { id: 1, debut: '2026-12-30', fin: '2027-01-02' });
++  const f = evenement({ id: 2, debut: '2024-02-28', fin: '2024-02-28' });
++  assert.deepEqual(redimensionner(f, 'fin', '2024-03-01'), { id: 2, debut: '2024-02-28', fin: '2024-03-01' });
++});
++
++test('redimensionner : non modifiable, sans date ou bord inconnu : rien', () => {
++  assert.equal(redimensionner(evenement({ id: 1, debut: '2026-11-03', fin: '2026-11-06', modifiable: false }), 'fin', '2026-11-09'), null);
++  assert.equal(redimensionner(un({ id: 9 }).sansDate[0], 'fin', '2026-11-09'), null);
++  assert.equal(redimensionner(evenement({ id: 1, debut: '2026-11-03', fin: '2026-11-06' }), 'milieu', '2026-11-09'), null);
++});
+-- 
+2.43.0
+
