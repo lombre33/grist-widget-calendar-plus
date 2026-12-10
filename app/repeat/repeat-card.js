@@ -3,12 +3,12 @@
 // vaut pour toute la série. Grisée avec sa raison quand le geste ne peut pas s'écrire (charte : grisé jamais masqué).
 import { h } from '../../kit/js/dom.js';
 import { foldSection } from '../bubble/fold.js';
-import { REPEAT_CHOICES } from './repeat-model.js';
+import { CHOIX_DE_REPETITION } from '../../kit/js/calendrier/noyau/repetitions.js';
 
 // Le résumé de la répétition d'une ligne, dans la langue de l'interface. format(jour) : le jour lisible.
 export function repeatSummary(repetition, { t, format }) {
   if (!repetition) return t('repeat.none');
-  if (repetition.unknown) return t('repeat.unknown', { text: repetition.text });
+  if (repetition.inconnue) return t('repeat.unknown', { text: repetition.text });
   const rule = repetition.key ? t(`repeat.${repetition.key}`) : repetition.text;
   return repetition.until ? t('repeat.summaryUntil', { rule, date: format(repetition.until) }) : rule;
 }
@@ -20,10 +20,10 @@ export function repeatFold(line, { t, repeat, showReason, pins }) {
   const current = line.repetition ?? null;
   const pick = key => (repeat.disabled ? showReason(repeat.reason) : repeat.set({ key }));
   const chip = (key, label) => h('button', {
-    type: 'button', class: 'app-chip', 'aria-pressed': String((current?.key ?? null) === key && !current?.unknown), dataset: { repeat: key ?? 'none' },
+    type: 'button', class: 'app-chip', 'aria-pressed': String((current?.key ?? null) === key && !current?.inconnue), dataset: { repeat: key ?? 'none' },
     ...disabledAttrs(repeat.disabled, repeat.reason), on: { click: () => pick(key) },
   }, label);
-  const chips = [chip(null, t('repeat.none')), ...REPEAT_CHOICES.map(choice => chip(choice.key, t(`repeat.${choice.key}`)))];
+  const chips = [chip(null, t('repeat.none')), ...CHOIX_DE_REPETITION.map(choice => chip(choice.key, t(`repeat.${choice.key}`)))];
   const picker = h('input', { type: 'date', class: 'app-bubble-date', 'aria-label': t('repeat.until'), ...disabledAttrs(repeat.untilDisabled, repeat.untilReason) });
   picker.value = current?.until ?? '';
   if (repeat.untilDisabled) picker.readOnly = true;

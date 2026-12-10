@@ -39,7 +39,7 @@ export function tagAction(tableId, row, column, value) {
 // de GFS d'abord) : une Référence (une valeur) ou une Liste de références (plusieurs), de données, vers une table qui n'est ni les macro-événements ni les agendas (ils ont leurs
 // gestes à eux). Ses choix sont les lignes de la table visée, nommées par la colonne montrée ; la valeur d'un choix est le numéro de la ligne.
 const OWN_TARGETS = ['Calendrier_Macros', 'Calendrier_Agendas'];
-const refTarget = column => (/^(Ref|RefList):/.test(String(column?.type ?? '')) ? String(column.type).split(':')[1] : null);
+export const refTarget = column => (/^(Ref|RefList):/.test(String(column?.type ?? '')) ? String(column.type).split(':')[1] : null);
 export const isRefTagColumn = column => Boolean(column) && !column.isFormula && Boolean(refTarget(column)) && !OWN_TARGETS.includes(refTarget(column));
 const isRefMulti = column => baseType(column.type) === 'RefList';
 

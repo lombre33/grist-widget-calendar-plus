@@ -1,7 +1,8 @@
 // Ce que l'hôte dans Grist prête à la coquille du lot C (app/shell.js) : la table lue, ses lignes, les détails d'une fiche, la bulle de création (l'heure, la fin, les pastilles
 // d'une colonne Choix, la personne de l'annuaire de GFS), et les écritures par la source, qui rendent de quoi Annuler et Rétablir. Sans DOM.
 import { eventDetails } from '../bubble/details.js';
-import { baseType, timeZoneOf } from './dates.js';
+import { baseType, fromGrist, timeZoneOf } from './dates.js';
+import { roomConflict } from '../reservation/reservation-model.js';
 import { refusalReason } from './entries.js';
 import { personRefusalOf, personRefusalReason } from './people.js';
 import { splitId } from './overlay.js';
@@ -221,6 +222,14 @@ export function gristShellAdapter({ getState, source, side, select, t, today, fe
     // Grist ne place le curseur que dans la table de la vue : une ligne superposée ne s'y montre pas.
     showRefusal: line => (foreign(line) ? 'overlay.noShow' : null),
     creationInfo: () => creationInfoFor(creationTarget()),
+    // « Réserver » (consigne 020) : la salle de la demande est-elle prise sur son créneau ? Les événements sont relus à l'instant ; rend { titre, debut, fin, room } (dates du module) ou null.
+    async roomTaken(demand) {
+      const state = Number.isInteger(demand?.agenda) ? stateFor(getState(), demand.agenda) : getState();
+      const found = roomConflict({ rows: await source.liveRows(), columns: source.columnsOf(state.tableId), mapping: state.mapping, colId: demand.room?.colId, value: demand.values?.[demand.room?.colId],
+        debut: demand.debut, fin: demand.fin });
+      const type = columnFor(state, 'start')?.type;
+      return found ? { ...found, debut: fromGrist(found.debut, type), fin: fromGrist(found.fin, type) } : null;
+    },
     // L'agenda où « Créer » écrit sans bulle (la saisie rapide du calendrier) : celui que la bulle prendrait.
     creationAgenda: () => creationTarget(),
     personRefusal: line => personRefusal(stateOfLine(line), directory.hosted(), directoryTables(), { line }),

@@ -3,9 +3,10 @@
 // (test/grist/essais-repetition.cjs) ; ici, un port d'essai au format déjà mesuré (fetchTable en colonnes, dates en secondes).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { CHOIX_DE_REPETITION as REPEAT_CHOICES, regleDe as ruleOf } from '../kit/js/calendrier/noyau/repetitions.js';
 import {
-  REPEAT_CHOICES, addRuleColumnAction, addUntilColumnAction, choiceLabel, expandAll, expandLine, needsRecenter, occurrenceLine, occurrenceOfId, repeatColumnsOf, repeatColumnsPlan,
-  repeatWindow, ruleOf, ruleValue, seriesIdOf, seriesMove, seriesOf, untilOf, withRepeat,
+  addRuleColumnAction, addUntilColumnAction, choiceLabel, expandAll, expandLine, needsRecenter, occurrenceLine, occurrenceOfId, repeatColumnsOf, repeatColumnsPlan,
+  repeatWindow, ruleValue, seriesIdOf, seriesMove, seriesOf, untilOf, withRepeat,
 } from '../app/repeat/repeat-model.js';
 import { repeatProblem } from '../app/repeat/repeat-source.js';
 import { repeatSummary } from '../app/repeat/repeat-card.js';
@@ -42,7 +43,7 @@ test('la règle d\'une cellule : les choix proposés dans les deux langues, les 
   assert.equal(ruleOf('chaque année').key, 'yearly');
   assert.deepEqual(ruleOf('RRULE:FREQ=MONTHLY;BYDAY=1MO'), { key: null, rrule: 'FREQ=MONTHLY;BYDAY=1MO', text: 'RRULE:FREQ=MONTHLY;BYDAY=1MO' });
   assert.equal(ruleOf('freq=daily').key, 'daily', 'une règle qui est un choix proposé en prend la clé');
-  assert.deepEqual(ruleOf('Le mardi'), { key: null, rrule: null, text: 'Le mardi', unknown: true });
+  assert.deepEqual(ruleOf('Le mardi'), { key: null, rrule: null, text: 'Le mardi', inconnue: true });
   for (const empty of ['', '   ', null, undefined]) assert.equal(ruleOf(empty), null);
   assert.equal(choiceLabel('monthly', 'en'), 'Monthly');
   assert.equal(choiceLabel('monthly', 'fr'), 'Chaque mois');
@@ -320,7 +321,7 @@ test('le résumé de la partie « Répéter » et les textes : français et angl
   assert.equal(repeatSummary(null, { t, format }), 'Ne se répète pas');
   assert.equal(repeatSummary({ key: 'weekly', until: '2027-03-31' }, { t, format }), 'Chaque semaine, jusqu\'au le 2027-03-31');
   assert.equal(repeatSummary({ key: null, rrule: 'FREQ=MONTHLY;BYDAY=1MO', text: 'FREQ=MONTHLY;BYDAY=1MO' }, { t, format }), 'FREQ=MONTHLY;BYDAY=1MO');
-  assert.match(repeatSummary({ unknown: true, text: 'Le mardi' }, { t, format }), /non reconnue/);
+  assert.match(repeatSummary({ inconnue: true, text: 'Le mardi' }, { t, format }), /non reconnue/);
   for (const [key, value] of Object.entries(REPEAT_TEXTS)) {
     assert.ok(value.fr && value.en, key);
     assert.doesNotMatch(value.fr, /\b(tu|ton|ta|tes|t')\b/i, key);

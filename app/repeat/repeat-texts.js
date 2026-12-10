@@ -1,11 +1,11 @@
 // Les textes des événements périodiques (app/repeat/), en français (vouvoiement) et en anglais ensemble ; app/texts.js les reprend. Les gestes se disent au participe : l'avis
-// d'Annuler les reprend (« Annulé : … »). Les noms des répétitions viennent de REPEAT_CHOICES (les mêmes que les choix de la colonne créée).
-import { REPEAT_CHOICES } from './repeat-model.js';
+// d'Annuler les reprend (« Annulé : … »). Les noms des répétitions viennent de CHOIX_DE_REPETITION (le kit) (les mêmes que les choix de la colonne créée).
+import { CHOIX_DE_REPETITION } from '../../kit/js/calendrier/noyau/repetitions.js';
 
 export const REPEAT_TEXTS = {
   'repeat.label': { fr: 'Répéter', en: 'Repeat' },
   'repeat.none': { fr: 'Ne se répète pas', en: 'Does not repeat' },
-  ...Object.fromEntries(REPEAT_CHOICES.map(choice => [`repeat.${choice.key}`, { fr: choice.fr, en: choice.en }])),
+  ...Object.fromEntries(CHOIX_DE_REPETITION.map(choice => [`repeat.${choice.key}`, { fr: choice.fr, en: choice.en }])),
   'repeat.until': { fr: 'Jusqu\'au', en: 'Until' },
   'repeat.untilApply': { fr: 'Appliquer', en: 'Apply' },
   'repeat.forever': { fr: 'Sans fin', en: 'No end' },

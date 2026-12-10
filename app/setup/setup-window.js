@@ -9,10 +9,10 @@ import { openMenu } from '../menu.js';
 import { createValuesEditor } from '../attribute-values.js';
 import { refusalReason } from '../grist/entries.js';
 import { verify } from '../grist/mapping.js';
-import { directoryChoices, directoryRefusal, parseValues, placeChoices, placesRefusal } from '../grist/attribute-actions.js';
+import { directoryChoices, directoryRefusal, parseValues, placeChoices, placesRefusal, templateOf } from '../grist/attribute-actions.js';
 import { macrosInfo } from '../grist/macros.js';
 import { isSpecial } from '../grist/setup-source.js';
-import { WAITING, kindReason, listRow, readList } from '../kind-lists.js';
+import { WAITING, directoryCreated, directoryHelp, kindReason, listRow, readList } from '../kind-lists.js';
 import { linkTargets, linkedRow } from './linked-values.js';
 import { FILTER_KINDS, addCreated, attributeCards, draftProblem, editAttribute, freeColumns, initialDraft, kindOf, moveAttribute, removeAttribute, roleCards, selectCard, setAttributeVisibility, setPresentation, setRole, setValueLogo, useColumns } from './setup-model.js';
 import { withDisplay, withFilter, withPlace, withValueLogos } from '../grist/presentation.js';
@@ -31,10 +31,11 @@ const failureKey = failure => /(attr|col)\.error\.\w+|valueLogo\.\w+|setup\.spec
 const snapshot = draft => JSON.stringify({ ...draft, selected: null });
 
 // source : la source de Grist (state, tables(), columnsOf(), propose(), attributeOrder(), saveSetup(brouillon), createTable(), undoTable()) ; onSaved(fait) : { undo, redo } pour la
-// pile de la coquille. directories() : les annuaires que GFS dit (promesse, refusée hors de GFS) ; places() : ses tables de lieux (consigne 017).
+// pile de la coquille. directories() : les annuaires que GFS dit (promesse, refusée hors de GFS) ; createDirectory() : « Nouvel annuaire » de GFS (consigne 019, rend { cree, raison }) ;
+// places() : ses tables de lieux (consigne 017).
 // images : { load(id), preview(fichier) } (attachment-images.js) pour les logos ; null hors de Grist.
 const absent = async () => { throw new Error('GFS absent'); };
-export function createSetupWindow({ I18n, source, onSaved = () => {}, directories = absent, places = absent, images = null }) {
+export function createSetupWindow({ I18n, source, onSaved = () => {}, directories = absent, createDirectory = absent, places = absent, images = null }) {
   const t = (key, vars) => I18n.t(key, vars);
   let draft = null;
   let start = null;
@@ -59,7 +60,25 @@ export function createSetupWindow({ I18n, source, onSaved = () => {}, directorie
   let failure = null;
   const say = key => { failure = key; if (draft && win.isOpen()) refreshFoot(); };
   const detailReason = h('p', { class: 'attr-error setup-detail-reason', role: 'status', hidden: true });
-  const refuse = text => { detailReason.textContent = text ?? ''; detailReason.hidden = !text; if (text) detailReason.scrollIntoView?.({ block: 'nearest' }); };
+  // Sous la phrase d'une sorte grisée, le geste qui fait avancer (consigne 019 de GFS : jamais d'impasse) : « Créer un annuaire », « Réessayer » ; hors de GFS, il est grisé et un clic dit
+  // comment faire. `key` : la raison de la carte (kind-lists.js, directoryHelp) ; sans elle, la phrase seule.
+  const detailAction = h('button', { type: 'button', class: 'app-btn setup-detail-action', id: 'setup-detail-action', hidden: true });
+  let helping = null;
+  let helpBusy = false;
+  const showHelp = help => {
+    helping = help;
+    detailAction.hidden = !help;
+    if (!help) return;
+    detailAction.textContent = t(helpBusy ? 'attr.help.busy' : help.label);
+    detailAction.setAttribute('aria-disabled', String(help.off || helpBusy));
+    detailAction.title = help.off ? t('person.notGfs') : '';
+  };
+  const refuse = (text, key = null) => {
+    detailReason.textContent = text ?? '';
+    detailReason.hidden = !text;
+    showHelp(text && key ? directoryHelp(key) : null);
+    if (text) detailReason.scrollIntoView?.({ block: 'nearest' });
+  };
   const { element: pvReason, show: pvSay } = reasonLine('attr-note setup-pv-reason');
   const values = createValuesEditor({ t, onChange: text => change({ values: parseValues(text) }), onEnter: () => {} });
   const columns = () => source.columnsOf(draft.tableId);
@@ -169,7 +188,7 @@ export function createSetupWindow({ I18n, source, onSaved = () => {}, directorie
       const readOnly = verify(draft.mapping, columns()).readOnly.some(r => r.role === info.role);
       parts = roleDetail(info, { t, columns: columns(), mapping: draft.mapping, readOnly, onRole: (role, colId) => update(setRole(draft, role, colId)), onRefused: refuse });
     } else if (info) { heading = info.label || '…'; parts = attributeEditor(info, cards); }
-    return h('section', { class: 'setup-editor', 'aria-label': t('setup.editorLabel') }, back, h('h3', { class: 'setup-editor-title' }, heading), h('div', { class: 'setup-detail' }, ...parts, detailReason));
+    return h('section', { class: 'setup-editor', 'aria-label': t('setup.editorLabel') }, back, h('h3', { class: 'setup-editor-title' }, heading), h('div', { class: 'setup-detail' }, ...parts, detailReason, detailAction));
   }
 
   // Le glisser : une ligne de la liste ou de l'encadré sur une autre change son rang ; sur une place de la fiche, elle y va.
@@ -297,6 +316,38 @@ export function createSetupWindow({ I18n, source, onSaved = () => {}, directorie
     dirs = people.list;
     if (win.isOpen()) fill();
   }
+
+  // Le geste sous une carte « Personne » grisée : créer l'annuaire (la fenêtre « Nouvel annuaire » de GFS s'ouvre par-dessus ; créé, ou déjà là, les annuaires sont relus et la carte se
+  // dégrise), ou réessayer de lire les annuaires. Une fenêtre fermée (`annule`) ne dit rien de plus ; un refus (écriture, accès) dit sa phrase et laisse le bouton pour recommencer.
+  async function runHelp() {
+    const help = helping;
+    if (!help || helpBusy) return;
+    if (help.off) { refuse(t('attr.help.offGfs'), 'person.notGfs'); return; }
+    helpBusy = true;
+    showHelp(help);
+    let say = null;
+    try {
+      if (help.action === 'create') {
+        const outcome = directoryCreated(await createDirectory());
+        say = outcome.say;
+        if (outcome.refresh) await askLists();
+      } else {
+        await askLists();
+      }
+    } catch (error) {
+      say = directoryRefusal(error);
+    } finally {
+      helpBusy = false;
+    }
+    if (!win.isOpen()) return;
+    const person = templateOf('person');
+    const still = person ? kindProblem(person) : null;
+    if (!say && help.action === 'retry' && still === 'attr.reason.directoryFailed') say = 'attr.help.retryFailed';
+    if (say) refuse(t(say), still);
+    else if (still) refuse(t(still), still);
+    else win.body.querySelector('[data-kind="person"]')?.focus();
+  }
+  detailAction.addEventListener('click', () => runHelp());
 
   // « Agrandir » se referme avant la fenêtre : Échap ferme d'abord la fiche agrandie.
   const requestClose = win.requestClose;

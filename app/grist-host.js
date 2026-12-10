@@ -16,6 +16,7 @@ import { attachFeeds, feedNotice } from './feeds/feeds-attach.js';
 import { createSetupWindow } from './setup/setup-window.js';
 import { refusalReason } from './grist/entries.js';
 import { answerClose } from './grist/pending.js';
+import { closeAnswer, guardOpenEdits } from './grist/open-edit.js';
 import { createGristPort } from './grist/port.js';
 import { gristShellAdapter } from './grist/shell-adapter.js';
 import { createSource } from './grist/source.js';
@@ -121,8 +122,14 @@ export function directoryOf(GfsLink) {
       throw error;
     }
   }
+  // « Créer un annuaire » (consigne 019, `GfsLink.createDirectory()`, kit 0.47.0) : la fenêtre « Nouvel annuaire » de GFS s'ouvre par-dessus l'app ; rend { cree: true } ou
+  // { cree: false, raison } (acces, existe, ecriture, annule, inconnue) ; un GFS d'avant rejette `GFS_INCONNU`. L'app n'écrit ni la table de l'annuaire ni une ligne.
+  async function create() {
+    if (!hosted() || typeof GfsLink.createDirectory !== 'function') throw new Error('GFS absent');
+    return GfsLink.createDirectory();
+  }
   if (hosted()) list().catch(() => {});
-  return { hosted, choose: titre => GfsLink.choosePerson({ titre }), list, tables: () => tables };
+  return { hosted, choose: titre => GfsLink.choosePerson({ titre }), list, create, tables: () => tables };
 }
 
 // Les tables de lieux de GFS (consigne 017, `GfsLink.places()`) : demandées au démarrage, puis à chaque ouverture de « Nouvel attribut » ; `known()` rend la dernière réponse (le
@@ -202,7 +209,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   // Grist garde les réglages posés par le widget en attente, avec son propre bouton « Enregistrer » sur la vue (mesuré dans Grist 1.7.19) : on le dit.
   // La fenêtre unique de l'agenda (retours d'Antoine du 03/12) : elle remplace « Table et colonnes ».
   const directory = directoryOf(GfsLink);
-  const columns = createSetupWindow({ I18n, source, directories: () => directory.list(), places: () => places.list(), images,
+  const columns = createSetupWindow({ I18n, source, directories: () => directory.list(), createDirectory: () => directory.create(), places: () => places.list(), images,
     onSaved: made => shell.record({ key: 'setup.saved', vars: {}, undo: made.undo, redo: made.redo, hint: source.keptInView() ? null : 'done.keepHint' }) });
   // Seule une ligne de la table lue se sélectionne ; une ligne superposée (« Table:id ») n'est pas dans la vue de Grist.
   const select = id => { const rowId = seriesIdOf(id); if (typeof rowId !== 'number') return; try { grist.setCursorPos?.({ rowId }); } catch (error) { /* une autre table que celle de la vue : rien à montrer */ } };
@@ -378,12 +385,13 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
     const refused = columnsProblem();
     if (refused) flash(refused); else columns.open();
   }
-  const agendaFiles = attachAgendaFiles({ I18n, source, record: entry => shell.record(entry), GfsLink, places: () => places.known(), onOpened: () => columns.close() });
+  const agendaFiles = attachAgendaFiles({ I18n, source, record: entry => shell.record(entry), GfsLink, places: () => places.known(), onOpened: () => columns.close(), reserve: booking => shell.reserve(booking) });
 
   grist.ready({ requiredAccess: 'full', onEditOptions: () => openColumns() });
-  GfsLink.onClose?.(() => answerClose(source.pending));
+  GfsLink.onClose?.(() => closeAnswer(source.pending, answerClose));
+  guardOpenEdits();
   render();
-  agendaFiles.start().then(() => render()); // « Nouvel agenda » annulé sur un document sans table datée : la fenêtre des colonnes vient alors
+  agendaFiles.start().then(() => { render(); agendaFiles.reserveFirst(); }); // « Nouvel agenda » annulé sur un document sans table datée : la fenêtre des colonnes vient alors
 
   return {
     menu: { overlays, exportWindow, simplify: { open: () => uiWindow.open() }, trash: trash.menu, keys: { open: () => shell.openKeys() }, ui },

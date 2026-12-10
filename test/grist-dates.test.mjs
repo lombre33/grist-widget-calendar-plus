@@ -2,7 +2,8 @@
 // Ces essais tournent sous trois fuseaux de machine (`npm run test:fuseaux`) : le résultat ne doit jamais dépendre de l'heure de la machine.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_HOUR, fromGrist, isDayText, partsInZone, timeZoneOf, toGrist } from '../app/grist/dates.js';
+import { DEFAULT_HOUR, fromGrist, isDayText, timeZoneOf, toGrist } from '../app/grist/dates.js';
+import { partiesDansFuseau as partsInZone } from '../kit/js/calendrier/noyau/fuseaux.js';
 
 const utc = (y, m, d, hh = 0, mm = 0) => Date.UTC(y, m - 1, d, hh, mm) / 1000;
 const PARIS = 'DateTime:Europe/Paris';
@@ -77,6 +78,6 @@ test('textes illisibles : une erreur, jamais une date « réparée »', () => {
   assert.equal(isDayText('2026-02-30'), false);
 });
 
-test('partsInZone rend 0 h et non 24 h à minuit', () => {
-  assert.equal(partsInZone(utc(2026, 7, 15, 22, 0), 'Europe/Paris').hour, 0);
+test('partiesDansFuseau (kit) rend 0 h et non 24 h à minuit', () => {
+  assert.equal(partsInZone(utc(2026, 7, 15, 22, 0), 'Europe/Paris').heure, 0);
 });

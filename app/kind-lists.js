@@ -33,3 +33,25 @@ export function listRow({ t, list, chosen, onPick, word = 'attr.directory', id =
   select.value = String(Math.max(0, list.findIndex(entry => entry.table === chosen?.table)));
   return h('label', { class: 'attr-row', for: id }, h('span', null, t(word)), select);
 }
+
+// Ce que la personne peut faire pour continuer quand « Personne » est grisée (consigne 019 de GFS, règle 17 du guide des apps : jamais d'impasse) : la raison (une clé de texte) dit
+// pourquoi, ce bouton dit quoi faire. `create` : « Créer un annuaire » (GFS ouvre sa fenêtre « Nouvel annuaire ») ; `retry` : « Réessayer » (GFS n'a pas répondu) ; hors de GFS, le
+// bouton est grisé et un clic dit pourquoi (`off`). Les autres raisons (un GFS trop ancien, une déclaration qui manque, l'accès à Grist) n'ont aucun geste que l'app puisse faire :
+// elles disent qui prévenir (liste des impasses de GFS-ETAT.md).
+export function directoryHelp(reason) {
+  if (reason === 'attr.reason.directoryNone') return { action: 'create', label: 'attr.help.create', off: false };
+  if (reason === 'attr.reason.directoryFailed') return { action: 'retry', label: 'attr.help.retry', off: false };
+  if (reason === 'person.notGfs') return { action: 'create', label: 'attr.help.create', off: true };
+  return null;
+}
+
+// Ce que fait l'app de la réponse de `GfsLink.createDirectory()` ({ cree: true } ou { cree: false, raison }) : relire les annuaires (`refresh`) quand il est créé ou qu'il existait déjà,
+// ne rien dire d'une fenêtre fermée (`annule`), sinon la phrase (`say`, une clé de texte) ; une réponse illisible vaut « pas créé ».
+export function directoryCreated(answer) {
+  const reason = answer?.raison;
+  if (answer?.cree === true || reason === 'existe') return { refresh: true, say: null };
+  if (reason === 'annule') return { refresh: false, say: null };
+  if (reason === 'acces') return { refresh: false, say: 'status.access' };
+  if (reason === 'ecriture') return { refresh: false, say: 'attr.help.writeRefused' };
+  return { refresh: false, say: 'attr.help.notCreated' };
+}

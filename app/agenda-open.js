@@ -9,6 +9,7 @@ import { refusalDetail, refusalReason } from './grist/entries.js';
 import { templateById } from './templates/catalog.js';
 import { withPlaces } from './templates/rooms.js';
 import { placeChoices } from './grist/attribute-actions.js';
+import { reservationOf } from './reservation/reservation-model.js';
 
 // Un modèle que l'app ne connaît pas ne s'ouvre pas (kit, « Un modèle de départ » : `{ ouvert: false }`, jamais un modèle vierge à la place).
 export const knownOpening = asked => (asked && (!asked.template || templateById(asked.template)) ? asked : null);
@@ -16,7 +17,8 @@ export const knownOpening = asked => (asked && (!asked.template || templateById(
 // source : la source de Grist (docTables, newAgenda, openAgenda, start) ; record(entrée) : la pile Annuler / Rétablir de la coquille ; onOpened() : un agenda vient de s'ouvrir
 // (l'hôte referme « Colonnes et attributs », que GFS a pu laisser ouverte : mesuré dans sa copie).
 // places() : les tables de lieux que GFS a dites (`GfsLink.places()`, consigne 017), [] hors de GFS : la Réservation de salles pioche dans la première.
-export function attachAgendaFiles({ I18n, source, record, GfsLink, places = () => [], onOpened = () => {} }) {
+// reserve(réservation) : « Réserver » depuis GFS (consigne 020) : la bulle de création préparée avec la salle et le créneau ; rend vrai quand elle est ouverte, faux sinon.
+export function attachAgendaFiles({ I18n, source, record, GfsLink, places = () => [], onOpened = () => {}, reserve = () => false }) {
   const window = createAgendaWindow({ I18n, refusal: refusalReason, detail: refusalDetail,
     context: () => ({ tables: source.docTables(), problem: agendaTablesProblem(source.docTables()),
       resolve: template => withPlaces(template, placeChoices(places(), source.docTables())[0] ?? null) }),
@@ -25,8 +27,20 @@ export function attachAgendaFiles({ I18n, source, record, GfsLink, places = () =
       onOpened();
       record({ key: 'done.agenda', vars: { name }, undo: made.undo, redo: made.redo });
     } });
+  // « Réserver » : GFS n'ouvre aucun fichier (`fichier: null`) ; sans agenda ouvert (rien retenu d'une visite d'avant), l'app ouvre le premier agenda du document avant de préparer la
+  // bulle, au lieu de laisser la réservation sur la table de la vue (mesuré dans la copie de GFS : « Colonnes et attributs » s'ouvrait et la réservation était perdue). Sans aucun
+  // agenda, la bulle ne s'ouvre pas et la phrase dit d'en ouvrir un.
+  async function bookIn(asked) {
+    if (!source.agenda()) {
+      const id = await source.firstAgendaId?.();
+      if (id) { await source.openAgenda(id); onOpened(); }
+    }
+    return reserve(asked);
+  }
   // Rend vrai quand l'app a ouvert ce que GFS demandait, faux quand la personne annule ou que ce n'est pas un agenda.
   async function answer(opening) {
+    const booking = reservationOf(opening);
+    if (booking) return bookIn(booking);
     const asked = knownOpening(agendaOpening(opening));
     if (!asked) return false;
     if (asked.kind === 'new') return window.open(asked.template);
@@ -36,6 +50,8 @@ export function attachAgendaFiles({ I18n, source, record, GfsLink, places = () =
   }
   // L'ouverture que GFS donne au démarrage, lue une fois (GFS ne la rend qu'une fois).
   const first = knownOpening(agendaOpening(GfsLink.opening?.() ?? null));
+  // Une réservation demandée au démarrage (« Réserver » dans GFS) : préparée une fois l'app dessinée (`reserveFirst`), jamais gardée : GFS ne la renvoie pas à une réouverture.
+  let booking = reservationOf(GfsLink.opening?.() ?? null);
   let starting = first?.kind === 'new';
   return {
     window,
@@ -50,6 +66,12 @@ export function attachAgendaFiles({ I18n, source, record, GfsLink, places = () =
       return started;
     },
     answer,
+    // La réservation du démarrage, une fois : la bulle s'ouvre quand l'état est lu et la barre dessinée ; vrai quand elle est ouverte.
+    reserveFirst() {
+      const asked = booking;
+      booking = null;
+      return asked ? bookIn(asked) : false;
+    },
     // « Nouvel agenda… » du volet de gauche (« Ajouter un agenda ») : la même fenêtre, hors de GFS comme dedans.
     create: () => window.open(),
     // « Fermer l'agenda » (menu « … » de l'agenda) : la table de la vue revient, un geste d'Annuler et Rétablir.

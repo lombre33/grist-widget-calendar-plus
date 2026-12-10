@@ -3,7 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { knownZone, parseIcs, readDuration, readProperty, readTime, unescapeText, unfold } from '../app/feeds/ics-read.js';
-import { feedLines, instantOf, occurrences, readRule, MAX_OCCURRENCES } from '../app/feeds/feed-lines.js';
+import { feedLines, instantOf } from '../app/feeds/feed-lines.js';
+import { OCCURRENCES_MAX as MAX_OCCURRENCES, lireRegle as readRule, occurrences } from '../kit/js/calendrier/noyau/repetitions.js';
 import { cleanFeeds, feedName, feedProblem, feedUrl, feedWindow, withFeed, withoutFeed, MAX_FEEDS } from '../app/feeds/feeds.js';
 import { createFeeds, fetchFeed } from '../app/feeds/feed-host.js';
 import { feedNotice } from '../app/feeds/feeds-attach.js';

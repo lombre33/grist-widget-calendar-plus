@@ -7,8 +7,9 @@ import { choiceList } from './choice-list.js';
 const readNumber = text => Number(String(text).trim().replace(/\s/g, '').replace(',', '.'));
 
 // Des pastilles de choix : `multi` en garde plusieurs. Le point prend la couleur du choix dans Grist. Réglé en liste (`display`, presentation.js), une liste avec recherche.
-function choiceInput(field, { multi, t }) {
-  let picked = [];
+function choiceInput(field, { multi, t, initial = [] }) {
+  // Les valeurs déjà posées (« Réserver » : la salle) : seulement celles que la liste propose.
+  let picked = initial.filter(value => field.choices.some(choice => choice.value === value));
   const toggle = value => { picked = picked.includes(value) ? picked.filter(v => v !== value) : multi ? [...picked, value] : [value]; };
   const value = () => (multi ? (picked.length ? picked : undefined) : picked[0]);
   if (field.display === 'list') {
@@ -43,17 +44,18 @@ function typedInput(field, { onEnter }) {
 }
 
 function inputOf(field, options) {
-  if (['choice', 'choices', 'ref', 'refs'].includes(field.kind)) return choiceInput(field, { multi: field.kind === 'choices' || field.kind === 'refs', t: options.t });
+  const preset = options.preset?.[field.colId];
+  if (['choice', 'choices', 'ref', 'refs'].includes(field.kind)) return choiceInput(field, { multi: field.kind === 'choices' || field.kind === 'refs', t: options.t, initial: preset === undefined ? [] : [].concat(preset) });
   if (field.kind === 'bool') return boolInput(field, options);
   if (['number', 'text', 'date'].includes(field.kind)) return typedInput(field, options);
   return { element: h('span', { class: 'app-panel-empty', title: options.t('create.fillInCardTip') }, options.t('create.fillInCard')), value: () => undefined };
 }
 
-// fields : info.fields (create-cells.js, creationFields) ; onEnter : enregistrer. Rend { element, read() } : read() rend { values } ou { problem, input } (un nombre illisible,
+// fields : info.fields (create-cells.js, creationFields) ; onEnter : enregistrer ; preset : { colId: valeur } déjà posées (« Réserver » pose la salle, consigne 020 de GFS). Rend { element, read() } : read() rend { values } ou { problem, input } (un nombre illisible,
 // dit avec son intitulé, et le champ à remettre sous le curseur).
-export function createFields(fields, { t, onEnter }) {
+export function createFields(fields, { t, onEnter, preset = {} }) {
   if (!fields?.length) return { element: null, read: () => ({ values: {} }) };
-  const inputs = fields.map(field => ({ field, ...inputOf(field, { t, onEnter }) }));
+  const inputs = fields.map(field => ({ field, ...inputOf(field, { t, onEnter, preset }) }));
   const element = h('div', { class: 'app-bubble-panel app-create-fields' }, ...inputs.map(({ field, element: input }) => h('div', {
     class: `app-panel-row${field.kind === 'locked' ? ' is-locked' : ''}`, dataset: { col: field.colId, kind: field.kind } },
   h('span', { class: 'app-panel-label' }, field.label), h('span', { class: 'app-panel-cell' }, input))));

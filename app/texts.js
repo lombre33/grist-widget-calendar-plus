@@ -9,6 +9,7 @@ import { FRAME_TEXTS } from './ui/frame-texts.js';
 import { TRASH_TEXTS } from './trash/trash-texts.js';
 import { MODERATION_TEXTS } from './moderation/moderation-texts.js';
 import { REPEAT_TEXTS } from './repeat/repeat-texts.js';
+import { RESERVATION_TEXTS } from './reservation/reservation-texts.js';
 import { KEYS_TEXTS } from './bar/keys-texts.js';
 import { RIGHTS_TEXTS } from './rights/rights-texts.js';
 import { ADMINS_TEXTS } from './rights/admins-texts.js';
@@ -104,10 +105,17 @@ export const TEXTS = {
   'attr.reason.placesWait': { fr: 'Calendrier+ demande à {nom.gfs} les lieux du document…', en: 'Calendar+ is asking {nom.gfs} for the document\'s places…' },
   'attr.reason.placesNone': { fr: 'Le document n\'a pas encore de lieux : créez un annuaire des lieux ou réglez le plan dans {nom.gfs}.', en: 'The document has no places yet: create a places directory or set up the floor plan in {nom.gfs}.' },
   'attr.reason.directoryWait': { fr: 'Calendrier+ demande à {nom.gfs} les annuaires du document…', en: 'Calendar+ is asking {nom.gfs} for the document\'s directories…' },
-  'attr.reason.directoryNone': { fr: 'Le document n\'a aucun annuaire de {nom.gfs} que vous lisez : créez-en un dans {nom.gfs}, puis rouvrez cette fenêtre.', en: 'The document has no {nom.gfs} directory that you can read: create one in {nom.gfs}, then reopen this window.' },
-  'attr.reason.directoryOld': { fr: 'Cette version de {nom.gfs} ne dit pas encore ses annuaires aux apps : il en faut une plus récente.', en: 'This version of {nom.gfs} does not yet tell apps its directories: a newer one is needed.' },
-  'attr.reason.directoryRefused': { fr: '{nom.gfs} ne laisse pas encore Calendrier+ viser l\'annuaire par une Référence.', en: '{nom.gfs} does not yet let Calendar+ point to the directory with a Reference.' },
-  'attr.reason.directoryFailed': { fr: '{nom.gfs} n\'a pas dit ses annuaires : rouvrez cette fenêtre pour réessayer.', en: '{nom.gfs} did not tell its directories: reopen this window to try again.' },
+  'attr.reason.directoryNone': { fr: 'Le document n\'a aucun annuaire de {nom.gfs} que vous lisez : créez-en un pour ajouter des personnes.', en: 'The document has no {nom.gfs} directory that you can read: create one to add people.' },
+  'attr.reason.directoryOld': { fr: 'Cette version de {nom.gfs} ne dit pas encore ses annuaires aux apps : il en faut une plus récente. Prévenez la personne qui administre {nom.gfs}.', en: 'This version of {nom.gfs} does not yet tell apps its directories: a newer one is needed. Tell the person who administers {nom.gfs}.' },
+  'attr.reason.directoryRefused': { fr: '{nom.gfs} ne laisse pas encore Calendrier+ viser l\'annuaire par une Référence. Prévenez la personne qui administre {nom.gfs}.', en: '{nom.gfs} does not yet let Calendar+ point to the directory with a Reference. Tell the person who administers {nom.gfs}.' },
+  'attr.reason.directoryFailed': { fr: '{nom.gfs} n\'a pas dit ses annuaires : réessayez.', en: '{nom.gfs} did not tell its directories: try again.' },
+  'attr.help.create': { fr: 'Créer un annuaire', en: 'Create a directory' },
+  'attr.help.retry': { fr: 'Réessayer', en: 'Try again' },
+  'attr.help.offGfs': { fr: 'Créer un annuaire se fait dans {nom.suite} : ouvrez cet agenda dans {nom.suite}, puis revenez à cette fenêtre.', en: 'Creating a directory is done in {nom.suite}: open this calendar in {nom.suite}, then come back to this window.' },
+  'attr.help.retryFailed': { fr: '{nom.gfs} ne répond toujours pas : réessayez dans un instant.', en: '{nom.gfs} still does not answer: try again in a moment.' },
+  'attr.help.busy': { fr: 'En cours…', en: 'In progress…' },
+  'attr.help.writeRefused': { fr: '{nom.gfs} n\'a pas pu écrire l\'annuaire dans ce document : vérifiez que vous pouvez le modifier, puis réessayez.', en: '{nom.gfs} could not write the directory in this document: check that you can edit it, then try again.' },
+  'attr.help.notCreated': { fr: 'L\'annuaire n\'a pas été créé : cliquez de nouveau sur « Créer un annuaire » pour réessayer.', en: 'The directory was not created: click "Create a directory" again to try again.' },
   'attr.name': { fr: 'Nom', en: 'Name' },
   'attr.values': { fr: 'Valeurs', en: 'Values' },
   'attr.valuesHint': { fr: 'Un Tag a autant de valeurs que vous voulez : tapez-en une, puis Entrée ou une virgule pour la suivante. Chaque événement peut en porter plusieurs.', en: 'A Tag has as many values as you like: type one, then Enter or a comma for the next. Each event can carry several.' },
@@ -494,6 +502,7 @@ export const TEXTS = {
   ...TRASH_TEXTS,
   ...MODERATION_TEXTS,
   ...REPEAT_TEXTS,
+  ...RESERVATION_TEXTS,
   ...KEYS_TEXTS,
   ...RIGHTS_TEXTS,
   ...ADMINS_TEXTS,

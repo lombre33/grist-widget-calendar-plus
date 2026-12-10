@@ -60,6 +60,9 @@
 .setup-editor { padding: 12px 18px 18px; }
 .setup-editor-title { margin: 0 0 6px; font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
 .setup-editor-none { margin-top: 4px; }
+/* Le geste sous la phrase d'une sorte grisée (« Créer un annuaire », « Réessayer ») : sous la phrase, à gauche, sans élargir la fenêtre. */
+.setup-detail-action { margin: 6px 0 0; }
+.setup-detail-action[hidden] { display: none; }
 .setup-back { display: none; align-items: center; gap: 4px; margin: 0 0 6px -8px; }
 
 /* L'aperçu : la vraie fiche (event-card.js) posée dans la colonne, qu'on règle en cliquant ses parties. */

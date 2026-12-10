@@ -3,7 +3,7 @@
 // jointe, Date et heure) se montre grisée, « se remplit dans la fiche ». Pur : aucun DOM, aucun Grist.
 import { baseType, fromGrist, toGrist } from './dates.js';
 import { displayOf, inOrder } from './presentation.js';
-import { isRefTagColumn } from './tags.js';
+import { isRefTagColumn, refTarget } from './tags.js';
 
 const SIMPLE = { Choice: 'choice', ChoiceList: 'choices', Bool: 'bool', Numeric: 'number', Int: 'number', Text: 'text', Date: 'date' };
 
@@ -18,7 +18,7 @@ export function fieldKind(column) {
 
 // colorColumn : la colonne des couleurs (le type), en tête si elle n'est pas un attribut ; attributes : les attributs dans l'ordre de « Colonnes et attributs » ; fields : les champs
 // de la fiche ; skip : les colonnes à laisser de côté (la Personne, qui a sa ligne ; la Description) ; presentation : l'affichage des choix (boutons ou liste, presentation.js).
-// Rend [{ colId, label, kind, choices?, display? }].
+// Rend [{ colId, label, kind, choices?, display?, target? }] (`target` : la table que vise une Référence, pour « Réserver » : la salle se pose dans la Référence vers la table des lieux).
 // labels : Map(colId → Map(numéro → texte)) des Références (leurs choix) ; sans eux, une Référence est grisée. allowed : Map(colId → Set(numéro)) des choix limités (consigne 017).
 // order : la liste enregistrée de « Colonnes et attributs » : attributs et champs s'y mêlent, comme dans l'encadré de la fiche.
 export function creationFields({ colorColumn = null, attributes = [], fields = [], skip = [], presentation = null, labels = new Map(), allowed = new Map(), order = null }) {
@@ -35,7 +35,7 @@ export function creationFields({ colorColumn = null, attributes = [], fields = [
       const choices = named instanceof Map ? [...named].filter(([id, text]) => String(text ?? '').trim() && (!(only instanceof Set) || only.has(id))).map(([id, text]) => ({ value: id, label: String(text), fill: null, text: null }))
         .sort((a, b) => a.label.localeCompare(b.label, 'fr', { sensitivity: 'base' })) : [];
       if (!choices.length) kind = 'locked';
-      else { list.push({ colId: column.id, label: column.label ?? column.id, kind, choices, display: displayOf(column.id, choices.length, presentation) }); continue; }
+      else { list.push({ colId: column.id, label: column.label ?? column.id, kind, choices, display: displayOf(column.id, choices.length, presentation), target: refTarget(column) }); continue; }
     }
     list.push({ colId: column.id, label: column.label ?? column.id, kind,
       ...(kind === 'choice' || kind === 'choices' ? { choices: column.choices.map(c => ({ value: c.value, fill: c.fill ?? null, text: c.text ?? null })),

@@ -1,12 +1,12 @@
 // Les événements périodiques (demande d'Antoine du 03/12/2026, « oui, évènement périodique » ; V2 du plan : la répétition se lit, aucune ligne n'est créée par occurrence) :
 // une colonne « Répétition » (Choix : chaque jour, jours ouvrés, chaque semaine, toutes les 2 semaines, chaque mois, chaque année, ou une règle RRULE écrite à la main) et une
 // colonne « Fin de la répétition » (Date) dans la table lue. Les deux naissent au premier geste de la fiche, au clic, avec Annuler, comme celle de la corbeille. Le widget déplie
-// les occurrences sur une fenêtre de dates, avec le code qui le fait pour les agendas en lien (feeds/feed-lines.js) ; une occurrence a pour identifiant « 12@2026-12-10 » (la
+// les occurrences sur une fenêtre de dates, avec la règle du kit (noyau/repetitions.js : lue aussi par GFS, pour dire qu'une salle est prise par une série, consigne 021 ; les agendas en lien s'en servent aussi) ; une occurrence a pour identifiant « 12@2026-12-10 » (la
 // ligne et son jour), se glisse (toute la série suit) et ouvre la fiche de la série. Pur : aucun Grist, aucun DOM.
 import { ajouterJours, ecartEnJours, estJour, numeroDeJour } from '../../kit/js/calendrier/noyau/dates.js';
 import { baseType, fromGrist, toGrist } from '../grist/dates.js';
 import { normalize } from '../grist/mapping.js';
-import { occurrences, readRule } from '../feeds/feed-lines.js';
+import { CHOIX_DE_REPETITION, occurrences, regleAvecFin, regleDe } from '../../kit/js/calendrier/noyau/repetitions.js';
 
 // Les noms qui désignent les deux colonnes (accents, casse et ponctuation ignorés), en français et en anglais. « Jusqu'au » seul est un nom de la colonne Fin (mapping.js) :
 // il n'en fait pas partie.
@@ -16,25 +16,11 @@ export const UNTIL_NAMES = Object.freeze(['fin de la repetition', 'fin de repeti
 const RULE_TYPES = ['Choice', 'Text', 'Any'];
 const DATE_TYPES = ['Date', 'DateTime'];
 
-// Les répétitions proposées : leur clé, leur règle (RFC 5545) et leur texte dans les deux langues, plus les façons courantes de les écrire à la main dans Grist.
-export const REPEAT_CHOICES = Object.freeze([
-  { key: 'daily', rrule: 'FREQ=DAILY', fr: 'Chaque jour', en: 'Daily', words: ['tous les jours', 'quotidien', 'quotidienne', 'every day'] },
-  { key: 'weekdays', rrule: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', fr: 'Jours ouvrés', en: 'Weekdays', words: ['jours ouvrables', 'du lundi au vendredi', 'lundi au vendredi', 'every weekday', 'weekday'] },
-  { key: 'weekly', rrule: 'FREQ=WEEKLY', fr: 'Chaque semaine', en: 'Weekly', words: ['toutes les semaines', 'hebdomadaire', 'every week'] },
-  { key: 'biweekly', rrule: 'FREQ=WEEKLY;INTERVAL=2', fr: 'Toutes les 2 semaines', en: 'Every 2 weeks', words: ['toutes les deux semaines', 'une semaine sur deux', 'every two weeks', 'biweekly', 'fortnightly'] },
-  { key: 'monthly', rrule: 'FREQ=MONTHLY', fr: 'Chaque mois', en: 'Monthly', words: ['tous les mois', 'mensuel', 'mensuelle', 'every month'] },
-  { key: 'yearly', rrule: 'FREQ=YEARLY', fr: 'Chaque année', en: 'Yearly', words: ['tous les ans', 'chaque an', 'annuel', 'annuelle', 'every year', 'annually'] },
-]);
 const isEnglish = language => String(language ?? '').startsWith('en');
 export const choiceLabel = (key, language = 'fr') => {
-  const choice = REPEAT_CHOICES.find(c => c.key === key);
+  const choice = CHOIX_DE_REPETITION.find(c => c.key === key);
   return choice ? (isEnglish(language) ? choice.en : choice.fr) : '';
 };
-const choiceOfText = text => {
-  const wanted = normalize(text);
-  return REPEAT_CHOICES.find(c => normalize(c.fr) === wanted || normalize(c.en) === wanted || c.words.includes(wanted)) ?? null;
-};
-
 const named = (column, names) => names.includes(normalize(column.label)) || names.includes(normalize(column.id));
 
 // La colonne « Répétition » : la partie « Répéter » de la fiche la montre et la change ; elle n'est ni un attribut, ni un Tag, ni une pastille de la bulle de création.
@@ -48,27 +34,15 @@ export function repeatColumnsOf(columns = []) {
   };
 }
 
-// La répétition d'une cellule : null quand elle est vide ; { key, rrule, text } pour un choix connu ou une règle RRULE lue (key : null pour une règle écrite à la main) ;
-// { key: null, rrule: null, text, unknown: true } pour un texte que le widget ne lit pas (l'événement se montre une fois, la fiche le dit).
-export function ruleOf(value) {
-  const text = typeof value === 'string' ? value.trim() : value === null || value === undefined ? '' : String(value).trim();
-  if (!text) return null;
-  const choice = choiceOfText(text);
-  if (choice) return { key: choice.key, rrule: choice.rrule, text };
-  const raw = text.replace(/^RRULE:/i, '').trim().toUpperCase();
-  if (readRule(raw)) return { key: REPEAT_CHOICES.find(c => c.rrule === raw)?.key ?? null, rrule: raw, text };
-  return { key: null, rrule: null, text, unknown: true };
-}
-
 // La fin de la répétition (le dernier jour possible, « AAAA-MM-JJ »), ou null.
 export const untilOf = (value, type) => fromGrist(value, type)?.slice(0, 10) ?? null;
 
-// La répétition de chaque ligne qui en a une : Map(numéro de ligne → { key, rrule, text, unknown?, until }).
+// La répétition de chaque ligne qui en a une : Map(numéro de ligne → { key, rrule, text, inconnue?, until }).
 export function seriesOf(rows = [], { rule, until } = {}) {
   const series = new Map();
   if (!rule) return series;
   for (const row of rows) {
-    const read = ruleOf(row[rule.id]);
+    const read = regleDe(row[rule.id]);
     if (read) series.set(row.id, { ...read, until: until ? untilOf(row[until.id], until.type) : null });
   }
   return series;
@@ -101,9 +75,6 @@ const startOf = text => {
 };
 const pad = n => String(n).padStart(2, '0');
 const dayText = ({ y, m, d }) => `${String(y).padStart(4, '0')}-${pad(m)}-${pad(d)}`;
-// La règle à déplier : la fin de la répétition s'ajoute quand la règle n'a ni UNTIL ni COUNT.
-const ruleText = ({ rrule, until }) => (until && !/(^|;)(UNTIL|COUNT)=/.test(rrule) ? `${rrule};UNTIL=${until.replaceAll('-', '')}` : rrule);
-
 export const MAX_SHOWN = 1000;
 
 // Une ligne et ses occurrences sur la fenêtre { from, to } (« AAAA-MM-JJ ») : la ligne elle-même d'abord (la première date, celle de Grist), puis chaque occurrence qui touche
@@ -114,7 +85,7 @@ export function expandLine(line, { from, to }) {
   if (!repeat?.rrule || !first) return [line];
   const last = numeroDeJour(to);
   const length = dayOf(line.fin) ? Math.max(0, ecartEnJours(first, dayOf(line.fin))) : 0;
-  const starts = occurrences({ start: startOf(line.debut), rrule: ruleText(repeat), exdates: [], rdates: [] }, { to: last, max: 5000 });
+  const starts = occurrences({ start: startOf(line.debut), rrule: regleAvecFin(repeat.rrule, repeat.until), exdates: [], rdates: [] }, { to: last, max: 5000 });
   const shown = starts.slice(1).map(dayText).filter(day => day <= to && ajouterJours(day, length) >= from).slice(0, MAX_SHOWN);
   return [line, ...shown.map(day => occurrenceLine(line, day))];
 }
@@ -145,7 +116,7 @@ export function repeatColumnsPlan(tableId, language = 'fr') {
 
 // La colonne « Répétition » : une colonne Choix, ses choix dans la langue de l'interface.
 export function addRuleColumnAction(tableId, spec, language = 'fr') {
-  const choices = REPEAT_CHOICES.map(c => choiceLabel(c.key, language));
+  const choices = CHOIX_DE_REPETITION.map(c => choiceLabel(c.key, language));
   return ['AddColumn', tableId, spec.id, { type: 'Choice', label: spec.label, isFormula: false, widgetOptions: JSON.stringify({ choices }) }];
 }
 export const addUntilColumnAction = (tableId, spec) => ['AddColumn', tableId, spec.id, { type: 'Date', label: spec.label, isFormula: false }];
@@ -153,7 +124,7 @@ export const addUntilColumnAction = (tableId, spec) => ['AddColumn', tableId, sp
 // La valeur à écrire pour la clé `key` (null : ne se répète plus) : le choix de la colonne qui la dit, dans n'importe quelle langue, sinon son texte dans la langue de l'interface.
 export function ruleValue(column, key, language = 'fr') {
   if (!key) return '';
-  const own = (column?.choices ?? []).map(choice => choice.value).find(value => ruleOf(value)?.key === key);
+  const own = (column?.choices ?? []).map(choice => choice.value).find(value => regleDe(value)?.key === key);
   return own ?? choiceLabel(key, language);
 }
 // La fin de la répétition à écrire (un jour, ou null pour « sans fin »).

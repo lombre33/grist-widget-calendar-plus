@@ -15,7 +15,7 @@ export function draftFrom({ debut, fin }, { timed }) {
   const end = minutesOf(fin);
   let duration = DEFAULT_MINUTES;
   if (start !== null && end !== null) {
-    const span = (dayOf(fin) > day ? 1440 : 0) + end - start;
+    const span = daysBetween(day, dayOf(fin)) * 1440 + end - start;
     if (span > 0) duration = span;
   }
   // Une journée posée sur plusieurs jours (un glissé dans le Mois) garde son dernier jour.

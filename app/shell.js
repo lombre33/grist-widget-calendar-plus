@@ -10,10 +10,11 @@ import { shortcutOf } from './bar/shortcuts.js';
 import { createKeysWindow } from './bar/keys-window.js';
 import { cardsReady, hasCardMode, isTimeView, readyViews, viewMenuItems } from './bar/view-menu.js';
 import { openCreateBubble } from './bubble/create-bubble.js';
+import { reservationProblem, slotOf } from './reservation/reservation-model.js';
 import { openEventCard } from './bubble/event-card.js';
 import { postponed } from './bubble/postpone.js';
 import { chosenPerson, pickTitle } from './grist/people.js';
-import { shortWhen } from './bubble/when.js';
+import { minutesOf, readableHour, shortWhen } from './bubble/when.js';
 import { closeBubble, isBubbleOpen } from './bubble/popover.js';
 import { createHistory } from './history.js';
 import { isMenuOpen, openMenu } from './menu.js';
@@ -159,12 +160,14 @@ function createdEntry(adapter, demand, steps) {
 }
 
 // La bulle de création : « Enregistrer » (ou « Plus d'options », qui sélectionne la ligne neuve dans Grist) écrit par l'hôte, et le geste entre dans la pile.
-async function create(ctx, request, anchor, point = null) {
+// reservation : { lieu } quand GFS ouvre l'app depuis « Réserver » (consigne 020) : la salle est dite et posée dans la bulle, et revérifiée libre à l'écriture.
+async function create(ctx, request, anchor, point = null, { reservation = null } = {}) {
   const { adapter, t } = ctx;
   if (hides(ctx, 'create')) return; // la page n'offre pas la création (profil d'interface) : un clic dans une case vide ne fait rien
   const readOnly = adapter.readOnly();
   if (readOnly) { ctx.flash(readOnly); return; }
   const save = select => async demand => {
+    if (reservation && demand.room) await checkRoom(ctx, demand, reservation);
     try {
       const steps = await adapter.create(demand, { select });
       if (steps?.undo) record(ctx, createdEntry(adapter, demand, steps));
@@ -175,7 +178,37 @@ async function create(ctx, request, anchor, point = null) {
     }
   };
   await openCreateBubble({ host: ctx.root, anchor, point, minTop: minTop(ctx), t, language: ctx.I18n.language, request, info: adapter.creationInfo(), save: save(false), more: save(true),
-    pickPerson: () => choosePerson(ctx, t('person.pickTitleNew')) });
+    pickPerson: () => choosePerson(ctx, t('person.pickTitleNew')), reservation });
+}
+
+// « Réserver » : la salle est-elle encore libre au moment d'écrire ? Quelqu'un a pu la prendre depuis que GFS l'a dite libre. Les événements de la table sont relus à cet instant
+// (corbeille exceptée) ; une salle prise refuse l'écriture avec sa phrase, la bulle reste ouverte pour changer de créneau ou de salle. Rien n'est écrit dans ce cas.
+export async function checkRoom(ctx, demand, reservation) {
+  const { adapter, t, I18n } = ctx;
+  const refuse = reasonText => Object.assign(new Error('refusé'), { reasonText });
+  let taken;
+  try {
+    taken = await adapter.roomTaken(demand);
+  } catch (error) {
+    throw refuse(t('reserve.checkFailed'));
+  }
+  if (!taken) return;
+  const field = adapter.creationInfo().fields.find(f => f.colId === demand.room.colId);
+  const room = field?.choices?.find(choice => choice.value === taken.room)?.label ?? reservation.lieu.nom;
+  const when = `${shortWhen(taken.debut, I18n.language)} – ${readableHour(minutesOf(taken.fin), I18n.language)}`;
+  throw refuse(t(taken.titre ? 'reserve.taken' : 'reserve.takenUntitled', { room, when, title: taken.titre }));
+}
+
+// « Réserver » (consigne 020 de GFS) : GFS ouvre l'app avec la salle et le créneau ; la bulle de création s'ouvre déjà remplie (début, fin, salle ; le titre reste à la personne) et
+// rien n'est écrit sans « Enregistrer ». Rend vrai quand la bulle est ouverte, faux sinon (la raison est dite sous le calendrier).
+function reserve(ctx, reservation) {
+  const { adapter } = ctx;
+  const problem = reservationProblem({ info: adapter.creationInfo?.() ?? null, readOnly: adapter.readOnly?.() ?? null });
+  const slot = problem ? null : slotOf(reservation, adapter.timeZone?.());
+  if (problem || !slot) { ctx.flash(problem ?? 'reserve.noHour'); return false; }
+  create(ctx, slot, ctx.root.querySelector('#app-create'), null, { reservation });
+  if (!isBubbleOpen()) ctx.flash('reserve.hidden');
+  return isBubbleOpen();
 }
 
 // La fenêtre de l'annuaire de GFS : la personne choisie ({ name, table, ligne, annuaire }, people.js), ou null quand la personne annule. Un refus de GFS part avec sa raison
@@ -535,6 +568,8 @@ export function createShell({ root, I18n, storage, side, flash, adapter, redraw,
     openEvent: (id, anchor) => openEvent(ctx, id, anchor),
     // onCreer du module : la promesse tient tant que la bulle est ouverte (le module garde la case marquée ou le bloc fantôme).
     create: ({ debut, fin, ancre }) => create(ctx, { debut, fin }, ancre),
+    // « Réserver » de GFS : la bulle de création préparée (consigne 020).
+    reserve: reservation => reserve(ctx, reservation),
     refresh() { closeBubble(); update(ctx); ctx.keys.retranslate(); },
     // « Raccourcis clavier… » (roue) : la même fenêtre que la touche « ? ».
     openKeys: () => ctx.keys.open(),

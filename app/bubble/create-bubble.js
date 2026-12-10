@@ -10,6 +10,7 @@ import { createFields } from './create-fields.js';
 import { reasonLine } from '../reason.js';
 import { openBubble } from './popover.js';
 import { weekdayOf } from './when.js';
+import { roomPreset } from '../reservation/reservation-model.js';
 
 const durationLabel = (t, minutes) => (minutes ? t(`create.min${minutes}`) : t('create.allDay'));
 
@@ -88,7 +89,9 @@ function agendaRow({ t, info, onPick, explain }) {
 // la bulle reste ouverte, avec la raison) ; pickPerson() : la fenêtre de l'annuaire de GFS, qui rend la personne choisie ({ name, table, ligne }) ou null.
 // Plusieurs agendas affichés : `agendas` ([{ id, name, color }]), `agendaId` (celui choisi d'emblée) et `infoFor(numéro)`, ce que la bulle devient pour un autre agenda ; la
 // demande porte alors `agenda`, le numéro de celui choisi.
-export function createBubbleContent({ t, language, request, info: given, save, more, close, pickPerson = async () => null }) {
+// reservation : { lieu: { nom, table, ligne } } quand GFS a ouvert l'app depuis « Réserver » (consigne 020) : la salle est posée dans la Référence vers la table des lieux (jamais écrite
+// sans « Enregistrer »), dite en tête de la bulle ; la demande porte alors `room` (la colonne), pour revérifier la salle à l'écriture. Le titre reste à la personne.
+export function createBubbleContent({ t, language, request, info: given, save, more, close, pickPerson = async () => null, reservation = null }) {
   let info = given;
   let draft = draftFrom(request, { timed: info.timed });
   const title = h('input', { type: 'text', class: 'app-create-title', 'aria-label': t('create.titleLabel'), placeholder: t('create.title'), autocomplete: 'off' });
@@ -100,12 +103,17 @@ export function createBubbleContent({ t, language, request, info: given, save, m
   // Une durée demande une colonne Début qui garde l'heure et une colonne Fin ; « Journée » marche toujours.
   const durationReason = !info.timed ? t('create.dateOnly') : (!info.withEnd ? t('create.noEnd') : null);
   const person = personRow({ t, refused: info.person === null ? null : t(info.person ?? 'person.notGfs'), explain, pickPerson });
-  let fields = createFields(info.fields, { t, onEnter: () => submit(save) });
+  const roomOf = current => (reservation ? roomPreset(current.fields, reservation.lieu) : null);
+  let room = roomOf(info);
+  const fieldsOf = () => createFields(info.fields, { t, onEnter: () => submit(save), preset: room ? { [room.colId]: room.value } : {} });
+  let fields = fieldsOf();
   const fieldsSlot = h('div', { class: 'app-create-fields-slot' }, fields.element);
   // Un autre agenda : ses champs, son nom dans le bandeau et la note ; le titre, le jour et les heures restent.
   const agendas = agendaRow({ t, info, explain, onPick: id => {
     info = { ...info.infoFor(id), agendas: given.agendas, infoFor: given.infoFor };
-    fields = createFields(info.fields, { t, onEnter: () => submit(save) });
+    room = roomOf(info);
+    fields = fieldsOf();
+    drawRoom();
     fieldsSlot.replaceChildren(...[fields.element].filter(Boolean));
     agendas.draw(info.agendaId);
     kindText.textContent = [t('create.kind'), info.agenda].filter(Boolean).join(' · ');
@@ -137,7 +145,8 @@ export function createBubbleContent({ t, language, request, info: given, save, m
     if (filled.problem) { explain(filled.problem); filled.input?.focus(); return; }
     explain('');
     try {
-      await run({ titre: title.value, ...requestOf(draft), values: filled.values, person: person.chosen(), ...(Number.isInteger(info.agendaId) ? { agenda: info.agendaId } : {}) });
+      await run({ titre: title.value, ...requestOf(draft), values: filled.values, person: person.chosen(), ...(Number.isInteger(info.agendaId) ? { agenda: info.agendaId } : {}),
+        ...(room ? { room: { colId: room.colId } } : {}) });
       close();
     } catch (error) {
       explain(error?.reasonText ?? t('refusal.other'));
@@ -151,6 +160,18 @@ export function createBubbleContent({ t, language, request, info: given, save, m
     h('button', { type: 'button', class: 'app-bubble-tool', 'aria-label': t('card.close'), title: t('card.close'), dataset: { tool: 'x' }, on: { click: () => close({ focusAnchor: true }) } }, icon('x')));
   const noteText = () => (info.demo ? t('create.noteDemo') : info.inAgenda ? t('create.noteAgenda', { agenda: info.agenda }) : t('create.note', { table: info.table }));
   const note = h('p', { class: 'app-create-note' }, noteText());
+  // « Réserver » : la salle demandée, dite avec son nom ; quand l'agenda n'a pas d'attribut Lieu relié à la table des lieux, la phrase le dit (la salle n'est alors pas écrite).
+  const roomName = h('span', { class: 'app-bubble-row-text app-create-room-name' });
+  const roomNote = h('p', { class: 'app-create-note app-create-room-note', role: 'status' });
+  const roomRow = reservation ? h('div', { class: 'app-bubble-row app-create-room' }, icon('pin'), roomName) : null;
+  function drawRoom() {
+    if (!reservation) return;
+    const name = reservation.lieu.nom || reservation.lieu.table || '';
+    roomName.textContent = t('reserve.room', { room: name });
+    roomNote.textContent = room ? '' : t('reserve.notWritten', { room: name });
+    roomNote.hidden = Boolean(room);
+  }
+  drawRoom();
   // « Plus d'options » crée l'événement et ouvre sa fiche, démonstration comprise (recette du 04/12 : grisé en démonstration alors que la fiche y existe).
   const moreButton = h('button', { type: 'button', class: 'app-link-button', title: t('create.moreTip'), on: { click: () => submit(more) } }, t('create.more'));
   // La raison d'un refus vit dans le pied, qui reste visible quand la bulle défile (retour du 04/12/2026 : sans titre, « Plus d'options » semblait ne rien faire).
@@ -161,16 +182,16 @@ export function createBubbleContent({ t, language, request, info: given, save, m
     content: [kind, title,
       h('div', { class: 'app-create-when' }, h('div', { class: 'app-bubble-row' }, icon('clock'), day.element, times.element),
         h('div', { class: 'app-bubble-row app-create-until' }, h('span', { class: 'app-create-until-label' }, t('create.until')), until.element), durations),
-      agendas.element, fieldsSlot, person.element, note, foot].filter(Boolean),
+      roomRow, roomRow ? roomNote : null, agendas.element, fieldsSlot, person.element, note, foot].filter(Boolean),
   };
 }
 
 // Rend une promesse tenue quand la bulle se ferme (enregistrée ou non) : le module garde la case marquée, ou le bloc fantôme, jusque-là.
-export function openCreateBubble({ host, anchor, minTop, point, t, language, request, info, save, more, pickPerson }) {
+export function openCreateBubble({ host, anchor, minTop, point, t, language, request, info, save, more, pickPerson, reservation = null }) {
   return new Promise(resolve => {
     let bubble = null;
     const close = options => bubble?.close(options);
-    const { title, content } = createBubbleContent({ t, language, request, info, save, more, close, pickPerson });
+    const { title, content } = createBubbleContent({ t, language, request, info, save, more, close, pickPerson, reservation });
     bubble = openBubble({ host, anchor, minTop, point, label: t('create.kind'), className: 'app-create', content, focus: title, onClose: () => resolve() });
   });
 }

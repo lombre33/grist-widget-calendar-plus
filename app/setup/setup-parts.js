@@ -147,7 +147,8 @@ export function attributeDetail(info, { t, table, inAgenda = false, rows, isType
 }
 
 // « Nouvel attribut » : deux onglets, « Créer une colonne » (les sortes de « Nouvel attribut ») et « Utiliser des colonnes existantes » (une ou plusieurs, en pastilles).
-// `reasonOf(sorte)` : pourquoi une sorte est grisée (une clé de texte), ou null ; une carte grisée dit pourquoi au clic (onRefused), jamais masquée.
+// `reasonOf(sorte)` : pourquoi une sorte est grisée (une clé de texte), ou null ; une carte grisée dit pourquoi au clic (`onRefused(phrase, clé)`, la clé permet d'ajouter le bouton
+// qui fait avancer : « Créer un annuaire », « Réessayer »), jamais masquée.
 export function newDetail({ t, tab, free, picked, kind, reasonOf = () => null, onTab, onKind, onPickFree, onUse, onRefused = () => {} }) {
   const tabs = h('div', { class: 'setup-tabs', role: 'tablist' }, ['create', 'use'].map(id => h('button', { type: 'button', role: 'tab', class: 'setup-tab', 'aria-selected': String(tab === id), dataset: { tab: id }, on: { click: () => onTab(id) } }, t(id === 'create' ? 'setup.createTab' : 'setup.useTab'))));
   if (tab === 'use') {
@@ -159,7 +160,7 @@ export function newDetail({ t, tab, free, picked, kind, reasonOf = () => null, o
   const grid = h('div', { class: 'attr-grid', role: 'group', 'aria-label': t('attr.kinds') }, TEMPLATES.map(tpl => {
     const reason = reasonOf(tpl);
     return h('button', { type: 'button', class: `attr-card attr-icon-${tpl.id}`, 'aria-pressed': String(kind === tpl.id), 'aria-disabled': reason ? 'true' : undefined, dataset: { kind: tpl.id },
-      title: t(reason ?? `attr.tpl.${tpl.id}.desc`), on: { click: () => (reason ? onRefused(t(reason)) : onKind(tpl)) } },
+      title: t(reason ?? `attr.tpl.${tpl.id}.desc`), on: { click: () => (reason ? onRefused(t(reason), reason) : onKind(tpl)) } },
     h('span', { class: 'attr-card-top' }, h('span', { class: 'attr-card-icon', 'aria-hidden': 'true' }), reason ? h('span', { class: 'attr-card-badge' }, t(badgeOf(reason))) : null), t(`attr.tpl.${tpl.id}`));
   }));
   return [tabs, grid];

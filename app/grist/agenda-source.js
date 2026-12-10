@@ -180,6 +180,11 @@ export function agendaGestures({ state, port, pending, reload, identity, current
   return {
     agenda: () => (current.get() ? state.agenda ?? null : null),
     openAgenda: open,
+    // Où poser une réservation quand aucun agenda n'est ouvert (« Réserver » de GFS, consigne 020) : le premier agenda du document que la personne lit, ou null.
+    async firstAgendaId() {
+      if (!state.model?.tables[AGENDAS_TABLE] || !state.model.tables[EVENTS_TABLE]) return null;
+      return agendasOf(rowsOf(await port.fetchTable(AGENDAS_TABLE)))[0]?.id ?? null;
+    },
     // « Fermer l'agenda » : la table de la vue revient ; rend { undo, redo } (Annuler le rouvre).
     async closeAgenda() {
       const id = current.get();
