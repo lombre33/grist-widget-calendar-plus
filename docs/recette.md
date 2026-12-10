@@ -65,6 +65,10 @@ Choix d'Antoine du 04/12 (maquette « A+ : liste, réglage et fiche », puis « 
 
 Ce que cette version change à l'écran : « Créer un annuaire » et « Réessayer » sous la carte « Personne » de « Colonnes et attributs › Nouvel attribut » (W-100, W-101), la bulle de création qui s'ouvre déjà remplie quand GFS envoie « Réserver » (C-26 à C-29). Ce qui change sans bouton : les répétitions et les fuseaux viennent du kit (une règle en minuscules se lit ; une série se déplie comme avant à travers un changement d'heure), la saisie ouverte d'une fiche s'écrit quand la page se cache ou que GFS dit « fermer », et `Calendrier_Events` garde ses colonnes `Start`, `End`, `Repeat`, `RepeatUntil` (lues par GFS). À repasser dans le labo de GFS : « Réserver » de bout en bout (`test/gfs/run-calendrier-reserver.mjs`) et « Créer un annuaire » sur un document sans annuaire.
 
+### Le Gantt : titre à côté de la barre et poignées (0.86.1, demande d'Antoine du 10/12)
+
+Antoine : « où règle-t-on la durée ? », « afficher en entier ou un peu plus les titres », « toujours avoir des poignées pour agrandir l'événement à gauche et à droite ». La vue Gantt est dessinée par le module du kit : le changement est le **correctif 0011** de `docs/demandes-gfs/` (kit 0.48.0 + 0011), à monter par GFS. **Tant que le kit monté est celui de la 0.48.0, V-24, V-25 et K-24 n'existent pas à l'écran** (la barre garde son titre coupé et n'a pas de poignées) ; ils se passent avec `CAL_KIT=<copie du kit avec le 0011>` dans le vrai Grist et dans une copie de GFS dont l'app a ce kit. Ce que la 0.86.1 change sans le kit : l'avis après la poignée de gauche dit « commence le » et non « déplacé au » (N-21). Au moment d'avancer `kit/` : monter la version, relancer `node outils/versionner.mjs`, repasser V-07, V-13, V-15, V-24, V-25, K-22, K-24.
+
 ### Ce qui est automatisé
 
 `test/grist/recette.cjs` (vrai Grist) et `test/navigateur/recette.test.mjs` (démonstration, 700 × 400, français puis anglais) ouvrent chaque zone tour à tour et appliquent les règles T-01 à T-04 à tout ce qu'ils voient ; les règles des libellés sont dans `test/grist/recette-libelles.cjs` (essais : `test/recette-libelles.test.mjs`).
@@ -187,7 +191,7 @@ Le calendrier lui-même est dessiné par le module du kit (`kit/js/calendrier/`)
 | V-04 | Mois (Month) | `.cal-principal.cal-vue-mois .cal-corps` | M, ou 3 | Quatre à six semaines ; une barre par événement (`.cal-evt`) ; le numéro de semaine (`.cal-sem`). | `test/grist/essais.cjs`, `test/grist/essais-0312.cjs` |
 | V-05 | Année (Year) | `.cal-annee` | A (Y en anglais), ou 4 | Douze petits mois, teintés selon le nombre d'événements ; légende « Moins … Plus » (« Less … More »). | `test/navigateur/vues.test.mjs`, `test/navigateur/bar.test.mjs` |
 | V-06 | Liste (List) | `.cal-agenda-corps` | L, ou 5 | Les événements à partir du jour, groupés par date ; le titre dit « À partir du … ». | `test/navigateur/vues.test.mjs`, `test/grist/essais.cjs` |
-| V-07 | Gantt | `.cal-gantt` | G, ou 6 | Une barre par événement sur les jours du mois. Masqué par le profil PUI. | `test/grist/essais-idees.cjs`, `test/grist/essais-modeles.cjs` |
+| V-07 | Gantt | `.cal-gantt` | G, ou 6 | Une barre par événement sur les jours du mois ; le titre de chaque événement à gauche. Avec le correctif 0011 : une poignée à chaque bout de chaque barre (V-24), le titre en entier à côté d'une barre trop courte (V-25). Masqué par le profil PUI. | `test/grist/essais-idees.cjs`, `test/grist/essais-modeles.cjs`, `test/grist/essai-gantt.cjs` |
 | V-08 | Mode Événements, Jour et Semaine | `.cal-mode-cartes .cal-carte` | `#app-mode-events` | Une colonne par jour, des cartes (heure, type, titre, lieu, personnes) ; « Rien de prévu », « Week-end » sur un jour vide ; « + Ajouter » par jour. | `test/grist/essais-modeles.cjs`, `test/navigateur/vues.test.mjs` |
 | V-09 | Mode Événements, Mois et Année | `.cal-cartes-grille`, `.cal-cartes-annee` | `#app-mode-events` au Mois, puis à l'Année | Les cartes des jours, ou des mois ; l'en-tête ouvre le jour ou le mois. | `test/grist/capture-mois-cartes.cjs` |
 | V-10 | Onglets des jours (cadre étroit) | `.cal-cartes-onglets .cal-onglet` | Clic ; ← → Début Fin | Le jour choisi devient le jour courant ; le focus le suit ; le nombre d'événements est sur l'onglet. | `test/grist/essais-modeles.cjs`, `test/navigateur/vues.test.mjs` |
@@ -195,7 +199,7 @@ Le calendrier lui-même est dessiné par le module du kit (`kit/js/calendrier/`)
 | V-12 | Créer depuis une case vide | `.cal-fond`, `.cal-num`, `.cal-colonne`, `.cal-cartes-ajouter`, `.cal-agenda-date`, `.cal-an-jour` | Clic | La bulle de création, avec le jour (et l'heure, dans la grille des heures) déjà posés. | `test/navigateur/app.test.mjs`, `test/grist/essais-0312.cjs` |
 | V-13 | Glisser un événement | `.cal-evt`, `.cal-bloc`, `.cal-carte`, `.cal-gantt-barre` | Glisser sur un autre jour ou une autre heure | Il change de date dans Grist ; l'avis « « Titre » déplacé au … » avec Annuler. Une occurrence déplace toute sa série. | `test/retours-0312.test.mjs`, `test/heures-fiche.test.mjs` |
 | V-14 | Étirer un bloc | `.cal-poignee` | Glisser la poignée, ou Maj + ↓ / Maj + ↑ | La fin change par pas ; Annuler la remet. | `test/grist/essais.cjs`, `test/navigateur/bar.test.mjs` |
-| V-15 | Décaler une barre du Gantt | `.cal-gantt-barre` | Alt + ← / Alt + → | Un jour plus tôt ou plus tard ; Annuler. | `test/grist/essais-idees.cjs` |
+| V-15 | Décaler une barre du Gantt | `.cal-gantt-barre` | Alt + ← / Alt + → | Un jour plus tôt ou plus tard (le début et la fin ensemble) ; Annuler. | `test/grist/essais-idees.cjs` |
 | V-16 | « +n » du Mois | `.cal-plus` | Clic | La liste du jour (`.cal-liste`) s'ouvre ; une ligne ouvre la fiche ; Échap ou × la ferme. Le titre dit « Événements du … », pas « Tâches ». | à couvrir |
 | V-17 | En-tête d'un jour | `.cal-tete-jour`, `.cal-cartes-tete` | Clic | Ce jour en vue Jour (infobulle « Ouvrir le … en vue Jour »). | `test/navigateur/vues.test.mjs` |
 | V-18 | En-tête d'un mois (Année) | `.cal-an-tete` | Clic | Ce mois en vue Mois. | `test/navigateur/vues.test.mjs` |
@@ -204,6 +208,8 @@ Le calendrier lui-même est dessiné par le module du kit (`kit/js/calendrier/`)
 | V-21 | Plateau Sans date | `.cal-plateau .cal-puce` | Glisser une puce sur un jour | La ligne reçoit cette date et quitte le plateau ; Annuler. L'aide dit « événement », pas « tâche ». | `test/navigateur/bar.test.mjs` |
 | V-22 | Lecture seule | `.cal-grise` | Glisser un événement d'une table superposée | Il ne bouge pas ; l'infobulle dit pourquoi (« … · Lecture seule »). | à couvrir |
 | V-23 | Couleurs de plusieurs agendas affichés (0.82.0) | `.cal-evt`, `.cal-bloc`, `.cal-carte` (`--cal-fond`) | Afficher deux agendas, puis changer la couleur de l'un par « ⋯ › Couleur… » | Chaque agenda a sa couleur : celle choisie, sinon (plusieurs affichés) une teinte vive par défaut, différente d'un agenda à l'autre ; un événement qui a sa propre couleur la garde. Seul, l'agenda ouvert garde sa couleur d'avant. Annuler rend la couleur. | `test/agendas-affiches.test.mjs`, `test/grist/essai-agendas-affiches.cjs` |
+| V-24 | Poignées d'une barre du Gantt (correctif 0011) | `.cal-gantt-poignee-debut`, `.cal-gantt-poignee-fin` | Tirer la poignée de droite jusqu'à un autre jour ; puis celle de gauche ; puis Annuler deux fois ; un simple clic sur une poignée ; en lecture seule | Une poignée (un trait, visible sans survol, curseur ↔) à chaque bout d'une barre modifiable : tirée, la barre suit le jour sous le curseur ; au lâcher, seule la Fin (droite) ou seul le Début (gauche) s'écrit dans Grist, l'autre bord et les heures ne bougent pas ; un bord ne passe pas l'autre (un jour au moins) ; l'avis dit « « Titre » finit le … » ou « « Titre » commence le … » avec Annuler, qui remet l'ancienne date ; un refus (droits) ramène la barre ; la fiche ne s'ouvre pas après un tirage, elle s'ouvre après un simple clic ; pas de poignée du côté où l'événement continue hors du mois, ni sur une barre grisée (lecture seule, table superposée). | `test/grist/essai-gantt.cjs` (`CAL_KIT`), `test/gfs/run-calendrier-gantt.mjs`, kit : `navigateur/scenarios-calendrier-gantt.mjs` |
+| V-25 | Titre en entier à côté d'une barre trop courte (correctif 0011) | `.cal-gantt-etiquette` | Un événement d'un jour au titre long ; élargir ou rétrécir le panneau ; cliquer le titre posé à côté | Le titre est lu en entier à droite de la barre (à gauche pour une barre au bout du mois) ; dans la barre, il disparaît ; une barre qui porte son titre le garde et n'a rien à côté ; quand la largeur change, il se repose ; un clic sur lui ouvre la fiche ; à 700 × 400 le titre entier se lit en défilant à droite. Les lecteurs d'écran lisent la barre (titre et dates), pas l'étiquette. | `test/grist/essai-gantt.cjs` (`CAL_KIT`), `test/gfs/run-calendrier-gantt.mjs`, kit : `navigateur/scenarios-calendrier-gantt.mjs` |
 
 ## 5. Bulle de création
 
@@ -438,6 +444,7 @@ Toutes les touches que l'app connaît (`app/bar/shortcuts.js`, et le module pour
 | K-21 | Maj + ↓ / Maj + ↑ : étirer | un bloc de la grille des heures | Maj + ↓ | La fin recule ou avance d'un pas ; Annuler. | `test/grist/essais.cjs`, `test/navigateur/bar.test.mjs` |
 | K-22 | Alt + ← / Alt + → : décaler | une barre du Gantt | Alt + → | Un jour plus tard ; Annuler. | `test/grist/essais-idees.cjs` |
 | K-23 | Pas de raccourci pendant une saisie | un champ, un menu ou une fenêtre ouverts | Taper « m » dans la recherche ; T avec le menu des vues ouvert | La lettre s'écrit, la vue ne change pas ; rien ne se passe sous un menu ou une fenêtre. | `test/bar.test.mjs`, `test/raccourcis.test.mjs` |
+| K-24 | Maj + ← / Maj + → : la fin ; Maj + Alt + ← / → : le début (correctif 0011) | une barre du Gantt qui a le focus | Maj + → ; Maj + ← ; Maj + Alt + ← | La Fin avance ou recule d'un jour ; le Début recule d'un jour ; l'autre bord ne bouge pas ; un événement d'un jour ne rétrécit pas ; Annuler ; le focus reste sur la barre ; rien en lecture seule. Alt + ← / → seul décale toujours la barre entière (K-22). | `test/grist/essai-gantt.cjs` (`CAL_KIT`), `test/gfs/run-calendrier-gantt.mjs` |
 
 ## 10. Messages et notices
 
@@ -463,6 +470,7 @@ Les avis sous le calendrier (`.app-notice`), les bandeaux, et les raisons d'un r
 | N-16 | Première décision d'un agenda modéré (0.74.0) | `.app-notice` | « Valider » (ou « Publier », « Refuser ») le premier événement ; puis Annuler | « « Fresque du numérique » validé (colonne « Modéré par » ajoutée) » ; Annuler rend le statut et retire la colonne quand aucune autre décision ne s'en sert (les événements déjà décidés avant elle portent une marque sans personne, qui ne compte pas). | `test/circuit.test.mjs`, `test/grist/essai-circuit.cjs` |
 | N-17 | Réglage du circuit (0.74.0) | `.app-notice` | « Une étape », « Deux étapes », changer l'établissement | « Circuit de validation : une étape », « Circuit de validation : deux étapes », « L'établissement est dit par « Catégorie » » ; chacun propose Annuler. | `test/grist/essai-circuit.cjs` |
 | N-20 | Groupes d'un agenda (0.77.0) | `.app-notice` | Cocher, décocher un groupe dans « Qui administre cet agenda ? » ; Annuler | « Administrent « PUI » : les propriétaires et Com, Etab A », « Les propriétaires seuls administrent « PUI » » ; chacun propose Annuler. | `test/grist/essai-admins.cjs` |
+| N-21 | Avis d'un bord de barre tiré (0.86.1) | `.app-notice` | Tirer la poignée de gauche d'une barre du Gantt (V-24) ; puis celle de droite ; puis déplacer la barre entière | « « Rédaction » commence le sam. 12 déc. » (le début seul change), « « Rédaction » finit le … » (la fin seule), « « Rédaction » déplacé au … » (les deux) ; en anglais « now starts … », « now ends … », « moved to … » ; chacun avec Annuler. Une Fin absente vaut le jour du Début. | `test/heures-fiche.test.mjs` |
 
 ## 11. Libellés du modèle PUI
 
@@ -689,3 +697,21 @@ Consignes 013 et 018 à 021 de GFS : « Réserver » (C-26 à C-29), « Créer u
 
 - T-07, le thème sombre zone par zone ; les résultats attendus de chaque ligne (le balayage dit qu'un clic change l'écran, pas qu'il fait la bonne chose).
 - L'appel `creerAnnuaire` et l'ouverture « Réserver » ont été mesurés dans la copie de GFS, pas dans le GFS de la DINUM ; la reconstruction réelle de la page par Grist pendant qu'un champ de la fiche est ouvert (règle 16) n'est pas mesurée.
+
+## 15. Bilan du passage du 10/12/2026 (0.86.1, Gantt)
+
+Demande d'Antoine : durée d'une barre, titres lisibles, poignées. Correctif 0011 du kit (base `5e2f9c1`, kit 0.48.0), avis « commence le » côté app.
+
+### Ce qui a été testé, et passe
+
+- Kit avec le correctif : 905 essais sous Node (904 réussis, 1 sauté ; 9 neufs pour `redimensionner`), les 132 du calendrier sous trois fuseaux, 1043 vérifications dans Chromium (11 neuves : titre à droite et à gauche, titre qui se repose quand la largeur change, 700 × 400 en français et en anglais, poignées visibles et sans survol, tirer à droite et à gauche à la vraie souris, plancher d'un jour et heures gardées, clic sans mouvement, refus de l'hôte, Maj + flèches, lecture seule). 10 des 11 échouent sans le correctif (celle de la lecture seule passe aussi sans lui).
+- Vrai Grist 1.7.19 (`test/grist/essai-gantt.cjs`, `CAL_KIT`), trois passages : 7 sur 7 (titre en entier à côté, tirer la poignée de droite puis de gauche écrit la Fin puis le Début dans Grist et Annuler les remet, un événement d'un jour qui s'allonge et que la fin ne dépasse pas, Maj + → et Maj + Alt + ←, la fiche s'ouvre par le titre posé à côté et pas par un tirage, aucune violation de la politique de sécurité).
+- Labo de GFS à 700 × 400, copie de l'app avec le kit corrigé (`test/gfs/run-calendrier-gantt.mjs`) : 11 vérifications sur 11 en français et en anglais, dont aucun refus du courtier ; captures `calendrier-gantt-fr-*.png`.
+- Essai de l'avis « commence le » (`test/heures-fiche.test.mjs`) : échoue sur l'ancien code (disait « déplacé au »).
+
+### Ce qui reste à passer à la main
+
+- GFS doit monter le correctif 0011 (voir « Demandes à GFS » de `GFS-ETAT.md`) ; ensuite, avancer `kit/`, monter la version, relancer `node outils/versionner.mjs`, repasser le balayage (`recette.cjs`, `recette-gfs.mjs`) : les nouveaux éléments de la barre du Gantt y sont comptés.
+- Le thème sombre dans GFS pour V-24 et V-25 (mesuré dans le kit en clair et en sombre, pas dans GFS) ; le doigt sur un écran tactile (les poignées ont `touch-action: none`, jamais essayées à la main).
+- Une barre d'un jour reste étroite à 22 px par jour : la poignée y prend un tiers de chaque côté (6 px), le milieu sert à la déplacer. Pas de réglage de largeur de jour (non demandé).
+

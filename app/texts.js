@@ -409,6 +409,7 @@ export const TEXTS = {
   'done.create': { fr: '« {title} » ajouté dans la table {table}', en: '"{title}" added to the {table} table' },
   'done.move': { fr: '« {title} » déplacé au {when}', en: '"{title}" moved to {when}' },
   'done.resize': { fr: '« {title} » finit le {when}', en: '"{title}" now ends {when}' },
+  'done.resizeStart': { fr: '« {title} » commence le {when}', en: '"{title}" now starts {when}' },
   'done.task': { fr: 'Tâche cochée dans « {title} »', en: 'Task ticked in "{title}"' },
   'done.untask': { fr: 'Tâche décochée dans « {title} »', en: 'Task unticked in "{title}"' },
   // Les tâches de la description et « Reporter », dans la fiche (app/bubble/card-parts.js).
