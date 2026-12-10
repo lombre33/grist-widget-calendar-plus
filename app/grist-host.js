@@ -11,6 +11,7 @@ import { createIcsExport, saveFile } from './export/export-host.js';
 import { createPpExport } from './export/fabrication.js';
 import { createExportWindow } from './export/export-window.js';
 import { overlayChoices } from './grist/overlay.js';
+import { usableProject } from './grist/tuesday.js';
 import { openOverlayMenu } from './overlay-menu.js';
 import { attachFeeds, feedNotice } from './feeds/feeds-attach.js';
 import { createSetupWindow } from './setup/setup-window.js';
@@ -284,15 +285,17 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   // « Superposer une table » : cocher une table est un geste de la pile Annuler / Rétablir ; Grist garde le réglage en attente de son « Enregistrer », et l'avis le dit.
   async function toggleOverlay(tableId, on) {
     try {
+      // Les tâches d'un projet de Tuesday se disent par le nom du projet (« Tâches de « Site web » ajoutées au calendrier »).
+      const project = usableProject(state?.tuesday, tableId, state?.model?.tables?.[tableId]?.columns ?? []);
       const steps = await source.setOverlay(tableId, on);
-      if (steps) shell.record({ key: on ? 'done.overlay' : 'done.unoverlay', vars: { table: tableId }, undo: steps.undo, redo: steps.redo, hint: source.keptInView() ? null : 'done.keepHint' });
+      if (steps) shell.record({ key: `done.${project ? (on ? 'tuesday' : 'untuesday') : on ? 'overlay' : 'unoverlay'}`, vars: { table: project?.name || tableId }, undo: steps.undo, redo: steps.redo, hint: source.keptInView() ? null : 'done.keepHint' });
     } catch (error) {
       flash(refusalReason(error));
     }
   }
   const overlays = {
     problem: () => (state?.status === 'ready' ? null : 'menu.notReady'),
-    open: (anchor, align = 'end') => openOverlayMenu({ anchor, align, t, choices: () => overlayChoices(state.model, state.tableId, source.overlays()), toggle: toggleOverlay, feeds: () => linked.menu.open() }),
+    open: (anchor, align = 'end') => openOverlayMenu({ anchor, align, t, choices: () => overlayChoices(state.model, state.tableId, source.overlays(), state.tuesday), toggle: toggleOverlay, feeds: () => linked.menu.open() }),
   };
   // Les agendas de la colonne de gauche : leur couleur, « Retirer », « Ajouter un agenda ».
   const agendas = createAgendaHost({ t, getState: () => state, source, linked, toggleOverlay, openOverlays: anchor => overlays.open(anchor, 'start'), record: entry => shell.record(entry), flash, refusal: refusalReason,
@@ -320,7 +323,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
     },
   });
   // `steps` : un geste qui a aussi créé une colonne (« Créé par », app/provenance/) se défait lui-même.
-  const toSteps = steps => steps.steps ?? ({ undo: () => source.replay(steps.undo, steps.redo), redo: () => source.replay(steps.redo, steps.undo) });
+  const toSteps = steps => (steps ? steps.steps ?? ({ undo: () => source.replay(steps.undo, steps.redo), redo: () => source.replay(steps.redo, steps.undo) }) : null);
   slot.append(calendar.element);
   shell.attach(calendar);
   // Le bandeau d'un macro-événement coché seul, et le saut à ses dates quand il vient d'être coché (macros.js).

@@ -170,4 +170,16 @@ async function nouvelAttribut(cadre, { sorte, nom = null, valeurs = null, enregi
   return fenetre;
 }
 
-module.exports = { demarrer, serveur, api, creerDocument, ouvrir, fermerVisite, menuAgenda, nouvelAttribut, GRIST };
+// « Ajouter un agenda › Depuis une autre table du document… » du volet (depuis la 0.78.0 la roue ne porte plus ce menu) ; rend le menu des tables (`#app-overlay-menu`), ouvert.
+async function menuDesTables(cadre) {
+  if (!(await cadre.locator('#side').isVisible())) await cadre.click('#app-side-toggle');
+  const tete = cadre.locator('.side-section[data-key="agendas"] .side-head[aria-expanded="false"]');
+  if (await tete.count()) await tete.click();
+  await cadre.click('.side-add-agenda');
+  await cadre.locator('#side-add-agenda-menu [data-id="table"]').click();
+  const menu = cadre.locator('#app-overlay-menu');
+  await menu.waitFor();
+  return menu;
+}
+
+module.exports = { demarrer, serveur, api, creerDocument, ouvrir, fermerVisite, menuAgenda, menuDesTables, nouvelAttribut, GRIST };

@@ -3,7 +3,7 @@
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const { readFile } = require('node:fs/promises');
-const { demarrer, creerDocument, ouvrir } = require('./labo.cjs');
+const { demarrer, creerDocument, ouvrir, menuDesTables } = require('./labo.cjs');
 
 const sortie = process.env.CAL_CAPTURES || path.join(__dirname, 'captures');
 const filtre = (process.env.CAL_ESSAIS || '').split(',').map(x => x.trim()).filter(Boolean);
@@ -169,9 +169,7 @@ const taches = {
     await cadre.click('#app-views');
     await cadre.locator('#app-views-menu [role="menuitem"]', { hasText: 'Semaine' }).click();
     await cadre.locator('.cal-bloc', { hasText: 'Point' }).waitFor();
-    await cadre.click('#app-settings');
-    await cadre.locator('#app-settings-menu [data-id="overlay"]').click();
-    const menu = cadre.locator('#app-overlay-menu');
+    const menu = await menuDesTables(cadre);
     assert.equal(await menu.locator('[data-id="overlay-Rdv"]').getAttribute('aria-disabled'), 'true', 'la table lue est grisée');
     assert.equal(await menu.locator('[data-id="overlay-Gens"]').getAttribute('aria-disabled'), 'true', 'sans Titre ni Début : grisée');
     await menu.locator('[data-id="overlay-Taches"]').click();
@@ -185,7 +183,7 @@ const taches = {
     await tache.click();
     const fiche = cadre.locator('.app-bubble[role="dialog"]');
     await fiche.waitFor();
-    assert.match(await fiche.innerText(), /Taches/);
+    assert.match(await fiche.innerText(), /taches/i);
     assert.equal(await fiche.locator('.app-bubble-notes input').getAttribute('aria-disabled'), 'true', 'ses tâches ne se cochent pas ici');
     await page.keyboard.press('Escape');
     assert.deepEqual((await doc.api.table(doc.id, 'Taches')).map(r => r.fields.Notes), ['- [ ] Page 2'], 'rien n\'est écrit dans la table superposée');
@@ -208,9 +206,7 @@ const taches = {
     // `route` passe outre le contrôle CORS de Chromium : ce que Google ou Outlook laissent lire se mesure avec un vrai lien, pas ici. Le refus se teste sous Node (feedProblem).
     await page.context().route('https://outlook.office365.com/**', route => route.fulfill({ status: 200, contentType: 'text/calendar', body: ics }));
     const { doc, cadre } = await ouvrirRdv();
-    await cadre.click('#app-settings');
-    await cadre.locator('#app-settings-menu [data-id="overlay"]').click();
-    await cadre.locator('#app-overlay-menu [data-id="feeds"]').click();
+    await (await menuDesTables(cadre)).locator('[data-id="feeds"]').click();
     const fenetre = cadre.locator('#app-feeds-window .pp-modal-box');
     await fenetre.waitFor();
     await cadre.fill('#feeds-url', 'https://calendar.google.com/calendar/ical/essai/basic.ics');
@@ -250,9 +246,7 @@ const taches = {
     const deja = new Date(paris(lundi + JOUR, 10) * 1000).toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
     const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'UID:i1', `DTSTART:${jour}T130000Z`, `DTEND:${jour}T140000Z`, 'SUMMARY:Importé', 'DESCRIPTION:- [ ] À voir', 'END:VEVENT',
       'BEGIN:VEVENT', 'UID:i2', `DTSTART:${deja}`, 'SUMMARY:Point', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
-    await cadre.click('#app-settings');
-    await cadre.locator('#app-settings-menu [data-id="overlay"]').click();
-    await cadre.locator('#app-overlay-menu [data-id="feeds"]').click();
+    await (await menuDesTables(cadre)).locator('[data-id="feeds"]').click();
     await cadre.locator('#feeds-file').setInputFiles({ name: 'agenda.ics', mimeType: 'text/calendar', buffer: Buffer.from(ics) });
     await cadre.locator('.feeds-import-result', { hasText: '1 événement importé ; 1 déjà dans la table' }).waitFor();
     let lignes = await doc.api.table(doc.id, 'Rdv');
