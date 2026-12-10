@@ -5,7 +5,7 @@
 // Lancer Grist (`sh test/grist/lancer-grist.sh`), puis `node test/grist/essai-lieux.cjs`.
 const path = require('node:path');
 const assert = require('node:assert/strict');
-const { demarrer, creerDocument, ouvrir } = require('./labo.cjs');
+const { demarrer, creerDocument, ouvrir, passerDemarrage } = require('./labo.cjs');
 
 const sortie = process.env.CAL_CAPTURES || path.join(__dirname, 'captures');
 const resultats = [];
@@ -35,8 +35,7 @@ const LIEUX = [{ nom: 'Lieux', table: 'GFS_Places', colonneNom: 'Name', colonneU
   await essai('« Nouvel attribut › Lieu » : une Référence vers GFS_Places avec visibleCol, puis sa colonne d\'aide $Lieu.Name ; une salle écrite par son numéro, Grist montre son nom', async () => {
     doc = await creerDocument(labo, { tables: [lieux, evenements], tableWidget: 'Evenements' });
     cadre = await ouvrir(labo, doc);
-    await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'visible' });
-    await cadre.click('#app-setup-window .pp-modal-primary');
+    await passerDemarrage(cadre);
     await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'hidden' });
     const lots = await cadre.evaluate(async list => {
       const { templateOf, addAttributeAction, displayAction, placeChoices } = await import('/app/grist/attribute-actions.js');

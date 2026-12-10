@@ -11,6 +11,7 @@ import { isProvenanceColumn } from '../provenance/provenance.js';
 import { convertibleKind, distinctValues, kindProblem, kindType } from './attribute-kinds.js';
 import { cleanPresentation } from '../grist/presentation.js';
 import { cleanVisibility, withVisibility } from '../rights/visibility.js';
+import { refusalReason } from '../grist/entries.js';
 
 // La sorte d'une colonne, telle qu'une carte la montre (les sortes de « Nouvel attribut ») ; « ref » pour une Référence qui n'est ni un annuaire ni un macro-événement.
 export function kindOf(column) {
@@ -162,7 +163,11 @@ export function draftedColumns(columns, draft) {
 
 // Ce qui empêche d'enregistrer (une clé de texte), ou null : l'essentiel d'abord, puis chaque colonne à créer (nom, valeurs), puis chaque nom changé (vide, déjà pris).
 // `rows` : les lignes de la table, pour un changement de type (un Choix multiple qui porte deux valeurs ne devient pas un Choix unique).
-export function draftProblem(draft, columns, rows = []) {
+export const draftProblem = (draft, columns, rows = []) => draftIssue(draft, columns, rows)?.key ?? null;
+
+// La même chose avec le champ en cause : { key, role } (role : le rôle de l'essentiel qui ne va pas, ou null). Les textes `col.error.*` nomment ce champ (« Choisissez une colonne
+// pour le champ « Titre » ») : une clé sans son rôle laissait « {role} » à l'écran (retour d'Antoine du 10/12), et la fenêtre sait ainsi ouvrir le champ à régler.
+export function draftIssue(draft, columns, rows = []) {
   // Le type qui changerait de sorte : sa raison à lui (setup.kindIsType) vient avec les changements de sorte, plus bas.
   const changes = colId => {
     const column = columns.find(c => c.id === colId);
@@ -170,25 +175,35 @@ export function draftProblem(draft, columns, rows = []) {
   };
   const later = error => error.role === 'color' && changes(error.colId);
   const first = verify(draft.mapping, draftedColumns(columns, draft)).errors.find(error => !later(error));
-  if (first) return `col.error.${first.reason}`;
+  if (first) return { key: `col.error.${first.reason}`, role: first.role };
   const taken = [...columns];
   for (const created of draft.created) {
     const problem = attributeProblem(created.template, created, taken);
-    if (problem) return problem;
+    if (problem) return { key: problem, role: null };
     taken.push({ id: columnIdFor(created.name), label: created.name });
   }
   for (const [colId, edit] of Object.entries(draft.edits)) {
-    if ('label' in edit && !String(edit.label).trim()) return 'attr.error.name';
-    if ('label' in edit && columns.some(c => c.id !== colId && String(c.label).toLowerCase() === String(edit.label).trim().toLowerCase())) return 'attr.error.exists';
-    if ('values' in edit && !edit.values.length) return 'attr.error.values';
+    if ('label' in edit && !String(edit.label).trim()) return { key: 'attr.error.name', role: null };
+    if ('label' in edit && columns.some(c => c.id !== colId && String(c.label).toLowerCase() === String(edit.label).trim().toLowerCase())) return { key: 'attr.error.exists', role: null };
+    if ('values' in edit && !edit.values.length) return { key: 'attr.error.values', role: null };
     const column = columns.find(c => c.id === colId);
     if ('kind' in edit && column && !draft.deleted.includes(colId)) {
       const problem = kindProblem(column, kindOf(column), edit.kind, rows, { isType: draft.mapping.color === colId });
-      if (problem) return problem;
-      if (VALUE_KINDS.includes(edit.kind) && !VALUE_KINDS.includes(kindOf(column)) && !(edit.values ?? distinctValues(rows, colId)).length) return 'attr.error.values';
+      if (problem) return { key: problem, role: null };
+      if (VALUE_KINDS.includes(edit.kind) && !VALUE_KINDS.includes(kindOf(column)) && !(edit.values ?? distinctValues(rows, colId)).length) return { key: 'attr.error.values', role: null };
     }
   }
   return null;
+}
+
+// Le texte d'un refus de `draftIssue` : le champ en cause est nommé par son intitulé (Titre, Début…), dans la langue de la fenêtre. `t` : le traducteur de la fenêtre.
+export const issueText = (t, issue) => t(issue.key, issue.role ? { role: t(`col.role.${issue.role}`) } : {});
+
+// Un refus de la source en { key, role } : la clé de texte, et le champ en cause quand le refus le dit (« écriture refusée : col.error.missing (title) », setup-source.js).
+export function failureIssue(failure) {
+  const text = String(failure?.message ?? '');
+  const key = /(attr|col)\.error\.\w+|valueLogo\.\w+|setup\.specialTable/.exec(text)?.[0] ?? refusalReason(failure);
+  return { key, role: /col\.error\.\w+ \((\w+)\)/.exec(text)?.[1] ?? null };
 }
 
 // Une valeur retirée d'un Tag mais encore portée par un événement : la première trouvée, ou null (Calendrier+ n'efface jamais une valeur écrite).

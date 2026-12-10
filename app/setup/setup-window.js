@@ -14,7 +14,7 @@ import { macrosInfo } from '../grist/macros.js';
 import { isSpecial } from '../grist/setup-source.js';
 import { WAITING, directoryCreated, directoryHelp, kindReason, listRow, readList } from '../kind-lists.js';
 import { linkTargets, linkedRow } from './linked-values.js';
-import { FILTER_KINDS, addCreated, attributeCards, draftProblem, editAttribute, freeColumns, initialDraft, kindOf, moveAttribute, removeAttribute, roleCards, selectCard, setAttributeVisibility, setPresentation, setRole, setValueLogo, useColumns } from './setup-model.js';
+import { FILTER_KINDS, addCreated, attributeCards, draftIssue, editAttribute, freeColumns, failureIssue, initialDraft, issueText, kindOf, moveAttribute, removeAttribute, roleCards, selectCard, setAttributeVisibility, setPresentation, setRole, setValueLogo, useColumns } from './setup-model.js';
 import { withDisplay, withFilter, withPlace, withValueLogos } from '../grist/presentation.js';
 import { typedLogosRow } from './value-logos-row.js';
 import { hiddenFor } from '../rights/visibility.js';
@@ -27,7 +27,6 @@ import { newTableBlock } from './setup-new-table.js';
 import { browserZone } from '../bar/zone.js';
 import { reasonLine } from '../reason.js';
 
-const failureKey = failure => /(attr|col)\.error\.\w+|valueLogo\.\w+|setup\.specialTable/.exec(String(failure?.message ?? ''))?.[0] ?? refusalReason(failure);
 const snapshot = draft => JSON.stringify({ ...draft, selected: null });
 
 // source : la source de Grist (state, tables(), columnsOf(), propose(), attributeOrder(), saveSetup(brouillon), createTable(), undoTable()) ; onSaved(fait) : { undo, redo } pour la
@@ -56,9 +55,10 @@ export function createSetupWindow({ I18n, source, onSaved = () => {}, directorie
   wide?.addEventListener?.('change', () => { if (win.isOpen()) fill(); });
   cancel.addEventListener('click', () => win.requestClose());
   ok.addEventListener('click', () => save());
-  // Le refus d'« Enregistrer » se dit dans le pied, à côté du bouton, à la place de ce qui sera écrit (recette du 04/12 : un clic refusé paraissait mort).
+  // Le refus d'« Enregistrer » se dit dans le pied, à côté du bouton, à la place de ce qui sera écrit (recette du 04/12 : un clic refusé paraissait mort). `failure` : { key, role }
+  // (le champ en cause est nommé dans la phrase, retour d'Antoine du 10/12 : « {role} » restait à l'écran).
   let failure = null;
-  const say = key => { failure = key; if (draft && win.isOpen()) refreshFoot(); };
+  const say = (key, role = null) => { failure = key ? { key, role } : null; if (draft && win.isOpen()) refreshFoot(); };
   const detailReason = h('p', { class: 'attr-error setup-detail-reason', role: 'status', hidden: true });
   // Sous la phrase d'une sorte grisée, le geste qui fait avancer (consigne 019 de GFS : jamais d'impasse) : « Créer un annuaire », « Réessayer » ; hors de GFS, il est grisé et un clic dit
   // comment faire. `key` : la raison de la carte (kind-lists.js, directoryHelp) ; sans elle, la phrase seule.
@@ -249,10 +249,10 @@ export function createSetupWindow({ I18n, source, onSaved = () => {}, directorie
     return t('setup.changes', { list: said.join(' ; '), more: list.length > 2 ? t('setup.changesMore', { n: list.length - 2 }) : '' });
   }
   function refreshFoot(cards = attributeCards(draft, columns(), rows())) {
-    const problem = draftProblem(draft, columns(), rows());
+    const problem = draftIssue(draft, columns(), rows());
     ok.setAttribute('aria-disabled', String(Boolean(problem) || busy));
-    ok.title = problem ? t(problem) : '';
-    win.setTexts({ title: titleText(), sub: t('setup.sub'), note: failure ? t(failure) : footNote(cards), error: Boolean(failure), close: t('setup.closeTip') });
+    ok.title = problem ? issueText(t, problem) : '';
+    win.setTexts({ title: titleText(), sub: t('setup.sub'), note: failure ? issueText(t, failure) : footNote(cards), error: Boolean(failure), close: t('setup.closeTip') });
   }
   const titleText = () => { const name = source.state.agenda?.name ?? draft.tableId; return name ? t('setup.title', { name }) : t('setup.titleNone'); };
 
@@ -285,10 +285,20 @@ export function createSetupWindow({ I18n, source, onSaved = () => {}, directorie
     else if (active) win.body.querySelector(`[data-card="${active}"]`)?.focus();
   }
 
+  // Un refus d'« Enregistrer » dit ce qui manque et mène au champ : sa ligne de l'essentiel est choisie, son réglage s'ouvre (sous 560 px, à la place de la liste) et le premier choix
+  // de colonne reçoit le clavier ; la phrase du pied nomme le champ.
+  function leadTo(issue) {
+    if (issue.role && roleCards(draft, columns()).some(card => card.role === issue.role)) {
+      pick(`role:${issue.role}`);
+      win.body.querySelector('.setup-editor .setup-chip:not([aria-disabled="true"])')?.focus();
+    }
+    say(issue.key, issue.role);
+  }
+
   async function save() {
     if (busy) return;
-    const problem = draftProblem(draft, columns(), rows());
-    if (problem) { say(problem); return; }
+    const problem = draftIssue(draft, columns(), rows());
+    if (problem) { leadTo(problem); return; }
     busy = true;
     refreshFoot();
     try {
@@ -296,7 +306,8 @@ export function createSetupWindow({ I18n, source, onSaved = () => {}, directorie
       win.hide();
       onSaved(made);
     } catch (failure) {
-      say(failureKey(failure));
+      const issue = failureIssue(failure);
+      say(issue.key, issue.role);
     } finally {
       busy = false;
       if (win.isOpen()) refreshFoot();

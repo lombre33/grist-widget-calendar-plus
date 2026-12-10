@@ -3,7 +3,7 @@
 // Lancer Grist (`sh test/grist/lancer-grist.sh`), puis `node test/grist/essais-macros.cjs` (CAL_ESSAIS= filtre par nom).
 const path = require('node:path');
 const assert = require('node:assert/strict');
-const { demarrer, creerDocument, ouvrir, nouvelAttribut } = require('./labo.cjs');
+const { demarrer, creerDocument, ouvrir, nouvelAttribut, passerDemarrage } = require('./labo.cjs');
 
 const sortie = process.env.CAL_CAPTURES || path.join(__dirname, 'captures');
 const filtre = (process.env.CAL_ESSAIS || '').split(',').map(x => x.trim()).filter(Boolean);
@@ -29,8 +29,7 @@ const evenements = {
   const { page } = labo;
   const shot = nom => page.screenshot({ path: path.join(sortie, `grist-macros-${nom}.png`) });
   const pret = async cadre => {
-    await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'visible' });
-    await cadre.click('#app-setup-window .pp-modal-primary');
+    await passerDemarrage(cadre);
     await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'hidden' });
     await cadre.locator('.cal-evt, .cal-bloc', { hasText: 'Atelier' }).first().waitFor();
   };

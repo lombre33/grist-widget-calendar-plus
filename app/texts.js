@@ -4,6 +4,7 @@ import { MACRO_TEXTS } from './macro/texts.js';
 import { EXPORT_TEXTS } from './export/texts.js';
 import { AGENDA_TEXTS } from './grist/agenda-texts.js';
 import { SETUP_TEXTS } from './setup/setup-texts.js';
+import { START_TEXTS } from './setup/start-texts.js';
 import { RECAP_TEXTS } from './recap/recap-texts.js';
 import { FRAME_TEXTS } from './ui/frame-texts.js';
 import { TRASH_TEXTS } from './trash/trash-texts.js';
@@ -195,9 +196,9 @@ export const TEXTS = {
   'col.new.filled': { fr: 'La table {table} a reçu des lignes : Calendrier+ ne la retire pas.', en: 'The {table} table has received rows: Calendar+ does not remove it.' },
   'col.reason.type': { fr: 'type qui ne convient pas', en: 'type not suitable' },
   'col.reason.used': { fr: 'déjà prise pour {role}', en: 'already used for {role}' },
-  'col.error.missing': { fr: 'Choisissez une colonne pour {role}.', en: 'Choose a column for {role}.' },
-  'col.error.absent': { fr: 'La colonne de {role} n\'existe plus.', en: 'The {role} column no longer exists.' },
-  'col.error.type': { fr: 'La colonne de {role} n\'a pas le bon type.', en: 'The {role} column has the wrong type.' },
+  'col.error.missing': { fr: 'Choisissez une colonne pour le champ « {role} ».', en: 'Choose a column for the "{role}" field.' },
+  'col.error.absent': { fr: 'La colonne choisie pour « {role} » n\'existe plus : choisissez-en une autre.', en: 'The column chosen for "{role}" no longer exists: choose another one.' },
+  'col.error.type': { fr: 'La colonne choisie pour « {role} » n\'a pas le bon type : choisissez-en une autre.', en: 'The column chosen for "{role}" has the wrong type: choose another one.' },
   'col.error.same': { fr: 'Début et Fin doivent être deux colonnes différentes.', en: 'Start and End must be two different columns.' },
   'col.formula': { fr: 'Colonne à formule pour {roles} : le calendrier la lit, mais ne peut pas l\'écrire.', en: 'Formula column for {roles}: the calendar reads it but cannot write it.' },
   // L'avis sous le calendrier, dans Grist (app/grist-host.js).
@@ -497,6 +498,7 @@ export const TEXTS = {
   ...EXPORT_TEXTS,
   ...AGENDA_TEXTS,
   ...SETUP_TEXTS,
+  ...START_TEXTS,
   ...RECAP_TEXTS,
   ...FRAME_TEXTS,
   ...TRASH_TEXTS,

@@ -170,4 +170,21 @@ async function nouvelAttribut(cadre, { sorte, nom = null, valeurs = null, enregi
   return fenetre;
 }
 
-module.exports = { demarrer, serveur, api, creerDocument, ouvrir, fermerVisite, menuAgenda, nouvelAttribut, GRIST };
+// Le démarrage (0.87.0, retour d'Antoine du 10/12) : tant qu'aucune table n'est retenue, la fenêtre « Table, puis Titre et Début » s'ouvre seule (elle a pris la place de « Colonnes et attributs »
+// à l'ouverture). Ce passage la traverse avec ce que l'app a reconnu et attend qu'elle se ferme ; `table` : la table à choisir ; `colonnes` : { rôle: identifiant de colonne } à poser avant
+// « Afficher le calendrier » (« » : aucune pour un champ facultatif) ; les champs facultatifs se déplient seuls quand il le faut.
+async function passerDemarrage(cadre, { table = null, colonnes = {} } = {}) {
+  const fenetre = cadre.locator('#app-start-window');
+  await fenetre.locator('.pp-modal-box').waitFor({ state: 'visible' });
+  if (table) await fenetre.locator(`.start-table[data-table="${table}"]`).click();
+  // À l'étape de la table, « Suivant » ; un essai qui a déjà lu les colonnes est resté à la seconde étape.
+  if (!(await fenetre.locator('#start-col-title').count())) await fenetre.locator('#start-ok').click();
+  await fenetre.locator('#start-col-title').waitFor();
+  const roles = Object.entries(colonnes);
+  if (roles.some(([role]) => role !== 'title' && role !== 'start')) await fenetre.locator('#start-more').click();
+  for (const [role, colonne] of roles) await fenetre.locator(`#start-col-${role}`).selectOption(colonne);
+  await fenetre.locator('#start-ok').click();
+  await fenetre.locator('.pp-modal-box').waitFor({ state: 'hidden', timeout: 30000 });
+}
+
+module.exports = { passerDemarrage, demarrer, serveur, api, creerDocument, ouvrir, fermerVisite, menuAgenda, nouvelAttribut, GRIST };

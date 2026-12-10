@@ -14,6 +14,7 @@ import { overlayChoices } from './grist/overlay.js';
 import { openOverlayMenu } from './overlay-menu.js';
 import { attachFeeds, feedNotice } from './feeds/feeds-attach.js';
 import { createSetupWindow } from './setup/setup-window.js';
+import { createStartWindow } from './setup/start-window.js';
 import { refusalReason } from './grist/entries.js';
 import { answerClose } from './grist/pending.js';
 import { closeAnswer, guardOpenEdits } from './grist/open-edit.js';
@@ -211,6 +212,10 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   const directory = directoryOf(GfsLink);
   const columns = createSetupWindow({ I18n, source, directories: () => directory.list(), createDirectory: () => directory.create(), places: () => places.list(), images,
     onSaved: made => shell.record({ key: 'setup.saved', vars: {}, undo: made.undo, redo: made.redo, hint: source.keptInView() ? null : 'done.keepHint' }) });
+  // Le démarrage d'un calendrier sur une table (retour d'Antoine du 10/12) : tant que la table et ses colonnes ne sont pas retenues, c'est lui qui s'ouvre, pas la fenêtre des attributs.
+  // « Partir d'un modèle d'agenda » ouvre « Nouvel agenda » ; annulé, le démarrage revient.
+  const start = createStartWindow({ I18n, source, onTemplate: () => agendaFiles.window.open(),
+    onSaved: (made, { table }) => shell.record({ key: 'start.saved', vars: { table }, undo: made.undo, redo: made.redo, hint: source.keptInView() ? null : 'done.keepHint' }) });
   // Seule une ligne de la table lue se sélectionne ; une ligne superposée (« Table:id ») n'est pas dans la vue de Grist.
   const select = id => { const rowId = seriesIdOf(id); if (typeof rowId !== 'number') return; try { grist.setCursorPos?.({ rowId }); } catch (error) { /* une autre table que celle de la vue : rien à montrer */ } };
   const places = placesOf(GfsLink);
@@ -375,17 +380,18 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
     shell.onState();
     const opening = agendaFiles.openingView(state);
     if (opening) shell.openView(opening);
-    if (state?.status === 'setup' && !setupShown && !columns.isOpen() && !agendaFiles.busy()) { setupShown = true; columns.open(); }
+    if (state?.status === 'setup' && !setupShown && !columns.isOpen() && !start.isOpen() && !agendaFiles.busy()) { setupShown = true; start.open(); }
   }
 
   // « Table et colonnes » choisit la table de la vue : un agenda ouvert a les siennes (celles de Calendrier+), la fenêtre est grisée avec sa raison.
   // Dans un agenda, la fenêtre s'ouvre aussi : sa table est fixe, ses attributs s'enregistrent dans ses réglages (setup-source.js).
   const columnsProblem = () => adminRefusal(state?.rights);
+  // Tant que le calendrier ne lit pas encore de table (`setup`), c'est le démarrage qui s'ouvre ; ensuite, la fenêtre des colonnes et des attributs.
   function openColumns() {
     const refused = columnsProblem();
-    if (refused) flash(refused); else columns.open();
+    if (refused) flash(refused); else if (state?.status === 'setup') start.open(); else columns.open();
   }
-  const agendaFiles = attachAgendaFiles({ I18n, source, record: entry => shell.record(entry), GfsLink, places: () => places.known(), onOpened: () => columns.close(), reserve: booking => shell.reserve(booking) });
+  const agendaFiles = attachAgendaFiles({ I18n, source, record: entry => shell.record(entry), GfsLink, places: () => places.known(), onOpened: () => { columns.close(); start.close(); }, reserve: booking => shell.reserve(booking) });
 
   grist.ready({ requiredAccess: 'full', onEditOptions: () => openColumns() });
   GfsLink.onClose?.(() => closeAnswer(source.pending, answerClose));
@@ -398,6 +404,6 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
     barEnd: shell.barEnd,
     // Le thème a changé : la couleur des tables superposées suit.
     redraw: () => drawCalendar(),
-    refresh() { source.relabel(); render(); columns.retranslate(); side.retranslate(); attributes.window.retranslate(); linked.window.retranslate(); recapWindow.retranslate(); exportWindow.retranslate(); uiWindow.retranslate(); uiCardWindow.retranslate(); agendaFiles.window.retranslate(); trash.window.retranslate(); moderation.window.retranslate(); admins.window.retranslate(); shell.refresh(); },
+    refresh() { source.relabel(); render(); columns.retranslate(); start.retranslate(); side.retranslate(); attributes.window.retranslate(); linked.window.retranslate(); recapWindow.retranslate(); exportWindow.retranslate(); uiWindow.retranslate(); uiCardWindow.retranslate(); agendaFiles.window.retranslate(); trash.window.retranslate(); moderation.window.retranslate(); admins.window.retranslate(); shell.refresh(); },
   };
 }

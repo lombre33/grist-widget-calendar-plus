@@ -1,7 +1,7 @@
 // Capture du mode « Événements » au Mois et à l'Année (correctif 0012 du kit) dans un VRAI Grist (labo.cjs), avec une copie de travail du kit corrigé :
 // `CAL_KIT=/chemin/du/kit-corrige node test/grist/capture-mois-cartes.cjs` (CAL_CAPTURES : dossier de sortie ; CAL_LARGEUR, CAL_HAUTEUR : la page).
 const path = require('node:path');
-const { demarrer, creerDocument, ouvrir } = require('./labo.cjs');
+const { demarrer, creerDocument, ouvrir, passerDemarrage } = require('./labo.cjs');
 
 const sortie = process.env.CAL_CAPTURES || path.join(__dirname, 'captures');
 const auj = new Date();
@@ -26,8 +26,7 @@ const evenements = {
   try {
     const doc = await creerDocument(labo, { tables: [evenements], tableWidget: 'Evenements' });
     const cadre = await ouvrir(labo, doc);
-    await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'visible' });
-    await cadre.click('#app-setup-window .pp-modal-primary');
+    await passerDemarrage(cadre);
     await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'hidden' });
     const iframe = labo.page.locator('iframe').first();
     const shot = async nom => { await labo.page.waitForTimeout(400); await iframe.screenshot({ path: path.join(sortie, `mois-cartes-${nom}.png`) }); };

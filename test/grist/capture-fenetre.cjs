@@ -1,6 +1,6 @@
 // Capture de la fenêtre « Colonnes et attributs » dans un VRAI Grist (labo.cjs), le cadre du widget seul. `node test/grist/capture-fenetre.cjs` (CAL_CAPTURES : dossier de sortie).
 const path = require('node:path');
-const { demarrer, creerDocument, ouvrir } = require('./labo.cjs');
+const { demarrer, creerDocument, ouvrir, passerDemarrage, menuAgenda } = require('./labo.cjs');
 
 const sortie = process.env.CAL_CAPTURES || path.join(__dirname, 'captures');
 const JOUR = 86400;
@@ -20,6 +20,8 @@ const evenements = {
   try {
     const doc = await creerDocument(labo, { tables: [evenements], tableWidget: 'Evenements' });
     const cadre = await ouvrir(labo, doc);
+    await passerDemarrage(cadre);
+    await (await menuAgenda(cadre, 'columns')).click();
     await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'visible' });
     const iframe = labo.page.locator('iframe').first();
     const shot = async nom => { await labo.page.waitForTimeout(300); await iframe.screenshot({ path: path.join(sortie, `fenetre-${nom}.png`) }); };

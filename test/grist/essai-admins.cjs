@@ -7,7 +7,7 @@ process.env.CAL_CSP_GRIST = '1';
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
-const { serveur, creerDocument, ouvrir, api, GRIST } = require('./labo.cjs');
+const { serveur, creerDocument, ouvrir, api, GRIST, passerDemarrage } = require('./labo.cjs');
 
 const sortie = process.env.CAL_CAPTURES || path.join(__dirname, 'captures');
 const resultats = [];
@@ -82,8 +82,7 @@ async function personne(navigateur, widget, email) {
     await doc.api.actions(doc.id, [['AddRecord', '_grist_ACLResources', -1, { tableId: '*', colIds: '*' }],
       ['AddRecord', '_grist_ACLRules', null, { resource: -1, userAttributes: JSON.stringify({ name: 'Equipe', tableId: 'Equipes', lookupColId: 'Email', charId: 'Email' }), rulePos: 1 }]]);
     const cadre = await ouvrir(proprio, doc);
-    await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'visible' });
-    await cadre.click('#app-setup-window .pp-modal-primary');
+    await passerDemarrage(cadre);
     await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'hidden' });
     await volet(cadre);
     const avant = await ligneAdmins(cadre);

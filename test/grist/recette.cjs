@@ -5,7 +5,7 @@
 // Heures | Événements, Sans date, les vues Jour, Personnalisée et Gantt : docs/recette.md, partie 1). CAL_PANNEAU=700x400 donne au cadre du widget la taille du panneau
 // de GFS (docs/recette.md, T-06). Le bilan (Markdown, JSON et captures) va dans CAL_BILAN (par défaut le dossier temporaire, calendrier-recette/) : il se reporte à la main dans docs/recette.md.
 const path = require('node:path');
-const { demarrer, creerDocument, ouvrir } = require('./labo.cjs');
+const { demarrer, creerDocument, ouvrir, passerDemarrage } = require('./labo.cjs');
 const { balayer, aides, cadreSuivi, donneesDesTables } = require('./recette-balayage.cjs');
 
 const sortie = process.env.CAL_BILAN || path.join(require('node:os').tmpdir(), 'calendrier-recette');
@@ -45,8 +45,7 @@ const evenements = {
     await page.waitForTimeout(400);
   };
   await panneau();
-  await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'visible' });
-  await cadre.click('#app-setup-window .pp-modal-primary');
+  await passerDemarrage(cadre);
   await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'hidden' });
   await a.agendas();
   await cadre.click('.side-add-agenda');

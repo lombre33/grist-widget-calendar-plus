@@ -4,7 +4,7 @@
 // Lancer Grist (`sh test/grist/lancer-grist.sh`), puis `node test/grist/essai-fiche-par-agenda.cjs`.
 const path = require('node:path');
 const assert = require('node:assert/strict');
-const { demarrer, creerDocument, ouvrir } = require('./labo.cjs');
+const { demarrer, creerDocument, ouvrir, passerDemarrage } = require('./labo.cjs');
 
 const sortie = process.env.CAL_CAPTURES || path.join(__dirname, 'captures');
 const resultats = [];
@@ -59,8 +59,7 @@ const vue = { id: 'Evenements', colonnes: [{ id: 'Titre', type: 'Text' }, { id: 
   await essai('deux agendas, un événement dans chacun, « Communication » ouvert et « Formations » coché', async () => {
     doc = await creerDocument(labo, { nom: 'Fiche par agenda', tables: [vue], tableWidget: 'Evenements' });
     cadre = await ouvrir(labo, doc);
-    await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'visible' });
-    await cadre.click('#app-setup-window .pp-modal-primary');
+    await passerDemarrage(cadre);
     await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'hidden' });
     formations = await nouvelAgenda('Formations');
     communication = await nouvelAgenda('Communication', 'evenements-innovation');

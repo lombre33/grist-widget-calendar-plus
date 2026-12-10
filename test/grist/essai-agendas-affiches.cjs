@@ -5,7 +5,7 @@
 // `node test/grist/essai-agendas-affiches.cjs`.
 const path = require('node:path');
 const assert = require('node:assert/strict');
-const { demarrer, creerDocument, ouvrir } = require('./labo.cjs');
+const { demarrer, creerDocument, ouvrir, passerDemarrage } = require('./labo.cjs');
 
 const sortie = process.env.CAL_CAPTURES || path.join(__dirname, 'captures');
 const resultats = [];
@@ -60,8 +60,7 @@ const vue = { id: 'Evenements', colonnes: [{ id: 'Titre', type: 'Text' }, { id: 
   await essai('deux agendas, « Formations » puis « Communication » (modèle PUI, modéré) ; un événement dans chacun', async () => {
     doc = await creerDocument(labo, { nom: 'Agendas affichés', tables: [vue], tableWidget: 'Evenements' });
     cadre = await ouvrir(labo, doc);
-    await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'visible' });
-    await cadre.click('#app-setup-window .pp-modal-primary');
+    await passerDemarrage(cadre);
     await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'hidden' });
     formations = await nouvelAgenda('Formations');
     communication = await nouvelAgenda('Communication', 'evenements-innovation');

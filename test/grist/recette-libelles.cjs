@@ -19,7 +19,7 @@ const FRANCAIS = ['semaine', 'mois', 'jour', 'jours', 'année', 'annuler', 'rét
   'les', 'des', 'une', 'pour', 'avec', 'dans', 'sans', 'événement', 'événements', 'colonne', 'colonnes', 'créer', 'réglages', 'liste', 'fiche', 'titre', 'début', 'fin', 'lieu'];
 const MOTS_ANGLAIS = new Set(ANGLAIS.filter(m => !COMMUNS.has(m)));
 const MOTS_FRANCAIS = new Set(FRANCAIS);
-const PREFIXES_CLES = 'app|menu|bar|side|attr|recap|export|mod|agenda|setup|trash|repeat|keys|card|bubble|create|macro|feeds|ui|cal|fold|when|fields|people|notice|time|view|display';
+const PREFIXES_CLES = 'app|menu|bar|side|attr|recap|export|mod|agenda|setup|trash|repeat|keys|card|bubble|create|macro|feeds|ui|cal|fold|when|fields|people|notice|time|view|display|start|col|done';
 const CLE = new RegExp(`\\b(?:${PREFIXES_CLES})\\.[a-z][A-Za-z]+(?:\\.[A-Za-z]+)*\\b`);
 const TROU = /\bundefined\b|\bnull\b|\bNaN\b|\[object Object\]|\{[A-Za-z|]+\}|Invalid Date/;
 const TECHNIQUE = /\b[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]+\b/;

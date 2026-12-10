@@ -4,7 +4,7 @@
 // (`sh test/grist/lancer-grist.sh`), puis `node test/grist/essai-corbeille-agendas.cjs`.
 const path = require('node:path');
 const assert = require('node:assert/strict');
-const { demarrer, creerDocument, ouvrir } = require('./labo.cjs');
+const { demarrer, creerDocument, ouvrir, passerDemarrage } = require('./labo.cjs');
 
 const sortie = process.env.CAL_CAPTURES || path.join(__dirname, 'captures');
 const resultats = [];
@@ -72,8 +72,7 @@ const vue = { id: 'Evenements', colonnes: [{ id: 'Titre', type: 'Text' }, { id: 
   await essai('deux agendas, « Équipe » puis « PUI » ; un événement d\'« Équipe » et deux de « PUI » à la corbeille, chacun depuis son agenda', async () => {
     doc = await creerDocument(labo, { nom: 'Corbeille par agenda', tables: [vue], tableWidget: 'Evenements' });
     cadre = await ouvrir(labo, doc);
-    await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'visible' });
-    await cadre.click('#app-setup-window .pp-modal-primary');
+    await passerDemarrage(cadre);
     await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'hidden' });
     const equipe = await nouvelAgenda('Équipe');
     await aLaCorbeille(equipe, [{ titre: 'Réunion', type: 'Conférence' }]);

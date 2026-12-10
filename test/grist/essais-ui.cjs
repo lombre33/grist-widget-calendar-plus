@@ -2,7 +2,7 @@
 // relu au rechargement, Annuler ; « Pour moi » reste dans le navigateur ; en accès « Lire la table », la case « Pour tous » ne casse rien.
 // Lancer Grist (`sh test/grist/lancer-grist.sh`), puis `node test/grist/essais-ui.cjs` (CAL_ESSAIS= filtre par nom).
 const assert = require('node:assert/strict');
-const { demarrer, creerDocument, ouvrir, menuAgenda } = require('./labo.cjs');
+const { demarrer, creerDocument, ouvrir, menuAgenda, passerDemarrage } = require('./labo.cjs');
 
 const filtre = (process.env.CAL_ESSAIS || '').split(',').map(x => x.trim()).filter(Boolean);
 const resultats = [];
@@ -32,8 +32,7 @@ const evenements = {
   // Document neuf : la fenêtre des colonnes s'ouvre seule, on l'enregistre ; ensuite le calendrier se dessine.
   const pret = async (cadre, neuf = false) => {
     if (neuf) {
-      await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'visible' });
-      await cadre.click('#app-setup-window .pp-modal-primary');
+      await passerDemarrage(cadre);
       await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'hidden' });
     }
     await cadre.locator('.cal-evt, .cal-bloc', { hasText: 'Atelier' }).first().waitFor();

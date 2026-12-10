@@ -273,3 +273,38 @@ test('« Enregistrer » refusé (nom déjà pris) : la raison s\'amène dans la 
     await page.contexte.close();
   }
 });
+
+// Retour d'Antoine du 10/12/2026 : « Enregistrer » sur une table dont le Titre et le Début ne se devinent pas disait « Choisissez une colonne pour {role}. » en rouge dans le pied.
+// Le pied nomme maintenant le champ, la ligne du champ s'ouvre dans le réglage, le clavier va à son premier choix.
+test('« Enregistrer » avec un Titre ou un Début qui manque : le pied nomme le champ (jamais « {role} »), son réglage s\'ouvre et le clavier y va, en français et en anglais', async () => {
+  const page = await banc.ouvrir({ largeur: 1100, hauteur: 700 });
+  try {
+    const win = await fenetre(page, { Notes: { columns: [colonne('Cree_le', 'DateTime:UTC'), colonne('Modifie_le', 'DateTime:UTC'), colonne('Chiffre', 'Numeric')] } });
+    const pied = win.locator('.app-win-note');
+    assert.equal(await win.locator('.pp-modal-primary').getAttribute('aria-disabled'), 'true', 'Enregistrer est grisé tant que le Titre manque');
+    assert.equal(await win.locator('.pp-modal-primary').getAttribute('title'), 'Choisissez une colonne pour le champ « Titre ».', 'l\'infobulle nomme le champ aussi');
+    assert.equal(await win.locator('[data-card="role:title"]').getAttribute('title'), 'Choisissez une colonne pour le champ « Titre ».', 'et la ligne du champ');
+    await win.locator('.pp-modal-primary').click({ force: true });
+    const texte = await pied.innerText();
+    assert.equal(texte, 'Choisissez une colonne pour le champ « Titre ».');
+    assert.doesNotMatch(texte, /[{}]/);
+    assert.equal(await pied.getAttribute('role'), 'alert');
+    assert.equal(await win.locator('[data-card="role:title"]').getAttribute('aria-pressed'), 'true', 'la ligne du champ manquant est choisie : son réglage s\'ouvre');
+    assert.equal(await win.locator('.setup-editor-title').innerText(), 'Titre');
+    assert.equal(await win.locator('.setup-chip').first().evaluate(el => el === document.activeElement || el.getAttribute('aria-disabled') === 'true'), true);
+    assert.deepEqual(await page.evaluate(() => globalThis.appels), [], 'rien n\'est écrit');
+    // Le Début ensuite : le même refus, pour l'autre champ, en anglais.
+    await page.evaluate(() => document.getElementById('app-setup-window')?.remove());
+    const anglais = await banc.ouvrir({ largeur: 1100, hauteur: 700, langue: 'en' });
+    try {
+      await anglais.evaluate(async () => { (await import('/kit/js/i18n.js')).I18n.setLanguage('en'); });
+      const w2 = await fenetre(anglais, { Notes: { columns: [colonne('Nom', 'Text'), colonne('Chiffre', 'Numeric')] } });
+      await w2.locator('[data-card="role:start"]').click();
+      await w2.locator('.pp-modal-primary').click({ force: true });
+      assert.equal(await w2.locator('.app-win-note').innerText(), 'Choose a column for the "Start" field.');
+    } finally { await anglais.contexte.close(); }
+    assert.deepEqual(page.erreurs, []);
+  } finally {
+    await page.contexte.close();
+  }
+});

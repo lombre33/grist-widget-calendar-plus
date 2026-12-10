@@ -4,7 +4,7 @@
 // Lancer Grist (`sh test/grist/lancer-grist.sh`), puis `node test/grist/essai-circuit.cjs` (CAL_ESSAIS= filtre par nom).
 const path = require('node:path');
 const assert = require('node:assert/strict');
-const { demarrer, creerDocument, ouvrir } = require('./labo.cjs');
+const { demarrer, creerDocument, ouvrir, passerDemarrage } = require('./labo.cjs');
 
 const sortie = process.env.CAL_CAPTURES || path.join(__dirname, 'captures');
 const filtre = (process.env.CAL_ESSAIS || '').split(',').map(x => x.trim()).filter(Boolean);
@@ -49,8 +49,7 @@ const MOI = 'You <labo@example.test>'; // la personne du labo, telle que Grist l
   await essai('l\'agenda PUI naît en deux étapes : l\'établissement (Organisateur) valide, puis l\'administration publie ; « À modérer » le dit sur chaque événement', async () => {
     doc = await creerDocument(labo, { nom: 'Circuit', tables: [vue], tableWidget: 'Evenements' });
     cadre = await ouvrir(labo, doc);
-    await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'visible' });
-    await cadre.click('#app-setup-window .pp-modal-primary');
+    await passerDemarrage(cadre);
     await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'hidden' });
     if (!(await cadre.locator('#side').isVisible())) await cadre.click('#app-side-toggle');
     await cadre.click('.side-add-agenda');

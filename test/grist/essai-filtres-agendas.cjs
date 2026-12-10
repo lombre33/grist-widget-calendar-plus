@@ -6,7 +6,7 @@
 // `node test/grist/essai-filtres-agendas.cjs`.
 const path = require('node:path');
 const assert = require('node:assert/strict');
-const { demarrer, creerDocument, ouvrir } = require('./labo.cjs');
+const { demarrer, creerDocument, ouvrir, passerDemarrage } = require('./labo.cjs');
 
 const sortie = process.env.CAL_CAPTURES || path.join(__dirname, 'captures');
 const resultats = [];
@@ -73,8 +73,7 @@ const vue = { id: 'Evenements', colonnes: [{ id: 'Titre', type: 'Text' }, { id: 
   await essai('trois agendas du document, cinq événements ; « Presse » (le dernier créé) s\'ouvre, puis « Communication » est mis en tête', async () => {
     doc = await creerDocument(labo, { nom: 'Filtres par agenda', tables: [vue], tableWidget: 'Evenements' });
     cadre = await ouvrir(labo, doc);
-    await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'visible' });
-    await cadre.click('#app-setup-window .pp-modal-primary');
+    await passerDemarrage(cadre);
     await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'hidden' });
     absences = await nouvelAgenda('Absences', 'conges-absences');
     communication = await nouvelAgenda('Communication', 'evenements-innovation');

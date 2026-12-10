@@ -30,6 +30,15 @@ test('noms techniques, clés de texte et trous se voient', () => {
   assert.deepEqual(regles(['Invalid Date']), ['trou']);
 });
 
+// 0.87.0 : le démarrage a ses clés (start.*), « Colonnes et attributs » les siennes (col.*), les gestes enregistrés les leurs (done.*) : une clé qui s'affiche telle quelle se voit.
+test('les clés du démarrage, des colonnes et des gestes se voient aussi', () => {
+  assert.ok(regles(['start.table.ok']).includes('clé de texte'));
+  assert.ok(regles(['col.error.missing']).includes('clé de texte'));
+  assert.ok(regles(['done.keepHint']).includes('clé de texte'));
+  assert.deepEqual(regles(['Choisissez une colonne pour le champ « {role} ».']), ['trou'], 'le trou du 10/12 : {role} se voit');
+  assert.deepEqual(regles(['Choisissez une colonne pour le champ « Début ».']), []);
+});
+
 test('les mots d\'interface anglais dans l\'app en français, et pas ceux que les deux langues partagent', () => {
   assert.deepEqual(regles(['Save']), ['mot anglais']);
   assert.deepEqual(regles(['More options']), ['mot anglais']);

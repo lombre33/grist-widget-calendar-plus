@@ -2,7 +2,7 @@
 // depuis la galerie de widgets (un `widgetId`, aucune adresse), et deux calendriers sur la même table. Dans GFS : mesuré dans le labo de GFS (son courtier). Lancer Grist avec la galerie :
 // `CAL_GALERIE=1 CAL_PORT=8790 sh test/grist/lancer-grist.sh`, puis `CAL_PORT=8790 node test/grist/essai-modes.cjs`.
 const assert = require('node:assert/strict');
-const { demarrer, creerDocument, ouvrir, GRIST } = require('./labo.cjs');
+const { demarrer, creerDocument, ouvrir, GRIST, passerDemarrage } = require('./labo.cjs');
 
 const resultats = [];
 async function essai(nom, fn) {
@@ -22,8 +22,7 @@ const evenements = { id: 'Evenements', colonnes: [{ id: 'Titre', type: 'Text' },
   };
   const cadres = () => page.frames().filter(f => f.url().startsWith(new URL(labo.widget).origin));
   const enregistrerColonnes = async cadre => {
-    await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'visible' });
-    await cadre.click('#app-setup-window .pp-modal-primary');
+    await passerDemarrage(cadre);
     await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'hidden' });
     await page.waitForTimeout(1500);
   };

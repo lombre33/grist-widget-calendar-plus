@@ -3,18 +3,20 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
-const { demarrer, creerDocument, ouvrir, nouvelAttribut } = require('./labo.cjs');
+const { demarrer, creerDocument, ouvrir, nouvelAttribut, passerDemarrage } = require('./labo.cjs');
 
 const sortie = process.env.CAL_CAPTURES || path.join(__dirname, 'captures');
 fs.mkdirSync(sortie, { recursive: true });
 const filtre = (process.env.CAL_ESSAIS || '').split(',').map(x => x.trim()).filter(Boolean);
 const resultats = [];
-// Ce que la fenêtre « Colonnes et attributs » a choisi : la table lue, ou la colonne d'un rôle (sa carte de l'essentiel).
-// La couleur n'a pas de carte de l'essentiel : c'est l'attribut qui « sert de type » (badge « type »).
+// Ce que le démarrage a choisi (0.87.0) : la table de l'étape 1, ou la colonne d'un rôle de l'étape 2 (les facultatifs se déplient au besoin). Le type (couleur) n'est plus du démarrage :
+// c'est l'attribut qui « sert de type », réglé dans « Colonnes et attributs ».
 const choisi = async (cadre, role) => {
-  if (role === 'table') return cadre.locator('#setup-table').getAttribute('data-table');
-  if (role === 'color') return (await cadre.locator('.setup-li[data-type="true"]').count()) ? cadre.locator('.setup-li[data-type="true"]').getAttribute('data-col') : '';
-  return cadre.locator(`[data-card="role:${role}"]`).getAttribute('data-col');
+  const fenetre = cadre.locator('#app-start-window');
+  if (role === 'table') return fenetre.locator('.start-table[aria-checked="true"]').getAttribute('data-table');
+  if (!(await fenetre.locator('#start-col-title').count())) await fenetre.locator('#start-ok').click();
+  if (!(await fenetre.locator(`#start-col-${role}`).count())) await fenetre.locator('#start-more').click();
+  return fenetre.locator(`#start-col-${role}`).inputValue();
 };
 const innerWidthOf = largeur => (largeur >= 900 ? 'push' : 'over');
 async function essai(nom, fn) {
@@ -105,10 +107,9 @@ const agenda = {
     await cadre.locator('#app-views-menu [role="menuitem"]', { hasText: 'Semaine' }).click();
     await cadre.waitForSelector('.cal-colonne');
   };
-  const enregistrer = async cadre => {
-    await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'visible' });
-    await cadre.click('#app-setup-window .pp-modal-primary');
-    await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'hidden' });
+  // Depuis la 0.87.0 l'ouverture sans réglage est le démarrage (table, puis Titre et Début), plus « Colonnes et attributs » : `enregistrer` le traverse avec ce que l'app a reconnu.
+  const enregistrer = async (cadre, options) => {
+    await passerDemarrage(cadre, options);
     // Une pastille (Mois) ou un bloc (Semaine, Jour) : la vue choisie reste d'une ouverture à l'autre (cal_view).
     await cadre.waitForSelector('.cal-evt, .cal-bloc');
   };
@@ -121,22 +122,23 @@ const agenda = {
     await page.waitForTimeout(800);
   };
 
-  await essai('premier lancement : la fenêtre des colonnes s\'ouvre avec les colonnes reconnues, rien n\'est écrit avant « Enregistrer »', async () => {
+  await essai('premier lancement : le démarrage s\'ouvre avec la table et les colonnes reconnues, rien n\'est écrit avant « Afficher le calendrier »', async () => {
     const { doc, cadre } = await ouvrirCal();
-    await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'visible' });
-    assert.deepEqual([await choisi(cadre, 'table'), await choisi(cadre, 'title'), await choisi(cadre, 'start'), await choisi(cadre, 'end'), await choisi(cadre, 'color'), await choisi(cadre, 'place'), await choisi(cadre, 'person')], ['Evenements', 'Titre', 'Debut', 'Fin', 'Type', '', 'Qui']);
-    await cadre.click('[data-card="role:start"]');
-    assert.equal(await cadre.locator('.setup-chip[data-value="Note"]').getAttribute('aria-disabled'), 'true', 'une colonne de texte est grisée pour Début, pas retirée');
+    await cadre.waitForSelector('#app-start-window .pp-modal-box', { state: 'visible' });
+    assert.equal(await cadre.locator('#app-setup-window .pp-modal-box').isVisible(), false, 'la grosse fenêtre ne s\'ouvre plus d\'elle-même');
+    assert.deepEqual([await choisi(cadre, 'table'), await choisi(cadre, 'title'), await choisi(cadre, 'start'), await choisi(cadre, 'end'), await choisi(cadre, 'place'), await choisi(cadre, 'person')], ['Evenements', 'Titre', 'Debut', 'Fin', '', 'Qui']);
+    assert.equal(await cadre.locator('#start-col-start option[value="Note"]').getAttribute('disabled') !== null, true, 'une colonne de texte est grisée pour Début, pas retirée');
     const sections = await doc.api.table(doc.id, '_grist_Views_section');
     assert.ok(!sections.some(s => String(s.fields.options || '').includes('cal_mapping')), 'aucun réglage écrit à l\'ouverture');
     await shot('colonnes');
-    await enregistrer(cadre);
-    assert.match(await cadre.locator('.app-notice').innerText(), /Enregistrer/, 'l\'avis dit de garder le choix dans Grist');
-    const attente = await doc.api.table(doc.id, '_grist_Views_section');
-    assert.ok(!attente.some(s => String(s.fields.options || '').includes('cal_mapping')), 'Grist garde le réglage en attente de son propre « Enregistrer »');
+    await cadre.click('#start-ok');
+    await cadre.waitForSelector('#app-start-window .pp-modal-box', { state: 'hidden' });
+    await cadre.waitForSelector('.cal-evt, .cal-bloc');
+    // Ce Grist laisse le widget écrire ses réglages lui-même (keptInView) : l'avis le dit en une phrase, sans demander le « Enregistrer » de Grist ; sinon il l'ajoute.
+    assert.match(await cadre.locator('.app-notice').innerText(), /Calendrier prêt : il lit la table « Evenements »/);
     await garderDansGrist();
     const apres = await doc.api.table(doc.id, '_grist_Views_section');
-    assert.ok(apres.some(s => String(s.fields.options || '').includes('cal_mapping')), 'le réglage est écrit au clic « Enregistrer » de Grist');
+    assert.ok(apres.some(s => String(s.fields.options || '').includes('cal_mapping')), 'le réglage est écrit dans la vue');
   });
 
   await essai('lecture : jours, fin incluse, couleur du choix, personne de la référence, plateau « Sans date » ; rouvert, le réglage tient', async () => {
@@ -196,12 +198,8 @@ const agenda = {
 
   await essai('DateTime : l\'heure du fuseau de la colonne (9 h 30 à Paris pour 8 h 30 UTC en hiver, 10 h 30 en été)', async () => {
     const { doc, cadre } = await ouvrirCal();
-    await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'visible' });
-    await cadre.click('[data-card="role:end"]');
-    await cadre.click('.setup-chip[data-value=""]');
-    await cadre.click('[data-card="role:start"]');
-    await cadre.click('.setup-chip[data-value="Heure"]');
-    await cadre.click('#app-setup-window .pp-modal-primary');
+    // La Fin ôtée, le Début pris sur la colonne « Heure » (DateTime) : posés dans le démarrage, avant « Afficher le calendrier ».
+    await passerDemarrage(cadre, { colonnes: { start: 'Heure', end: '' } });
     const atelier = cadre.locator('.cal-evt', { hasText: 'Atelier' }).first();
     await atelier.waitFor();
     const texte = await atelier.innerText();
@@ -419,9 +417,8 @@ const agenda = {
     const doc = await creerDocument(labo, { tables: [salles, programme], tableWidget: 'Programme' });
     const avant = await doc.api.table(doc.id, 'Programme');
     const cadre = await ouvrir(labo, doc);
-    await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'visible' });
+    await cadre.waitForSelector('#app-start-window .pp-modal-box', { state: 'visible' });
     assert.equal(await choisi(cadre, 'place'), 'Lieu', 'une colonne « Lieu » est reconnue par son nom, même en Référence');
-    assert.equal(await choisi(cadre, 'color'), 'Type', 'la Catégorie : l\'attribut qui sert de type');
     await enregistrer(cadre);
     await vueSemaine(cadre);
     const ecart = decalageParis(lundi + JOUR) / 3600;
@@ -454,20 +451,21 @@ const agenda = {
   const ouvrirSansTable = async () => {
     const doc = await creerDocument(labo, { tables: [notes], tableWidget: 'Notes' });
     const cadre = await ouvrir(labo, doc);
-    await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'visible' });
+    await cadre.waitForSelector('#app-start-window .pp-modal-box', { state: 'visible' });
     return { doc, cadre };
   };
   const mappingEcrit = async doc => (await doc.api.table(doc.id, '_grist_Views_section')).some(v => String(v.fields.options || '').includes('cal_mapping'));
 
-  await essai('table manquante : « Créer la table Événements » crée la table, ses sept colonnes et sa page, les relie seule ; rien d\'autre avant « Enregistrer » ; un événement créé y va', async () => {
+  await essai('table manquante : « Créer la table Événements » crée la table, ses sept colonnes et sa page, les relie seule ; rien d\'autre avant « Afficher le calendrier » ; un événement créé y va', async () => {
     const { doc, cadre } = await ouvrirSansTable();
-    assert.match(await cadre.locator('.columns-new').innerText(), /Aucune table de ce document n'a un titre et une date/);
+    assert.match(await cadre.locator('#app-start-window .start-none').innerText(), /Aucune table de ce document n'a un titre et une date/);
+    assert.equal(await cadre.locator('.start-table[data-table="Notes"]').getAttribute('aria-disabled'), 'true', 'Notes (aucune date) est grisée avec sa raison, pas retirée');
     await shot('table-proposee');
-    await cadre.click('#col-new');
-    await cadre.waitForSelector('#col-new-undo');
-    assert.match(await cadre.locator('.columns-new').innerText(), /Table Evenements créée, avec sa page/);
-    assert.deepEqual([await choisi(cadre, 'table'), await choisi(cadre, 'title'), await choisi(cadre, 'start'), await choisi(cadre, 'end'), await choisi(cadre, 'color'), await choisi(cadre, 'place'), await choisi(cadre, 'person'), await choisi(cadre, 'description')],
-      ['Evenements', 'Titre', 'Debut', 'Fin', 'Categorie', 'Lieu', 'Personne', 'Description']);
+    await cadre.click('#start-create');
+    await cadre.waitForSelector('#start-new-undo');
+    assert.match(await cadre.locator('.start-created').innerText(), /Table Evenements créée, avec sa page/);
+    assert.deepEqual([await choisi(cadre, 'title'), await choisi(cadre, 'start'), await choisi(cadre, 'end'), await choisi(cadre, 'place'), await choisi(cadre, 'person'), await choisi(cadre, 'description')],
+      ['Titre', 'Debut', 'Fin', 'Lieu', 'Personne', 'Description']);
     assert.deepEqual(await doc.api.tables(doc.id), ['Table1', 'Notes', 'Evenements'], 'Table1 : celle de tout document neuf');
     const colonnes = await doc.api.colonnes(doc.id, 'Evenements');
     assert.deepEqual(colonnes.map(c => [c.id, c.fields.label, c.fields.type.split(':')[0], c.fields.isFormula]), [['Titre', 'Titre', 'Text', false], ['Debut', 'Début', 'DateTime', false],
@@ -476,10 +474,10 @@ const agenda = {
     const pages = async () => (await doc.api.table(doc.id, '_grist_Views')).map(v => v.fields.name);
     assert.equal((await pages()).filter(n => n === 'Evenements').length, 1, 'sa page, comme « Ajouter une table » de Grist');
     assert.deepEqual(await doc.api.table(doc.id, 'Evenements'), [], 'aucune ligne');
-    assert.equal(await mappingEcrit(doc), false, 'aucun réglage de la vue avant « Enregistrer »');
+    assert.equal(await mappingEcrit(doc), false, 'aucun réglage de la vue avant « Afficher le calendrier »');
     await shot('table-creee');
-    await cadre.click('#app-setup-window .pp-modal-primary');
-    await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'hidden' });
+    await cadre.click('#start-ok');
+    await cadre.waitForSelector('#app-start-window .pp-modal-box', { state: 'hidden' });
     await cadre.click('#app-create');
     await cadre.fill('.app-create-title', 'Premier rendez-vous');
     await cadre.click('.app-create .app-primary');
@@ -488,21 +486,21 @@ const agenda = {
     assert.deepEqual((await doc.api.table(doc.id, 'Notes')).map(l => l.fields.Texte), ['à garder']);
   });
 
-  await essai('table manquante : « Annuler » ne retire pas une table qui a reçu une ligne ; vide, il la retire avec sa page et la fenêtre revient à la table d\'avant', async () => {
+  await essai('table manquante : « Annuler la création » ne retire pas une table qui a reçu une ligne ; vide, il la retire avec sa page et le démarrage revient à la première étape', async () => {
     const { doc, cadre } = await ouvrirSansTable();
-    await cadre.click('#col-new');
-    await cadre.waitForSelector('#col-new-undo');
+    await cadre.click('#start-create');
+    await cadre.waitForSelector('#start-new-undo');
     await doc.api.actions(doc.id, [['AddRecord', 'Evenements', null, { Titre: 'écrit dans Grist' }]]);
-    await cadre.click('#col-new-undo');
-    await cadre.locator('.columns-new', { hasText: 'a reçu des lignes' }).waitFor();
+    await cadre.click('#start-new-undo');
+    await cadre.locator('.start-note', { hasText: 'a reçu des lignes' }).waitFor();
     assert.deepEqual(await doc.api.tables(doc.id), ['Table1', 'Notes', 'Evenements'], 'la table et sa ligne restent');
     await doc.api.actions(doc.id, [['RemoveRecord', 'Evenements', 1]]);
-    await cadre.click('#col-new-undo');
-    await cadre.locator('.columns-new', { hasText: 'retirée du document' }).waitFor();
+    await cadre.click('#start-new-undo');
+    await cadre.locator('.start-note', { hasText: 'retirée du document' }).waitFor();
     assert.deepEqual(await doc.api.tables(doc.id), ['Table1', 'Notes']);
     assert.ok(!(await doc.api.table(doc.id, '_grist_Views')).some(v => v.fields.name === 'Evenements'), 'sa page part avec elle');
-    assert.equal(await choisi(cadre, 'table'), 'Notes');
-    assert.equal(await cadre.locator('#col-new').getAttribute('aria-disabled'), 'false', 'on peut la recréer');
+    assert.equal(await cadre.locator('#start-create').getAttribute('aria-disabled'), 'false', 'on peut la recréer');
+    assert.equal(await cadre.locator('#start-ok').getAttribute('aria-disabled'), 'true', 'rien à afficher tant qu\'aucune table ne convient');
     assert.equal(await mappingEcrit(doc), false);
   });
 
@@ -514,8 +512,7 @@ const agenda = {
     const doc = await creerDocument(labo, { tables: [annuaire, equipe, agenda], tableWidget: 'Agenda' });
     const cadre = await ouvrir(labo, doc);
     // « Enregistrer » sans attendre une vue en particulier : celle que les essais d'avant ont laissée (l'Année) n'a ni pastille ni bloc.
-    await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'visible' });
-    await cadre.click('#app-setup-window .pp-modal-primary');
+    await passerDemarrage(cadre);
     await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'hidden' });
     await garderDansGrist();
     const lots = await cadre.evaluate(async () => {

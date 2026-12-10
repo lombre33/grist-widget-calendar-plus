@@ -13,7 +13,7 @@ const mark = (cls, title) => h('span', { class: `setup-mark ${cls}`, title, 'ari
 function roleRow(info, { t, selected, onPick }) {
   const sub = info.label ?? t('setup.unset');
   return h('button', { type: 'button', class: `setup-li${info.problem ? ' is-problem' : ''}`, 'aria-pressed': String(selected === info.key), dataset: { card: info.key, col: info.colId ?? '' },
-    title: info.problem ? t(info.problem) : t('setup.roleTip', { role: t(`col.role.${info.role}`), column: sub }), on: { click: () => onPick(info.key) } },
+    title: info.problem ? t(info.problem, { role: t(`col.role.${info.role}`) }) : t('setup.roleTip', { role: t(`col.role.${info.role}`), column: sub }), on: { click: () => onPick(info.key) } },
   iconOf(ROLE_ICONS[info.role] ?? 'text'), h('span', { class: 'setup-card-name' }, t(`col.role.${info.role}`)), info.required ? h('span', { class: 'setup-badge' }, t('setup.required')) : null,
   h('small', { class: 'setup-card-sub' }, sub));
 }

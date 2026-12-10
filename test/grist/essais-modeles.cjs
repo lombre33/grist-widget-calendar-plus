@@ -6,7 +6,7 @@
 const path = require('node:path');
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
-const { demarrer, creerDocument, ouvrir, menuAgenda } = require('./labo.cjs');
+const { demarrer, creerDocument, ouvrir, menuAgenda, passerDemarrage } = require('./labo.cjs');
 
 const root = path.resolve(__dirname, '../..');
 const sortie = process.env.CAL_CAPTURES || path.join(__dirname, 'captures');
@@ -33,8 +33,7 @@ const CATALOGUE = JSON.parse(fs.readFileSync(path.join(root, 'modeles/modeles.js
   const shot = nom => page.screenshot({ path: path.join(sortie, `grist-modeles-${nom}.png`) });
   const attendre = async (fn, ms = 10000) => { const fin = Date.now() + ms; let v; while (Date.now() < fin) { v = await fn().catch(() => null); if (v) return v; await page.waitForTimeout(250); } return v; };
   const pret = async cadre => {
-    await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'visible' });
-    await cadre.click('#app-setup-window .pp-modal-primary');
+    await passerDemarrage(cadre);
     await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'hidden' });
     await cadre.locator('#calendar', { hasText: 'Atelier' }).waitFor({ state: 'attached' }).catch(async error => { await shot('pret'); throw error; });
   };

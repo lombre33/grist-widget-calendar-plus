@@ -2,7 +2,7 @@
 // « Temps passé », événements passés estompés, curseur. Lancer Grist (`sh test/grist/lancer-grist.sh`), puis `node test/grist/essais-0312.cjs` (CAL_ESSAIS= filtre par nom).
 const path = require('node:path');
 const assert = require('node:assert/strict');
-const { demarrer, creerDocument, ouvrir, nouvelAttribut } = require('./labo.cjs');
+const { demarrer, creerDocument, ouvrir, nouvelAttribut, passerDemarrage } = require('./labo.cjs');
 
 const sortie = process.env.CAL_CAPTURES || path.join(__dirname, 'captures');
 const filtre = (process.env.CAL_ESSAIS || '').split(',').map(x => x.trim()).filter(Boolean);
@@ -54,8 +54,7 @@ const taches = { id: 'Taches', colonnes: [{ id: 'Tache', type: 'Text' }, { id: '
   await essai('colonnes enregistrées : gardées dans la vue sans le bouton « Enregistrer » de Grist, et relues au rechargement', async () => {
     doc = await creerDocument(labo, { tables: [evenements, taches], tableWidget: 'Evenements' });
     cadre = await ouvrir(labo, doc);
-    await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'visible' });
-    await cadre.click('#app-setup-window .pp-modal-primary');
+    await passerDemarrage(cadre);
     await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'hidden' });
     await cadre.locator('.cal-evt, .cal-bloc', { hasText: 'Atelier' }).first().waitFor();
     assert.equal((await options(doc))?.cal_table, 'Evenements', 'écrit dans la ligne de la vue');

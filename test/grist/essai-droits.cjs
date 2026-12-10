@@ -10,7 +10,7 @@ process.env.CAL_CSP_GRIST = '1';
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
-const { serveur, creerDocument, ouvrir, api, menuAgenda, GRIST } = require('./labo.cjs');
+const { serveur, creerDocument, ouvrir, api, menuAgenda, GRIST, passerDemarrage } = require('./labo.cjs');
 
 const sortie = process.env.CAL_CAPTURES || path.join(__dirname, 'captures');
 const resultats = [];
@@ -67,8 +67,7 @@ async function personne(navigateur, widget, email) {
   await essai('la propriétaire crée un agenda : la preuve rend 200, elle administre (« Colonnes et attributs » permis, « Pour tous » réglable, raison des propriétaires dans l\'introduction)', async () => {
     doc = await creerDocument(proprio, { nom: 'Droits', tables: [evenements], tableWidget: 'Evenements' });
     const cadre = await ouvrir(proprio, doc);
-    await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'visible' });
-    await cadre.click('#app-setup-window .pp-modal-primary');
+    await passerDemarrage(cadre);
     await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'hidden' });
     await volet(cadre);
     await cadre.click('.side-add-agenda');

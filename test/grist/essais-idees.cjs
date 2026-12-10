@@ -3,7 +3,7 @@
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const { readFile } = require('node:fs/promises');
-const { demarrer, creerDocument, ouvrir } = require('./labo.cjs');
+const { demarrer, creerDocument, ouvrir, passerDemarrage } = require('./labo.cjs');
 
 const sortie = process.env.CAL_CAPTURES || path.join(__dirname, 'captures');
 const filtre = (process.env.CAL_ESSAIS || '').split(',').map(x => x.trim()).filter(Boolean);
@@ -56,10 +56,13 @@ const taches = {
   const ouvrirRdv = async () => {
     const doc = await creerDocument(labo, { tables: [rdv], tableWidget: 'Rdv' });
     const cadre = await ouvrir(labo, doc);
-    await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'visible' });
-    assert.equal(await cadre.locator('[data-card="role:description"]').getAttribute('data-col'), 'Description', 'la colonne Description est reconnue par son nom');
-    await cadre.click('#app-setup-window .pp-modal-primary');
-    await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'hidden' });
+    await cadre.waitForSelector('#app-start-window .pp-modal-box', { state: 'visible' });
+    // Étape 2 du démarrage : la Description est reconnue seule par son nom (un champ facultatif, replié).
+    await cadre.click('#start-ok');
+    await cadre.click('#start-more');
+    assert.equal(await cadre.locator('#start-col-description').inputValue(), 'Description', 'la colonne Description est reconnue par son nom');
+    await cadre.click('#start-ok');
+    await cadre.waitForSelector('#app-start-window .pp-modal-box', { state: 'hidden' });
     await cadre.click('#app-views');
     await cadre.locator('#app-views-menu [role="menuitem"]', { hasText: 'Semaine' }).click();
     await cadre.locator('.cal-bloc', { hasText: 'Point' }).waitFor();
@@ -163,8 +166,7 @@ const taches = {
   await essai('« Superposer une table » : les tâches (Échéance seule) s\'ajoutent par-dessus, grises et en lecture seule ; rien ne s\'écrit dans les tables ; Annuler les retire', async () => {
     const doc = await creerDocument(labo, { tables: [rdv, gens, taches], tableWidget: 'Rdv' });
     const cadre = await ouvrir(labo, doc);
-    await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'visible' });
-    await cadre.click('#app-setup-window .pp-modal-primary');
+    await passerDemarrage(cadre);
     await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'hidden' });
     await cadre.click('#app-views');
     await cadre.locator('#app-views-menu [role="menuitem"]', { hasText: 'Semaine' }).click();

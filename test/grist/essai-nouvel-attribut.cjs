@@ -4,7 +4,7 @@
 // Lancer Grist (`sh test/grist/lancer-grist.sh`), puis `node test/grist/essai-nouvel-attribut.cjs`.
 const path = require('node:path');
 const assert = require('node:assert/strict');
-const { demarrer, creerDocument, ouvrir } = require('./labo.cjs');
+const { demarrer, creerDocument, ouvrir, passerDemarrage } = require('./labo.cjs');
 
 const sortie = process.env.CAL_CAPTURES || path.join(__dirname, 'captures');
 const resultats = [];
@@ -30,8 +30,7 @@ const evenements = { id: 'Evenements', colonnes: [{ id: 'Titre', type: 'Text' },
   await essai('la roue ne porte plus « Colonnes et attributs » ni « Ajouter un attribut » ; le « ⋯ » de l\'agenda porte « Colonnes et attributs… »', async () => {
     doc = await creerDocument(labo, { tables: [evenements], tableWidget: 'Evenements' });
     cadre = await ouvrir(labo, doc);
-    await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'visible' });
-    await cadre.click('#app-setup-window .pp-modal-primary');
+    await passerDemarrage(cadre);
     await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'hidden' });
     await cadre.click('#app-settings');
     const roue = await cadre.locator('#app-settings-menu [role^="menuitem"]').evaluateAll(els => els.map(e => e.dataset.id));

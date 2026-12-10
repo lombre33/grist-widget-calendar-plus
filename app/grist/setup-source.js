@@ -95,7 +95,7 @@ export function setupGestures({ state, port, pending, reload, saveOption, saveAg
       if (inAgenda && (draft.tableId !== state.tableId || !saveAgenda)) throw new Error('écriture refusée : agenda.columns');
       const columns = columnsOf(draft.tableId);
       const check = verify(draft.mapping, draftedColumns(columns, draft));
-      if (!check.ok) throw new Error(`écriture refusée : col.error.${check.errors[0].reason}`);
+      if (!check.ok) throw new Error(`écriture refusée : col.error.${check.errors[0].reason} (${check.errors[0].role})`);
       const rows = rowsOf(await port.fetchTable(draft.tableId));
       const plan = setupPlan(draft, columns, rows);
       const before = currentOptions();
