@@ -64,6 +64,18 @@ test('la coquille : une heure changée dans la fiche s\'écrit par l\'hôte, ent
   assert.equal(await retime(ctx, point, { debut: '2026-12-03T10:00', fin: '2026-12-03T12:30' }), true);
   assert.equal(flashes.at(-1)[0], 'done.resize', 'la fin seule : « finit le »');
   assert.match(flashes.at(-1)[1].when, /12\sh\s30/);
+  // La poignée de gauche du Gantt ne change que le début : l'avis le dit (« commence le »), pas « déplacé ».
+  const plage = { id: 4, titre: 'Rédaction', debut: '2026-12-14', fin: '2026-12-20' };
+  assert.equal(await retime(ctx, plage, { debut: '2026-12-12', fin: '2026-12-20' }), true);
+  assert.equal(flashes.at(-1)[0], 'done.resizeStart', 'le début seul : « commence le »');
+  assert.match(flashes.at(-1)[1].when, /12 déc/);
+  const unJour = { id: 5, titre: 'Atelier', debut: '2026-12-10' };
+  assert.equal(await retime(ctx, unJour, { debut: '2026-12-08', fin: '2026-12-10' }), true);
+  assert.equal(flashes.at(-1)[0], 'done.resizeStart', 'une Fin absente vaut le jour du Début');
+  assert.equal(await retime(ctx, plage, { debut: '2026-12-14', fin: '2026-12-23' }), true);
+  assert.equal(flashes.at(-1)[0], 'done.resize', 'la fin seule : « finit le »');
+  assert.equal(await retime(ctx, plage, { debut: '2026-12-15', fin: '2026-12-21' }), true);
+  assert.equal(flashes.at(-1)[0], 'done.move', 'les deux : « déplacé »');
   ctx.adapter.move = async () => { throw new Error('denied'); };
   assert.equal(await retime(ctx, point, { debut: '2026-12-03T16:00', fin: '2026-12-03T17:00' }), false);
   assert.deepEqual(flashes.at(-1), ['refusal.rights', null]);

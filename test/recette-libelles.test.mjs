@@ -30,7 +30,7 @@ test('noms techniques, clés de texte et trous se voient', () => {
   assert.deepEqual(regles(['Invalid Date']), ['trou']);
 });
 
-// 0.87.0 : le démarrage a ses clés (start.*), « Colonnes et attributs » les siennes (col.*), les gestes enregistrés les leurs (done.*) : une clé qui s'affiche telle quelle se voit.
+// 0.88.0 : le démarrage a ses clés (start.*), « Colonnes et attributs » les siennes (col.*), les gestes enregistrés les leurs (done.*) : une clé qui s'affiche telle quelle se voit.
 test('les clés du démarrage, des colonnes et des gestes se voient aussi', () => {
   assert.ok(regles(['start.table.ok']).includes('clé de texte'));
   assert.ok(regles(['col.error.missing']).includes('clé de texte'));

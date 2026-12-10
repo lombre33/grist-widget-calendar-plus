@@ -16,7 +16,8 @@ import { importAction, importSteps } from '../feeds/import-action.js';
 import { OPTION_FEEDS, cleanFeeds, withFeed, withoutFeed } from '../feeds/feeds.js';
 import { OPTION_COLORS, cleanColors, withColor } from '../side/agendas.js';
 import { OPTION_UI, cleanHidden, sameList } from '../ui/profile.js';
-import { OPTION_OVERLAYS, cleanOverlays, overlayMapping, overlayProblem, readOverlay, withOverlay } from './overlay.js';
+import { OPTION_OVERLAYS, cleanOverlays, overlayProblem, withOverlay } from './overlay.js';
+import { readOverlays, withOverlayMove } from './overlay-source.js';
 import { scopedAction } from './agenda-files.js';
 import { agendaOfRow, displayedIds, eventsOfAgendas, stateFor, stateOfEvent } from './agenda-views.js';
 import { cachedPort, readViews, shownGestures } from './agenda-views-source.js';
@@ -121,28 +122,6 @@ async function readMacros(state, port, columns, all) {
   // Une macro ajoutée dans une autre table doit se voir aussi (comme une table superposée).
   if (macros.length && macroSpecs(columns, state.model.tables, { tableId: state.tableId, mapping: state.mapping }).some(spec => spec.target !== state.tableId)) port.watchOtherTable?.(true);
   return macros;
-}
-
-// Les tables superposées (overlay.js) : chacune lue à part ; une table disparue, sans Titre ou Début reconnus, ou illisible donne une liste vide et sa raison, jamais une erreur
-// de toute la source.
-async function readOverlays(state, port, chosen) {
-  const overlays = [];
-  for (const tableId of chosen) {
-    const problem = tableId === state.tableId ? 'overlay.main' : overlayProblem(state.model, state.tableId, tableId);
-    if (problem) { overlays.push({ tableId, mapping: null, rows: [], lines: [], unreadable: 0, problem }); continue; }
-    const columns = state.model.tables[tableId].columns;
-    try {
-      const rows = rowsOf(await port.fetchTable(tableId));
-      const mapping = overlayMapping(columns);
-      const [person, place] = ['person', 'place'].map(role => (mapping[role] ? columnOf(state.model, tableId, mapping[role]) : null));
-      const { labels } = await refReads(state, port, [person, place]);
-      overlays.push(readOverlay(splitTrash(rows, trashColumnOf(columns).column?.id).live, { tableId, columns, refLabels: person ? labels.get(person.id) : null, placeLabels: place ? labels.get(place.id) : null }));
-    } catch (error) {
-      overlays.push({ tableId, mapping: null, rows: [], lines: [], unreadable: 0, problem: 'overlay.unreadable' });
-    }
-  }
-  state.overlays = overlays;
-  if (chosen.length) port.watchOtherTable?.(true);
 }
 
 // Les gestes sur les attributs (lot A2) : créer la colonne, défaire cette création, retirer une rubrique. `ctx` : ce que la source leur prête (état, port, relecture, réglages).
@@ -428,7 +407,7 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
   shown = createShownStore() } = {}) {
   const pending = createPending();
   const state = { status: 'loading', model: { tables: {} }, sectionTable: null, tableId: null, mapping: cleanMapping(null), lines: [], unreadable: 0, error: null, saved: false, rows: [], attributes: [], attributeLabels: new Map(), attributeLogos: new Map(),
-    overlays: [], scope: null, agenda: null, trash: emptyTrash() };
+    overlays: [], tuesday: [], scope: null, agenda: null, trash: emptyTrash() };
   let options = null;
   // Les droits de la personne sur l'agenda ouvert (app/rights/), posés par l'hôte ; rien ne s'écrit d'après eux : Grist décide.
   let rights = NO_RIGHTS;
@@ -461,7 +440,7 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
       state.status = ok ? 'ready' : agendaId ? 'agenda' : 'setup';
       state.presentation = ok ? savedPresentation() : {};
       if (ok) await readLines(state, port, savedAttributes());
-      if (ok) await readOverlays(state, port, savedOverlays()); else { state.overlays = []; state.trash = emptyTrash(); state.views = null; }
+      if (ok) await readOverlays(state, port, savedOverlays()); else { state.overlays = []; state.tuesday = []; state.trash = emptyTrash(); state.views = null; }
       state.error = null;
     } catch (error) {
       state.status = isAccessError(error) ? 'access' : 'error';
@@ -583,7 +562,7 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
     async setOverlay(tableId, on) {
       if (state.status !== 'ready') throw new Error('écriture refusée : source pas prête');
       const before = savedOverlays();
-      if (on && overlayProblem(state.model, state.tableId, tableId, before)) throw new Error('écriture refusée : table impossible à superposer');
+      if (on && overlayProblem(state.model, state.tableId, tableId, before, state.tuesday)) throw new Error('écriture refusée : table impossible à superposer');
       const after = withOverlay(before, tableId, on);
       if (!after) return null;
       const put = list => async () => { await saveOption({ [OPTION_OVERLAYS]: list }); await reload(); };
@@ -610,7 +589,7 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
       columnsOf: tableId => state.model.tables[tableId]?.columns ?? [], keys: { table: OPTION_TABLE, mapping: OPTION_MAPPING, attributes: OPTION_ATTRIBUTES, presentation: OPTION_PRESENTATION },
       upload, lang: () => (String(language?.() ?? 'en').startsWith('fr') ? 'fr' : 'en') }),
     ...tableGestures({ state, port, pending, reload }),
-    ...calendarGestures({ state, port, columns, write, provenance }),
+    ...withOverlayMove(calendarGestures({ state, port, columns, write, provenance }), { state, port, write }),
     ...trashGestures({ state, port, pending, write, reload, provenance }),
     ...moderationGestures({ state, port, pending, write, reload, provenance, settings: moderation => agendaFiles.setAgendaModeration(moderation), scopeOf: id => stateOfEvent(state, id) }),
     ...repeatGestures({ state, port, pending, write, reload }),

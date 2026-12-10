@@ -16,13 +16,13 @@ const unreadableDate = value => !EMPTY(value) && typeof value !== 'number';
 
 const dateIn = (row, column) => (column ? fromGrist(row[column.id], column.type) : null);
 
-function textOf(value) {
+export function textOf(value) {
   if (EMPTY(value)) return '';
   if (Array.isArray(value)) return isList(value) ? value.slice(1).join(', ') : '';
   return String(value);
 }
 
-function colorOf(value, column) {
+export function colorOf(value, column) {
   if (!column || EMPTY(value)) return null;
   const choice = column.choices.find(c => c.value === String(value));
   return choice && (choice.fill || choice.text) ? { fond: choice.fill, texte: choice.text } : null;
@@ -35,7 +35,7 @@ function placeOf(value, column, labels) {
   return typeof value === 'number' && value > 0 ? String(labels?.get(value) ?? unnamed(value)) : '';
 }
 
-function peopleOf(value, column, labels) {
+export function peopleOf(value, column, labels) {
   if (!column || EMPTY(value)) return [];
   const base = baseType(column.type);
   const items = listItems(value);
@@ -188,7 +188,7 @@ export function refusalReason(error) {
   const text = String(error?.message ?? error ?? '');
   const person = /personne \((person\.\w+)\)/.exec(text);
   if (person) return person[1];
-  const agenda = /écriture refusée : ((?:agenda|trash|repeat|answer|moderation|admins)\.\w+)/.exec(text);
+  const agenda = /écriture refusée : ((?:agenda|trash|repeat|answer|moderation|admins|tuesday|overlay)\.\w+)/.exec(text);
   if (agenda) return agenda[1];
   if (/ligne changée/i.test(text)) return 'refusal.changed';
   // Annuler une colonne créée qui a reçu des valeurs depuis (« Enregistrer » de « Colonnes et attributs », attribute-host.js pour l'ancienne fenêtre) : c'est Calendrier+ qui refuse.

@@ -61,7 +61,7 @@ export function createAgendaHost({ t, getState, source, linked, toggleOverlay, o
     palette.focus();
   }
 
-  const remove = agenda => (agenda.kind === 'feed' ? linked.remove(agenda.key.slice('feed:'.length)) : toggleOverlay(agenda.name, false));
+  const remove = agenda => (agenda.kind === 'feed' ? linked.remove(agenda.key.slice('feed:'.length)) : toggleOverlay(agenda.key.slice('table:'.length), false));
 
   return {
     actions: {

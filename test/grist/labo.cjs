@@ -170,7 +170,19 @@ async function nouvelAttribut(cadre, { sorte, nom = null, valeurs = null, enregi
   return fenetre;
 }
 
-// Le démarrage (0.87.0, retour d'Antoine du 10/12) : tant qu'aucune table n'est retenue, la fenêtre « Table, puis Titre et Début » s'ouvre seule (elle a pris la place de « Colonnes et attributs »
+// « Ajouter un agenda › Depuis une autre table du document… » du volet (depuis la 0.78.0 la roue ne porte plus ce menu) ; rend le menu des tables (`#app-overlay-menu`), ouvert.
+async function menuDesTables(cadre) {
+  if (!(await cadre.locator('#side').isVisible())) await cadre.click('#app-side-toggle');
+  const tete = cadre.locator('.side-section[data-key="agendas"] .side-head[aria-expanded="false"]');
+  if (await tete.count()) await tete.click();
+  await cadre.click('.side-add-agenda');
+  await cadre.locator('#side-add-agenda-menu [data-id="table"]').click();
+  const menu = cadre.locator('#app-overlay-menu');
+  await menu.waitFor();
+  return menu;
+}
+
+// Le démarrage (0.88.0, retour d'Antoine du 10/12) : tant qu'aucune table n'est retenue, la fenêtre « Table, puis Titre et Début » s'ouvre seule (elle a pris la place de « Colonnes et attributs »
 // à l'ouverture). Ce passage la traverse avec ce que l'app a reconnu et attend qu'elle se ferme ; `table` : la table à choisir ; `colonnes` : { rôle: identifiant de colonne } à poser avant
 // « Afficher le calendrier » (« » : aucune pour un champ facultatif) ; les champs facultatifs se déplient seuls quand il le faut.
 async function passerDemarrage(cadre, { table = null, colonnes = {} } = {}) {
@@ -187,4 +199,4 @@ async function passerDemarrage(cadre, { table = null, colonnes = {} } = {}) {
   await fenetre.locator('.pp-modal-box').waitFor({ state: 'hidden', timeout: 30000 });
 }
 
-module.exports = { passerDemarrage, demarrer, serveur, api, creerDocument, ouvrir, fermerVisite, menuAgenda, nouvelAttribut, GRIST };
+module.exports = { passerDemarrage, demarrer, serveur, api, creerDocument, ouvrir, fermerVisite, menuAgenda, menuDesTables, nouvelAttribut, GRIST };

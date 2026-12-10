@@ -9,7 +9,7 @@ const sortie = process.env.CAL_CAPTURES || path.join(__dirname, 'captures');
 fs.mkdirSync(sortie, { recursive: true });
 const filtre = (process.env.CAL_ESSAIS || '').split(',').map(x => x.trim()).filter(Boolean);
 const resultats = [];
-// Ce que le démarrage a choisi (0.87.0) : la table de l'étape 1, ou la colonne d'un rôle de l'étape 2 (les facultatifs se déplient au besoin). Le type (couleur) n'est plus du démarrage :
+// Ce que le démarrage a choisi (0.88.0) : la table de l'étape 1, ou la colonne d'un rôle de l'étape 2 (les facultatifs se déplient au besoin). Le type (couleur) n'est plus du démarrage :
 // c'est l'attribut qui « sert de type », réglé dans « Colonnes et attributs ».
 const choisi = async (cadre, role) => {
   const fenetre = cadre.locator('#app-start-window');
@@ -107,7 +107,7 @@ const agenda = {
     await cadre.locator('#app-views-menu [role="menuitem"]', { hasText: 'Semaine' }).click();
     await cadre.waitForSelector('.cal-colonne');
   };
-  // Depuis la 0.87.0 l'ouverture sans réglage est le démarrage (table, puis Titre et Début), plus « Colonnes et attributs » : `enregistrer` le traverse avec ce que l'app a reconnu.
+  // Depuis la 0.88.0 l'ouverture sans réglage est le démarrage (table, puis Titre et Début), plus « Colonnes et attributs » : `enregistrer` le traverse avec ce que l'app a reconnu.
   const enregistrer = async (cadre, options) => {
     await passerDemarrage(cadre, options);
     // Une pastille (Mois) ou un bloc (Semaine, Jour) : la vue choisie reste d'une ouverture à l'autre (cal_view).

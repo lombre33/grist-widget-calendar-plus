@@ -26,10 +26,12 @@ const columnFor = (state, role) => {
   return colId ? (state.model.tables[state.tableId]?.columns ?? []).find(c => c.id === colId) ?? null : null;
 };
 
-// Une ligne d'une table superposée : lue seulement (overlay.js).
+// Une ligne d'une table superposée : lue seulement (overlay.js), sauf les dates d'une tâche de Tuesday (tuesday.js), qui se déplacent et s'étirent.
 const foreign = line => Boolean(line && splitId(line.id));
-// La raison de griser un geste sur une ligne qui n'est pas de la table lue : un agenda en lien (« ics:1:7 ») ou une table superposée.
-const foreignReason = line => (String(line.id).startsWith('ics:') ? 'feeds.readOnly' : 'overlay.readOnly');
+// La raison de griser un geste sur une ligne qui n'est pas de la table lue : un agenda en lien (« ics:1:7 »), une tâche de Tuesday ou une table superposée.
+const foreignReason = line => (String(line.id).startsWith('ics:') ? 'feeds.readOnly' : line.tuesday ? 'tuesday.readOnly' : 'overlay.readOnly');
+// Une tâche de Tuesday dont une date au moins s'écrit : « Reporter », le glisser et l'étirement la changent.
+const movableTask = line => Boolean(line?.tuesday) && line.modifiable !== false;
 const overlayOf = (state, tableId) => (state.overlays ?? []).find(o => o.tableId === tableId) ?? null;
 
 // La ligne du module, dans la table lue ou dans une table superposée ; une occurrence d'un événement périodique (« 12@2026-12-10 ») se refait depuis sa série.
@@ -108,7 +110,7 @@ export function detailsOf(state, id, words, me = null) {
     const overlay = overlayOf(state, split.tableId);
     const columns = state.model.tables[split.tableId]?.columns ?? [];
     const column = role => (overlay?.mapping?.[role] ? columns.find(c => c.id === overlay.mapping[role]) ?? null : null);
-    return eventDetails({ table: split.tableId, row: overlay?.rows.find(r => r.id === split.rowId) ?? null, colorColumn: column('color'), descriptionColumn: column('description'), words });
+    return eventDetails({ table: overlay?.label ?? split.tableId, row: overlay?.rows.find(r => r.id === split.rowId) ?? null, colorColumn: column('color'), descriptionColumn: column('description'), words });
   }
   // Dans un agenda ouvert, son nom plutôt que la table commune Calendrier_Events.
   return eventDetails({ table: state.agenda?.name ?? state.tableId, row: state.rows.find(r => r.id === id) ?? null, attributes: state.attributes, fields: state.fields ?? [], labels: state.attributeLabels, logos: state.attributeLogos ?? new Map(), allowed: state.attributeAllowed ?? new Map(), colorColumn: columnFor(state, 'color'),
@@ -149,7 +151,7 @@ export function taskRefusal(state, line = null) {
 export function moveRefusal(state, line) {
   if (state?.status === 'access') return 'status.access';
   if (!ready(state)) return 'create.notReady';
-  if (foreign(line)) return foreignReason(line);
+  if (foreign(line) && !movableTask(line)) return line.tuesday ? 'tuesday.formula' : foreignReason(line);
   if (writeRefusal(state.rights)) return writeRefusal(state.rights);
   if (!state.abilities?.move || line?.modifiable === false) return 'postpone.readOnly';
   return line?.occurrence ? 'repeat.postpone' : null;
@@ -158,6 +160,8 @@ export function moveRefusal(state, line) {
 // Pourquoi on ne peut pas changer l'heure d'un événement dans la fiche (une clé de texte), ou null : comme « Reporter », mais une occurrence le peut (toute sa série change d'heure).
 export function timeRefusal(state, line) {
   const refused = moveRefusal(state, line);
+  // Une tâche de Tuesday n'a que des jours : ses heures sont grisées avec leur raison, ses dates se changent avec « Reporter », en glissant ou en l'étirant.
+  if (!refused && line?.tuesday) return 'tuesday.noTimes';
   return refused === 'repeat.postpone' ? null : refused;
 }
 

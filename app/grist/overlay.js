@@ -1,8 +1,10 @@
 // Les tables superposées (V2 du plan, « plusieurs sources superposées » ; idée d'Antoine du 02/12/2026 : les tâches de Tuesday posées sur l'agenda). Une autre table du document
-// se montre par-dessus celle qu'on lit, d'une seule couleur, en lecture seule : ses colonnes sont reconnues par leur nom (Titre, Début…), rien ne s'y écrit. Le choix est un
-// réglage de la vue (`cal_overlays`), écrit au seul geste de la personne. Pur : aucun Grist, aucun DOM.
+// se montre par-dessus celle qu'on lit, d'une seule couleur. Deux lectures : par les noms de colonnes (Titre, Début…), en lecture seule ; ou, quand Tuesday a un projet pour cette table
+// (registre `Tuesday_Projects`, tuesday.js), par la correspondance de Tuesday, et ses tâches se déplacent (leurs dates, jamais une date inventée). Le choix est un réglage de la vue
+// (`cal_overlays`), écrit au seul geste de la personne. Pur : aucun Grist, aucun DOM.
 import { recognize, verify } from './mapping.js';
 import { toLines } from './entries.js';
+import { TUESDAY_TABLE, readTuesday, usableProject } from './tuesday.js';
 
 export const OPTION_OVERLAYS = 'cal_overlays';
 export const MAX_OVERLAYS = 3;
@@ -38,30 +40,45 @@ export function overlayMapping(columns) {
   return !mapping.start && mapping.end ? { ...mapping, start: mapping.end, end: null } : mapping;
 }
 
-// Pourquoi une table ne peut pas se superposer (une clé de texte), ou null. mainTable : la table lue ; chosen : la liste enregistrée.
-export function overlayProblem(model, mainTable, tableId, chosen = []) {
+// Pourquoi une table ne peut pas se superposer (une clé de texte), ou null. mainTable : la table lue ; chosen : la liste enregistrée ; projects : les projets de Tuesday
+// (tuesday.js) : une table qu'ils savent lire se superpose même si ses noms de colonnes ne sont pas reconnus.
+export function overlayProblem(model, mainTable, tableId, chosen = [], projects = []) {
   if (tableId === mainTable) return 'overlay.main';
   const table = model?.tables?.[tableId];
   if (!table) return 'overlay.gone';
-  if (!verify(overlayMapping(table.columns), table.columns).ok) return 'overlay.noColumns';
+  if (!usableProject(projects, tableId, table.columns) && !verify(overlayMapping(table.columns), table.columns).ok) return 'overlay.noColumns';
   if (!cleanOverlays(chosen).includes(tableId) && cleanOverlays(chosen).length >= MAX_OVERLAYS) return 'overlay.limit';
   return null;
 }
 
-const NOT_EVENTS = ['Calendrier_Agendas', 'Calendrier_Macros'];
+const NOT_EVENTS = ['Calendrier_Agendas', 'Calendrier_Macros', TUESDAY_TABLE];
 
-// Les lignes du menu « Superposer une table » : chaque table du document, cochée si elle est superposée, grisée avec sa raison sinon. La table lue vient en tête, grisée.
-export function overlayChoices(model, mainTable, chosen) {
+// Les lignes du menu « Superposer une table » : chaque table du document, cochée si elle est superposée, grisée avec sa raison sinon. La table lue vient en tête, grisée ; les
+// tâches de Tuesday (`tuesday: true`, `label` : le nom de leur projet) viennent juste après.
+export function overlayChoices(model, mainTable, chosen, projects = []) {
   const list = cleanOverlays(chosen);
-  // Les tables des agendas et des macro-événements ne sont pas des tables d'événements à superposer (recette du 04/12) : elles ne sont pas proposées.
+  const projectOf = tableId => usableProject(projects, tableId, model?.tables?.[tableId]?.columns ?? []);
+  const rank = tableId => (tableId === mainTable ? 0 : projectOf(tableId) ? 1 : 2);
+  // Les tables des agendas, des macro-événements et des projets de Tuesday ne sont pas des tables d'événements à superposer (recette du 04/12) : elles ne sont pas proposées.
   return Object.keys(model?.tables ?? {}).filter(tableId => !NOT_EVENTS.includes(tableId))
-    .sort((a, b) => Number(b === mainTable) - Number(a === mainTable) || a.localeCompare(b))
-    .map(tableId => ({ tableId, on: list.includes(tableId), problem: list.includes(tableId) ? null : overlayProblem(model, mainTable, tableId, list) }));
+    .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))
+    .map(tableId => {
+      const project = projectOf(tableId);
+      return { tableId, on: list.includes(tableId), problem: list.includes(tableId) ? null : overlayProblem(model, mainTable, tableId, list, projects),
+        ...(project && tableId !== mainTable ? { label: project.name || tableId, tuesday: true } : {}) };
+    });
 }
 
 // Une table superposée lue : ses lignes en lignes du module, non modifiables, d'identifiant « Table:id », de la couleur donnée (une par source) ; { tableId, mapping, rows, lines,
 // unreadable }. Sans Titre ou Début reconnus : aucune ligne, et `problem` le dit.
-export function readOverlay(rows, { tableId, columns, refLabels = null, placeLabels = null, tint = null }) {
+// Avec le projet de Tuesday qui la lit (`project`, tuesday.js) : ses tâches, modifiables (leurs dates s'écrivent), de la couleur de leur statut, sous le nom du projet (`label`) ;
+// `refLabels` et `groupLabels` : le texte des Références du responsable et du groupe.
+export function readOverlay(rows, { tableId, columns, refLabels = null, placeLabels = null, groupLabels = null, tint = null, project = null }) {
+  if (project) {
+    const read = readTuesday(rows, { project, columns, refLabels, groupLabels });
+    const lines = read.lines.map(line => ({ ...line, id: overlayId(tableId, line.id), source: tableId }));
+    return { tableId, mapping: read.mapping, rows, lines, unreadable: read.unreadable, problem: read.problem, label: project.name || tableId, tuesday: project };
+  }
   const mapping = overlayMapping(columns);
   if (!verify(mapping, columns).ok) return { tableId, mapping, rows: [], lines: [], unreadable: 0, problem: 'overlay.noColumns' };
   const read = toLines(rows, { mapping, columns, refLabels, placeLabels, canMove: false });
