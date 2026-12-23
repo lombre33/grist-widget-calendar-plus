@@ -18,6 +18,10 @@ const choisi = async (cadre, role) => {
   if (!(await fenetre.locator(`#start-col-${role}`).count())) await fenetre.locator('#start-more').click();
   return fenetre.locator(`#start-col-${role}`).inputValue();
 };
+// La teinte (degrés) et la saturation d'une couleur #rrggbb, pour comparer le fond ravivé d'un bloc au pastel de Grist.
+const rvb = hex => [1, 3, 5].map(i => parseInt(hex.replace('#', '').padEnd(6, '0').slice(i - 1, i + 1), 16) / 255);
+const teinteDe = hex => { const [r, g, b] = rvb(hex); const max = Math.max(r, g, b); const d = max - Math.min(r, g, b); if (!d) return 0; const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4; return (h * 60 + 360) % 360; };
+const saturationDe = hex => { const [r, g, b] = rvb(hex); const max = Math.max(r, g, b); return max ? (max - Math.min(r, g, b)) / max : 0; };
 const innerWidthOf = largeur => (largeur >= 900 ? 'push' : 'over');
 async function essai(nom, fn) {
   if (filtre.length && !filtre.some(m => nom.includes(m))) return;
@@ -148,7 +152,9 @@ const agenda = {
     const atelier = cadre.locator('.cal-evt', { hasText: 'Atelier' }).first();
     await atelier.waitFor();
     const fond = await atelier.evaluate(e => getComputedStyle(e).getPropertyValue('--cal-fond').trim());
-    assert.equal(fond.toLowerCase(), '#c8e6c9');
+    // Depuis la 0.72.0 (retour d'Antoine du 03/12 : « les couleurs des blocs sont un peu ternes », app/side/vivid.js), le bloc garde la TEINTE du choix de Grist (#C8E6C9, un vert) mais son fond est ravivé.
+    assert.ok(Math.abs(teinteDe(fond) - teinteDe('#C8E6C9')) < 8, `la teinte du choix dans Grist, ravivée : ${fond}`);
+    assert.ok(saturationDe(fond) > saturationDe('#C8E6C9'), `le fond est plus franc que le pastel de Grist : ${fond}`);
     assert.ok(await cadre.locator('.cal-evt', { hasText: 'Congés' }).count() > 0);
     assert.equal(await cadre.locator('#app-undated .app-bar-count').innerText(), '1', '« Sans date » : une ligne sans date');
     await shot('mois');
@@ -241,7 +247,8 @@ const agenda = {
     assert.equal(await cadre.locator('.side-section[data-key="attr:Note"]').count(), 0, 'une colonne de texte ne fait pas de rubrique');
     const teinte = await cadre.locator('.side-section[data-key="attr:Type"] .side-check').first().evaluate(e => e.style.getPropertyValue('--side-swatch'));
     assert.equal(teinte.toLowerCase(), '#c8e6c9', 'la couleur du choix dans Grist');
-    assert.match(await cadre.locator('.side-section[data-key="agendas"]').innerText(), /Agenda\s+3 lignes/);
+    // La ligne de l'agenda dit son nom (le nombre de lignes n'y est plus depuis les lignes d'agendas de la 0.82.0).
+    assert.deepEqual(await cadre.locator('.side-section[data-key="agendas"] .side-agenda-line .side-label').allInnerTexts(), ['Agenda']);
     const avant = await doc.api.actionsFaites(doc.id);
     await cadre.locator('.side-section[data-key="attr:Public"] .side-row', { hasText: 'Étudiants' }).click();
     assert.equal(await cadre.locator('.cal-evt', { hasText: 'Congés' }).count(), 0);
@@ -341,7 +348,9 @@ const agenda = {
     const bulle = cadre.locator('.app-create');
     await bulle.waitFor();
     assert.equal(await cadre.locator('.cal-fantome').count(), 1);
-    assert.match(await bulle.locator('.app-bubble-row').first().innerText(), /14\sh\s–\s15\sh/);
+    // Le jour et les heures sont des champs depuis le retour du 04/12 (point 10 : « on ne peut pas changer la date ») : on lit leurs valeurs, pas leur texte.
+    assert.equal(await bulle.locator('.app-date-weekday').first().innerText(), 'jeudi');
+    assert.deepEqual([await bulle.locator('.app-time-start').inputValue(), await bulle.locator('.app-time-end').inputValue()], ['14:00', '15:00']);
     await bulle.locator('.app-chip', { hasText: /^30 min$/ }).click();
     await bulle.locator('.app-chip', { hasText: 'Réunion' }).click();
     await cadre.locator('.app-create-title').fill('Revue labo');
@@ -399,8 +408,9 @@ const agenda = {
     const bulle = cadre.locator('.app-bubble[role="dialog"]');
     await bulle.waitFor();
     assert.equal(await bulle.locator('.app-bubble-title').innerText(), 'Point');
-    assert.match(await bulle.locator('.app-bubble-when').innerText(), /10\sh\s–\s11\sh$/);
-    assert.match(await bulle.innerText(), /Rdv · Réunion/);
+    assert.match(await bulle.locator('.app-bubble-when-text').innerText(), /^mardi \d+ décembre 2026/);
+    assert.deepEqual([await bulle.locator('.app-time-start').inputValue(), await bulle.locator('.app-time-end').inputValue()], ['10:00', '11:00'], 'les heures de la colonne, en champs');
+    assert.match(await bulle.innerText(), /Réunion · Rdv/, 'le bandeau de la fiche D : la sorte, puis l\'agenda');
     await shot('fiche');
     // Ouvrir la fiche sélectionne déjà la ligne dans Grist ; « Modifier » (qui ne faisait que cela) a quitté le pied le 04/12.
     await cadre.waitForFunction(() => window.labSelection.includes(2));
@@ -441,7 +451,13 @@ const agenda = {
     assert.match(await cadre.locator('#app-period').innerText(), /^À partir du \d+ \S+/);
     await shot('liste');
     await choisirVue(cadre, 'Année');
-    assert.equal(await cadre.locator('.cal-an-mois').count(), 12);
+    // « Événements » (choisi plus haut) montre l'Année en cartes, une case par mois ; « Grille » la montre en douze petits mois (M-12 de la recette).
+    assert.equal(await cadre.locator('.cal-cartes-annee > *').count(), 12, 'Année en cartes : une case par mois');
+    await cadre.click('#app-views');
+    await cadre.click('#app-views-menu [data-id="display"]');
+    await cadre.click('#app-display-window [data-seg="hours"]');
+    await page.keyboard.press('Escape');
+    assert.equal(await cadre.locator('.cal-an-mois').count(), 12, 'Année en grille : douze mois');
     await shot('annee');
     assert.deepEqual(await doc.api.table(doc.id, 'Programme'), avant, 'regarder n\'écrit rien');
   });
