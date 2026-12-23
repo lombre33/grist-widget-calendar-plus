@@ -23,8 +23,8 @@
     "ecrit": ["*"],
     "identite": {
       "pourquoi": {
-        "fr": "Savoir qui répond aux événements (« Action » : Présent·e, Peut-être…) : son adresse s'écrit dans la colonne du choix, sur la ligne de l'événement, et sa réponse s'y retrouve à la visite suivante. Garder aussi qui a créé un événement d'un agenda et qui l'a mis à la corbeille (« Créé par », « Mis à la corbeille par »), que seule l'administration de l'agenda voit.",
-        "en": "Know who answers events (\"Action\": Going, Maybe…): their address is written in the choice's column, on the event's row, and their answer is found there on the next visit. Also keep who created a calendar's event and who moved it to the trash (\"Created by\", \"Trashed by\"), seen only by the calendar's administrators."
+        "fr": "Recevoir son adresse e-mail et son nom, pour savoir qui répond aux événements (« Action » : Présent·e, Peut-être…) : son adresse s'écrit dans la colonne du choix, sur la ligne de l'événement, et sa réponse s'y retrouve à la visite suivante ; et pour garder qui a créé un événement d'un agenda et qui l'a mis à la corbeille (« Créé par », « Mis à la corbeille par ») : l'adresse identifie la personne, son nom est ce que l'administration de l'agenda, seule, voit.",
+        "en": "Receive their email address and name, to know who answers events (\"Action\": Going, Maybe…): their address is written in the choice's column, on the event's row, and their answer is found there on the next visit; and to keep who created a calendar's event and who moved it to the trash (\"Created by\", \"Trashed by\"): the address identifies the person, their name is what the calendar's administrators, and only they, see."
       }
     },
     "gristInterne": [

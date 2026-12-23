@@ -278,3 +278,17 @@ test('les textes : français et anglais pour chaque clé, vouvoiement, et tous r
     assert.equal(TEXTS[key], value, key);
   }
 });
+
+// Consigne 025 de GFS : GFS donne aussi le nom du compte Grist ; l'adresse reste dans la cellule (elle identifie), le nom est ce qui se lit.
+test('dans GFS, le nom que `identity()` rend se lit à la place de l\'adresse, qui reste écrite ; sans nom, l\'adresse ; la raison déclarée nomme les deux', async () => {
+  const { normalizeIdentity } = await import('../kit/js/context-message.js');
+  const { parseWho } = await import('../app/provenance/provenance.js');
+  const { readFile } = await import('node:fs/promises');
+  const written = whoText(normalizeIdentity({ email: 'ana@ex.fr', nom: 'Ana Martin' }));
+  assert.match(written, /ana@ex\.fr/, 'l\'adresse est dans le document');
+  assert.deepEqual(parseWho(written), { name: 'Ana Martin', email: 'ana@ex.fr' });
+  assert.deepEqual(parseWho(whoText(normalizeIdentity({ email: 'ana@ex.fr' }))), { name: 'ana@ex.fr', email: 'ana@ex.fr' });
+  const { fr, en } = JSON.parse(await readFile(new URL('../docs/demandes-gfs/manifeste-calendrier.json', import.meta.url), 'utf8')).permissions.identite.pourquoi;
+  assert.match(fr, /son adresse e-mail et son nom, pour/);
+  assert.match(en, /their email address and name, to/);
+});
