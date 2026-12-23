@@ -171,3 +171,51 @@ test('la barre de GFS : aucune fenêtre ne passe dessous, aux quatre bords, et e
     await page.contexte.close();
   }
 });
+
+// Les fenêtres qui ont une explication à elles ; les autres n'ont que leur phrase d'en-tête, redite derrière le « ? » là où elle se tait.
+const EXPLIQUEES = ['raccourcis', 'liens', 'corbeille', 'moderation', 'export', 'administrateurs', 'affichage'];
+
+test('à 700 × 400, chaque fenêtre s\'ouvre sans son explication : un « ? » la déplie et la replie, avec la phrase que l\'en-tête tait ; le pied fait 46 px (audit du 23/12)', async () => {
+  const page = await banc.ouvrir({ largeur: 700, hauteur: 400 });
+  try {
+    for (const nom of Object.keys(FENETRES)) {
+      const win = await monter(page, nom);
+      const [aide, bouton] = [win.locator('.app-win-help'), win.locator('.app-win-q')];
+      assert.equal(await aide.isVisible(), false, `${nom} : l'explication attend`);
+      assert.equal(await bouton.getAttribute('aria-label'), 'À quoi sert cette fenêtre', nom);
+      const taille = await bouton.boundingBox();
+      assert.ok(taille.width >= 24 && taille.height >= 24, `${nom} : le « ? » se touche (${JSON.stringify(taille)})`);
+      const pied = await win.locator('.pp-modal-actions').first().boundingBox();
+      assert.ok(pied.height <= 47, `${nom} : le pied fait ${pied.height} px`);
+      await bouton.click();
+      assert.equal(await bouton.getAttribute('aria-expanded'), 'true', nom);
+      assert.equal(await aide.locator('.app-win-help-sub').innerText(), await win.locator('.app-win-sub').textContent(), `${nom} : la phrase de l'en-tête`);
+      assert.equal(await aide.locator('.app-win-help-text').isVisible(), EXPLIQUEES.includes(nom), `${nom} : son explication`);
+      const boite = await win.locator('.pp-modal-box').boundingBox();
+      assert.ok(boite.y >= 0 && boite.y + boite.height <= 400, `${nom} : tient dans 400 px, explication dépliée`);
+      await bouton.click();
+      assert.equal(await aide.isVisible(), false, nom);
+      await bouton.click();
+      await win.locator('.app-win-x').click();
+      await win.locator('.pp-modal-box').waitFor({ state: 'hidden' });
+      await page.evaluate(id => document.getElementById(id)?.remove(), FENETRES[nom].id);
+    }
+    assert.deepEqual(page.erreurs, []);
+  } finally {
+    await page.contexte.close();
+  }
+});
+
+test('à 1100 × 700, le « ? » n\'est là que pour une fenêtre qui a une explication à elle', async () => {
+  const page = await banc.ouvrir({ largeur: 1100, hauteur: 700 });
+  try {
+    for (const nom of Object.keys(FENETRES)) {
+      const win = await monter(page, nom);
+      assert.equal(await win.locator('.app-win-q').isVisible(), EXPLIQUEES.includes(nom), nom);
+      await win.locator('.app-win-x').click();
+    }
+    assert.deepEqual(page.erreurs, []);
+  } finally {
+    await page.contexte.close();
+  }
+});

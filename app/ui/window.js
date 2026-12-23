@@ -89,14 +89,15 @@ export function createUiWindow({ I18n, profile, page, scope = 'page' }) {
     const roles = page.roles?.() ?? null;
     const columns = roles?.byRole ? COLUMNS_BY_ROLE : COLUMNS_FOR_ALL;
     const lists = roles?.lists ?? { ui: profile.page() };
-    win.setTexts({ title: t(scope === 'card' ? 'ui.cardTitle' : 'ui.title'), sub: t(scope === 'card' ? 'ui.cardSub' : 'ui.sub'), note: t('ui.note'), close: t('app.close') });
+    // Ce que règle chaque colonne, où vont les choix « Pour moi » et le rôle de la personne : derrière le « ? ».
+    const help = [t(page.intro?.() ?? 'ui.intro'), t(page.mineKey?.() ?? 'ui.mineBrowser'), roles?.role ? t('rights.yourRole', { role: t(`rights.role.${roles.role}`) }) : ''].filter(Boolean).join(' ');
+    win.setTexts({ title: t(scope === 'card' ? 'ui.cardTitle' : 'ui.title'), sub: t(scope === 'card' ? 'ui.cardSub' : 'ui.sub'), help, note: t('ui.note'), close: t('app.close') });
     cancel.textContent = t('app.close');
     const head = h('tr', null, h('th', { scope: 'col' }, t('ui.element')), ...columns.map(column => h('th', { scope: 'col' }, t(column.head))), h('th', { scope: 'col' }, t('ui.forMe')));
     const table = h('div', { class: 'app-ui-scroll' }, h('table', { class: 'app-ui-table' }, h('thead', null, head),
       h('tbody', null, rows({ t, profile, problem, lists, columns, byRole: Boolean(roles?.byRole), groups, setLists, explain }))));
-    const intro = h('p', { class: 'attr-intro' }, scope === 'card' ? `${t('ui.cardIntro')} ` : '', t(page.intro?.() ?? 'ui.intro'), roles?.role ? ` ${t('rights.yourRole', { role: t(`rights.role.${roles.role}`) })}` : '');
     // La raison d'un clic grisé se dit sous les boutons, visible sans défiler (recette du 04/12).
-    win.body.replaceChildren(intro, actionsRow(problem, lists, columns), why, table);
+    win.body.replaceChildren(actionsRow(problem, lists, columns), why, table);
     if (active) [...win.body.querySelectorAll('[data-focus]')].find(el => el.dataset.focus === active)?.focus();
   }
 

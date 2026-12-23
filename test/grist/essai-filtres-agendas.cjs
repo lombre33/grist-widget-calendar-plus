@@ -203,7 +203,7 @@ const vue = { id: 'Evenements', colonnes: [{ id: 'Titre', type: 'Text' }, { id: 
     await win.locator('.trash-item').first().waitFor();
     assert.equal(await win.locator('.trash-item').count(), 3);
     assert.deepEqual(await titres(win.locator('.trash-item .mod-agenda')).then(list => [...new Set(list)].sort()), ['Communication', 'Presse']);
-    const intro = await win.locator('.attr-intro').textContent();
+    const intro = await win.locator('.app-win-help-text').textContent();
     assert.match(intro, /Communication/);
     assert.match(intro, /Presse/);
     await shot('moderer');

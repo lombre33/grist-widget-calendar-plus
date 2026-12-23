@@ -40,11 +40,10 @@ export function createTrashWindow({ I18n, info, onRestore, onPurge, confirm = op
   ok.remove(); // « Vider la corbeille… » à gauche, « Fermer » à droite : pas de bouton principal
   const list = h('ul', { class: 'trash-list', role: 'list' });
   const { element: why, show: explain } = reasonLine('attr-note app-ui-why trash-why');
-  const intro = h('p', { class: 'attr-intro' });
   const status = h('p', { class: 'attr-note trash-count', role: 'status' });
   const place = h('div', { class: 'trash-place' });
   const filters = createTrashFilters({ t, onChange: () => { explain(''); show(); }, explain });
-  win.body.append(intro, filters.element, why, status, place);
+  win.body.append(filters.element, why, status, place);
   let busy = false;
   let shown = [];
   cancel.addEventListener('click', () => win.hide());
@@ -147,10 +146,9 @@ export function createTrashWindow({ I18n, info, onRestore, onPurge, confirm = op
 
   function fill({ reset = false } = {}) {
     const current = info();
-    win.setTexts({ title: t('trash.title'), sub: t('trash.sub'), close: t('app.close') });
-    cancel.textContent = t('app.close');
     const intros = current.byAgenda ? ['trash.introAgendas', 'trash.introNoneAgendas'] : ['trash.intro', 'trash.introNone'];
-    intro.textContent = t(intros[current.known ? 0 : 1], { table: current.table, column: current.column });
+    win.setTexts({ title: t('trash.title'), sub: t('trash.sub'), help: t(intros[current.known ? 0 : 1], { table: current.table, column: current.column }), close: t('app.close') });
+    cancel.textContent = t('app.close');
     if (reset) filters.reset(current); else filters.update(current);
     show(current);
   }

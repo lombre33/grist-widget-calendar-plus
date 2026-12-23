@@ -265,6 +265,8 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
     // Les rôles connus : une colonne par rôle (d'après GFS) ; seule, le propriétaire règle pour tous.
     roles: () => (state?.rights?.role ? { role: state.rights.role, byRole: byRoles(state.rights), lists: { ui: source.ui('ui'), uiVisitors: source.ui('uiVisitors') } } : null),
     intro: () => (byRoles(state?.rights) ? 'ui.introRoles' : { owner: 'ui.introOwners', groups: 'ui.introAdmins' }[state?.rights?.source] ?? 'ui.intro'),
+    // Où vont les choix « Pour moi » : dans GFS, dans le document (contrats 5.3) ; seule, dans le navigateur.
+    mineKey: () => (GfsLink.hosted === true ? 'ui.mineGfs' : 'ui.mineBrowser'),
     async set(list) {
       const steps = await source.setUi(list);
       if (steps) shell.record({ key: 'done.ui', undo: steps.undo, redo: steps.redo, hint: source.keptInView() ? null : 'done.keepHint' });

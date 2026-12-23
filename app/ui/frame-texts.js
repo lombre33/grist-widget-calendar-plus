@@ -1,6 +1,7 @@
 // Les phrases du cadre commun des fenêtres (app/ui/frame.js, refonte du 04/12/2026) : sous le titre, ce que fait la fenêtre ; dans le pied, la règle d'écriture (« Chaque case
 // s'applique tout de suite », « Rien n'est écrit avant… », « Lecture seule ») ; et la question avant de perdre une saisie. Français et anglais, vouvoiement.
 export const FRAME_TEXTS = {
+  'win.help': { fr: 'À quoi sert cette fenêtre', en: 'What this window is for' },
   'win.askBack': { fr: 'Revenir', en: 'Go back' },
   'ui.sub': { fr: 'Choisissez ce que la page montre ou cache : par vous seul, ou par tous.', en: 'Choose what the page shows or hides: for you alone, or for everyone.' },
   'ui.cardSub': { fr: 'Choisissez ce que montre la fiche d\'un événement : par vous seul, ou par tous.', en: 'Choose what an event card shows: for you alone, or for everyone.' },

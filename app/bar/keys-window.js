@@ -23,12 +23,12 @@ export function createKeysWindow({ I18n, mac = isMac() }) {
   cancel.addEventListener('click', () => win.hide());
 
   function fill() {
-    win.setTexts({ title: t('keys.title'), sub: t('keys.sub'), note: t('keys.note'), close: t('app.close') });
+    win.setTexts({ title: t('keys.title'), sub: t('keys.sub'), help: t('keys.intro'), note: t('keys.note'), close: t('app.close') });
     cancel.textContent = t('app.close');
     const groups = shortcutList(I18n.language, { mac }).map(({ group, items }) => h('section', { class: 'keys-group', dataset: { group } },
       h('h3', { class: 'keys-group-title' }, t(`keys.group.${group}`)),
       h('table', { class: 'keys-table' }, h('tbody', null, items.map(item => h('tr', null, keysCell(item.keys, t), h('td', { class: 'keys-label' }, t(item.label))))))));
-    win.body.replaceChildren(h('p', { class: 'attr-intro' }, t('keys.intro')), h('div', { class: 'keys-groups' }, groups));
+    win.body.replaceChildren(h('div', { class: 'keys-groups' }, groups));
   }
 
   return {

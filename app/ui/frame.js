@@ -1,10 +1,38 @@
 // Le cadre commun des fenêtres de Calendrier+ (refonte du 04/12/2026, maquette A+ choisie par Antoine) : sur la base du kit (ModalBase, qu'on ne modifie pas), l'en-tête porte le
 // titre, une phrase qui dit ce que fait la fenêtre et si elle écrit dans Grist, et une croix qui ferme comme Échap ; le pied porte à gauche ce qui sera écrit (ou la règle de la
-// fenêtre), à droite ses boutons. Une fenêtre qui tient un brouillon demande avant de le perdre : « Fermer sans enregistrer ? », avec Revenir, Fermer sans enregistrer et
+// fenêtre), à droite ses boutons. L'explication (à quoi sert la fenêtre, où cela s'écrit) attend derrière le « ? » de l'en-tête : la fenêtre s'ouvre sur ce qu'on vient y faire
+// (audit du 23/12/2026). Une fenêtre qui tient un brouillon demande avant de le perdre : « Fermer sans enregistrer ? », avec Revenir, Fermer sans enregistrer et
 // Enregistrer, dans le pied, à la place des boutons.
 import { h } from '../../kit/js/dom.js';
+import { I18n } from '../../kit/js/i18n.js';
 import { ModalBase } from '../../kit/js/modal-base.js';
 import { icon } from '../bar/bar.js';
+
+// L'explication d'une fenêtre, repliée derrière un « ? » à côté de la croix. À 400 px de haut, où la phrase sous le titre se tait, elle la redit ; sans explication à elle, une
+// fenêtre n'a donc son « ? » qu'à cette hauteur (css/fenetres.css). L'état ouvert ou fermé tient tant que la fenêtre est ouverte, jamais au-delà.
+function createHelp(id) {
+  const again = h('p', { class: 'app-win-help-sub' });
+  const more = h('p', { class: 'app-win-help-text' });
+  const element = h('div', { class: 'app-win-help', id: `${id}-help`, hidden: true }, again, more);
+  const button = h('button', { type: 'button', class: 'app-win-q', hidden: true, 'aria-expanded': 'false', 'aria-controls': element.id, dataset: { winHelp: '' } }, '?');
+  const open = yes => {
+    element.hidden = !yes;
+    button.setAttribute('aria-expanded', String(yes));
+  };
+  button.addEventListener('click', () => open(element.hidden));
+  return {
+    element, button, open,
+    set({ sub, help }) {
+      again.textContent = sub;
+      more.textContent = help;
+      more.hidden = !help;
+      button.hidden = !sub && !help;
+      button.classList.toggle('is-sub-only', !help);
+      button.title = I18n.t('win.help');
+      button.setAttribute('aria-label', button.title);
+    },
+  };
+}
 
 // id, titleId, size : comme ModalBase ; wide : la grande fenêtre, qui prend le panneau entier (1240 px au plus) ; guard : { dirty() → vrai quand un changement serait perdu,
 // texts() → { question, back, discard, save }, save() → enregistre } pour demander avant de fermer ; closing() : ce que fermer fait (la fenêtre qui attend une réponse y rend la
@@ -18,7 +46,9 @@ export function createFrame({ id, titleId, size = 'md', wide = false, boxClass =
   const closeButton = h('button', { type: 'button', class: 'app-win-x', dataset: { winClose: '' } }, icon('x'));
   closeButton.addEventListener('click', () => frame.requestClose());
   head.classList.add('app-win-head');
-  head.replaceChildren(h('div', { class: 'app-win-titles' }, win.title, sub), tools, closeButton);
+  const about = createHelp(id);
+  head.replaceChildren(h('div', { class: 'app-win-titles' }, win.title, sub), tools, about.button, closeButton);
+  head.after(about.element);
   const note = h('span', { class: 'app-win-note', hidden: true });
   win.actions.prepend(note);
 
@@ -40,15 +70,16 @@ export function createFrame({ id, titleId, size = 'md', wide = false, boxClass =
   discard.addEventListener('click', () => { showAsk(false); dismiss(); });
   save.addEventListener('click', () => { showAsk(false); guard?.save(); });
 
-  const hide = win.hide;
+  const { hide, show } = win;
   frame = Object.assign(win, {
-    sub, tools, note, closeButton, asking,
+    sub, tools, note, closeButton, asking, help: about.element,
     // Les textes du cadre, posés par la fenêtre à chaque dessin (la langue peut changer) : `sub` et `note` vides les cachent.
-    // `error` : la note est un refus (en rouge, annoncé tout de suite).
-    setTexts({ title, sub: subText = '', note: noteText = '', error = false, close }) {
+    // `error` : la note est un refus (en rouge, annoncé tout de suite) ; `help` : l'explication derrière le « ? ».
+    setTexts({ title, sub: subText = '', help = '', note: noteText = '', error = false, close }) {
       if (title !== undefined) win.title.textContent = title;
       sub.textContent = subText;
       sub.hidden = !subText;
+      about.set({ sub: subText, help });
       note.textContent = noteText;
       note.hidden = !noteText;
       note.classList.toggle('is-error', Boolean(error));
@@ -68,6 +99,7 @@ export function createFrame({ id, titleId, size = 'md', wide = false, boxClass =
       if (guard?.dirty()) { showAsk(true); return; }
       dismiss();
     },
+    show(...args) { about.open(false); return show(...args); },
     hide() { showAsk(false); hide(); },
   });
   return frame;

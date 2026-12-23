@@ -83,6 +83,9 @@ export function createAdminsWindow({ I18n, load, name, onPose, onRemove, onToggl
     return view.sources.length ? null : 'admins.noSource';
   }
 
+  // Grist ne sait pas encore qui est dans quel groupe : les trois gestes à faire dans Grist, repliés sous leur titre (audit du 23/12 : 737 caractères à l'ouverture).
+  const howTo = () => h('details', { class: 'app-more' }, h('summary', null, t('admins.howTo')), h('ol', null, ['admins.howTo1', 'admins.howTo2', 'admins.howTo3'].map(key => h('li', null, t(key)))));
+
   function groupsPart() {
     const source = sourceOf(view, chosen);
     const values = [...new Set([...(source?.values ?? []), ...view.groups, ...picked])];
@@ -94,7 +97,7 @@ export function createAdminsWindow({ I18n, load, name, onPose, onRemove, onToggl
 
   // `focusGroup` : la case qui garde le clavier après un redessin.
   function fill(focusGroup = null) {
-    win.setTexts({ title: t('admins.menu'), sub: t('admins.sub'), close: t('app.close') });
+    win.setTexts({ title: t('admins.menu'), sub: t('admins.sub'), help: t('admins.help'), close: t('app.close') });
     cancel.textContent = t('app.close');
     poseButton.textContent = t('admins.pose');
     removeButton.textContent = t('admins.remove');
@@ -106,7 +109,7 @@ export function createAdminsWindow({ I18n, load, name, onPose, onRemove, onToggl
       return;
     }
     const stop = blocker();
-    win.body.replaceChildren(intro, why, ...(stop ? [h('p', { class: 'attr-note admins-blocker' }, t(stop))] : groupsPart()));
+    win.body.replaceChildren(intro, why, ...(stop ? [h('p', { class: 'attr-note admins-blocker' }, t(stop)), stop === 'admins.noAttribute' ? howTo() : null].filter(Boolean) : groupsPart()));
     gray(poseButton, poseProblem(view, picked), t('admins.poseTip'));
     gray(removeButton, removeProblem(view), t('admins.removeTip'));
     if (focusGroup) win.body.querySelector(`input[data-group="${CSS.escape(focusGroup)}"]`)?.focus();

@@ -72,3 +72,24 @@ test('la bulle d\'un événement et la note du bas ne passent pas sous la barre 
     await page.contexte.close();
   }
 });
+
+test('le volet ouvert commence sous la barre de l\'app et contre la gouttière de GFS, et va jusqu\'en bas : ni l\'une ni l\'autre comptée deux fois (audit du 23/12)', async () => {
+  const page = await banc.ouvrir({ largeur: L, hauteur: H });
+  try {
+    for (const b of [null, ...BORDS]) {
+      await garde(page, b ? barre(b) : null);
+      await page.locator('#app-side-toggle').click();
+      const [volet, haut] = [await page.locator('.side').boundingBox(), await page.locator('.app-bar').boundingBox()];
+      const nom = b?.bord ?? 'sans barre';
+      assert.ok(Math.abs(volet.y - (haut.y + haut.height)) <= 1, `${nom} : le volet commence sous la barre (${JSON.stringify(volet)})`);
+      assert.ok(Math.abs(volet.x - (b?.bord === 'gauche' ? b.epaisseur : 0)) <= 1, `${nom} : le volet part du bord libre (${JSON.stringify(volet)})`);
+      assert.ok(Math.abs(volet.y + volet.height - (H - (b?.bord === 'bas' ? b.epaisseur : 0))) <= 1, `${nom} : le volet va jusqu'en bas (${JSON.stringify(volet)})`);
+      assert.ok(volet.width >= 250, `${nom} : le volet garde sa largeur (${volet.width})`);
+      await page.locator('#app-side-toggle').click({ force: true });
+    }
+    await garde(page, null);
+    assert.deepEqual(page.erreurs, []);
+  } finally {
+    await page.contexte.close();
+  }
+});

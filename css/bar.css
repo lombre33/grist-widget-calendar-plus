@@ -31,7 +31,9 @@
 #app[data-bar="on"][data-side-mode="over"] { --app-bar-h: 44px; }
 #app[data-bar="on"] > .side { grid-column: 1; grid-row: 2; height: auto; min-height: 0; }
 #app[data-bar="on"] > #main { grid-column: 2; grid-row: 2; height: auto; min-height: 0; }
-#app[data-bar="on"][data-side-mode="over"] > .side { top: calc(var(--app-bar-h) + var(--app-gutter-top, 0px)); }
+/* Par-dessus le calendrier, le volet part du coin de sa case de la grille, déjà sous la barre et après la gouttière de GFS : les ajouter les compterait deux fois (audit du 23/12 :
+   44 px perdus en haut, 42 px de vide à gauche dans GFS). Sa case finit au bord du cadre : la gouttière du bas reste à compter (css/app.css). */
+#app[data-bar="on"][data-side-mode="over"] > .side { top: 0; left: 0; }
 #app[data-bar="on"] .side-search { margin-left: 10px; }
 /* Volet ouvert en grand, la recherche de la barre remplace celle du volet ; sous 1226 px, elle revient dans le volet (la barre n'a plus la place). */
 @media (min-width: 1226px) { #app[data-bar="on"][data-side-mode="push"] .side-search { display: none; } }

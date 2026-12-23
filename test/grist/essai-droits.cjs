@@ -85,7 +85,7 @@ async function personne(navigateur, widget, email) {
     await (await roue(cadre, 'simplify')).click();
     const ui = cadre.locator('#app-ui-window');
     await ui.locator('.pp-modal-box').waitFor();
-    assert.match(await ui.locator('.attr-intro').innerText(), /se règle par les propriétaires du document.*Votre rôle dans cet agenda : Administration\./s);
+    assert.match(await ui.locator('.app-win-help-text').innerText(), /les propriétaires du document le règlent.*Votre rôle dans cet agenda : Administration\./s);
     assert.equal(await ui.locator('input[data-focus="all:search"]').getAttribute('aria-disabled'), null);
     await ui.locator('input[data-focus="all:search"]').click();
     assert.ok(await attendre(proprio.page, async () => JSON.parse((await doc.api.table(doc.id, 'Calendrier_Agendas'))[0].fields.Settings || '{}').ui?.includes('search')), 'Settings.ui écrit');
@@ -139,7 +139,7 @@ async function personne(navigateur, widget, email) {
     await (await roue(cadre, 'simplify')).click();
     const ui = cadre.locator('#app-ui-window');
     await ui.locator('.pp-modal-box').waitFor();
-    assert.match(await ui.locator('.attr-intro').innerText(), /Votre rôle dans cet agenda : Contributeur\./);
+    assert.match(await ui.locator('.app-win-help-text').innerText(), /Votre rôle dans cet agenda : Contributeur\./);
     const pourTous = ui.locator('input[data-focus="all:recap"]');
     assert.equal(await pourTous.getAttribute('aria-disabled'), 'true');
     await pourTous.click({ force: true });

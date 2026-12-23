@@ -20,8 +20,8 @@ export const MODERATION_TEXTS = {
   'mod.proposedHintTwo': { fr: 'Il est proposé : il attend la validation de son établissement, puis sa publication (« À modérer »).', en: 'It is proposed: it waits for its organisation\'s approval, then for publication ("To review").' },
   'moderation.none': { fr: 'Cet agenda n\'a pas de modération (ou sa colonne de statut a changé).', en: 'This calendar has no review step (or its status column changed).' },
   // Le circuit de validation en deux étapes (choix du porteur du 04/12, 11 h 42) et « Modéré par ».
-  'mod.introTwo': { fr: 'Les événements proposés dans l\'agenda « {name} » passent deux étapes : l\'établissement les valide, puis l\'administration les publie. Chaque décision écrit leur statut dans la colonne « {column} » ; c\'est Grist qui décide qui peut le faire.',
-    en: 'Events proposed in the "{name}" calendar go through two steps: their organisation approves them, then the administrators publish them. Each decision writes their status in the "{column}" column; Grist decides who can do it.' },
+  'mod.introTwo': { fr: 'Les événements proposés dans « {name} » passent deux étapes : l\'établissement les valide, puis l\'administration les publie. Chaque décision s\'écrit dans la colonne « {column} ».',
+    en: 'Events proposed in "{name}" go through two steps: their organisation approves them, then the administrators publish them. Each decision is written in the "{column}" column.' },
   'mod.validate': { fr: 'Valider', en: 'Approve' },
   'mod.validateTip': { fr: 'Valider « {title} » pour son établissement : son statut devient « {value} »', en: 'Approve "{title}" for its organisation: its status becomes "{value}"' },
   'mod.validated': { fr: '« {title} » validé', en: '"{title}" approved' },
@@ -33,8 +33,8 @@ export const MODERATION_TEXTS = {
   'mod.stepPublish': { fr: 'Étape 2 sur 2 : publication', en: 'Step 2 of 2: publication' },
   'mod.circuit': { fr: 'Circuit de validation', en: 'Review steps' },
   // Plusieurs agendas affichés (lot 3) : « À modérer » de tous les agendas modérés affichés ; le circuit se règle agenda par agenda.
-  'mod.introSeveral': { fr: 'Les événements proposés des agendas affichés ({names}) attendent une décision. Chaque décision écrit leur statut dans la colonne de leur agenda ; seule l\'administration de chaque agenda décide pour lui, et c\'est Grist qui décide qui peut le faire.',
-    en: 'Events proposed in the calendars shown ({names}) are waiting for a decision. Each decision writes their status in their calendar\'s column; only each calendar\'s administrators decide for it, and Grist decides who can do it.' },
+  'mod.introSeveral': { fr: 'Les événements proposés des agendas affichés ({names}) attendent une décision, écrite dans la colonne de leur agenda. L\'administration de chaque agenda décide pour le sien.',
+    en: 'Events proposed in the calendars shown ({names}) are waiting for a decision, written in their calendar\'s column. Each calendar\'s administrators decide for their own.' },
   'mod.circuitAgenda': { fr: 'Agenda dont le circuit se règle', en: 'Calendar whose review steps are set' },
   'mod.circuitAgendaTip': { fr: 'Régler le circuit de « {name} » (il passe en tête de la page au premier changement)', en: 'Set the review steps of "{name}" (it leads the page at the first change)' },
   'mod.oneStep': { fr: 'Une étape', en: 'One step' },

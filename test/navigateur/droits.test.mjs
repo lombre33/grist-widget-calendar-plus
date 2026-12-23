@@ -40,7 +40,7 @@ test('« Simplifier l\'affichage » pour l\'administration d\'un agenda partagé
   try {
     const win = await fenetreUi(page, { roles: { role: 'admin', byRole: true, lists: LISTES }, problem: null, intro: 'ui.introRoles' });
     assert.deepEqual(await win.locator('thead th').allInnerTexts(), ['Élément', 'Contributeurs', 'Visiteurs', 'Pour moi']);
-    assert.match(await win.locator('.attr-intro').innerText(), /« Contributeurs » vaut pour qui peut y écrire.*Votre rôle dans cet agenda : Administration\./s);
+    assert.match(await win.locator('.app-win-help-text').innerText(), /« Contributeurs » vaut pour qui peut écrire dans l'agenda.*« Pour moi » restent dans ce navigateur\. Votre rôle dans cet agenda : Administration\./s);
     assert.equal(await win.locator('input[data-focus="contributors:recap"]').isChecked(), false, 'masqué pour les contributeurs');
     assert.equal(await win.locator('input[data-focus="visitors:search"]').isChecked(), false);
     assert.equal(await win.locator('input[data-focus="contributors:search"]').isChecked(), true);
@@ -69,7 +69,7 @@ test('« Simplifier l\'affichage » pour un contributeur : les deux colonnes gri
     assert.equal(await visiteurs.isChecked(), false, 'le clic grisé ne coche rien');
     assert.equal(await win.locator('.app-ui-action[data-focus="events"]').getAttribute('aria-disabled'), 'true');
     assert.equal(await win.locator('input[data-focus="me:search"]').getAttribute('aria-disabled'), null, '« Pour moi » reste permis');
-    assert.match(await win.locator('.attr-intro').innerText(), /Votre rôle dans cet agenda : Contributeur\./);
+    assert.match(await win.locator('.app-win-help-text').innerText(), /Votre rôle dans cet agenda : Contributeur\./);
     assert.deepEqual(await page.evaluate(() => globalThis.ecrits), []);
     const seul = await fenetreUi(page, { roles: { role: 'contributor', byRole: false, lists: { ui: ['recap'] } }, problem: 'rights.ownerOnly', intro: 'ui.introOwners' });
     assert.deepEqual(await seul.locator('thead th').allInnerTexts(), ['Élément', 'Pour tous', 'Pour moi']);

@@ -31,7 +31,7 @@ export function createExportWindow({ I18n, lines, shown, today, ics, pp = null, 
     const language = I18n.language;
     const current = range();
     const list = linesIn(lines(), current);
-    win.setTexts({ title: t('export.title'), sub: t('export.sub'), note: t('export.note'), close: t('app.close') });
+    win.setTexts({ title: t('export.title'), sub: t('export.sub'), help: t('export.intro'), note: t('export.note'), close: t('app.close') });
     cancel.textContent = t('app.close');
     reason.show('');
     const periods = h('span', { class: 'app-bar-mode export-periods', role: 'group', 'aria-label': t('export.period') }, PERIODS.map(p => h('button', {
@@ -42,7 +42,6 @@ export function createExportWindow({ I18n, lines, shown, today, ics, pp = null, 
     const icsProblem = !current ? t('export.noDates') : !list.length ? t('export.emptyPeriod') : refused ? t(refused) : null;
     const file = formatButton({ format: 'ics', t, problem: icsProblem, onPick: () => runIcs(list, periodName(kind, current, language)), say: text => reason.show(text) });
     win.body.replaceChildren(
-      h('p', { class: 'attr-intro' }, t('export.intro')),
       h('div', { class: 'export-period' }, periods, where), count,
       h('h3', { class: 'export-group' }, t('export.forLinkedIn')), ...forLinkedIn.render({ kind, range: current, list, language, name: name(), programme: programme() }),
       h('h3', { class: 'export-group' }, t('export.forAgenda')), h('div', { class: 'export-formats' }, file),

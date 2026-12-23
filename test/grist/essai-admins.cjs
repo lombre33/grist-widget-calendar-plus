@@ -130,8 +130,8 @@ async function personne(navigateur, widget, email) {
   await essai('un membre de « Com » administre : « Pour tous » réglable, l\'introduction dit l\'administration de l\'agenda ; « Qui administre » lui est grisé (il n\'est pas propriétaire)', async () => {
     const cadre = await ouvrir(membre, doc);
     const ui = await simplifier(membre, cadre);
-    assert.ok(await attendre(membre.page, async () => /les propriétaires et les groupes cochés.*Votre rôle dans cet agenda : Administration\./s.test(await ui.locator('.attr-intro').innerText())),
-      await ui.locator('.attr-intro').innerText());
+    assert.ok(await attendre(membre.page, async () => /les propriétaires et les groupes cochés le règlent.*Votre rôle dans cet agenda : Administration\./s.test(await ui.locator('.app-win-help-text').innerText())),
+      await ui.locator('.app-win-help-text').innerText());
     assert.equal(await ui.locator('input[data-focus="all:search"]').getAttribute('aria-disabled'), null);
     await membre.page.keyboard.press('Escape');
     const item = await ligneAdmins(cadre);
@@ -144,7 +144,7 @@ async function personne(navigateur, widget, email) {
   await essai('une personne d\'« Etab A » contribue : « Pour tous » grisé avec la raison des groupes ; Grist lui cache la cellule et refuse les réglages', async () => {
     const cadre = await ouvrir(autre, doc);
     const ui = await simplifier(autre, cadre);
-    assert.ok(await attendre(autre.page, async () => /Votre rôle dans cet agenda : Contributeur\./.test(await ui.locator('.attr-intro').innerText())));
+    assert.ok(await attendre(autre.page, async () => /Votre rôle dans cet agenda : Contributeur\./.test(await ui.locator('.app-win-help-text').innerText())));
     const pourTous = ui.locator('input[data-focus="all:search"]');
     assert.equal(await pourTous.getAttribute('aria-disabled'), 'true');
     await pourTous.click({ force: true });
@@ -176,7 +176,7 @@ async function personne(navigateur, widget, email) {
     assert.ok(await attendre(proprio.page, async () => JSON.stringify((await agendas())[0].Admins) === '["L","Com","Etab A"]'), 'Rétablir');
     const autreCadre = await ouvrir(autre, doc);
     const ui = await simplifier(autre, autreCadre);
-    assert.ok(await attendre(autre.page, async () => /Votre rôle dans cet agenda : Administration\./.test(await ui.locator('.attr-intro').innerText())));
+    assert.ok(await attendre(autre.page, async () => /Votre rôle dans cet agenda : Administration\./.test(await ui.locator('.app-win-help-text').innerText())));
     await autre.page.keyboard.press('Escape');
     assert.deepEqual(proprio.erreurs, []);
   });
@@ -194,8 +194,8 @@ async function personne(navigateur, widget, email) {
     assert.equal((await doc.api.table(doc.id, '_grist_ACLRules')).length, 2, 'les règles du document restent (l\'attribut d\'utilisateur)');
     const autreCadre = await ouvrir(autre, doc);
     const ui = await simplifier(autre, autreCadre);
-    assert.ok(await attendre(autre.page, async () => /Votre rôle dans cet agenda : Contributeur\./.test(await ui.locator('.attr-intro').innerText())));
-    assert.match(await ui.locator('.attr-intro').innerText(), /se règle par les propriétaires du document/);
+    assert.ok(await attendre(autre.page, async () => /Votre rôle dans cet agenda : Contributeur\./.test(await ui.locator('.app-win-help-text').innerText())));
+    assert.match(await ui.locator('.app-win-help-text').innerText(), /les propriétaires du document le règlent/);
     await autre.page.keyboard.press('Escape');
   });
 

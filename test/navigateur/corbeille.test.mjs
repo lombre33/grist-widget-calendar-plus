@@ -51,7 +51,7 @@ test('à l\'ouverture : l\'agenda ouvert d\'abord ; « Tous les agendas » montr
     const win = await fenetre(page);
     assert.deepEqual(await win.locator('.trash-filter .trash-filter-label').allInnerTexts(), ['Agenda', 'Catégorie', 'Supprimé', 'Par']);
     assert.equal(await win.locator('#trash-search').getAttribute('placeholder'), 'Rechercher dans la corbeille');
-    assert.equal(await win.locator('.attr-intro').innerText(), 'Les événements mis à la corbeille restent dans leur agenda, avec la date dans la colonne « Supprimé le », tant que vous ne les supprimez pas définitivement.');
+    assert.equal(await win.locator('.app-win-help-text').innerText(), 'Les événements mis à la corbeille restent dans leur agenda, avec la date dans la colonne « Supprimé le », tant que vous ne les supprimez pas définitivement.');
     assert.deepEqual(await win.locator('#trash-agenda option').allInnerTexts(), ['Tous les agendas (3)', 'Équipe (1)', 'PUI (2)']);
     assert.equal(await win.locator('#trash-agenda').inputValue(), '1');
     assert.deepEqual(await titres(win), ['Salon', 'Atelier robotique']);
@@ -133,7 +133,7 @@ test('la confirmation nomme les agendas des événements, jamais la table : un, 
     assert.match(deux, /^3 événements quittent les agendas « PUI » et « Équipe », pour toutes/);
     await page.keyboard.press('Escape');
     const table = await fenetre(page, { info: { ...INFO, items: libre.map(i => ({ ...i, agenda: null })), byAgenda: false, table: 'Evenements', current: null, agenda: null } });
-    assert.equal(await table.locator('.attr-intro').innerText(), 'Les événements mis à la corbeille restent dans la table Evenements, avec leur date dans la colonne « Supprimé le », tant que vous ne les supprimez pas définitivement.');
+    assert.equal(await table.locator('.app-win-help-text').innerText(), 'Les événements mis à la corbeille restent dans la table Evenements, avec leur date dans la colonne « Supprimé le », tant que vous ne les supprimez pas définitivement.');
     await table.locator('.app-trash-empty').click();
     await page.waitForFunction(() => globalThis.messages.length === 1);
     assert.match(await page.evaluate(() => globalThis.messages[0]), /^3 événements quittent la table Evenements/);

@@ -10,9 +10,22 @@
 .app-win-tools { display: flex; flex: none; align-items: center; gap: 6px; }
 .app-win-tools:empty { display: none; }
 .app-win-x { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 28px; height: 28px; margin: -5px -8px 0 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--text-muted); cursor: pointer; }
-.app-win-x:hover { background: var(--surface-sunken); color: var(--text); }
+.app-win-x:hover, .app-win-q:hover { background: var(--surface-sunken); color: var(--text); }
+/* Le « ? » : l'explication de la fenêtre, repliée sous l'en-tête. Une fenêtre qui n'a que sa phrase d'en-tête ne le montre qu'à 400 px de haut, où cette phrase se tait. */
+.app-win-q { display: inline-flex; flex: none; align-items: center; justify-content: center; box-sizing: border-box; width: 24px; height: 24px; margin: -3px 0 0; padding: 0; border: 1px solid var(--border-strong); border-radius: var(--radius-sm, 7px); background: var(--surface); color: var(--text-muted); font: inherit; font-size: 13px; font-weight: 700; line-height: 1; cursor: pointer; }
+.app-win-q[aria-expanded="true"] { border-color: var(--accent-soft-border); background: var(--accent-soft); color: var(--accent-ink); }
+.app-win-q[hidden], .app-win-q.is-sub-only, .app-win-help[hidden], .app-win-help-sub { display: none; }
+.app-win-help { flex: none; margin: 0 20px 8px; padding: 8px 12px; border-radius: var(--radius-sm, 7px); background: var(--surface-sunken); }
+.app-win-help p { margin: 0; color: var(--text-muted); font-size: 12.5px; line-height: 1.4; }
+/* Une explication longue repliée sous son titre, dans le corps d'une fenêtre. */
+.app-more { margin: 6px 0 0; color: var(--text-muted); font-size: 12.5px; }
+.app-more summary { min-height: 24px; color: var(--accent-ink); font-weight: 600; line-height: 24px; cursor: pointer; }
+.app-more ol { margin: 4px 0 0; padding-left: 20px; }
+.app-more li { margin: 0 0 4px; }
+/* Le pied : 46 px, un filet et un bouton de 30 px (68 px avant l'audit du 23/12). */
+.app-win-head ~ .pp-modal-actions { padding-top: 8px; padding-bottom: 7px; border-top: 1px solid var(--border); }
 /* Ce que « Enregistrer » écrira, ou la règle de la fenêtre : sur deux lignes au plus, à gauche des boutons (il prend la place du ressort). */
-.app-win-note { flex: 1 1 auto; min-width: 0; display: -webkit-box; overflow: hidden; color: var(--text-muted); font-size: 12px; line-height: 1.35; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.app-win-note { flex: 1 1 auto; min-width: 0; display: -webkit-box; overflow: hidden; color: var(--text-muted); font-size: 12px; line-height: 15px; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .app-win-note[hidden] { display: none; }
 .app-win-note.is-error { color: var(--danger-ink); font-weight: 600; }
 .app-win-note:not([hidden]) ~ .pp-modal-spacer { display: none; }
@@ -23,9 +36,10 @@
 /* La grande fenêtre : tout le panneau (1240 px au plus), en-tête et pied séparés par un filet, le contenu en colonnes qui défilent chacune. */
 .pp-modal-box.app-win-wide { --pp-modal-w: 1240px; height: calc(100% - 2 * var(--pp-modal-gap)); }
 .app-win-wide > .pp-modal-header { padding: 14px 18px 10px; border-bottom: 1px solid var(--border); }
-.app-win-wide > .pp-modal-actions { padding: 10px 16px 12px; border-top: 1px solid var(--border); }
 @media (max-height: 480px) {
   .app-win-sub { display: none; }
+  .app-win-q.is-sub-only:not([hidden]) { display: inline-flex; }
+  .app-win-help-sub { display: block; }
   .app-win-head.pp-modal-header { padding-top: 12px; padding-bottom: 8px; }
 }
 

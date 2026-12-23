@@ -234,7 +234,7 @@ async function moderation(page) {
 test('« À modérer » de plusieurs agendas : tous les événements en attente, chacun avec le nom de son agenda ; les décisions se grisent agenda par agenda, avec la raison', async () => {
   await avecLaPage({}, async page => {
     const win = await moderation(page);
-    assert.match(await win.locator('.attr-intro').innerText(), /Formations, Communication/);
+    assert.match(await win.locator('.app-win-help-text').innerText(), /Formations, Communication/);
     assert.deepEqual(await win.locator('.trash-item').evaluateAll(items => items.map(item => [item.dataset.id, item.dataset.agenda])), [['22', '2'], ['11', '1'], ['21', '2']]);
     assert.deepEqual(await textes(win.locator('.trash-item .mod-agenda')), ['Communication', 'Formations', 'Communication']);
     assert.match(await win.locator('.trash-item[data-id="11"]').getAttribute('aria-label'), /Formations/, 'l\'agenda se lit au clavier');

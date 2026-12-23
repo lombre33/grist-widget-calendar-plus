@@ -69,13 +69,13 @@ export function createModerationWindow({ I18n, info, onDecide, onView, onCircuit
 
   function fill() {
     const current = info(circuitId);
-    win.setTexts({ title: t('mod.title'), sub: t('mod.sub'), note: t('mod.note'), close: t('app.close') });
+    const help = current.several ? t('mod.introSeveral', { names: current.names.join(', ') })
+      : t(current.circuit.steps === 2 ? 'mod.introTwo' : 'mod.intro', { name: current.name, column: current.column });
+    win.setTexts({ title: t('mod.title'), sub: t('mod.sub'), help, note: t('mod.note'), close: t('app.close') });
     cancel.textContent = t('app.close');
     list.setAttribute('aria-label', t('mod.list'));
     list.replaceChildren(...current.items.map(item => itemRow(rowContext, item, current)));
-    const intro = h('p', { class: 'attr-intro' }, current.several ? t('mod.introSeveral', { names: current.names.join(', ') })
-      : t(current.circuit.steps === 2 ? 'mod.introTwo' : 'mod.intro', { name: current.name, column: current.column }));
-    win.body.replaceChildren(intro, why, current.items.length ? list : h('p', { class: 'attr-note trash-none' }, t('mod.empty')), circuitPart(current));
+    win.body.replaceChildren(why, current.items.length ? list : h('p', { class: 'attr-note trash-none' }, t('mod.empty')), circuitPart(current));
   }
 
   return {

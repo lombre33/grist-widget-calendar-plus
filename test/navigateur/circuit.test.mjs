@@ -31,7 +31,7 @@ test('deux étapes : chaque événement dit son étape (et son établissement) ;
   const page = await banc.ouvrir({});
   try {
     const win = await fenetre(page, { circuit: DEUX });
-    assert.match(await win.locator('.attr-intro').innerText(), /passent deux étapes : l'établissement les valide, puis l'administration les publie/);
+    assert.match(await win.locator('.app-win-help-text').innerText(), /passent deux étapes : l'établissement les valide, puis l'administration les publie/);
     const [atelier, forum, visite] = [1, 2, 3].map(id => win.locator(`.trash-item[data-id="${id}"]`));
     assert.equal(await atelier.locator('.mod-step').innerText(), 'Étape 1 sur 2 : validation par l\'établissement (Lycée A)');
     assert.equal(await forum.locator('.mod-step').innerText(), 'Étape 2 sur 2 : publication');
@@ -81,7 +81,7 @@ test('une étape sans attribut d\'établissement : « Deux étapes » grisé ave
   try {
     const items = [{ id: 1, titre: 'Atelier', debut: '2026-12-08T09:00', step: 'publish' }];
     const win = await fenetre(page, { circuit: { steps: 1, establishment: null, candidates: [], busy: false }, items });
-    assert.match(await win.locator('.attr-intro').innerText(), /« Publier » et « Refuser » écrivent leur statut dans la colonne « Statut »/);
+    assert.match(await win.locator('.app-win-help-text').innerText(), /« Publier » et « Refuser » écrivent leur statut dans la colonne « Statut »/);
     assert.equal(await win.locator('.mod-step').count(), 0, 'une étape : pas de ligne d\'étape');
     assert.equal(await win.locator('[data-moderate="publish"]').count(), 1);
     assert.equal(await win.locator('#mod-unit').count(), 0);

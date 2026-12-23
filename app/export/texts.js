@@ -31,8 +31,8 @@ export const EXPORT_TEXTS = {
   'export.icsSub': { fr: 'Pour Google Agenda, Outlook ou un autre agenda', en: 'For Google Calendar, Outlook or another calendar' },
   // Les images et les PDF : fabriqués par Publipostage+ dans GFS, avec des modèles modifiables (choix du porteur du 30/11, redit le 03/12). `ppSoon` : un GFS d'avant le kit 0.45.0,
   // ou une Publipostage+ qui ne répond pas encore à la demande (sa consigne 123) : la raison d'avant, mot pour mot (consigne 016, point 6).
-  'export.ppSoon': { fr: 'Bientôt : Publipostage+ fabriquera ces fichiers, avec des modèles que vous pourrez modifier. {nom.gfs} doit d\'abord lui permettre de faire une image et de répondre à la demande d\'une autre app (demande envoyée à {nom.gfs}).',
-    en: 'Coming soon: Publipostage+ will make these files, from templates you can edit. {nom.gfs} must first let it make an image and answer another app\'s request (request sent to {nom.gfs}).' },
+  'export.ppSoon': { fr: 'Bientôt : Publipostage+ fabriquera ces fichiers, d\'après des modèles que vous pourrez modifier. {nom.gfs} doit d\'abord le lui permettre.',
+    en: 'Coming soon: Publipostage+ will make these files, from templates you can edit. {nom.gfs} must first allow it.' },
   // Consigne 016 de GFS : dans GFS, Publipostage+ les fabrique (app/export/fabrication.js) ; ailleurs, grisés avec leur raison.
   'export.ppGfs': { fr: 'Dans {nom.gfs} seulement : Publipostage+ y fabrique ces fichiers d\'après des modèles que vous pouvez modifier.',
     en: 'In {nom.gfs} only: Publipostage+ makes these files there, from templates you can edit.' },

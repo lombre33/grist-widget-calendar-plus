@@ -93,7 +93,7 @@ const evenements = {
     await fenetre.waitFor();
     const quand = Object.fromEntries((await lignes()).map(l => [l.fields.Titre, l.fields.Supprime_le]));
     assert.deepEqual(await fenetre.locator('.trash-title').allInnerTexts(), ['Salon', 'Conférence', 'Atelier'], JSON.stringify(quand));
-    assert.match(await fenetre.locator('.attr-intro').innerText(), /colonne « Supprimé le »/);
+    assert.match(await fenetre.locator('.app-win-help-text').innerText(), /colonne « Supprimé le »/);
     assert.doesNotMatch(await fenetre.innerText(), /\bnull\b/, 'aucun « null » écrit (vu dans la première capture)');
     assert.deepEqual(await fenetre.locator('.pp-modal-actions button').allInnerTexts(), ['Vider la corbeille…', 'Fermer'], 'pas de bouton vide');
     await shot('fenetre');

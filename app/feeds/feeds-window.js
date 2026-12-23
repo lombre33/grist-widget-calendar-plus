@@ -76,13 +76,12 @@ export function createFeedsWindow({ I18n, list, results, onAdd, onRemove, onImpo
 
   function fill() {
     const active = win.body.contains(document.activeElement) ? document.activeElement.id : null;
-    win.setTexts({ title: t('feeds.title'), sub: t('feeds.sub'), note: t('feeds.note'), close: t('app.close') });
+    win.setTexts({ title: t('feeds.title'), sub: t('feeds.sub'), help: t('feeds.intro'), note: t('feeds.note'), close: t('app.close') });
     cancel.textContent = t('app.close');
     ok.textContent = t('feeds.add');
     ok.setAttribute('aria-disabled', String(busy));
     const saved = list();
     win.body.replaceChildren(
-      h('p', { class: 'attr-intro' }, t('feeds.intro')),
       saved.length ? h('ul', { class: 'feeds-list' }, saved.map(row)) : h('p', { class: 'attr-note' }, t('feeds.none')),
       h('label', { class: 'attr-row', for: 'feeds-url' }, h('span', null, t('feeds.url')), url),
       h('label', { class: 'attr-row', for: 'feeds-name' }, h('span', null, t('feeds.name')), name),

@@ -66,7 +66,7 @@ const MOI = 'You <labo@example.test>'; // la personne du labo, telle que Grist l
     const fresque = await ligne('Fresque du numérique');
     assert.equal(await item('Fresque du numérique').locator('.mod-step').innerText(), `Étape 1 sur 2 : validation par l'établissement (${fresque.Organizer})`);
     assert.deepEqual(await item('Fresque du numérique').locator('[data-moderate]').allInnerTexts(), ['Voir', 'Valider', 'Refuser']);
-    assert.match(await w.locator('.attr-intro').innerText(), /passent deux étapes/);
+    assert.match(await w.locator('.app-win-help-text').innerText(), /passent deux étapes/);
     assert.equal(await w.locator('.mod-circuit [data-moderate="two-steps"]').getAttribute('aria-pressed'), 'true');
     assert.equal(await w.locator('#mod-unit').inputValue(), 'Organizer');
     await shot('fenetre');

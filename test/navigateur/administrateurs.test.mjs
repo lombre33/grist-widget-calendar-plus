@@ -93,7 +93,7 @@ test('les règles posées : la colonne est fixée, chaque case écrit et suit Gr
     await win.locator('.admins-group input[data-group="Etab A"]').click();
     await page.waitForFunction(() => globalThis.gestes.some(g => g[0] === 'cocher'));
     await page.waitForFunction(() => document.querySelector('#app-admins-window input[data-group="Etab A"]')?.checked);
-    assert.match(await win.locator('.attr-note').last().innerText(), /Annuler et Rétablir la défont/);
+    assert.match(await win.locator('.attr-note').last().innerText(), /s'enregistre aussitôt, et « Annuler » la défait/);
     const poser = win.locator('.pp-modal-primary');
     assert.equal(await poser.getAttribute('aria-disabled'), 'true');
     await poser.click({ force: true });
@@ -125,7 +125,7 @@ test('qui n\'est pas propriétaire, un document sans attribut d\'utilisateur, un
   const page = await banc.ouvrir({});
   try {
     for (const [view, phrase] of [[{ ...AVANT, readable: false, sources: [], source: null }, /^Réservé aux propriétaires du document/],
-      [{ ...AVANT, attributes: 0, sources: [], source: null, values: [] }, /^Grist ne dit pas au widget qui est connecté/],
+      [{ ...AVANT, attributes: 0, sources: [], source: null, values: [] }, /^Pour y ajouter des groupes, Grist doit d'abord savoir qui est dans quel groupe\.$/],
       [{ ...AVANT, clash: true }, /^Une règle du document porte déjà sur les réglages des agendas/]]) {
       const win = await fenetre(page, { views: [view] });
       assert.match(await win.locator('.admins-blocker').innerText(), phrase);
@@ -135,6 +135,26 @@ test('qui n\'est pas propriétaire, un document sans attribut d\'utilisateur, un
       await win.locator('.pp-modal-actions button').nth(1).click(); // Fermer
     }
     assert.deepEqual(await gestes(page), []);
+    assert.deepEqual(page.erreurs, []);
+  } finally {
+    await page.contexte.close();
+  }
+});
+
+test('Grist ne sait pas qui est dans quel groupe : deux phrases à l\'ouverture (moins de 200 caractères), les trois gestes à faire dans Grist repliés sous « Comment le dire à Grist »', async () => {
+  const page = await banc.ouvrir({});
+  try {
+    const win = await fenetre(page, { views: [{ ...AVANT, attributes: 0, sources: [], source: null, values: [] }] });
+    const lu = await win.locator('.pp-modal-body').innerText();
+    assert.ok(lu.length < 200, `${lu.length} caractères à l'ouverture : ${lu}`);
+    assert.match(lu, /administrent « Semaine de l'innovation ».*Comment le dire à Grist/s);
+    const plus = win.locator('details.app-more');
+    assert.equal(await plus.locator('li').first().isVisible(), false);
+    await plus.locator('summary').click();
+    assert.deepEqual(await plus.locator('li').count(), 3);
+    assert.match(await plus.locator('li').first().innerText(), /« Permissions avancées » de Grist, cliquez sur « Ajouter des propriétés d'utilisateur »/);
+    const autre = await fenetre(page, { views: [{ ...AVANT, clash: true }] });
+    assert.equal(await autre.locator('details.app-more').count(), 0, 'les gestes ne se disent que là où ils servent');
     assert.deepEqual(page.erreurs, []);
   } finally {
     await page.contexte.close();
