@@ -1,0 +1,229 @@
+From 1ad045575956ac390b7be23a1afab797a2cd9a66 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 10:48:04 +0000
+Subject: [PATCH] =?UTF-8?q?Calendrier=20:=20plus=20d'=C3=A9v=C3=A9nements?=
+ =?UTF-8?q?=20dans=20le=20panneau=20(cartes,=20Liste,=20Ann=C3=A9e,=20mois?=
+ =?UTF-8?q?=20=C3=A0=20six=20semaines)=20et=20des=20textes=20plus=20lisibl?=
+ =?UTF-8?q?es?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Une feuille de style seulement : ni option, ni rappel, ni texte. Demande de Calendar+ (audit de l'interface du 23/12/2026, décision de son porteur).
+---
+ CHANGELOG.md                             | 11 ++++
+ css/calendrier.css                       | 66 +++++++++++++++++++-----
+ navigateur/scenarios-calendrier-vues.mjs | 52 +++++++++++++++++++
+ 3 files changed, 116 insertions(+), 13 deletions(-)
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index bf5f87b..e6d34cc 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -2,6 +2,17 @@
+ 
+ Une version = une étiquette Git (`v0.1.0`). Une app avance sa référence au kit quand elle le décide ; chaque ligne ci-dessous dit ce qui change pour elle.
+ 
++## Prochaine version : le calendrier montre plus d'événements dans le panneau, et se lit mieux (demande de Calendar+, audit de l'interface du 23/12/2026, décision de son porteur)
++
++Une feuille de style seulement (`css/calendrier.css`) : aucune option, aucun rappel, aucun texte ne change ; Tuesday voit les mêmes vues, plus serrées dans un cadre de moins de 900 px.
++
++- **Cadre de moins de 900 px, Semaine et Jour en cartes** : les onglets des jours sur une ligne de 26 px (deux lignes avant), le jour choisi en une bande discrète, chaque carte sur deux lignes (l'heure et le lieu, puis le titre et les personnes). Dans le panneau de 700 × 400 : six événements entiers au lieu de deux.
++- **Cadre de moins de 900 px, Liste** : une affiche plus large et plus basse (la catégorie, puis l'heure et sa fin sur une ligne) : cinq événements entiers au lieu de deux.
++- **Année en cartes** : un mois sans rien tient sur une ligne ; le premier événement remonte de 200 px.
++- **Mois** : une semaine descend à 48 px (56 avant) : un mois à six semaines se voit en entier dans le panneau.
++- **Contraste** : l'heure devant un titre n'est plus à 85 % d'opacité (3,5 à 4,2 mesurés avant ; elle a maintenant le contraste de la couleur choisie) ; le grisé suit `css/composants.css` (texte discret, bord en pointillé, aucune transparence), et les numéros des jours d'un calendrier en lecture seule restent sans bord.
++- **Année en jours** : un jour fait 24 px de haut dans un cadre d'au moins 900 px (17 px avant). Dans le panneau, il reste à 17 px : l'année entière passe d'abord, et le nom d'un mois ouvre le Mois.
++
+ ## 0.52.0 : les composants communs (bouton, grisé, écran vide, onglets, titre de section) et les boutons grisés des fenêtres (demande de Grist-BI, décision du porteur de GFS, 23/12/2026)
+ 
+ Grist-BI a mesuré son interface (audit du 22/12) : 26 sortes de boutons, 134 écrans sur 159 avec au moins deux bleus pleins, cinq rendus du grisé (contraste de 1,51:1 pour des flèches), sept tailles de titre. Elle a demandé un composant commun plutôt que d'en recoder un. Le porteur de GFS : « oui, tu peux mettre le kit à jour pour que les apps prennent les bonnes pratiques dès le départ et se mettent ensuite à jour ». GFS et toutes les apps prennent donc les mêmes.
+diff --git a/css/calendrier.css b/css/calendrier.css
+index 5fb17bd..8cd9095 100644
+--- a/css/calendrier.css
++++ b/css/calendrier.css
+@@ -15,7 +15,11 @@
+ .cal-vue:first-child { border-radius: var(--radius-sm, 7px) 0 0 var(--radius-sm, 7px); margin-left: 0; }
+ .cal-vue:last-child { border-radius: 0 var(--radius-sm, 7px) var(--radius-sm, 7px) 0; }
+ .cal-vue[data-actif], .cal-plateau-bouton[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent-soft-border); color: var(--accent-ink); font-weight: 600; }
+-.cal [aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
++/* Le grisé de la charte (css/composants.css, .gf-greyed) : texte discret et bord en pointillé, jamais de transparence. Les numéros des jours d'un calendrier en lecture seule ne sont que
++   discrets : trente ronds en pointillé ne diraient rien de plus. */
++.cal [aria-disabled="true"], .cal [aria-disabled="true"]:hover { color: var(--text-muted); background: transparent; border-style: dashed; border-color: var(--text-muted); cursor: help; }
++.cal .cal-num[aria-disabled="true"], .cal .cal-num[aria-disabled="true"]:hover { border-style: none; cursor: default; }
++.cal .cal-num-aujourdhui[aria-disabled="true"], .cal .cal-num-aujourdhui[aria-disabled="true"]:hover { background: var(--accent-solid, var(--accent)); color: var(--on-accent); }
+ .cal-compte { display: inline-block; margin-left: 6px; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent-solid, var(--accent)); color: var(--on-accent); font-size: 11px; font-weight: 600; text-align: center; }
+ .cal-plateau-bouton[aria-disabled="true"] .cal-compte { background: var(--border-strong); color: var(--text); }
+ .cal :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+@@ -31,7 +35,8 @@
+ .cal-nom { padding: 4px 6px; }
+ .cal-sem { flex: 0 0 34px; padding: 6px 2px 0 6px; color: var(--text-muted); font-size: 10px; }
+ .cal-corps { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow: auto; }
+-.cal-ligne { flex: 1 1 0; min-height: 56px; border-top: 1px solid var(--border); }
++/* 48 px : le numéro du jour et une barre, le moins qu'une semaine dise ; un mois à six semaines tient alors en entier dans le panneau de 700 × 400. */
++.cal-ligne { flex: 1 1 0; min-height: 48px; border-top: 1px solid var(--border); }
+ .cal-ligne:first-child { border-top: 0; }
+ .cal-semaine .cal-ligne { min-height: 120px; }
+ .cal-zone { position: relative; flex: 1 1 auto; min-width: 0; }
+@@ -58,7 +63,8 @@
+ .cal-evt:hover { filter: brightness(.96); }
+ .cal-evt-avant { margin-left: 0; border-left-width: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+ .cal-evt-apres { margin-right: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+-.cal-heure { margin-right: 4px; font-weight: 500; opacity: .85; font-variant-numeric: tabular-nums; }
++/* L'heure se distingue par sa graisse, pas par une transparence : le contraste reste celui de la couleur choisie (3,5 à 4,2 avant, à 85 %). */
++.cal-heure { margin-right: 4px; font-weight: 500; font-variant-numeric: tabular-nums; }
+ .cal-grise { cursor: default; }
+ .cal-glisse { opacity: .45; }
+ .cal-plus { grid-column: var(--cal-col); grid-row: 1; margin: 3px 4px 0 0; padding: 0 5px; align-self: center; justify-self: end; font-size: 11px; font-weight: 600; color: var(--accent-ink); border-radius: var(--radius-xs, 4px); cursor: pointer; }
+@@ -190,11 +196,27 @@ button.cal-cartes-tete:hover { background: var(--accent-solid-hover, var(--accen
+   .cal-mince .cal-court { display: inline; }
+ }
+ @container cal (max-width: 899px) {
+-  .cal-cartes-onglets { display: flex; flex: 0 0 auto; gap: 4px; padding: 8px 8px 2px; background: var(--surface-sunken); }
+-  .cal-cartes { padding: 8px; }
++  /* Un cadre étroit est presque toujours bas aussi : les onglets sur une ligne, le jour en une bande discrète (l'onglet choisi le dit déjà), chaque carte sur deux lignes, l'heure et le
++     lieu, puis le titre et les personnes : cinq événements entiers au lieu de deux dans le panneau de 700 × 400 (audit de Calendar+, 23/12/2026). */
++  .cal-cartes-onglets { display: flex; flex: 0 0 auto; gap: 4px; padding: 4px 8px 0; background: var(--surface-sunken); }
++  .cal-onglet { flex-direction: row; align-items: baseline; justify-content: center; gap: 5px; height: 26px; padding: 0 4px; line-height: 24px; }
++  .cal-onglet b { font-size: 13px; }
++  .cal-onglet-compte { position: static; align-self: center; }
++  .cal-cartes { padding: 4px 8px 8px; }
++  .cal-cartes .cal-cartes-tete, .cal-cartes button.cal-cartes-tete:hover { flex-direction: row; align-items: center; gap: 6px; min-height: 26px; padding: 0 12px; background: var(--surface-sunken); color: var(--text-muted); }
++  .cal-cartes button.cal-cartes-tete:hover { color: var(--text); }
++  .cal-cartes .cal-cartes-nom, .cal-cartes .cal-cartes-date { font-size: 12px; font-weight: 650; line-height: 16px; letter-spacing: 0; text-transform: none; }
++  .cal-cartes .cal-cartes-nom::first-letter { text-transform: uppercase; }
++  .cal-cartes .cal-cartes-aujourdhui { position: static; margin-left: auto; background: var(--accent-soft); }
++  .cal-cartes .cal-carte { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(45%); gap: 1px 10px; padding: 5px 12px 6px; }
++  .cal-cartes .cal-carte-titre { grid-column: 1 / -1; line-height: 18px; }
++  .cal-cartes .cal-carte-lieu { grid-column: 2; grid-row: 1; min-width: 0; }
++  .cal-cartes .cal-carte-lieu span:last-child, .cal-cartes .cal-carte-qui { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
++  .cal-cartes .cal-carte:has(> .cal-carte-qui) .cal-carte-titre { grid-column: 1; }
++  .cal-cartes .cal-carte:has(> .cal-carte-qui) .cal-carte-qui { grid-column: 2; grid-row: 2; align-self: center; text-align: right; }
+   .cal-cartes-col { display: none; min-width: 0; }
+   .cal-cartes-col.cal-courant { display: flex; }
+-  .cal-cartes-date { font-size: 16px; }
++  .cal-cartes-grille .cal-cartes-date { font-size: 16px; }
+   .cal-carte-titre { font-size: 14px; }
+ }
+ 
+@@ -205,8 +227,14 @@ button.cal-cartes-tete:hover { background: var(--accent-solid-hover, var(--accen
+ .cal-cartes-case { display: flex; flex-direction: column; min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow-card); }
+ .cal-cartes-case.cal-survol { outline: 2px dashed var(--accent); outline-offset: -2px; }
+ .cal-cartes-annee .cal-cartes-tete { min-height: 52px; justify-content: flex-end; }
+-.cal-cartes-case-vide { box-shadow: none; }
+-.cal-cartes-case-vide .cal-cartes-tete, .cal-cartes-case-vide button.cal-cartes-tete:hover { background: var(--surface-sunken); color: var(--text-muted); }
++.cal-cartes-annee { row-gap: 6px; padding-top: 6px; }
++/* Un mois sans rien tient sur une ligne : son nom, puis « Rien de prévu ». */
++.cal-cartes-case-vide { flex-direction: row; align-items: center; min-height: 26px; overflow: hidden; border-style: dashed; background: transparent; box-shadow: none; }
++.cal-cartes-case-vide .cal-cartes-tete, .cal-cartes-case-vide button.cal-cartes-tete:hover { flex: 0 0 auto; flex-direction: row; align-items: center; justify-content: flex-start; width: auto; min-height: 24px; padding: 0 0 0 10px; background: transparent; color: var(--text-muted); }
++.cal-cartes-case-vide button.cal-cartes-tete:hover { color: var(--text); }
++.cal-cartes-grille .cal-cartes-case-vide .cal-cartes-date { font-size: 13px; }
++.cal-cartes-case-vide .cal-cartes-nom:empty { display: none; }
++.cal-cartes-case-vide .cal-cartes-note { min-width: 0; overflow: hidden; padding: 0 10px 0 6px; white-space: nowrap; text-overflow: ellipsis; }
+ .cal-cartes-vide { display: flex; align-items: center; justify-content: center; }
+ .cal-cartes-case .cal-carte-titre { font-size: 14px; line-height: 18px; }
+ @container cal (max-width: 480px) { .cal-cartes-grille { grid-template-columns: minmax(0, 1fr); padding: 8px; } }
+@@ -230,6 +258,8 @@ button.cal-cartes-tete:hover { background: var(--accent-solid-hover, var(--accen
+ .cal-an-jour.cal-survol { outline: 2px dashed var(--accent); }
+ .cal-an-legende { display: flex; flex: 0 0 auto; justify-content: flex-end; align-items: center; gap: 8px; padding: 2px 16px 6px; font-size: 11px; color: var(--text-muted); }
+ .cal-an-teinte { display: inline-block; width: 14px; height: 12px; border-radius: 3px; }
++/* Dans un cadre large, un jour fait 24 px de haut (la cible la plus petite qu'on touche sans se tromper) ; dans le panneau, l'année entière passe d'abord, et l'en-tête ouvre le mois. */
++@container cal (min-width: 900px) { .cal-an-jour { height: 24px; line-height: 24px; } }
+ @container cal (max-width: 560px) { .cal-annee { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+ @container cal (max-width: 400px) { .cal-annee { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+ 
+@@ -287,12 +317,22 @@ button.cal-agenda-date:hover { background: var(--surface); }
+   .cal-agenda-entete { height: 36px; padding: 0 8px; }
+   .cal-agenda-note { display: none; }
+   .cal-agenda-corps { padding: 8px; }
+-  .cal-agenda-jour { gap: 8px; }
+-  .cal-agenda-date { width: 48px; }
+-  .cal-agenda-carte { min-height: 100px; }
+-  .cal-affiche { width: 96px; }
+-  .cal-affiche-heure { font-size: 16px; line-height: 18px; }
++  .cal-agenda-jour { gap: 8px; margin-bottom: 8px; }
++  .cal-agenda-date { width: 48px; padding: 2px 0; }
++  .cal-agenda-date small { line-height: 12px; }
++  .cal-agenda-date b { font-size: 20px; line-height: 20px; }
++  .cal-agenda-date span { line-height: 12px; }
++  /* Deux lignes par événement : la catégorie et l'heure dans l'affiche, le titre et le lieu à côté. Cinq événements entiers au lieu de deux dans le panneau de 700 × 400. */
++  .cal-agenda-cartes { gap: 4px; }
++  .cal-agenda-carte { min-height: 44px; border-radius: var(--radius-sm, 7px); }
++  .cal-affiche { justify-content: center; gap: 1px; width: 150px; padding: 4px 10px; }
++  .cal-affiche-type { padding: 0; border: 0; }
++  .cal-affiche-type:empty { display: none; }
++  .cal-affiche-heure { display: flex; align-items: baseline; gap: 5px; max-width: 100%; overflow: hidden; font-size: 13px; line-height: 16px; white-space: nowrap; }
++  .cal-agenda-texte { justify-content: center; gap: 1px; padding: 4px 12px; }
++  .cal-agenda-titre { font-size: 14px; line-height: 18px; }
+ }
++@container cal (max-width: 480px) { .cal-affiche { width: 116px; } .cal-affiche-heure small { display: none; } }
+ 
+ /* La vue Gantt (idée du porteur de Calendrier+ du 02/12/2026) : le titre de chaque événement à gauche (collé au bord en défilant), les jours du mois en colonnes, une barre par
+    événement ; les week-ends en gris, aujourd'hui en bleu clair ; groupés par catégorie. Elle défile dans les deux sens sous 22 px par jour. Aucun z-index : l'en-tête vient après le
+diff --git a/navigateur/scenarios-calendrier-vues.mjs b/navigateur/scenarios-calendrier-vues.mjs
+index f20f97f..04db3c3 100644
+--- a/navigateur/scenarios-calendrier-vues.mjs
++++ b/navigateur/scenarios-calendrier-vues.mjs
+@@ -27,7 +27,59 @@ export const AGENDA = [
+ ];
+ const CARTES = { vue: 'semaine', modeSemaine: 'evenements' };
+ 
++// Un jour chargé (le mardi 3, aujourd'hui) puis quelques-uns les jours suivants : ce que montre l'accueil d'un agenda d'événements.
++const CHARGE = [...Array(7).keys()].map(i => ({ id: 20 + i, titre: `Rencontre numéro ${i + 1}`, debut: `2026-11-03T${String(9 + i).padStart(2, '0')}:00`, fin: `2026-11-03T${String(9 + i).padStart(2, '0')}:45`, categorie: 'Atelier',
++  lieu: 'Amphithéâtre du bâtiment principal', ...(i === 1 ? { responsables: ['Personne A', 'Personne B'] } : {}) }));
++const SEMAINES = [3, 4, 5, 9, 10].flatMap((jour, i) => [0, 1].map(n => ({ id: 40 + 2 * i + n, titre: `Séance ${i + 1}.${n + 1}`, debut: `2026-11-${String(jour).padStart(2, '0')}T${10 + n}:00`, fin: `2026-11-${String(jour).padStart(2, '0')}T${10 + n}:30`, categorie: 'Conférence', lieu: 'Salle du conseil' })));
++// Les événements visibles en entier dans le cadre, et le haut du premier.
++const place = (page, selecteur) => page.evaluate(s => {
++  const cadre = document.getElementById('cadre').getBoundingClientRect();
++  const boites = [...document.querySelectorAll(s)].map(e => e.getBoundingClientRect()).filter(b => b.height > 1);
++  return { entiers: boites.filter(b => b.top >= cadre.top && b.bottom <= cadre.bottom + 0.5).length, premier: Math.round(Math.min(...boites.map(b => b.top)) - cadre.top) };
++}, selecteur);
++
+ const ESSAIS = [
++  ['la place au contenu dans le panneau (700 × 400, dont 44 px de barre à l\'hôte) : cinq événements entiers en cartes et en Liste, les mois vides de l\'Année sur une ligne, six semaines dans le Mois', async ({ ouvrir }) => {
++    const panneau = { largeur: 700, hauteur: 356 };
++    const semaine = await ouvrir({ ...panneau, lignes: CHARGE, options: { ...CARTES, barre: false, formatHeure: 'lisible' } });
++    const cartes = await place(semaine, '.cal-carte');
++    assert.ok(cartes.entiers >= 5 && cartes.premier <= 70, `Semaine en cartes : ${JSON.stringify(cartes)}`);
++    const onglets = await semaine.locator('.cal-onglet').evaluateAll(es => es.map(e => Math.round(e.getBoundingClientRect().height)));
++    assert.ok(onglets.every(h => h >= 24 && h <= 28), `les onglets sur une ligne, à toucher : ${onglets}`);
++    const [heure, lieu, titre, qui] = await Promise.all(['heure', 'lieu', 'titre', 'qui'].map(nom => semaine.locator(`.cal-carte[data-id="21"] .cal-carte-${nom}`).boundingBox()));
++    assert.ok(Math.abs((heure.y + heure.height / 2) - (lieu.y + lieu.height / 2)) < 4 && lieu.x > heure.x + heure.width, 'le lieu à droite de l\'heure');
++    assert.ok(Math.abs((titre.y + titre.height / 2) - (qui.y + qui.height / 2)) < 4 && qui.x > titre.x, 'les personnes à droite du titre');
++    const bande = await semaine.locator('.cal-courant .cal-cartes-tete').boundingBox();
++    assert.ok(bande.height >= 24 && bande.height <= 28, `la bande du jour, sur une ligne : ${bande.height}`);
++
++    const liste = await ouvrir({ ...panneau, lignes: SEMAINES, options: { vue: 'liste', barre: false, formatHeure: 'lisible' } });
++    const lues = await place(liste, '.cal-agenda-carte');
++    assert.ok(lues.entiers >= 5, `Liste : ${JSON.stringify(lues)}`);
++    assert.equal(await liste.locator('.cal-affiche').evaluateAll(es => es.every(e => e.scrollWidth <= e.clientWidth + 1)), true, 'l\'heure tient dans son affiche');
++
++    const annee = await ouvrir({ ...panneau, lignes: SEMAINES, options: { vue: 'annee', barre: false, modeMoisAnnee: 'evenements', formatHeure: 'lisible' } });
++    const vides = await annee.locator('.cal-cartes-case-vide').evaluateAll(es => es.map(e => Math.round(e.getBoundingClientRect().height)));
++    assert.equal(vides.length, 11);
++    assert.ok(vides.every(h => h >= 24 && h <= 30), `un mois vide, une ligne : ${vides}`);
++    const mois = await place(annee, '.cal-carte');
++    assert.ok(mois.entiers >= 2, `Année en cartes : ${JSON.stringify(mois)}`);
++
++    const grille = await ouvrir({ ...panneau, lignes: AGENDA, options: { vue: 'mois', barre: false, jourCourant: '2026-08-15' } });
++    assert.equal(await grille.locator('.cal-ligne').count(), 6, 'août 2026 a six semaines');
++    assert.equal(await grille.locator('.cal-corps').evaluate(e => e.scrollHeight <= e.clientHeight + 1), true, 'la sixième se voit en entier');
++    for (const page of [semaine, liste, annee, grille]) assert.deepEqual(page.erreurs, []);
++  }],
++  ['ce qui se lit : l\'heure d\'un bloc sans transparence, un grisé en pointillé et sans transparence, les jours de l\'Année à toucher dans un cadre large', async ({ ouvrir }) => {
++    const mois = await ouvrir({ lignes: AGENDA, options: { vue: 'mois', barre: false } });
++    assert.equal(await mois.locator('.cal-heure').first().evaluate(e => getComputedStyle(e).opacity), '1');
++    const barre = await ouvrir({ lignes: AGENDA.filter(l => l.debut) });
++    const gris = await barre.locator('.cal-plateau-bouton').evaluate(e => { const s = getComputedStyle(e); return [e.getAttribute('aria-disabled'), s.opacity, s.borderTopStyle]; });
++    assert.deepEqual(gris, ['true', '1', 'dashed']);
++    const lecture = await ouvrir({ lignes: AGENDA, options: { vue: 'mois', barre: false, lectureSeule: true } });
++    assert.equal(await lecture.locator('.cal-num').first().evaluate(e => getComputedStyle(e).borderTopStyle), 'none', 'pas trente ronds en pointillé en lecture seule');
++    const annee = await ouvrir({ ...LARGE, lignes: AGENDA, options: { vue: 'annee', barre: false } });
++    assert.ok((await annee.locator('.cal-an-jour').first().boundingBox()).height >= 24);
++  }],
+   ['modeMoisAnnee : le Mois en cases de cartes (les jours remplis et aujourd\'hui ; l\'en-tête ouvre le Jour), l\'Année en douze cases (l\'en-tête ouvre le Mois) ; vuesEnCartes', async ({ ouvrir }) => {
+     const page = await ouvrir({ ...LARGE, lignes: AGENDA, options: { vue: 'mois', barre: false, modeMoisAnnee: 'evenements', formatHeure: 'lisible' } });
+     assert.equal(await page.locator('.cal-ligne').count(), 0, 'pas de grille du mois');
+-- 
+2.43.0
+
