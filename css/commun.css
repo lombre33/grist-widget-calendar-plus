@@ -29,9 +29,9 @@
 .app-seg-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
 
 /* Les champs : 28 px, un arrondi, un bord. */
-:is(.attr-input, .app-create-input, .app-panel-input, .app-choice-search, .app-bubble-date, .start-select, .columns-role select, .export-date input) {
+:is(.attr-input, .app-create-input, .app-panel-input, .app-choice-search, .app-choice-button, .app-bubble-date, .start-select, .columns-role select, .export-date input) {
   box-sizing: border-box; height: var(--app-field-h); padding: 0 8px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm, 7px); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; }
-:is(.attr-input, .app-create-input, .app-panel-input, .app-choice-search, .app-bubble-date, .start-select, .columns-role select, .export-date input):focus-visible { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 0; }
+:is(.attr-input, .app-create-input, .app-panel-input, .app-choice-search, .app-choice-button, .app-bubble-date, .start-select, .columns-role select, .export-date input):focus-visible { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 0; }
 .app-create-input, .app-panel-input { width: 100%; max-width: 200px; }
 .app-choice-search { width: 100%; }
 .app-inplace-input { max-width: none; }

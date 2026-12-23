@@ -283,6 +283,15 @@
 /* Les choix en liste avec recherche (app/bubble/choice-list.js, point 8 du 04/12) : le champ « Rechercher », puis la liste, cochée, qui défile au-delà de six lignes. */
 .app-choice-list { display: flex; flex-direction: column; gap: 4px; width: 100%; max-width: 260px; }
 .app-panel-editor.is-list:not([hidden]) { display: block; }
+.app-choice-list[hidden] { display: none; }
+/* Repliée (choice-button.js) : un champ qui dit ce qui est choisi. Le nom de l'attribut reste en face de lui quand la liste s'ouvre dessous. */
+.app-choice-folded { display: flex; flex-direction: column; gap: 4px; max-width: 260px; }
+.app-choice-button { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; text-align: left; cursor: pointer; }
+.app-choice-button.is-empty { color: var(--text-muted); }
+.app-choice-button .app-icon { width: 14px; height: 14px; }
+.app-choice-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-create-fields .app-panel-row:has(.app-choice-button[aria-expanded="true"]) { align-items: start; }
+.app-create-fields .app-panel-row:has(.app-choice-button[aria-expanded="true"]) > .app-panel-label { line-height: var(--app-field-h); }
 .app-choice-options { display: flex; flex-direction: column; max-height: 156px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-sm, 7px); background: var(--surface); }
 .app-choice-option { display: flex; align-items: center; gap: 6px; min-height: 26px; padding: 0 8px; border: 0; background: none; color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
 .app-choice-option:hover:not([aria-disabled="true"]), .app-choice-option:focus-visible { background: var(--accent-soft); outline: none; }

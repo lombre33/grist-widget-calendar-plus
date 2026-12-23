@@ -429,6 +429,7 @@ export const TEXTS = {
   'tag.add': { fr: 'Ajouter « {value} »', en: 'Add "{value}"' },
   'tag.remove': { fr: 'Retirer « {value} »', en: 'Remove "{value}"' },
   'choices.search': { fr: 'Rechercher un choix…', en: 'Search choices…' },
+  'choices.pick': { fr: 'Choisir…', en: 'Choose…' },
   'choices.searchLabel': { fr: 'Rechercher dans {label}', en: 'Search in {label}' },
   'choices.none': { fr: 'Aucun choix ne correspond', en: 'No matching choice' },
   'done.tag': { fr: '« {title} » : {value}', en: '"{title}": {value}' },

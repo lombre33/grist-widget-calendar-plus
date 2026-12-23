@@ -111,8 +111,10 @@ const etablissements = { id: 'Etablissements', colonnes: [{ id: 'Nom', type: 'Te
     assert.equal(await bulle.locator('[data-col="Ville"] .app-choice-list').count(), 1);
     assert.equal(await bulle.locator('[data-col="Public"] .app-choice-list').count(), 1);
     assert.equal(await bulle.locator('[data-col="Type"] .app-chip').count(), 2, 'Type (2 choix) reste en boutons');
+    await bulle.locator('[data-col="Ville"] .app-choice-button').click();
     await bulle.locator('[data-col="Ville"] .app-choice-search').fill('bègles');
     await bulle.locator('[data-col="Ville"] .app-choice-search').press('Enter');
+    await bulle.locator('[data-col="Public"] .app-choice-button').click();
     await bulle.locator('[data-col="Public"] [data-choice="Parents"]').click();
     await bulle.locator('.app-create-title').fill('Créé en liste');
     await shot('creation-liste');
