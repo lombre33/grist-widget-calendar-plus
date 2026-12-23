@@ -34,6 +34,7 @@ import { adminRefusal, byRoles, uiKeyOf, writeRefusal } from './rights/rights.js
 import { createOwnerProof } from './rights/owner-proof.js';
 import { createAttachmentImages } from './grist/attachment-images.js';
 import { createRightsHost } from './rights/rights-host.js';
+import { attachDemande } from './demande/demande-host.js';
 import { createAdminsHost } from './rights/admins-host.js';
 import { whoText } from './provenance/provenance.js';
 import { visibleColumns } from './rights/visibility.js';
@@ -215,6 +216,9 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   const images = createAttachmentImages({ grist });
   const source = createSource(createGristPort(grist, { hosted: GfsLink.hosted === true || GfsLink.context?.() != null }), { onChange: next => { raw = next; applyState(); }, identity: identityOf(GfsLink, storage),
     keepAgenda: !(GfsLink.hosted === true || GfsLink.context?.() != null), language: () => I18n.language, upload: file => images.upload(file), shown: shownStoreOf(GfsLink) });
+  // Les événements qu'une autre app demande de créer (consigne 028 de GFS, `GfsLink.onDemande`) : inscrit tout de suite, avant de dessiner l'interface, car GFS démarre l'app cachée pour
+  // cette seule demande et lui laisse 90 secondes pour être prête (app/demande/).
+  attachDemande({ GfsLink, source, rights, I18n });
   // Grist garde les réglages posés par le widget en attente, avec son propre bouton « Enregistrer » sur la vue (mesuré dans Grist 1.7.19) : on le dit.
   // La fenêtre unique de l'agenda (retours d'Antoine du 03/12) : elle remplace « Table et colonnes ».
   const directory = directoryOf(GfsLink);

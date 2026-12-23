@@ -15,6 +15,7 @@ import { KEYS_TEXTS } from './bar/keys-texts.js';
 import { RIGHTS_TEXTS } from './rights/rights-texts.js';
 import { ADMINS_TEXTS } from './rights/admins-texts.js';
 import { PROVENANCE_TEXTS } from './provenance/provenance-texts.js';
+import { DEMANDE_TEXTS } from './demande/demande-texts.js';
 
 export const TEXTS = {
   'app.settings': { fr: 'Réglages', en: 'Settings' },
@@ -538,4 +539,5 @@ export const TEXTS = {
   ...RIGHTS_TEXTS,
   ...ADMINS_TEXTS,
   ...PROVENANCE_TEXTS,
+  ...DEMANDE_TEXTS,
 };
