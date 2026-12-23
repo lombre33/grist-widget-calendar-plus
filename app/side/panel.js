@@ -85,7 +85,7 @@ function footLines(panel, searchField) {
   const empties = known.layout ? emptyColumns(panel) : known.attributes.filter(column => !panel.hidden.has(column.id) && !isFilled(panel, column));
   // « Effacer les filtres » efface tout, les cases mises de côté avec leur agenda décoché comprises (conception du 04/12, section 4).
   const clearAll = () => { searchField.value = ''; panel.parked = {}; panel.changeFilters({ ...emptyFilters(), upcoming: filters.upcoming }); searchField.focus(); };
-  const clear = count ? h('button', { type: 'button', class: 'side-clear', on: { click: clearAll } }, t('side.clear', { n: count })) : null;
+  const clear = count ? h('button', { type: 'button', class: 'gf-btn gf-btn-sm side-clear', on: { click: clearAll } }, t('side.clear', { n: count })) : null;
   if (!known.table) return [clear];
   const hint = known.attributes.length ? null : h('p', { class: 'side-hint' }, t('side.noAttributes'));
   return [hint, emptyLine({ columns: empties, t }), recapLine(panel), hiddenLine({ columns: masked, t, onShowAll: () => panel.setHidden(() => masked.forEach(c => panel.hidden.delete(c.id))) }), clear];
@@ -107,7 +107,7 @@ function createArea() {
     slot,
     render(create) {
       if (!create) { redraw(slot, []); return; }
-      const button = h('button', { type: 'button', class: 'side-create', id: 'side-create', 'aria-disabled': create.disabled ? 'true' : 'false', title: create.disabled ? create.reason : create.title,
+      const button = h('button', { type: 'button', class: 'gf-btn gf-btn-lg side-create', id: 'side-create', 'aria-disabled': create.disabled ? 'true' : 'false', title: create.disabled ? create.reason : create.title,
         on: { click: () => (create.disabled ? explain(create.reason) : create.onClick(button)) } }, h('span', { class: 'side-icon side-icon-plus', 'aria-hidden': 'true' }), create.label);
       redraw(slot, [button, create.disabled ? why : null]);
     },

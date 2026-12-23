@@ -20,7 +20,7 @@ function row(name, main, small) {
 // Un outil de la fiche (en haut à droite) : grisé avec sa raison quand il ne peut pas servir.
 function tool({ name, label, disabled, reason, run, showReason }) {
   return h('button', {
-    type: 'button', class: 'app-bubble-tool', 'aria-label': label, title: disabled ? reason : label, 'aria-disabled': disabled ? 'true' : 'false', dataset: { tool: name },
+    type: 'button', class: 'gf-btn gf-btn-sm gf-btn-quiet app-bubble-tool', 'aria-label': label, title: disabled ? reason : label, 'aria-disabled': disabled ? 'true' : 'false', dataset: { tool: name },
     on: { click: () => (disabled ? showReason(reason) : run()) },
   }, icon(name));
 }

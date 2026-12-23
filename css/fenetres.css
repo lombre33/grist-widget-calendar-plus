@@ -1,6 +1,6 @@
 /* Le cadre commun des fenêtres (app/ui/frame.js, refonte du 04/12/2026 sur la maquette A+ choisie par Antoine), par-dessus la base du kit (kit/css/windows.css) qu'on ne
    modifie pas : l'en-tête porte le titre, une phrase et la croix ; le pied, à gauche, ce qui sera écrit ; la question avant de perdre un brouillon prend la place des boutons.
-   Des boutons et des segments communs : .app-btn (un geste secondaire), .app-seg (un choix parmi quelques-uns). Jetons du kit seulement. */
+   Les boutons, les segments et les champs : css/commun.css. Jetons du kit seulement. */
 /* La barre de GFS (gouttière de app/chrome.js) : le voile reste plein cadre, la fenêtre se centre dans ce qui reste, jamais sous la barre. */
 .pp-modal { padding: var(--app-gutter-top, 0px) var(--app-gutter-right, 0px) var(--app-gutter-bottom, 0px) var(--app-gutter-left, 0px); }
 .app-win-head { display: flex; align-items: flex-start; gap: 10px; }
@@ -9,11 +9,9 @@
 .app-win-sub[hidden] { display: none; }
 .app-win-tools { display: flex; flex: none; align-items: center; gap: 6px; }
 .app-win-tools:empty { display: none; }
-.app-win-x { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 28px; height: 28px; margin: -5px -8px 0 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--text-muted); cursor: pointer; }
-.app-win-x:hover, .app-win-q:hover { background: var(--surface-sunken); color: var(--text); }
+.app-win-x { margin: -3px -6px 0 0; }
 /* Le « ? » : l'explication de la fenêtre, repliée sous l'en-tête. Une fenêtre qui n'a que sa phrase d'en-tête ne le montre qu'à 400 px de haut, où cette phrase se tait. */
-.app-win-q { display: inline-flex; flex: none; align-items: center; justify-content: center; box-sizing: border-box; width: 24px; height: 24px; margin: -3px 0 0; padding: 0; border: 1px solid var(--border-strong); border-radius: var(--radius-sm, 7px); background: var(--surface); color: var(--text-muted); font: inherit; font-size: 13px; font-weight: 700; line-height: 1; cursor: pointer; }
-.app-win-q[aria-expanded="true"] { border-color: var(--accent-soft-border); background: var(--accent-soft); color: var(--accent-ink); }
+.app-win-q { margin: -3px 0 0; }
 .app-win-q[hidden], .app-win-q.is-sub-only, .app-win-help[hidden], .app-win-help-sub { display: none; }
 .app-win-help { flex: none; margin: 0 20px 8px; padding: 8px 12px; border-radius: var(--radius-sm, 7px); background: var(--surface-sunken); }
 .app-win-help p { margin: 0; color: var(--text-muted); font-size: 12.5px; line-height: 1.4; }
@@ -43,13 +41,3 @@
   .app-win-head.pp-modal-header { padding-top: 12px; padding-bottom: 8px; }
 }
 
-.app-btn { display: inline-flex; flex: none; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
-.app-btn:hover { background: var(--surface-sunken); }
-.app-btn[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
-.app-btn[aria-disabled="true"]:hover { background: var(--surface); }
-.app-btn .app-icon { width: 14px; height: 14px; }
-.app-seg { display: inline-flex; flex: none; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-sunken); }
-.app-seg-item { height: 24px; padding: 0 9px; border: 0; border-radius: 6px; background: transparent; color: var(--text-muted); font: inherit; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; }
-.app-seg-item:hover { color: var(--text); }
-.app-seg-item[aria-checked="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow-card); }
-.app-seg-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }

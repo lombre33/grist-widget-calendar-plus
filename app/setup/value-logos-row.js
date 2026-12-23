@@ -30,9 +30,9 @@ export function typedLogosRow(info, { t, current = new Map(), chosen = {}, image
       const problem = imageFileProblem(file);
       if (problem) onRefused(t(problem)); else onLogo(value, file);
     });
-    const choose = h('button', { type: 'button', class: 'app-link-button setup-logo-choose', 'aria-disabled': reason ? 'true' : undefined, title: reason ?? t('valueLogo.chooseSub', { value }),
+    const choose = h('button', { type: 'button', class: 'gf-btn gf-btn-sm gf-btn-quiet app-link-button setup-logo-choose', 'aria-disabled': reason ? 'true' : undefined, title: reason ?? t('valueLogo.chooseSub', { value }),
       on: { click: () => (reason ? onRefused(reason) : input.click()) } }, t(has ? 'valueLogo.change' : 'valueLogo.choose'));
-    const remove = has ? h('button', { type: 'button', class: 'app-link-button setup-logo-remove', title: t('valueLogo.removeSub', { value }),
+    const remove = has ? h('button', { type: 'button', class: 'gf-btn gf-btn-sm gf-btn-quiet app-link-button setup-logo-remove', title: t('valueLogo.removeSub', { value }),
       on: { click: () => onLogo(value, current.has(value) ? null : undefined) } }, t('valueLogo.remove')) : null;
     const state = picked ? t('valueLogo.pending') : picked === null ? t('valueLogo.removing') : null;
     return h('div', { class: 'setup-logo-line', dataset: { value } }, thumb(source), h('span', { class: 'setup-logo-value' }, value),

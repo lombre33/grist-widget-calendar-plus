@@ -109,7 +109,7 @@ const vue = { id: 'Evenements', colonnes: [{ id: 'Titre', type: 'Text' }, { id: 
     assert.deepEqual(await titres(win), ['Réunion']);
     await win.locator('#trash-kind').selectOption('');
     await win.locator('#trash-when').selectOption('older');
-    assert.equal(await win.locator('.trash-none').innerText(), 'Aucun événement de la corbeille ne correspond.');
+    assert.equal(await win.locator('.trash-none .gf-empty-title').innerText(), 'Aucun événement ne correspond');
     await win.locator('.trash-clear').click();
     assert.equal(await win.locator('#trash-agenda').inputValue(), 'all');
     assert.deepEqual(await titres(win), ['Atelier robotique', 'Salon', 'Réunion']);
@@ -141,7 +141,7 @@ const vue = { id: 'Evenements', colonnes: [{ id: 'Titre', type: 'Text' }, { id: 
     assert.ok(await attendre(async () => (await evenements()).length === avant.length - 2), 'deux lignes parties');
     assert.deepEqual((await evenements()).map(e => e.Title).sort(), ['Réunion']);
     await win.locator('.trash-none').waitFor();
-    assert.equal(await win.locator('.trash-none').innerText(), 'La corbeille est vide.');
+    assert.equal(await win.locator('.trash-none .gf-empty-title').innerText(), 'La corbeille est vide');
     await page.keyboard.press('Escape');
     await cadre.click('#app-undo');
     assert.ok(await attendre(async () => (await evenements()).length === avant.length), 'Annuler les remet');

@@ -18,7 +18,7 @@ export function inPlace({ role, shown, empty, label, className, multiline = fals
     }
     const button = (cls, inner) => h('button', { type: 'button', class: cls, 'aria-disabled': cell.disabled ? 'true' : 'false', dataset: { edit: role.colId },
       title: cell.disabled ? cell.reason : t('card.editValue', { label }), on: { click: open } }, inner);
-    if (separate) box.replaceChildren(...(shown ? [shown, button('app-link-button app-inplace-link', separate)] : [button('app-link-button app-inplace-link', empty)]));
+    if (separate) box.replaceChildren(...(shown ? [shown, button('gf-btn gf-btn-sm gf-btn-quiet app-link-button app-inplace-link', separate)] : [button('gf-btn gf-btn-sm gf-btn-quiet app-link-button app-inplace-link', empty)]));
     else box.replaceChildren(button('app-inplace-value', content));
   };
   function open() {

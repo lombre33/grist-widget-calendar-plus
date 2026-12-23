@@ -62,7 +62,7 @@ export function createSetupWindow({ I18n, source, onSaved = () => {}, directorie
   const detailReason = h('p', { class: 'attr-error setup-detail-reason', role: 'status', hidden: true });
   // Sous la phrase d'une sorte grisée, le geste qui fait avancer (consigne 019 de GFS : jamais d'impasse) : « Créer un annuaire », « Réessayer » ; hors de GFS, il est grisé et un clic dit
   // comment faire. `key` : la raison de la carte (kind-lists.js, directoryHelp) ; sans elle, la phrase seule.
-  const detailAction = h('button', { type: 'button', class: 'app-btn setup-detail-action', id: 'setup-detail-action', hidden: true });
+  const detailAction = h('button', { type: 'button', class: 'gf-btn app-btn setup-detail-action', id: 'setup-detail-action', hidden: true });
   let helping = null;
   let helpBusy = false;
   const showHelp = help => {
@@ -179,7 +179,7 @@ export function createSetupWindow({ I18n, source, onSaved = () => {}, directorie
   function editorBlock(byKey, cards) {
     const key = draft.selected;
     const info = key && key !== 'new' ? byKey.get(key) : null;
-    const back = h('button', { type: 'button', class: 'app-link-button setup-back', on: { click: () => { nav = 'list'; fill(); } } }, icon('left'), t('setup.backToList'));
+    const back = h('button', { type: 'button', class: 'gf-btn gf-btn-sm gf-btn-quiet app-link-button setup-back', on: { click: () => { nav = 'list'; fill(); } } }, icon('left'), t('setup.backToList'));
     let heading = t('setup.editorNone');
     let parts = [h('p', { class: 'attr-note setup-editor-none' }, t('setup.editorHint'))];
     if (key === 'new') { heading = t('setup.new'); parts = newEditor(); }
@@ -234,7 +234,7 @@ export function createSetupWindow({ I18n, source, onSaved = () => {}, directorie
     return { pane: h('aside', { class: 'setup-preview', 'aria-label': t('setup.previewLabel') }, head, h('div', { class: 'setup-pv-body' }, pvReason, ...body)), parts };
   }
   function bigBlock(parts) {
-    const close = h('button', { type: 'button', class: 'app-btn setup-big-close', on: { click: () => { view = { ...view, big: false }; fill(); win.body.querySelector('.setup-grow')?.focus(); } } }, icon('x'), t('setup.growClose'));
+    const close = h('button', { type: 'button', class: 'gf-btn app-btn setup-big-close', on: { click: () => { view = { ...view, big: false }; fill(); win.body.querySelector('.setup-grow')?.focus(); } } }, icon('x'), t('setup.growClose'));
     const head = previewHead({ t, state: { mode: 'fiche', who: view.who, examples: parts.examples }, on: { mode: () => {}, who: who => { view = { ...view, who }; fill(); }, next: why => { if (!why) { view = { ...view, example: view.example + 1 }; fill(); } else pvSay(t(why)); }, grow: () => {} } });
     head.querySelector('.setup-pv-row')?.replaceChildren(h('b', { class: 'setup-big-title' }, t('setup.growTitle')), h('span', { class: 'setup-pv-space' }), close);
     return h('div', { class: 'setup-big', role: 'group', 'aria-label': t('setup.growTitle') }, head, zonesBlock({ t, onZone: placeAt }), pvReason, parts.card(true));
@@ -269,7 +269,7 @@ export function createSetupWindow({ I18n, source, onSaved = () => {}, directorie
     const byKey = new Map([...roles, ...cards].map(info => [info.key, info]));
     tableWhy.hidden = true;
     refuse('');
-    const table = h('button', { type: 'button', class: 'app-chip setup-table', id: 'setup-table', dataset: { table: draft.tableId ?? '' }, 'aria-haspopup': 'menu', title: source.state.scope ? t('setup.tableAgenda') : t('setup.tableTip'),
+    const table = h('button', { type: 'button', class: 'gf-btn gf-btn-sm app-chip setup-table', id: 'setup-table', dataset: { table: draft.tableId ?? '' }, 'aria-haspopup': 'menu', title: source.state.scope ? t('setup.tableAgenda') : t('setup.tableTip'),
       'aria-disabled': source.state.scope ? 'true' : undefined }, source.state.scope ? t('setup.tableOfAgenda', { name: source.state.agenda?.name ?? '' }) : draft.tableId ? t('setup.table', { table: draft.tableId }) : t('setup.tableNone'));
     table.addEventListener('click', () => chooseTable(table));
     const list = listBlock({ t, roles, attributes: cards, selected: draft.selected, typeId: draft.mapping.color, presentation: draft.presentation, visibility: draft.visibility,
@@ -279,7 +279,7 @@ export function createSetupWindow({ I18n, source, onSaved = () => {}, directorie
     const grid = h('div', { class: 'setup-a', dataset: { nav } }, list, editorBlock(byKey, cards), preview?.pane ?? h('aside', { class: 'setup-preview', hidden: true }));
     win.body.replaceChildren(grid, ...(view.big ? [bigBlock(preview.parts)] : []));
     win.box.classList.toggle('is-big-preview', view.big);
-    win.tools.replaceChildren(h('button', { type: 'button', class: 'app-btn setup-pv-open', on: { click: () => { view = { ...view, big: true }; fill(); } } }, icon('table'), t('setup.previewShort')));
+    win.tools.replaceChildren(h('button', { type: 'button', class: 'gf-btn app-btn setup-pv-open', on: { click: () => { view = { ...view, big: true }; fill(); } } }, icon('table'), t('setup.previewShort')));
     refreshFoot(cards);
     if (view.big) win.body.querySelector('.setup-big-close')?.focus();
     else if (active) win.body.querySelector(`[data-card="${active}"]`)?.focus();

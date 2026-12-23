@@ -14,7 +14,7 @@ function createHelp(id) {
   const again = h('p', { class: 'app-win-help-sub' });
   const more = h('p', { class: 'app-win-help-text' });
   const element = h('div', { class: 'app-win-help', id: `${id}-help`, hidden: true }, again, more);
-  const button = h('button', { type: 'button', class: 'app-win-q', hidden: true, 'aria-expanded': 'false', 'aria-controls': element.id, dataset: { winHelp: '' } }, '?');
+  const button = h('button', { type: 'button', class: 'gf-btn gf-btn-sm app-win-q', hidden: true, 'aria-expanded': 'false', 'aria-controls': element.id, dataset: { winHelp: '' } }, '?');
   const open = yes => {
     element.hidden = !yes;
     button.setAttribute('aria-expanded', String(yes));
@@ -43,7 +43,7 @@ export function createFrame({ id, titleId, size = 'md', wide = false, boxClass =
   const head = win.box.querySelector('.pp-modal-header');
   const sub = h('p', { class: 'app-win-sub', hidden: true });
   const tools = h('span', { class: 'app-win-tools' });
-  const closeButton = h('button', { type: 'button', class: 'app-win-x', dataset: { winClose: '' } }, icon('x'));
+  const closeButton = h('button', { type: 'button', class: 'gf-btn gf-btn-sm gf-btn-quiet app-win-x', dataset: { winClose: '' } }, icon('x'));
   closeButton.addEventListener('click', () => frame.requestClose());
   head.classList.add('app-win-head');
   const about = createHelp(id);

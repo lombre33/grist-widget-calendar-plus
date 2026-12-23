@@ -3,6 +3,7 @@
 // l'attribut qui dit l'établissement de l'événement (choix du porteur du 04/12, 11 h 42). La fenêtre n'écrit rien elle-même : l'hôte le fait (`onDecide`, `onCircuit`), et
 // chaque geste entre dans la pile Annuler / Rétablir.
 import { h } from '../../kit/js/dom.js';
+import { emptyScreen } from '../ui/empty.js';
 import { createFrame } from '../ui/frame.js';
 import { itemRow } from './moderation-item.js';
 import { reasonLine } from '../reason.js';
@@ -29,7 +30,7 @@ export function createModerationWindow({ I18n, info, onDecide, onView, onCircuit
     try { await gesture(); } catch (error) { /* l'hôte a dit pourquoi */ } finally { busy = false; }
   };
   // Un bouton grisé (jamais masqué) : le clic dit pourquoi, sous l'introduction.
-  const chip = ({ key, label, tip, refused, pressed, onClick }) => h('button', { type: 'button', class: 'app-chip', dataset: { moderate: key },
+  const chip = ({ key, label, tip, refused, pressed, onClick }) => h('button', { type: 'button', class: 'gf-btn gf-btn-sm app-chip', dataset: { moderate: key },
     'aria-disabled': refused ? 'true' : undefined, 'aria-pressed': pressed === undefined ? undefined : String(pressed), title: refused ? t(refused) : tip,
     on: { click: refused ? () => explain(t(refused)) : onClick } }, label);
 
@@ -75,7 +76,7 @@ export function createModerationWindow({ I18n, info, onDecide, onView, onCircuit
     cancel.textContent = t('app.close');
     list.setAttribute('aria-label', t('mod.list'));
     list.replaceChildren(...current.items.map(item => itemRow(rowContext, item, current)));
-    win.body.replaceChildren(why, current.items.length ? list : h('p', { class: 'attr-note trash-none' }, t('mod.empty')), circuitPart(current));
+    win.body.replaceChildren(why, current.items.length ? list : emptyScreen({ name: 'check', title: t('mod.empty'), text: t('mod.empty.text'), className: 'mod-none' }), circuitPart(current));
   }
 
   return {

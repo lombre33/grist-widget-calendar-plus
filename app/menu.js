@@ -90,7 +90,7 @@ function radiosRow({ label, value, options, disabled, reason, onPick, multi = fa
     onPick(option.value);
   };
   const buttons = options.map(option => h('button', {
-    type: 'button', class: 'app-menu-radio', role: multi ? 'menuitemcheckbox' : 'menuitemradio', 'aria-checked': String(checked(option)), 'aria-disabled': disabled ? 'true' : undefined, title: disabled ? reason : option.title,
+    type: 'button', class: 'app-seg-item app-menu-radio', role: multi ? 'menuitemcheckbox' : 'menuitemradio', 'aria-checked': String(checked(option)), 'aria-disabled': disabled ? 'true' : undefined, title: disabled ? reason : option.title,
     on: { click: event => pick(event, option) },
   }, option.label));
   return h('div', { class: 'app-menu-group', role: 'group', 'aria-label': label },

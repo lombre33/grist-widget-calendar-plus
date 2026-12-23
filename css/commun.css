@@ -1,0 +1,64 @@
+/* Un seul jeu de composants (audit de l'interface du 23/12/2026, lot 2). Les boutons, les onglets et le grisé viennent du kit (kit/css/composants.css : .gf-btn 24, 26 ou 30 px,
+   .gf-tab, .gf-greyed) ; ici, ce que le kit n'a pas : l'état enfoncé, les liens, les segments, les champs, les titres de section, l'écran vide, et le grisé étendu à tout ce qui porte
+   `aria-disabled`. Chargée après les autres feuilles de l'app : aucune ne redonne une hauteur, un arrondi ou un grisé à ces contrôles (essai test/composants-communs.test.mjs).
+   Un seul bleu plein par écran : l'action en cours (« Enregistrer », « Exporter », le « + » de la barre quand rien n'est ouvert). */
+:root { --app-field-h: 28px; }
+
+/* Les boutons : les variantes de l'app. Un bouton masqué le reste (le kit pose un `display`). */
+.gf-btn[hidden] { display: none; }
+.gf-btn[aria-pressed="true"], .gf-btn[aria-expanded="true"] { border-color: var(--accent-soft-border); background: var(--accent-soft); color: var(--accent-ink); }
+.gf-btn .app-icon { width: 14px; height: 14px; }
+.gf-btn-quiet { color: var(--text-muted); }
+.gf-btn-quiet:hover { color: var(--text); }
+/* Un geste secondaire écrit en bleu, sans fond. */
+.app-link-button, .app-link-button:hover, .side-create, .app-foot-link { color: var(--accent-ink); }
+.app-link-button:hover { background: var(--accent-soft); }
+/* Une icône seule : un carré. */
+.app-bar-icon, .app-bar-create, .app-bubble-tool, .app-win-x, .app-win-q, .app-fold-pin, .side-more, .side-arrow, #app-settings, #app-side-toggle { width: var(--gf-btn-h); padding: 0; }
+.app-bar-create .app-icon, .app-bar-icon .app-icon { width: 16px; height: 16px; }
+/* Une pastille de choix : un bouton qui s'enfonce ; seule la choisie est en demi-gras. */
+.app-chip[aria-pressed="false"] { font-weight: 400; }
+
+/* Les segments : un choix parmi deux à cinq (la barre, la fenêtre « Exporter », les menus, les fenêtres). */
+.app-seg { display: inline-flex; flex: none; box-sizing: border-box; height: 28px; gap: 2px; padding: 1px; border: 1px solid var(--border); border-radius: var(--radius-sm, 7px); background: var(--surface-sunken); }
+.app-bar .app-seg { height: 26px; }
+.app-seg-item { box-sizing: border-box; min-width: 24px; height: 24px; padding: 0 9px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--text-muted); font: inherit; font-size: 12px; font-weight: 600; line-height: 1; white-space: nowrap; cursor: pointer; }
+.app-bar .app-seg-item { height: 22px; }
+.app-seg-item:hover { color: var(--text); }
+.app-seg-item:is([aria-checked="true"], [aria-pressed="true"]) { border-color: var(--border-strong); background: var(--surface); color: var(--text); }
+.app-seg-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+
+/* Les champs : 28 px, un arrondi, un bord. */
+:is(.attr-input, .app-create-input, .app-panel-input, .app-choice-search, .app-bubble-date, .start-select, .columns-role select, .export-date input) {
+  box-sizing: border-box; height: var(--app-field-h); padding: 0 8px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm, 7px); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; }
+:is(.attr-input, .app-create-input, .app-panel-input, .app-choice-search, .app-bubble-date, .start-select, .columns-role select, .export-date input):focus-visible { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 0; }
+.app-create-input, .app-panel-input { width: 100%; max-width: 200px; }
+.app-choice-search { width: 100%; }
+.app-inplace-input { max-width: none; }
+textarea:is(.attr-input, .app-panel-input), .attr-values.attr-input, .app-inplace-input.is-multiline { height: auto; min-height: var(--app-field-h); }
+textarea:is(.attr-input, .app-panel-input), .app-inplace-input.is-multiline { padding: 5px 8px; }
+.attr-values.attr-input { padding: 1px 4px; }
+
+/* Une case seule dans une cellule : 16 px, dans un carré de 24 px qui se clique en entier. */
+input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent-solid); }
+.app-box { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; vertical-align: middle; cursor: pointer; }
+.app-box input { margin: 0; }
+
+/* Les titres de section : la forme de .gf-section-title du kit (13 px, demi-gras, casse normale). */
+:is(.side-head, .setup-heading, .export-group, .recap-heading, .recap-heading-detail, .start-pv-heading, .keys-group-title, .app-foot-choices-label, .side-agenda-group, .app-ui-group th, .app-menu-heading) {
+  color: var(--text); font-size: 13px; font-weight: 600; letter-spacing: 0; line-height: 1.3; text-transform: none; }
+
+/* L'écran vide (.gf-empty du kit) : l'icône de l'app, et moins d'air dans le panneau de 700 × 400. */
+.gf-empty-icon .app-icon { width: 100%; height: 100%; }
+@media (max-height: 480px) { .gf-empty { gap: 4px; padding: 12px 16px; } .gf-empty-icon { width: 24px; height: 24px; } }
+
+/* Le grisé : tout ce qui porte `aria-disabled` reste visible, en texte discret, bord en tirets, sans transparence, et sa raison attend au clic (même rendu que .gf-greyed du kit).
+   Les valeurs d'un événement qu'on ne peut pas modifier (.app-panel-value, .app-inplace-value) sont du contenu : elles gardent leur couleur. `:is(…, #app-grise)` donne au sélecteur le
+   poids d'un identifiant : aucune variante (bleu plein, enfoncé, survol) ne passe devant. */
+:is(button, a, #app-grise)[aria-disabled="true"]:not(.app-panel-value, .app-inplace-value) { border-style: dashed; border-color: var(--text-muted); background: transparent; box-shadow: none; color: var(--text-muted); cursor: help; }
+:is(button, #app-grise)[aria-disabled="true"]:is([aria-pressed="true"], [aria-checked="true"], [aria-selected="true"], [aria-current="true"]) { background: var(--surface-sunken); font-weight: 600; }
+:is(button, a, #app-grise)[aria-disabled="true"] :is(.app-icon, .side-icon, .attr-card-icon) { color: inherit; }
+:is(.app-panel-value, .app-inplace-value)[aria-disabled="true"] { cursor: help; }
+:is(input, select, textarea, #app-grise)[aria-disabled="true"] { border-style: dashed; border-color: var(--text-muted); accent-color: var(--text-muted); color: var(--text-muted); cursor: help; }
+:is(input[type="checkbox"], input[type="radio"])[aria-disabled="true"]:not(:focus-visible) { outline: 1px dashed var(--text-muted); outline-offset: 1px; }
+label:has(input[aria-disabled="true"]) { color: var(--text-muted); cursor: help; }

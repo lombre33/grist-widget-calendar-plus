@@ -3,6 +3,7 @@
 // par jour, semaine ou mois : une ligne par valeur, la ligne des totaux. Elle ne lit que les lignes que montre le calendrier (lines()) ; rien n'est écrit.
 import { h } from '../../kit/js/dom.js';
 import { reasonLine } from '../reason.js';
+import { emptyScreen } from '../ui/empty.js';
 import { createFrame } from '../ui/frame.js';
 import { segment } from '../ui/segment.js';
 import { icon } from '../bar/bar.js';
@@ -85,7 +86,7 @@ export function createRecapWindow({ I18n, lines, today, measures = () => [] }) {
   // « Mesurer par » : une pastille par mesure, plusieurs à la fois ; la dernière ne se retire pas (sa raison est dite).
   function measureChips(list, say) {
     return h('div', { class: 'recap-measures', role: 'group', 'aria-label': t('recap.measure') }, h('span', { class: 'recap-measures-label' }, t('recap.measure')),
-      list.map(m => h('button', { type: 'button', class: 'app-chip recap-measure', 'aria-pressed': String(chosen.includes(m.id)), dataset: { measure: m.id }, on: { click: () => {
+      list.map(m => h('button', { type: 'button', class: 'gf-btn gf-btn-sm app-chip recap-measure', 'aria-pressed': String(chosen.includes(m.id)), dataset: { measure: m.id }, on: { click: () => {
         if (chosen.includes(m.id) && chosen.length === 1) { say(t('recap.measureLast')); return; }
         chosen = chosen.includes(m.id) ? chosen.filter(id => id !== m.id) : list.map(x => x.id).filter(id => id === m.id || chosen.includes(id));
         fill();
@@ -96,9 +97,9 @@ export function createRecapWindow({ I18n, lines, today, measures = () => [] }) {
   function navigation(recap, say) {
     const seg = segment({ label: t('recap.scope'), cls: 'recap-scopes', current: scope, onPick: next => { scope = next; fill(); }, items: SCOPES.map(s => ({ id: s, label: t(`recap.${s}`) })) });
     seg.querySelectorAll('[data-seg]').forEach(button => { button.dataset.scope = button.dataset.seg; });
-    const arrow = (n, key) => h('button', { type: 'button', class: `side-arrow side-arrow-${n < 0 ? 'prev' : 'next'}`, 'aria-label': t(key), title: t(key), dataset: { shift: String(n) }, on: { click: () => { day = shiftRange(scope, day, n); fill(); } } });
+    const arrow = (n, key) => h('button', { type: 'button', class: `gf-btn gf-btn-sm gf-btn-quiet side-arrow side-arrow-${n < 0 ? 'prev' : 'next'}`, 'aria-label': t(key), title: t(key), dataset: { shift: String(n) }, on: { click: () => { day = shiftRange(scope, day, n); fill(); } } });
     const here = recap.from <= today() && today() <= recap.to;
-    const now = h('button', { type: 'button', class: 'app-btn recap-today', 'aria-disabled': here ? 'true' : undefined, title: t(here ? 'recap.todayHere' : 'recap.today'), on: { click: () => { if (here) say(t('recap.todayHere')); else { day = today(); fill(); } } } }, icon('calendar'), t('recap.today'));
+    const now = h('button', { type: 'button', class: 'gf-btn app-btn recap-today', 'aria-disabled': here ? 'true' : undefined, title: t(here ? 'recap.todayHere' : 'recap.today'), on: { click: () => { if (here) say(t('recap.todayHere')); else { day = today(); fill(); } } } }, icon('calendar'), t('recap.today'));
     return h('div', { class: 'recap-nav' }, seg, arrow(-1, 'recap.prev'), arrow(1, 'recap.next'), h('strong', { class: 'recap-range', 'aria-live': 'polite' }, rangeLabel(scope, recap, I18n.language)), h('span', { class: 'recap-space' }), now);
   }
 
@@ -121,7 +122,7 @@ export function createRecapWindow({ I18n, lines, today, measures = () => [] }) {
       const type = m.id === 'type';
       return h('section', { class: 'recap-section', dataset: { measure: m.id } }, h('h3', { class: 'recap-heading' }, t('recap.split', { measure: label })), distribution(distributionOf(one, before), { t, scope, type }),
         h('h4', { class: 'recap-heading recap-heading-detail' }, t(`recap.detail.${scope}`)), table(one, { scope, language, t, label, type }));
-    }) : [h('p', { class: 'attr-note recap-empty' }, t('recap.empty'))];
+    }) : [emptyScreen({ name: 'clock', title: t('recap.empty'), text: t('recap.empty.text'), className: 'recap-empty' })];
     const several = shown.some(m => m.id !== 'type') ? h('p', { class: 'attr-note' }, t('recap.several')) : null;
     // replaceChildren écrirait « null » en texte (recette du 04/12) : seuls les éléments partent.
     win.body.replaceChildren(...[navigation(recap, say), list.length > 1 ? measureChips(list, say) : null, why, recap.groups.length ? summaryCards(summaryOf(recap, previous, scope), { t, scope, here: recap.from <= today() && today() <= recap.to }) : null, ...sections, several].filter(Boolean));

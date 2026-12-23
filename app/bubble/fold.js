@@ -31,7 +31,7 @@ export function foldSection({ key, name, label, summary = '', body, pins, t, cla
   const summaryText = h('span', { class: 'app-fold-summary' }, summary);
   const toggle = h('button', { type: 'button', class: 'app-fold-toggle', 'aria-controls': id, dataset: { fold: key } },
     icon(name), h('span', { class: 'app-fold-label' }, label), summaryText, icon('down'));
-  const pin = h('button', { type: 'button', class: 'app-fold-pin', dataset: { pin: key } }, icon('keep'));
+  const pin = h('button', { type: 'button', class: 'gf-btn gf-btn-sm gf-btn-quiet app-fold-pin', dataset: { pin: key } }, icon('keep'));
   const section = h('div', { class: `app-fold ${className}`.trim() }, h('div', { class: 'app-fold-head' }, toggle, pin), content);
   const show = open => {
     toggle.setAttribute('aria-expanded', String(open));

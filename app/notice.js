@@ -9,7 +9,7 @@ const LONG_FLASH_MS = 15000;
 export function createNotice(main, t, openColumns = () => {}) {
   const text = h('span');
   let run = null;
-  const button = h('button', { type: 'button', class: 'app-notice-action', on: { click: () => run?.() } });
+  const button = h('button', { type: 'button', class: 'gf-btn gf-btn-sm app-notice-action', on: { click: () => run?.() } });
   const element = h('div', { class: 'app-notice', role: 'status' }, text, button);
   element.hidden = true;
   main.append(element);

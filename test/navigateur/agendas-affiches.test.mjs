@@ -176,7 +176,7 @@ test('la bulle : un agenda qu\'on lit seulement reste dans la ligne « Agenda »
     assert.equal(await archives.getAttribute('aria-disabled'), 'true');
     assert.equal(await archives.getAttribute('title'), 'Vous pouvez lire cet agenda, pas le modifier.');
     assert.equal(await ligne.locator('[data-agenda="1"]').getAttribute('aria-disabled'), 'false');
-    assert.ok(Number(await archives.evaluate(chip => getComputedStyle(chip).opacity)) < 1, 'grisé');
+    assert.deepEqual(await archives.evaluate(chip => [getComputedStyle(chip).borderTopStyle, getComputedStyle(chip).opacity]), ['dashed', '1'], 'grisé : en tirets, sans transparence');
     await archives.click({ force: true }); // grisé, pas désactivé : le clic arrive et dit la raison
     assert.equal(await archives.getAttribute('aria-pressed'), 'false', 'pas choisi');
     assert.equal(await ligne.locator('[data-agenda="1"]').getAttribute('aria-pressed'), 'true');

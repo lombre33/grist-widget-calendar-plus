@@ -20,7 +20,7 @@ export function repeatFold(line, { t, repeat, showReason, pins }) {
   const current = line.repetition ?? null;
   const pick = key => (repeat.disabled ? showReason(repeat.reason) : repeat.set({ key }));
   const chip = (key, label) => h('button', {
-    type: 'button', class: 'app-chip', 'aria-pressed': String((current?.key ?? null) === key && !current?.inconnue), dataset: { repeat: key ?? 'none' },
+    type: 'button', class: 'gf-btn gf-btn-sm app-chip', 'aria-pressed': String((current?.key ?? null) === key && !current?.inconnue), dataset: { repeat: key ?? 'none' },
     ...disabledAttrs(repeat.disabled, repeat.reason), on: { click: () => pick(key) },
   }, label);
   const chips = [chip(null, t('repeat.none')), ...CHOIX_DE_REPETITION.map(choice => chip(choice.key, t(`repeat.${choice.key}`)))];
@@ -28,9 +28,9 @@ export function repeatFold(line, { t, repeat, showReason, pins }) {
   picker.value = current?.until ?? '';
   if (repeat.untilDisabled) picker.readOnly = true;
   const until = value => (repeat.untilDisabled ? showReason(repeat.untilReason) : repeat.set({ until: value }));
-  const apply = h('button', { type: 'button', class: 'app-chip', dataset: { repeat: 'until' }, ...disabledAttrs(repeat.untilDisabled, repeat.untilReason),
+  const apply = h('button', { type: 'button', class: 'gf-btn gf-btn-sm app-chip', dataset: { repeat: 'until' }, ...disabledAttrs(repeat.untilDisabled, repeat.untilReason),
     on: { click: () => (picker.value || repeat.untilDisabled ? until(picker.value) : showReason(t('repeat.untilPick'))) } }, t('repeat.untilApply'));
-  const forever = h('button', { type: 'button', class: 'app-chip', dataset: { repeat: 'forever' }, ...disabledAttrs(repeat.untilDisabled, repeat.untilReason),
+  const forever = h('button', { type: 'button', class: 'gf-btn gf-btn-sm app-chip', dataset: { repeat: 'forever' }, ...disabledAttrs(repeat.untilDisabled, repeat.untilReason),
     on: { click: () => until(null) } }, t('repeat.forever'));
   const series = line.occurrence ? h('p', { class: 'app-bubble-note app-repeat-series' }, t('repeat.series', { date: repeat.format(line.serie.debut.slice(0, 10)) })) : null;
   const untilRow = h('span', { class: 'app-chips app-repeat-until' }, h('span', { class: 'app-repeat-until-label' }, t('repeat.until')), picker, apply, forever);

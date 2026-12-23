@@ -135,7 +135,7 @@ export function createStartWindow({ I18n, source, onSaved = () => {}, onTemplate
     const row = (role, required) => fieldRow({ t, role, columns: cols, mapping: picked.mapping, required, suggested: picked.suggested[role] && !touched.has(role),
       ambiguous: Boolean(picked.ambiguous[role]?.length) || (required && severalFit(role, cols, picked.mapping)), lost: picked.lost[role] ?? null, invalid: invalid === role, onChange: colId => setRole(role, colId) });
     const found = OPTIONAL_ROLES.filter(role => picked.mapping[role]).length;
-    const toggle = h('button', { type: 'button', class: 'app-link-button start-more', id: 'start-more', 'aria-expanded': String(more), 'aria-controls': 'start-more-fields', on: { click: () => { more = !more; fill(); } } },
+    const toggle = h('button', { type: 'button', class: 'gf-btn gf-btn-sm gf-btn-quiet app-link-button start-more', id: 'start-more', 'aria-expanded': String(more), 'aria-controls': 'start-more-fields', on: { click: () => { more = !more; fill(); } } },
       icon('down'), t('start.cols.more'), h('small', { class: 'start-more-count' }, t(found ? 'start.cols.moreFound' : 'start.cols.moreNone', { n: found })));
     const ready = !startIssue(picked.mapping, cols);
     const preview = rows ? startPreview(rows, picked.mapping, cols, lang()) : null;
@@ -150,7 +150,7 @@ export function createStartWindow({ I18n, source, onSaved = () => {}, onTemplate
   }
 
   const createdLine = () => h('p', { class: 'start-created', role: 'status' }, t('start.newDone', { table: created.tableId }),
-    h('button', { type: 'button', class: 'app-link-button', id: 'start-new-undo', on: { click: () => undoTable() } }, t('col.new.undo')));
+    h('button', { type: 'button', class: 'gf-btn gf-btn-sm gf-btn-quiet app-link-button', id: 'start-new-undo', on: { click: () => undoTable() } }, t('col.new.undo')));
   // Le refus d'« Annuler la création » (la table a reçu des lignes) se dit là où la personne a cliqué : l'étape des colonnes n'a pas la place de la table, la phrase vient sous la ligne de la table créée.
   const undoNote = () => (step === 1 && created && note ? h('p', { class: 'attr-note start-note', role: 'status' }, t(note.key, note.vars)) : null);
 

@@ -24,7 +24,7 @@ const removeItem = ({ column, t, onRemove, problem }) => ({ id: 'remove', label:
 // onRemove(column) : « Retirer l'attribut », ou null hors de Grist ; removeProblem() : la raison de le griser (l'agenda se règle par son administration), ou null.
 export function rubricMore({ column, t, onHide, onRemove, removeProblem = () => null }) {
   const name = t('side.more', { name: column.label });
-  const button = h('button', { type: 'button', class: 'side-more', 'aria-label': name, title: name, 'aria-haspopup': 'menu', 'aria-expanded': 'false', dataset: { focus: `more:${column.id}` } },
+  const button = h('button', { type: 'button', class: 'gf-btn gf-btn-sm gf-btn-quiet side-more', 'aria-label': name, title: name, 'aria-haspopup': 'menu', 'aria-expanded': 'false', dataset: { focus: `more:${column.id}` } },
     h('span', { class: 'side-icon side-icon-more', 'aria-hidden': 'true' }));
   button.addEventListener('click', () => openMenu({
     anchor: button, label: name, id: 'side-rubric-menu',

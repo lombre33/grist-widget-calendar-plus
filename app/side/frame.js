@@ -20,7 +20,7 @@ function writeStored(storage, open) {
 export function mountSide({ app, panel, I18n, storage, media = globalThis.matchMedia?.(`(min-width: ${WIDE_PX}px)`) }) {
   let wide = media ? media.matches : true;
   let open = openAtStart(readStored(storage), wide);
-  const toggle = h('button', { type: 'button', id: 'app-side-toggle', 'aria-controls': 'side', on: { click: () => set(!open, { gesture: true }) } });
+  const toggle = h('button', { type: 'button', id: 'app-side-toggle', class: 'gf-btn gf-btn-quiet', 'aria-controls': 'side', on: { click: () => set(!open, { gesture: true }) } });
   app.prepend(panel.element);
   app.append(toggle);
 

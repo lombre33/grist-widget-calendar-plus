@@ -179,7 +179,7 @@ test('les échecs : « non » de la personne ne dit rien ; un échec dit sa phra
     await format(page, 'detail').click();
     await page.evaluate(() => globalThis.repondre({ code: 'GFS_INCONNU', message: 'Appel inconnu : fabriquer' }));
     await page.waitForFunction(() => !document.querySelector('.export-format[aria-busy]'));
-    const avant = /^Bientôt : Publipostage\+ fabriquera ces fichiers, avec des modèles que vous pourrez modifier\. GFS doit d'abord/;
+    const avant = /^Bientôt : Publipostage\+ fabriquera ces fichiers, d'après des modèles que vous pourrez modifier\. GFS doit d'abord/;
     assert.match(await note(page).innerText(), avant);
     for (const nom of ['image', 'pdf', 'detail']) {
       assert.equal(await format(page, nom).getAttribute('aria-disabled'), 'true', nom);

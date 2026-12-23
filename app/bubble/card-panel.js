@@ -29,7 +29,7 @@ function tagRow(item, { t, tag, showReason, image = null }) {
     shown.replaceChildren(...(on.length ? on.map(choice => tagChip(choice, image)) : [h('span', { class: 'app-panel-empty' }, t('fold.empty'))]));
     if (list) { list.draw(current.choices); return; }
     editor.replaceChildren(...current.choices.map(choice => h('button', {
-      type: 'button', class: 'app-chip app-tag', 'aria-pressed': String(choice.on), 'aria-disabled': tag.disabled ? 'true' : 'false', dataset: { tag: choice.value },
+      type: 'button', class: 'gf-btn gf-btn-sm app-chip app-tag', 'aria-pressed': String(choice.on), 'aria-disabled': tag.disabled ? 'true' : 'false', dataset: { tag: choice.value },
       title: tag.disabled ? tag.reason : t(choice.on ? 'tag.remove' : 'tag.add', { value: choice.label ?? choice.value }), on: { click: () => pick(choice.value) },
     }, valueLogo(choice, image), choice.label ?? choice.value)));
   };
@@ -105,7 +105,7 @@ const total = item => item.choices.reduce((sum, choice) => sum + choice.count, 0
 // Un choix d'Action en pastille : enfoncé si c'est le mien, avec le nombre de personnes qui l'ont choisi.
 function choiceChip(item, choice, { t, answer, pick }) {
   return h('button', {
-    type: 'button', class: 'app-chip app-answer', 'aria-pressed': String(choice.mine), 'aria-disabled': answer.disabled ? 'true' : 'false', dataset: { answer: choice.value },
+    type: 'button', class: 'gf-btn gf-btn-sm app-chip app-answer', 'aria-pressed': String(choice.mine), 'aria-disabled': answer.disabled ? 'true' : 'false', dataset: { answer: choice.value },
     title: answer.disabled ? answer.reason : t(choice.mine ? 'answer.undo' : 'answer.pick', { value: choice.value }), on: { click: () => pick(item, choice.value) },
   }, choice.value, choice.count ? h('span', { class: 'app-answer-count' }, String(choice.count)) : null);
 }
@@ -117,7 +117,7 @@ function actionButton(item, { t, answer, pick, openChoices, showReason }) {
   const count = total(item);
   const title = answer.disabled ? answer.reason : single ? t(item.mine ? 'answer.undo' : 'answer.pick', { value: item.choices[0].value }) : item.label;
   return h('button', {
-    type: 'button', class: 'app-foot-action', 'aria-pressed': String(Boolean(item.mine)), 'aria-disabled': answer.disabled && single ? 'true' : 'false', title,
+    type: 'button', class: 'gf-btn gf-btn-lg app-foot-action', 'aria-pressed': String(Boolean(item.mine)), 'aria-disabled': answer.disabled && single ? 'true' : 'false', title,
     dataset: { action: item.colId, ...(single ? { answer: item.choices[0].value } : {}) },
     ...(single ? {} : { 'aria-haspopup': 'true', 'aria-expanded': 'false' }),
     on: { click: () => (single ? (answer.disabled ? showReason(answer.reason) : pick(item, item.choices[0].value)) : openChoices(item)) },
@@ -150,7 +150,7 @@ export function footBlock({ answers = [], links = [], answer = null, t, showReas
     choices.replaceChildren(...(shown ? [h('span', { class: 'app-foot-choices-label' }, shown.label), h('span', { class: 'app-chips' }, ...shown.choices.map(choice => choiceChip(shown, choice, { t, answer, pick })))] : []));
     const actions = current.map(item => actionButton(item, { t, answer, pick, openChoices, showReason }));
     for (const button of actions) if (button.dataset.action === opened && button.hasAttribute('aria-expanded')) button.setAttribute('aria-expanded', 'true');
-    buttons.replaceChildren(...actions, ...(links ?? []).map(link => h('a', { class: 'app-foot-link', href: link.href, target: '_blank', rel: 'noopener noreferrer', dataset: { link: link.id } }, link.label, icon('link'))));
+    buttons.replaceChildren(...actions, ...(links ?? []).map(link => h('a', { class: 'gf-btn gf-btn-lg app-foot-link', href: link.href, target: '_blank', rel: 'noopener noreferrer', dataset: { link: link.id } }, link.label, icon('link'))));
   }
   draw(list);
   return h('div', { class: 'app-bubble-foot' }, choices, buttons);

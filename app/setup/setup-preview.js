@@ -84,11 +84,11 @@ export function filtersBlock({ t, columns, rows, labels = new Map(), onPick }) {
 export function previewHead({ t, state, on }) {
   // « Autre exemple » ne change que la fiche : dans la colonne de gauche, il est grisé et le dit ; avec un seul événement, de même.
   const why = state.mode === 'filters' ? 'setup.nextFilters' : state.examples > 1 ? null : 'setup.nextNone';
-  const next = h('button', { type: 'button', class: 'app-link-button setup-next', 'aria-disabled': why ? 'true' : undefined, title: t(why ?? 'setup.nextTip'),
+  const next = h('button', { type: 'button', class: 'gf-btn gf-btn-sm gf-btn-quiet app-link-button setup-next', 'aria-disabled': why ? 'true' : undefined, title: t(why ?? 'setup.nextTip'),
     on: { click: () => on.next(why) } }, t('setup.next'), icon('right'));
   return h('div', { class: 'setup-pv-head' },
     h('div', { class: 'setup-pv-row' }, segment({ label: t('setup.pvMode'), items: [{ id: 'fiche', label: t('setup.pvFiche') }, { id: 'filters', label: t('setup.pvFilters') }], current: state.mode, onPick: on.mode }),
-      h('span', { class: 'setup-pv-space' }), h('button', { type: 'button', class: 'app-btn setup-grow', title: t('setup.growTip'), on: { click: () => on.grow() } }, icon('share'), t('setup.grow'))),
+      h('span', { class: 'setup-pv-space' }), h('button', { type: 'button', class: 'gf-btn app-btn setup-grow', title: t('setup.growTip'), on: { click: () => on.grow() } }, icon('share'), t('setup.grow'))),
     h('div', { class: 'setup-pv-row' }, h('span', { class: 'setup-pv-label' }, t('setup.viewAs')),
       segment({ label: t('setup.viewAs'), items: VIEWERS.map(id => ({ id, label: t(`setup.viewer.${id}`) })), current: state.who, onPick: on.who }), h('span', { class: 'setup-pv-space' }), next));
 }

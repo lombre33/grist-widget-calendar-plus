@@ -56,7 +56,7 @@ export function agendaRow({ agenda, t, actions, onToggle }) {
   // Un agenda du document : sa case l'affiche ou le retire de l'affichage (le titre le dit).
   if (agenda.kind === 'agenda') check.title = t(agenda.shown ? 'agenda.unshow' : 'agenda.showIt');
   const name = t('agenda.more', { name: agenda.name });
-  const more = h('button', { type: 'button', class: 'side-more', 'aria-label': name, title: name, 'aria-haspopup': 'menu', 'aria-expanded': 'false', dataset: { focus: `agenda-more:${agenda.key}` } },
+  const more = h('button', { type: 'button', class: 'gf-btn gf-btn-sm gf-btn-quiet side-more', 'aria-label': name, title: name, 'aria-haspopup': 'menu', 'aria-expanded': 'false', dataset: { focus: `agenda-more:${agenda.key}` } },
     h('span', { class: 'side-icon side-icon-more', 'aria-hidden': 'true' }));
   more.addEventListener('click', () => agendaMenu({ agenda, t, actions, button: more }));
   // `data-open` : l'agenda ouvert, celui que la page règle (ses rubriques, « Fermer l'agenda »).

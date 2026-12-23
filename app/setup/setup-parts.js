@@ -17,7 +17,7 @@ const SPECIAL_KINDS = Object.freeze(['person', 'place', 'act', 'macro']);
 // masqué) : son infobulle dit pourquoi, et son clic aussi (onRefused).
 export function chips({ items, pressed, onPick, onRefused = () => {}, label }) {
   return h('div', { class: 'setup-chips', role: 'group', 'aria-label': label },
-    items.map(item => h('button', { type: 'button', class: 'app-chip setup-chip', 'aria-pressed': String(pressed.includes(item.value)), 'aria-disabled': item.disabled ? 'true' : undefined, dataset: { value: item.value }, title: item.title ?? '',
+    items.map(item => h('button', { type: 'button', class: 'gf-btn gf-btn-sm app-chip setup-chip', 'aria-pressed': String(pressed.includes(item.value)), 'aria-disabled': item.disabled ? 'true' : undefined, dataset: { value: item.value }, title: item.title ?? '',
       on: { click: () => (item.disabled ? onRefused(item.title) : onPick(item.value)) } }, item.label)));
 }
 
@@ -142,7 +142,7 @@ export function attributeDetail(info, { t, table, inAgenda = false, rows, isType
       on: { click: () => (canType ? onType(!isType) : onRefused(t(typeReason))) } }, h('span', { class: 'app-menu-box', 'aria-hidden': 'true' }), h('span', { class: 'app-menu-text' }, h('span', { class: 'app-menu-label' }, t('setup.type')), h('small', { class: 'app-menu-sub' }, t('setup.typeSub')))),
     // Un seul attribut sert de type : celui d'aujourd'hui est nommé (retour du 04/12 : « pourquoi Sert de type est grisé ? »).
     typeLabel && !isType ? h('p', { class: 'attr-note setup-type-other' }, t(canType ? 'setup.typeOther' : 'setup.typeOtherOnly', { name: typeLabel })) : null,
-    h('div', { class: 'setup-remove' }, h('button', { type: 'button', class: 'app-link-button', id: 'setup-remove', on: { click: onRemove } }, t(remove[0])), remove[1] ? h('small', { class: 'attr-note' }, t(remove[1])) : null),
+    h('div', { class: 'setup-remove' }, h('button', { type: 'button', class: 'gf-btn gf-btn-sm gf-btn-quiet app-link-button', id: 'setup-remove', on: { click: onRemove } }, t(remove[0])), remove[1] ? h('small', { class: 'attr-note' }, t(remove[1])) : null),
   ];
 }
 
@@ -150,11 +150,11 @@ export function attributeDetail(info, { t, table, inAgenda = false, rows, isType
 // `reasonOf(sorte)` : pourquoi une sorte est grisée (une clé de texte), ou null ; une carte grisée dit pourquoi au clic (`onRefused(phrase, clé)`, la clé permet d'ajouter le bouton
 // qui fait avancer : « Créer un annuaire », « Réessayer »), jamais masquée.
 export function newDetail({ t, tab, free, picked, kind, reasonOf = () => null, onTab, onKind, onPickFree, onUse, onRefused = () => {} }) {
-  const tabs = h('div', { class: 'setup-tabs', role: 'tablist' }, ['create', 'use'].map(id => h('button', { type: 'button', role: 'tab', class: 'setup-tab', 'aria-selected': String(tab === id), dataset: { tab: id }, on: { click: () => onTab(id) } }, t(id === 'create' ? 'setup.createTab' : 'setup.useTab'))));
+  const tabs = h('div', { class: 'gf-tabs setup-tabs', role: 'tablist' }, ['create', 'use'].map(id => h('button', { type: 'button', role: 'tab', class: 'gf-tab setup-tab', 'aria-selected': String(tab === id), dataset: { tab: id }, on: { click: () => onTab(id) } }, t(id === 'create' ? 'setup.createTab' : 'setup.useTab'))));
   if (tab === 'use') {
     if (!free.length) return [tabs, h('p', { class: 'attr-note' }, t('setup.useNone'))];
     return [tabs, h('p', { class: 'attr-note' }, t('setup.useHint')), chips({ items: free.map(c => ({ value: c.id, label: c.label, title: t(`attr.tpl.${c.kind}`) })), pressed: picked, label: t('setup.useTab'), onPick: onPickFree }),
-      h('button', { type: 'button', class: 'app-link-button', id: 'setup-use', 'aria-disabled': picked.length ? undefined : 'true', on: { click: () => { if (picked.length) onUse(); } } }, picked.length ? t('setup.useAdd', { n: picked.length }) : t('setup.usePick'))];
+      h('button', { type: 'button', class: 'gf-btn gf-btn-sm gf-btn-quiet app-link-button', id: 'setup-use', 'aria-disabled': picked.length ? undefined : 'true', on: { click: () => { if (picked.length) onUse(); } } }, picked.length ? t('setup.useAdd', { n: picked.length }) : t('setup.usePick'))];
   }
   // Toutes les sortes (retour d'Antoine du 04/12 midi : « Ajouter un attribut » quitte la roue et le volet, Personne, Lieu, Action et Macro-événement viennent ici).
   const grid = h('div', { class: 'attr-grid', role: 'group', 'aria-label': t('attr.kinds') }, TEMPLATES.map(tpl => {

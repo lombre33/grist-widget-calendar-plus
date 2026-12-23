@@ -34,8 +34,8 @@ export function createExportWindow({ I18n, lines, shown, today, ics, pp = null, 
     win.setTexts({ title: t('export.title'), sub: t('export.sub'), help: t('export.intro'), note: t('export.note'), close: t('app.close') });
     cancel.textContent = t('app.close');
     reason.show('');
-    const periods = h('span', { class: 'app-bar-mode export-periods', role: 'group', 'aria-label': t('export.period') }, PERIODS.map(p => h('button', {
-      type: 'button', class: 'app-bar-mode-button', 'aria-pressed': String(p === kind), dataset: { period: p }, on: { click: () => pick(p) } }, t(`export.p.${p}`))));
+    const periods = h('span', { class: 'app-seg export-periods', role: 'group', 'aria-label': t('export.period') }, PERIODS.map(p => h('button', {
+      type: 'button', class: 'app-seg-item app-bar-mode-button', 'aria-pressed': String(p === kind), dataset: { period: p }, on: { click: () => pick(p) } }, t(`export.p.${p}`))));
     const where = kind === 'dates' ? datesRow(current) : arrowsRow(current, language);
     const count = h('p', { class: 'export-count', 'aria-live': 'polite' }, current ? t('export.count', { n: list.length }) : t('export.noDates'));
     const refused = current && list.length ? ics.problem(list) : null;
@@ -50,7 +50,7 @@ export function createExportWindow({ I18n, lines, shown, today, ics, pp = null, 
   }
 
   function arrowsRow(current, language) {
-    const arrow = (n, key) => h('button', { type: 'button', class: `side-arrow side-arrow-${n < 0 ? 'prev' : 'next'}`, 'aria-label': t(key), title: t(key), dataset: { shift: String(n) },
+    const arrow = (n, key) => h('button', { type: 'button', class: `gf-btn gf-btn-sm gf-btn-quiet side-arrow side-arrow-${n < 0 ? 'prev' : 'next'}`, 'aria-label': t(key), title: t(key), dataset: { shift: String(n) },
       on: { click: () => { day = shiftPeriod(kind, day, n, { firstDay: firstDay() }); fill(`[data-shift="${n}"]`); } } });
     return h('span', { class: 'export-nav' }, arrow(-1, 'export.prev'), h('strong', { class: 'export-range', 'aria-live': 'polite' }, periodName(kind, current, language)), arrow(1, 'export.next'));
   }

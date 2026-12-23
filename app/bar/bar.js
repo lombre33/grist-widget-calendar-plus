@@ -29,28 +29,28 @@ export function createBar({ t, actions }) {
   const table = h('span', { class: 'app-bar-table' });
   // La période est le titre de la page (niveau 1) : un lecteur d'écran la trouve par les titres, et l'entend changer (aria-live).
   const period = h('span', { class: 'app-bar-period', id: 'app-period', role: 'heading', 'aria-level': '1', 'aria-live': 'polite', 'aria-atomic': 'true' });
-  const today = barButton({ id: 'app-today', className: 'app-bar-pill', content: '', run: actions.today, explain });
-  const prev = barButton({ id: 'app-prev', className: 'app-bar-icon', content: icon('left'), run: actions.prev, explain });
-  const next = barButton({ id: 'app-next', className: 'app-bar-icon', content: icon('right'), run: actions.next, explain });
-  const undo = barButton({ id: 'app-undo', className: 'app-bar-icon', content: icon('undo'), run: actions.undo, explain });
-  const redo = barButton({ id: 'app-redo', className: 'app-bar-icon', content: icon('redo'), run: actions.redo, explain });
-  const hours = barButton({ id: 'app-mode-hours', className: 'app-bar-mode-button', content: '', run: () => actions.mode(true), explain });
-  const cards = barButton({ id: 'app-mode-events', className: 'app-bar-mode-button', content: '', run: () => actions.mode(false), explain });
+  const today = barButton({ id: 'app-today', className: 'gf-btn app-bar-pill', content: '', run: actions.today, explain });
+  const prev = barButton({ id: 'app-prev', className: 'gf-btn gf-btn-quiet app-bar-icon', content: icon('left'), run: actions.prev, explain });
+  const next = barButton({ id: 'app-next', className: 'gf-btn gf-btn-quiet app-bar-icon', content: icon('right'), run: actions.next, explain });
+  const undo = barButton({ id: 'app-undo', className: 'gf-btn gf-btn-quiet app-bar-icon', content: icon('undo'), run: actions.undo, explain });
+  const redo = barButton({ id: 'app-redo', className: 'gf-btn gf-btn-quiet app-bar-icon', content: icon('redo'), run: actions.redo, explain });
+  const hours = barButton({ id: 'app-mode-hours', className: 'app-seg-item app-bar-mode-button', content: '', run: () => actions.mode(true), explain });
+  const cards = barButton({ id: 'app-mode-events', className: 'app-seg-item app-bar-mode-button', content: '', run: () => actions.mode(false), explain });
   // « Sans date » : le plateau des lignes sans date, comme la barre du module (grisé quand il n'y en a aucune). La maquette n'a pas de place pour lui : l'icône et le nombre
   // seulement, le nom en infobulle et pour les lecteurs d'écran.
   const undatedCount = h('span', { class: 'app-bar-count' });
-  const undated = barButton({ id: 'app-undated', className: 'app-bar-pill app-bar-undated', content: [icon('tray'), undatedCount], run: actions.undated, explain });
+  const undated = barButton({ id: 'app-undated', className: 'gf-btn app-bar-pill app-bar-undated', content: [icon('tray'), undatedCount], run: actions.undated, explain });
   // « À modérer » (maquette « Agenda PUI » : un agenda modéré, app/moderation/) : l'icône et le nombre d'événements proposés ; caché hors d'un agenda modéré et à 0, comme « Sans date ».
   const moderateCount = h('span', { class: 'app-bar-count' });
-  const moderate = barButton({ id: 'app-moderate', className: 'app-bar-pill app-bar-undated', content: [icon('check'), moderateCount], run: actions.moderate, explain });
+  const moderate = barButton({ id: 'app-moderate', className: 'gf-btn app-bar-pill app-bar-undated', content: [icon('check'), moderateCount], run: actions.moderate, explain });
   // « Masquer ce qui est passé » (retour du 03/12 : une icône à bascule dans la barre, plus une case entre les agendas du volet) : enfoncée, le passé est caché ; relâchée, il est estompé.
-  const past = barButton({ id: 'app-past', className: 'app-bar-icon app-bar-past', content: icon('history'), run: actions.past, explain });
+  const past = barButton({ id: 'app-past', className: 'gf-btn gf-btn-quiet app-bar-icon app-bar-past', content: icon('history'), run: actions.past, explain });
   const viewLabel = h('span', { class: 'app-bar-view-label' });
-  const views = barButton({ id: 'app-views', className: 'app-bar-pill app-bar-views', content: [viewLabel, icon('down')], run: actions.views, explain });
-  const create = barButton({ id: 'app-create', className: 'app-bar-create', content: icon('plus'), run: actions.create, explain });
+  const views = barButton({ id: 'app-views', className: 'gf-btn app-bar-pill app-bar-views', content: [viewLabel, icon('down')], run: actions.views, explain });
+  const create = barButton({ id: 'app-create', className: 'gf-btn gf-btn-primary app-bar-create', content: icon('plus'), run: actions.create, explain });
   const input = h('input', { type: 'search', class: 'app-bar-search-input', id: 'app-search', on: { input: () => actions.search(input.value) } });
   const search = h('label', { class: 'app-bar-search' }, icon('search'), input);
-  const mode = h('div', { class: 'app-bar-mode', role: 'group' }, hours.button, cards.button);
+  const mode = h('div', { class: 'app-bar-mode app-seg', role: 'group' }, hours.button, cards.button);
   views.button.setAttribute('aria-haspopup', 'menu');
   views.button.setAttribute('aria-expanded', 'false');
   const element = h('header', { class: 'app-bar', id: 'app-bar' }, start, table, today.button, prev.button, next.button, period, h('span', { class: 'app-bar-grow' }),

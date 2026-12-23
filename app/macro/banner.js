@@ -8,7 +8,7 @@ export function createMacroBanner({ I18n, main, onClear }) {
   const t = (key, vars) => I18n.t(key, vars);
   const title = h('strong', { class: 'app-macro-name' });
   const when = h('span', { class: 'app-macro-when' });
-  const clear = h('button', { type: 'button', class: 'app-link-button app-macro-clear' });
+  const clear = h('button', { type: 'button', class: 'gf-btn gf-btn-sm gf-btn-quiet app-link-button app-macro-clear' });
   const element = h('div', { class: 'app-macro-banner', role: 'status', hidden: true },
     h('span', { class: 'app-macro-icon', 'aria-hidden': 'true' }), h('span', { class: 'app-macro-text' }, title, when), clear);
   let current = null;

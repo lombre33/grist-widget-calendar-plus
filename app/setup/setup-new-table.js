@@ -9,13 +9,13 @@ export function newTableBlock({ source, t, language, created, note, onCreate, on
   const said = note ? h('p', { class: 'columns-notice', role: 'status' }, t(note.key, note.vars)) : null;
   if (created) {
     return h('div', { class: 'columns-new' }, h('p', { class: 'columns-notice', role: 'status' }, t('col.new.done', { table: created.tableId })),
-      h('button', { type: 'button', class: 'app-link-button', id: 'col-new-undo', on: { click: onUndo } }, t('col.new.undo')), said);
+      h('button', { type: 'button', class: 'gf-btn gf-btn-sm gf-btn-quiet app-link-button', id: 'col-new-undo', on: { click: onUndo } }, t('col.new.undo')), said);
   }
   const offer = newTableOffer(source.state.model?.tables ?? {}, language);
   const reason = source.state.status === 'access' ? 'status.access' : offer.reason;
   const why = reason ? t(reason, { table: offer.table }) : null;
   const { element: line, show } = reasonLine('columns-notice');
-  const button = h('button', { type: 'button', class: 'app-link-button', id: 'col-new', 'aria-disabled': reason ? 'true' : 'false', title: why ?? t('col.new.tip', { table: offer.table }),
+  const button = h('button', { type: 'button', class: 'gf-btn gf-btn-sm gf-btn-quiet app-link-button', id: 'col-new', 'aria-disabled': reason ? 'true' : 'false', title: why ?? t('col.new.tip', { table: offer.table }),
     on: { click: () => { if (reason) { said?.remove(); show(why); } else onCreate(); } } }, t('col.new.button'));
   return h('div', { class: 'columns-new' }, offer.needed ? h('p', { class: 'columns-notice' }, t('col.new.none')) : null, button, said, line);
 }

@@ -39,12 +39,12 @@ const blocs = page => page.locator('.cal-bloc:not(.cal-fantome)');
 const visibles = page => page.evaluate(() => [...document.querySelectorAll('.app-bar > *, .app-bar-start > *, .app-bar-end > *')]
   .filter(e => e.getBoundingClientRect().width > 0 && !e.matches('.app-bar-start, .app-bar-end, .app-bar-grow')).map(e => e.id || e.className.split(' ')[0]));
 
-test('1440 × 850 : la barre unique de la maquette, dans son ordre, sur une ligne de 52 px, la roue et le logo au bout ; la barre du module n\'est plus là', async () => {
+test('1440 × 850 : la barre unique de la maquette, dans son ordre, sur une ligne de 44 px, la roue et le logo au bout ; la barre du module n\'est plus là', async () => {
   await avecLaBarre(GRAND, async page => {
     await page.keyboard.press('s');
     assert.deepEqual(await visibles(page), ['app-side-toggle', 'app-bar-table', 'app-today', 'app-prev', 'app-next', 'app-period', 'app-bar-search', 'app-undo', 'app-redo',
       'app-bar-mode', 'app-past', 'app-undated', 'app-views', 'app-export', 'app-settings', 'app-logo'], 'volet ouvert en grand : « + » laisse sa place à « Créer » en tête du volet ; « Exporter » avant la roue (maquette v4)');
-    assert.equal(Math.round((await page.locator('.app-bar').boundingBox()).height), 52);
+    assert.equal(Math.round((await page.locator('.app-bar').boundingBox()).height), 44);
     assert.equal(await page.locator('.cal-barre').count(), 0);
     assert.equal(await page.locator('.app-bar-end #app-settings').count(), 1);
     assert.equal(await page.locator('.app-bar-end #app-logo').count(), 1);
@@ -329,11 +329,11 @@ test('« Sans date » : le nombre de lignes sans date ; un clic ouvre le plateau
   });
 });
 
-test('700 × 400 : la barre tient sur une ligne de 44 px ; la bulle de création tient dans le cadre, sous la barre', async () => {
+test('700 × 400 : la barre tient sur une ligne de 36 px ; la bulle de création tient dans le cadre, sous la barre', async () => {
   await avecLaBarre({}, async page => {
     await page.keyboard.press('s');
     const barre = await page.locator('.app-bar').boundingBox();
-    assert.equal(Math.round(barre.height), 44);
+    assert.equal(Math.round(barre.height), 36);
     await page.locator('#app-create').click();
     const b = await page.locator('.app-create').boundingBox();
     assert.ok(b.x >= 0 && b.x + b.width <= 700 && b.y >= barre.y + barre.height && b.y + b.height <= 400, JSON.stringify(b));

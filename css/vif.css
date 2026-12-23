@@ -23,11 +23,7 @@
 .cal-evt, .cal-bloc, .cal-liste-ligne, .cal-carte, .cal-puce { transition: box-shadow .15s ease, transform .15s ease, filter .15s ease; }
 .cal-evt:hover, .cal-bloc:hover, .cal-liste-ligne:hover, .cal-puce:hover { filter: none; box-shadow: var(--shadow-float); transform: translateY(-1px); }
 
-/* La colonne de gauche : « Créer » en bouton plein, le seul bleu franc de la page ; des cases plus rondes. */
-.side-create { border-color: transparent; background: var(--fill, var(--accent-solid, var(--accent))); color: var(--on-accent); font-weight: 650;
-  box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--accent-solid, var(--accent)) 70%, transparent); transition: box-shadow .15s ease, transform .15s ease; }
-.side-create:hover { background: var(--fill-hover, var(--accent-solid-hover, var(--accent))); transform: translateY(-1px); box-shadow: 0 10px 20px -8px color-mix(in srgb, var(--accent-solid, var(--accent)) 80%, transparent); }
-.side-create .side-icon { color: var(--on-accent); }
+/* La colonne de gauche : des cases plus rondes. « Créer » y est blanc : le seul bleu plein de l'écran est le bouton de l'action en cours (audit du 23/12/2026, css/commun.css). */
 .side-check { border-radius: 4px; transition: background-color .12s ease, border-color .12s ease; }
 .side-row { transition: background-color .12s ease; }
 
@@ -37,8 +33,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .cal-corps, .cal-heures { animation: none; }
-  .cal-evt, .cal-bloc, .cal-liste-ligne, .cal-carte, .cal-puce, .side-create, .side-check, .side-row { transition: none; }
-  .cal-evt:hover, .cal-bloc:hover, .cal-liste-ligne:hover, .cal-puce:hover, .side-create:hover { transform: none; }
+  .cal-evt, .cal-bloc, .cal-liste-ligne, .cal-carte, .cal-puce, .side-check, .side-row { transition: none; }
+  .cal-evt:hover, .cal-bloc:hover, .cal-liste-ligne:hover, .cal-puce:hover { transform: none; }
 }
 
 /* Les agendas de la colonne de gauche : une ligne par agenda, sa case de sa couleur, son menu « … ». */
@@ -49,7 +45,7 @@
 .side-agenda[aria-checked="false"] .side-label { color: var(--text-muted); }
 .side-agenda-add .side-add { padding-left: 4px; }
 /* Les groupes d'agendas du document (consigne 008 de GFS) : « Mes agendas », « Partagés avec moi », « De l'Espace X ». */
-.side-agenda-group { margin: 8px 4px 2px; color: var(--text-muted); font-size: 12px; font-weight: 600; }
+.side-agenda-group { margin: 8px 4px 2px; }
 .side-agenda-group:first-child { margin-top: 2px; }
 .side-empty-rubrics { font-style: italic; }
 .app-menu .cp-body, .app-menu .cp-grid { margin: 4px; }
@@ -64,13 +60,11 @@
 .export-nav { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .export-range { font-size: 14px; }
 .export-date { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
-.export-date input { padding: 3px 6px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm, 7px); background: var(--surface); color: var(--text); font: inherit; }
 .export-count { margin: 0 0 10px; font-size: 13px; font-weight: 600; }
-.export-group { margin: 10px 0 6px; color: var(--text-muted); font-size: 11.5px; font-weight: 650; text-transform: uppercase; letter-spacing: .03em; }
+.export-group { margin: 10px 0 6px; }
 .export-formats { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
 .export-format { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-md, 10px); background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .export-format:hover:not([aria-disabled="true"]) { border-color: var(--accent); background: var(--accent-soft); }
-.export-format[aria-disabled="true"] { opacity: .55; cursor: default; }
 .export-format strong { font-size: 13px; }
 .export-format span { color: var(--text-muted); font-size: 11.5px; }
 .export-pp-note { margin: 6px 0 0; }
@@ -79,12 +73,10 @@
 /* Consigne 016 de GFS : le format que Publipostage+ fabrique reste lisible et bordé du bleu tant qu'il travaille ; « Modifier le modèle » en liens sous la ligne d'état. */
 .export-format[aria-busy="true"] { opacity: 1; border-color: var(--accent); cursor: progress; }
 .export-models { display: flex; flex-wrap: wrap; gap: 2px 6px; margin: 4px 0 0; }
-.export-models .app-link-button { padding: 4px 6px; }
 /* « Temps passé » (app/recap/, maquette E v2) : la navigation, les trois cartes de totaux, la répartition en barres, puis le détail en tableau. */
 .recap-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 10px; }
 .recap-range { margin: 0 4px; font-size: 14px; }
 .recap-space { flex: 1 1 auto; }
-.recap-today[aria-disabled="true"] { opacity: .5; cursor: default; }
 .recap-measures { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; }
 .recap-measures-label { color: var(--text-muted); font-size: 12px; margin-right: 2px; }
 .recap-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 12px; }
@@ -95,8 +87,8 @@
 .recap-card.is-up .recap-card-note { color: var(--text); }
 .recap-card.is-down .recap-card-note { color: var(--danger-ink); }
 .recap-section + .recap-section { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border); }
-.recap-heading { margin: 0 0 6px; color: var(--text); font-size: 13px; font-weight: 700; }
-.recap-heading-detail { margin-top: 12px; color: var(--text-muted); font-size: 11px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; }
+.recap-heading { margin: 0 0 6px; }
+.recap-heading-detail { margin-top: 12px; }
 .recap-bars { margin: 0; padding: 0; list-style: none; }
 .recap-bar { display: grid; grid-template-columns: minmax(90px, 26%) minmax(0, 1fr) 62px 40px 56px; align-items: center; gap: 8px; padding: 3px 0; font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .recap-bar-name { display: flex; align-items: center; min-width: 0; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }

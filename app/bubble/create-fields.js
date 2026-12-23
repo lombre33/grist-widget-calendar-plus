@@ -19,7 +19,7 @@ function choiceInput(field, { multi, t, initial = [] }) {
   }
   const box = h('span', { class: 'app-chips' });
   const draw = () => box.replaceChildren(...field.choices.map(choice => {
-    const chip = h('button', { type: 'button', class: 'app-chip app-create-choice', 'aria-pressed': String(picked.includes(choice.value)), dataset: { choice: choice.value },
+    const chip = h('button', { type: 'button', class: 'gf-btn gf-btn-sm app-chip app-create-choice', 'aria-pressed': String(picked.includes(choice.value)), dataset: { choice: choice.value },
       on: { click: () => { toggle(choice.value); draw(); } } },
     choice.text || choice.fill ? h('span', { class: 'app-chip-dot', 'aria-hidden': 'true' }) : null, choice.label ?? choice.value);
     if (choice.text || choice.fill) chip.style.setProperty('--chip-dot', choice.text || choice.fill);
@@ -31,7 +31,7 @@ function choiceInput(field, { multi, t, initial = [] }) {
 
 function boolInput(field, { t }) {
   let on = false;
-  const chip = h('button', { type: 'button', class: 'app-chip app-create-choice', 'aria-pressed': 'false', dataset: { choice: 'yes' }, on: { click: () => { on = !on; chip.setAttribute('aria-pressed', String(on)); } } }, t('create.yes'));
+  const chip = h('button', { type: 'button', class: 'gf-btn gf-btn-sm app-chip app-create-choice', 'aria-pressed': 'false', dataset: { choice: 'yes' }, on: { click: () => { on = !on; chip.setAttribute('aria-pressed', String(on)); } } }, t('create.yes'));
   return { element: chip, value: () => (on ? true : undefined) };
 }
 

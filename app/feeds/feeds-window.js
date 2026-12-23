@@ -63,13 +63,13 @@ export function createFeedsWindow({ I18n, list, results, onAdd, onRemove, onImpo
     return h('li', { class: 'feeds-item', dataset: { url: feed.url } },
       h('span', { class: 'feeds-text' }, h('span', { class: 'feeds-name' }, feed.name), h('small', { class: 'feeds-url', title: feed.url }, feed.url),
         h('small', { class: `feeds-status${result?.problem ? ' feeds-problem' : ''}`, role: 'status' }, feedStatus(result, t))),
-      h('button', { type: 'button', class: 'app-chip feeds-remove', on: { click: () => run(() => onRemove(feed.url)) } }, t('feeds.remove')));
+      h('button', { type: 'button', class: 'gf-btn gf-btn-sm app-chip feeds-remove', on: { click: () => run(() => onRemove(feed.url)) } }, t('feeds.remove')));
   }
 
   // « Importer un fichier .ics… » : le repli quand un agenda ne laisse pas lire son lien ; grisé avec sa raison quand la table ne s'écrit pas.
   function importRow() {
     const refused = onImport ? importRefusal() : 'menu.gristOnly';
-    const button = h('button', { type: 'button', class: 'app-chip feeds-import', id: 'feeds-import', 'aria-disabled': refused ? 'true' : undefined, title: refused ? t(refused) : t('feeds.importSub'),
+    const button = h('button', { type: 'button', class: 'gf-btn gf-btn-sm app-chip feeds-import', id: 'feeds-import', 'aria-disabled': refused ? 'true' : undefined, title: refused ? t(refused) : t('feeds.importSub'),
       on: { click: () => { if (refused) { importLine.textContent = t(refused); return; } file.click(); } } }, t('feeds.import'));
     return h('div', { class: 'feeds-import-row' }, button, file, importLine);
   }

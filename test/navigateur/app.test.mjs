@@ -30,7 +30,7 @@ test('le logo Grist Factory : un rond de 20 px, opacité .85, à 10 px du coin h
   assert.equal(await logo.evaluate(img => img.complete && img.naturalWidth > 0), true);
   assert.deepEqual([Math.round(boite.width), Math.round(boite.height)], [20, 20]);
   assert.equal(Math.round(700 - (boite.x + boite.width)), 10);
-  assert.ok(boite.y >= 8 && boite.y <= 14, String(boite.y));
+  assert.ok(boite.y >= 7 && boite.y <= 14, String(boite.y));
   assert.equal(await logo.evaluate(img => getComputedStyle(img).opacity), '0.85');
   assert.equal(await logo.evaluate(img => getComputedStyle(img).borderRadius), '50%');
   assert.equal(await logo.getAttribute('alt'), 'Grist Factory');

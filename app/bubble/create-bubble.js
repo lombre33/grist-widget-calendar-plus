@@ -16,7 +16,7 @@ const durationLabel = (t, minutes) => (minutes ? t(`create.min${minutes}`) : t('
 
 function chip({ label, on, disabled, reason, onPick, explain }) {
   const button = h('button', {
-    type: 'button', class: 'app-chip', 'aria-pressed': String(Boolean(on)), 'aria-disabled': disabled ? 'true' : 'false', title: disabled ? reason : label,
+    type: 'button', class: 'gf-btn gf-btn-sm app-chip', 'aria-pressed': String(Boolean(on)), 'aria-disabled': disabled ? 'true' : 'false', title: disabled ? reason : label,
     on: { click: () => (disabled ? explain(reason) : onPick()) },
   }, label);
   return button;
@@ -58,9 +58,9 @@ function personRow({ t, refused, explain, pickPerson }) {
   }
   function render() {
     const name = chosen?.name ?? '';
-    const pick = h('button', { type: 'button', class: 'app-link-button', 'aria-disabled': refused ? 'true' : 'false', title: refused ?? t('person.pickTip'),
+    const pick = h('button', { type: 'button', class: 'gf-btn gf-btn-sm gf-btn-quiet app-link-button', 'aria-disabled': refused ? 'true' : 'false', title: refused ?? t('person.pickTip'),
       on: { click: () => (refused ? explain(refused) : choose()) } }, name ? t('person.change') : t('person.pick'));
-    const clear = name ? h('button', { type: 'button', class: 'app-bubble-tool app-create-person-clear', 'aria-label': t('person.clear', { name }), title: t('person.clear', { name }),
+    const clear = name ? h('button', { type: 'button', class: 'gf-btn gf-btn-sm gf-btn-quiet app-bubble-tool app-create-person-clear', 'aria-label': t('person.clear', { name }), title: t('person.clear', { name }),
       on: { click: () => { chosen = null; render(); slot.querySelector('.app-link-button')?.focus(); } } }, icon('x')) : null;
     slot.replaceChildren(...[name ? h('span', { class: 'app-create-person-name' }, name) : null, clear, pick].filter(Boolean));
   }
@@ -74,7 +74,7 @@ function agendaRow({ t, info, onPick, explain }) {
   const box = h('span', { class: 'app-chips' });
   const element = h('div', { class: 'app-bubble-row app-create-agenda', title: t('create.agendaTip') }, icon('calendar'), h('span', { class: 'app-create-agenda-label' }, t('create.agenda')), box);
   const draw = chosen => box.replaceChildren(...(info.agendas ?? []).map(agenda => {
-    const chip = h('button', { type: 'button', class: 'app-chip app-create-choice', 'aria-pressed': String(agenda.id === chosen), 'aria-disabled': agenda.refused ? 'true' : 'false',
+    const chip = h('button', { type: 'button', class: 'gf-btn gf-btn-sm app-chip app-create-choice', 'aria-pressed': String(agenda.id === chosen), 'aria-disabled': agenda.refused ? 'true' : 'false',
       title: agenda.refused ?? agenda.name, dataset: { agenda: String(agenda.id) },
       on: { click: () => { if (agenda.refused) explain(agenda.refused); else if (agenda.id !== chosen) onPick(agenda.id); } } },
     agenda.color ? h('span', { class: 'app-chip-dot', 'aria-hidden': 'true' }) : null, agenda.name);
@@ -157,7 +157,7 @@ export function createBubbleContent({ t, language, request, info: given, save, m
   render();
   const kindText = h('span', { class: 'app-bubble-band-text app-create-kind' }, [t('create.kind'), info.agenda].filter(Boolean).join(' · '));
   const kind = h('div', { class: 'app-bubble-band app-create-head' }, kindText,
-    h('button', { type: 'button', class: 'app-bubble-tool', 'aria-label': t('card.close'), title: t('card.close'), dataset: { tool: 'x' }, on: { click: () => close({ focusAnchor: true }) } }, icon('x')));
+    h('button', { type: 'button', class: 'gf-btn gf-btn-sm gf-btn-quiet app-bubble-tool', 'aria-label': t('card.close'), title: t('card.close'), dataset: { tool: 'x' }, on: { click: () => close({ focusAnchor: true }) } }, icon('x')));
   const noteText = () => (info.demo ? t('create.noteDemo') : info.inAgenda ? t('create.noteAgenda', { agenda: info.agenda }) : t('create.note', { table: info.table }));
   const note = h('p', { class: 'app-create-note' }, noteText());
   // « Réserver » : la salle demandée, dite avec son nom ; quand l'agenda n'a pas d'attribut Lieu relié à la table des lieux, la phrase le dit (la salle n'est alors pas écrite).
@@ -173,10 +173,10 @@ export function createBubbleContent({ t, language, request, info: given, save, m
   }
   drawRoom();
   // « Plus d'options » crée l'événement et ouvre sa fiche, démonstration comprise (recette du 04/12 : grisé en démonstration alors que la fiche y existe).
-  const moreButton = h('button', { type: 'button', class: 'app-link-button', title: t('create.moreTip'), on: { click: () => submit(more) } }, t('create.more'));
+  const moreButton = h('button', { type: 'button', class: 'gf-btn gf-btn-sm gf-btn-quiet app-link-button', title: t('create.moreTip'), on: { click: () => submit(more) } }, t('create.more'));
   // La raison d'un refus vit dans le pied, qui reste visible quand la bulle défile (retour du 04/12/2026 : sans titre, « Plus d'options » semblait ne rien faire).
   const foot = h('div', { class: 'app-create-foot' }, reason,
-    h('div', { class: 'app-create-foot-buttons' }, moreButton, h('button', { type: 'button', class: 'app-primary', on: { click: () => submit(save) } }, t('create.save'))));
+    h('div', { class: 'app-create-foot-buttons' }, moreButton, h('button', { type: 'button', class: 'gf-btn gf-btn-lg gf-btn-primary app-primary', on: { click: () => submit(save) } }, t('create.save'))));
   return {
     title,
     content: [kind, title,

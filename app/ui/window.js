@@ -12,12 +12,12 @@ import { ELEMENTS, EVENTS_PROFILE, GROUPS, scoped, toggled } from './profile.js'
 const COLUMNS_FOR_ALL = [{ key: 'ui', head: 'ui.forAll', of: 'ui.forAllOf', focus: 'all' }];
 const COLUMNS_BY_ROLE = [{ key: 'ui', head: 'ui.contributors', of: 'ui.contributorsOf', focus: 'contributors' }, { key: 'uiVisitors', head: 'ui.visitors', of: 'ui.visitorsOf', focus: 'visitors' }];
 
-// La case d'une ligne ; `disabled` : grisée, le clic dit pourquoi.
+// La case d'une ligne, dans un carré de 24 px qui se clique en entier ; `disabled` : grisée, le clic dit pourquoi.
 function box({ on, label, disabled, reason, onToggle, focus, explain }) {
-  return h('input', {
+  return h('label', { class: 'app-box' }, h('input', {
     type: 'checkbox', checked: on, 'aria-label': label, 'aria-disabled': disabled ? 'true' : undefined, title: disabled ? reason : undefined, dataset: { focus },
     on: { click: event => { if (disabled) { event.preventDefault(); explain(reason); return; } onToggle(); } },
-  });
+  }));
 }
 
 // lists : { ui, uiVisitors? } (ce qui est masqué pour chaque colonne) ; columns : COLUMNS_FOR_ALL ou COLUMNS_BY_ROLE ; byRole : les rôles sont connus (la raison de « Pour moi ») ;
@@ -71,7 +71,7 @@ export function createUiWindow({ I18n, profile, page, scope = 'page' }) {
   }
 
   function actionsRow(problem, lists, columns) {
-    const action = (label, run, disabled, focus) => h('button', { type: 'button', class: 'app-btn app-ui-action', 'aria-disabled': disabled ? 'true' : undefined, title: disabled ? t(disabled) : undefined,
+    const action = (label, run, disabled, focus) => h('button', { type: 'button', class: 'gf-btn app-btn app-ui-action', 'aria-disabled': disabled ? 'true' : undefined, title: disabled ? t(disabled) : undefined,
       dataset: { focus }, on: { click: () => (disabled ? explain(t(disabled)) : run()) } }, label);
     // Une liste pour toutes les colonnes, pour les endroits de cette fenêtre seulement.
     const all = value => Object.fromEntries(columns.map(column => [column.key, scoped(lists[column.key], keys, value)]));

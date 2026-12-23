@@ -43,7 +43,7 @@ export function tableList({ t, choices, chosen, onPick, onRefused }) {
 
 // Un geste pour partir de zéro : un bouton, grisé avec sa raison (infobulle, et sous lui au clic) quand il ne peut pas agir.
 export function startButton({ id, label, tip, reason, iconName, onRun, onRefused }) {
-  return h('button', { type: 'button', class: 'app-btn start-go', id, 'aria-disabled': reason ? 'true' : 'false', title: reason ?? tip, on: { click: () => (reason ? onRefused(reason) : onRun()) } },
+  return h('button', { type: 'button', class: 'gf-btn gf-btn-lg app-btn start-go', id, 'aria-disabled': reason ? 'true' : 'false', title: reason ?? tip, on: { click: () => (reason ? onRefused(reason) : onRun()) } },
     iconName ? icon(iconName) : null, label);
 }
 

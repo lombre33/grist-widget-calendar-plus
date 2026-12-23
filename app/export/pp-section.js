@@ -96,7 +96,7 @@ export function createPpSection({ t, pp, redraw }) {
   // « Modifier le modèle » d'un modèle du catalogue : grisé tant que Publipostage+ n'en a pas fait de copie à la personne.
   function modelLink(catalogue, key, blocked) {
     const problem = blocked ?? (busy ? t('export.ppBusy') : pp.model(catalogue) ? null : t('export.editNone'));
-    return h('button', { type: 'button', class: 'app-link-button export-model', dataset: { model: catalogue }, 'aria-disabled': String(Boolean(problem)), title: problem ?? t('export.editTip'),
+    return h('button', { type: 'button', class: 'gf-btn gf-btn-sm gf-btn-quiet app-link-button export-model', dataset: { model: catalogue }, 'aria-disabled': String(Boolean(problem)), title: problem ?? t('export.editTip'),
       on: { click: () => (problem ? say(problem) : edit(catalogue)) } }, t(key));
   }
 

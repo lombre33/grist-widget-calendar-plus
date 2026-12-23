@@ -92,7 +92,7 @@ test('chercher et filtrer : la liste suit pendant qu\'on tape, le nombre montré
     assert.match(await win.locator('.trash-count').innerText(), /^1 événement montré sur 2\.\s+Effacer les filtres$/);
     assert.equal(await win.locator('.app-trash-empty').innerText(), 'Supprimer l\'événement montré…');
     await recherche.fill('zzz');
-    assert.equal(await win.locator('.trash-none').innerText(), 'Aucun événement de la corbeille ne correspond.');
+    assert.equal(await win.locator('.trash-none .gf-empty-title').innerText(), 'Aucun événement ne correspond');
     assert.equal(await win.locator('.app-trash-empty').getAttribute('aria-disabled'), 'true');
     await win.locator('.trash-clear').click();
     assert.equal(await recherche.inputValue(), '');
@@ -195,7 +195,7 @@ test('une table sans agendas, sans type, sans « Par » ; une corbeille vide : c
     assert.match(await vide.locator('.trash-why').innerText(), /^La corbeille est vide/, 'et la raison à la touche');
     await vide.locator('#trash-kind').click({ force: true });
     assert.match(await vide.locator('.trash-why').innerText(), /^La corbeille est vide/);
-    assert.equal(await vide.locator('.trash-none').innerText(), 'La corbeille est vide.');
+    assert.equal(await vide.locator('.trash-none .gf-empty-title').innerText(), 'La corbeille est vide');
     assert.equal(await vide.locator('#trash-when').getAttribute('aria-disabled'), 'true');
     await vide.locator('#trash-when').evaluate(liste => { liste.value = 'today'; liste.dispatchEvent(new Event('change', { bubbles: true })); });
     assert.equal(await vide.locator('#trash-when').inputValue(), 'all', 'remise');

@@ -30,10 +30,10 @@ export function notesBlock(notes, { t, tasks, showReason }) {
 // postpone : { disabled, reason, today, format(jour) → texte lisible, run(jour) } ; pins : fold.js.
 export function postponeRow(line, { t, postpone, showReason, pins }) {
   const go = day => (postpone.disabled ? showReason(postpone.reason) : postpone.run(day));
-  const chip = ({ key, day }) => h('button', { type: 'button', class: 'app-chip', 'aria-disabled': postpone.disabled ? 'true' : 'false', title: postpone.disabled ? postpone.reason : `${t(`postpone.${key}`)} · ${postpone.format(day)}`,
+  const chip = ({ key, day }) => h('button', { type: 'button', class: 'gf-btn gf-btn-sm app-chip', 'aria-disabled': postpone.disabled ? 'true' : 'false', title: postpone.disabled ? postpone.reason : `${t(`postpone.${key}`)} · ${postpone.format(day)}`,
     dataset: { postpone: key }, on: { click: () => go(day) } }, t(`postpone.${key}`));
   const picker = h('input', { type: 'date', class: 'app-bubble-date', 'aria-label': t('postpone.date'), 'aria-disabled': postpone.disabled ? 'true' : 'false', title: postpone.disabled ? postpone.reason : null });
-  const apply = h('button', { type: 'button', class: 'app-chip', 'aria-disabled': postpone.disabled ? 'true' : 'false', title: postpone.disabled ? postpone.reason : null, dataset: { postpone: 'date' },
+  const apply = h('button', { type: 'button', class: 'gf-btn gf-btn-sm app-chip', 'aria-disabled': postpone.disabled ? 'true' : 'false', title: postpone.disabled ? postpone.reason : null, dataset: { postpone: 'date' },
     on: { click: () => (picker.value ? go(picker.value) : showReason(postpone.disabled ? postpone.reason : t('postpone.pick'))) } }, t('postpone.apply'));
   if (postpone.disabled) picker.readOnly = true;
   return foldSection({ key: 'postpone', name: 'clock', label: t('postpone.label'), pins, t, className: 'app-bubble-postpone',

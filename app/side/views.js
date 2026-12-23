@@ -21,7 +21,7 @@ const spoken = (day, language) => {
 // Le mini-mois qui contient `shown` : flèches, noms des jours, numéros de semaine, et un bouton par jour (data : today, view, current).
 export function monthView({ t, language, shown, data, onShift, onPick }) {
   const m = miniMonth(shown, { today: data.today, view: data.view, current: data.current, language, firstDay: data.firstDay ?? 1 });
-  const arrow = (n, key) => h('button', { type: 'button', class: `side-arrow side-arrow-${n < 0 ? 'prev' : 'next'}`, 'aria-label': t(key), title: t(key), dataset: { focus: key }, on: { click: () => onShift(n) } });
+  const arrow = (n, key) => h('button', { type: 'button', class: `gf-btn gf-btn-sm gf-btn-quiet side-arrow side-arrow-${n < 0 ? 'prev' : 'next'}`, 'aria-label': t(key), title: t(key), dataset: { focus: key }, on: { click: () => onShift(n) } });
   const head = h('div', { class: 'side-month-head' }, h('span', { class: 'side-month-title' }, m.title), arrow(-1, 'side.prevMonth'), arrow(1, 'side.nextMonth'));
   const names = h('div', { class: 'side-month-grid side-month-names', 'aria-hidden': 'true' }, h('span', { class: 'side-week' }, t('side.weekShort')), weekdayLetters(language, data.firstDay ?? 1).map(d => h('span', null, d)));
   const rows = m.weeks.map(week => h('div', { class: 'side-month-grid' },

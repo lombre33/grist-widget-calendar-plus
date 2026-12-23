@@ -5,6 +5,7 @@
 // (fenêtre du kit, jamais `confirm()`) ; Annuler sous le calendrier remet la ligne. La fenêtre n'écrit rien elle-même : l'hôte le fait (`onRestore`, `onPurge`).
 import { h } from '../../kit/js/dom.js';
 import { Dialogs } from '../../kit/js/dialogs.js';
+import { emptyScreen } from '../ui/empty.js';
 import { createFrame } from '../ui/frame.js';
 import { eventWhen } from '../bubble/when.js';
 import { reasonLine } from '../reason.js';
@@ -92,7 +93,7 @@ export function createTrashWindow({ I18n, info, onRestore, onPurge, confirm = op
   }
 
   // Un bouton d'un événement, grisé (jamais masqué) quand la personne lit seulement son agenda.
-  const chip = (item, key, label, tip, onClick) => h('button', { type: 'button', class: 'app-chip', dataset: { trash: key }, 'aria-disabled': item.problem ? 'true' : undefined,
+  const chip = (item, key, label, tip, onClick) => h('button', { type: 'button', class: 'gf-btn gf-btn-sm app-chip', dataset: { trash: key }, 'aria-disabled': item.problem ? 'true' : undefined,
     title: item.problem ? t(item.problem) : tip, on: { click: onClick } }, label);
   function itemRow(item, language, zone, withAgenda) {
     const title = titleOf(item);
@@ -132,12 +133,13 @@ export function createTrashWindow({ I18n, info, onRestore, onPurge, confirm = op
     list.setAttribute('aria-label', t('trash.list'));
     list.replaceChildren(...shown.map(item => itemRow(item, I18n.language, current.zone, filter.agenda === 'all' && current.byAgenda)));
     const narrowed = isNarrowed(filter);
-    const clear = h('button', { type: 'button', class: 'app-chip trash-clear', on: { click: () => filters.clear(info()) } }, t('trash.clear'));
-    status.replaceChildren(...(narrowed ? [t('trash.count', { n: shown.length, total: inAgenda.length }), ' ', clear] : []));
+    const clear = h('button', { type: 'button', class: 'gf-btn gf-btn-sm app-chip trash-clear', on: { click: () => filters.clear(info()) } }, t('trash.clear'));
+    status.replaceChildren(...(narrowed ? [t('trash.count', { n: shown.length, total: inAgenda.length }), ...(shown.length ? [' ', clear] : [])] : []));
     status.hidden = !narrowed;
     const agendaName = current.items.find(item => item.agenda?.id === Number(filter.agenda))?.agenda?.name ?? current.agenda ?? '';
-    const none = !current.items.length ? t('trash.empty') : narrowed ? t('trash.noMatch') : t('trash.agendaEmpty', { name: agendaName });
-    place.replaceChildren(shown.length ? list : h('p', { class: 'attr-note trash-none' }, none));
+    const none = !current.items.length ? { name: 'trash', title: t('trash.empty'), text: t('trash.empty.text') }
+      : narrowed ? { name: 'search', title: t('trash.noMatch'), text: t('trash.noMatch.text'), action: clear } : { name: 'trash', title: t('trash.agendaEmpty', { name: agendaName }) };
+    place.replaceChildren(shown.length ? list : emptyScreen({ ...none, className: 'trash-none' }));
     const plan = emptyPlan(current);
     emptyButton.textContent = plan.label;
     emptyButton.setAttribute('aria-disabled', plan.problem ? 'true' : 'false');
