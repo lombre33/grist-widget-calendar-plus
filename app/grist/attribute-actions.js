@@ -106,8 +106,9 @@ export function directoryChoices(list, tables = {}) {
   }).filter(Boolean);
 }
 
-// Pourquoi « Lieu » reste grisé quand `GfsLink.places()` rejette : la phrase commune (consigne 017, point 6 : l'app seule, un GFS d'avant), sauf un accès refusé.
-export const placesRefusal = error => (error?.code === 'GFS_ACCES' ? 'status.access' : 'attr.reason.placesNone');
+// Pourquoi « Lieu » reste grisé quand `GfsLink.places()` rejette : la phrase commune (consigne 017, point 6 : l'app seule, un GFS d'avant), sauf un accès refusé. Une liste vide est une
+// autre raison (`attr.reason.placesNone`) : là, GFS sait créer la table des lieux (consigne 023).
+export const placesRefusal = error => (error?.code === 'GFS_ACCES' ? 'status.access' : 'attr.reason.placesOff');
 
 // Les tables de lieux que GFS a dites (`GfsLink.places()` : [{ nom, table, colonneNom, colonneUsage, colonneCapacite }]), comme la fenêtre les propose : { name, table, column, ref, use,
 // capacity }. La colonne du nom est `colonneNom`, à défaut la première colonne Texte ; `use` et `capacity` : celles que la table a, sinon null. Une table absente du document lu

@@ -10,7 +10,7 @@ import { OPTION_ATTRIBUTES, attributeColumns, cleanAttributes, fieldColumns } fr
 import { addAttributeAction, attributeProblem, columnIdFor, displayAction, isColumnEmpty, parseValues, withAttribute, withoutAttribute } from './attribute-actions.js';
 import { MACROS_TABLE, MACRO_COLUMNS, macroActions, macroItems, macroSpecs, macrosInfo } from './macros.js';
 import { personAction } from './people.js';
-import { newTableAction } from './new-table.js';
+import { newTableAction, startColumnAction } from './new-table.js';
 import { PROBE, actionColumns, actionsOf, answerCells, helperFormulas, peopleIn } from './responses.js';
 import { importAction, importSteps } from '../feeds/import-action.js';
 import { OPTION_FEEDS, cleanFeeds, withFeed, withoutFeed } from '../feeds/feeds.js';
@@ -48,6 +48,10 @@ export const OPTION_AGENDA = 'cal_agenda';
 const agendaOption = value => (Number.isInteger(value) && value > 0 ? value : null);
 const OPTIONS_WAIT_MS = 3000;
 
+// Sans aucun accès au document, Grist 1.7.19 ne répond jamais à « quelle est la table de la vue ? » (mesuré le 23/12/2026) : l'app restait sur un mois vide, sans dire pourquoi. Passé
+// une seconde sans réponse, elle demande les tables : un refus vaut « pas de table », et la relecture qui suit dit « accès » ; sinon elle attend, Grist est seulement lent.
+const SECTION_WAIT_MS = 1000;
+const sectionTableOf = (port, wait) => Promise.race([port.sectionTable(), wait(SECTION_WAIT_MS).then(() => port.metadata()).then(() => new Promise(() => {}), () => null)]);
 const isAccessError = error => /access|permission|denied/i.test(String(error?.message ?? error ?? ''));
 
 export { labelsOf } from './ref-labels.js';
@@ -252,6 +256,19 @@ function tableGestures({ state, port, pending, reload }) {
     async undoTable(tableId) {
       if (rowsOf(await port.fetchTable(tableId)).length) throw new Error('écriture refusée : table remplie');
       await pending.track(port.apply([['RemoveTable', tableId]]));
+      await reload();
+    },
+    // La colonne « Début » d'une table qui n'a pas de date, au seul clic ; « Annuler » la retire tant qu'aucune ligne n'a reçu de date.
+    async createStart(tableId, language, zone) {
+      if (!['ready', 'setup'].includes(state.status)) throw new Error('écriture refusée : source pas prête');
+      const action = startColumnAction(tableId, language, zone);
+      const [answer] = (await pending.track(port.apply([action]))) ?? [];
+      await reload();
+      return { colId: typeof answer?.colId === 'string' ? answer.colId : action[2] };
+    },
+    async undoStart(tableId, colId) {
+      if (rowsOf(await port.fetchTable(tableId)).some(row => row[colId])) throw new Error('écriture refusée : colonne remplie');
+      await pending.track(port.apply([['RemoveColumn', tableId, colId]]));
       await reload();
     },
   };
@@ -481,7 +498,7 @@ export function createSource(port, { onChange = () => {}, wait = ms => new Promi
     state,
     pending,
     async start() {
-      state.sectionTable = await port.sectionTable();
+      state.sectionTable = await sectionTableOf(port, wait);
       await Promise.race([optionsReady, wait(OPTIONS_WAIT_MS)]);
       options ??= {};
       await reload();

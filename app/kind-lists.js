@@ -34,24 +34,33 @@ export function listRow({ t, list, chosen, onPick, word = 'attr.directory', id =
   return h('label', { class: 'attr-row', for: id }, h('span', null, t(word)), select);
 }
 
-// Ce que la personne peut faire pour continuer quand « Personne » est grisée (consigne 019 de GFS, règle 17 du guide des apps : jamais d'impasse) : la raison (une clé de texte) dit
+// Ce que la personne peut faire pour continuer quand « Personne » ou « Lieu » est grisé (consigne 019 de GFS, règle 17 du guide des apps : jamais d'impasse) : la raison (une clé de texte) dit
 // pourquoi, ce bouton dit quoi faire. `create` : « Créer un annuaire » (GFS ouvre sa fenêtre « Nouvel annuaire ») ; `retry` : « Réessayer » (GFS n'a pas répondu) ; hors de GFS, le
 // bouton est grisé et un clic dit pourquoi (`off`). Les autres raisons (un GFS trop ancien, une déclaration qui manque, l'accès à Grist) n'ont aucun geste que l'app puisse faire :
-// elles disent qui prévenir (liste des impasses de GFS-ETAT.md).
-export function directoryHelp(reason) {
-  if (reason === 'attr.reason.directoryNone') return { action: 'create', label: 'attr.help.create', off: false };
-  if (reason === 'attr.reason.directoryFailed') return { action: 'retry', label: 'attr.help.retry', off: false };
-  if (reason === 'person.notGfs') return { action: 'create', label: 'attr.help.create', off: true };
-  return null;
+// elles disent qui prévenir (liste des impasses de GFS-ETAT.md). « Lieu » (consigne 023) : « Créer la table des lieux », la fenêtre de GFS du même nom. `off` : la phrase d'un bouton grisé.
+const HELP = Object.freeze({
+  'attr.reason.directoryNone': { kind: 'person', action: 'create', label: 'attr.help.create', off: null },
+  'attr.reason.directoryFailed': { kind: 'person', action: 'retry', label: 'attr.help.retry', off: null },
+  'person.notGfs': { kind: 'person', action: 'create', label: 'attr.help.create', off: 'attr.help.offGfs' },
+  'attr.reason.placesNone': { kind: 'place', action: 'create', label: 'attr.help.createPlaces', off: null },
+  'attr.reason.placesOff': { kind: 'place', action: 'create', label: 'attr.help.createPlaces', off: 'attr.help.offPlaces' },
+});
+export const directoryHelp = reason => HELP[reason] ?? null;
+
+// Pourquoi `GfsLink.createPlaces()` rejette (une clé de texte) : un GFS d'avant la 0.49.0 ne connaît pas le geste.
+export function createPlacesRefusal(error) {
+  if (error?.code === 'GFS_INCONNU') return 'attr.help.placesOld';
+  return error?.code === 'GFS_ACCES' ? 'status.access' : 'attr.help.placesNotCreated';
 }
 
-// Ce que fait l'app de la réponse de `GfsLink.createDirectory()` ({ cree: true } ou { cree: false, raison }) : relire les annuaires (`refresh`) quand il est créé ou qu'il existait déjà,
+// Ce que fait l'app de la réponse de `GfsLink.createDirectory()` ou de `GfsLink.createPlaces()` ({ cree: true } ou { cree: false, raison }) : relire les annuaires (`refresh`) quand il est créé ou qu'il existait déjà,
 // ne rien dire d'une fenêtre fermée (`annule`), sinon la phrase (`say`, une clé de texte) ; une réponse illisible vaut « pas créé ».
-export function directoryCreated(answer) {
+export function directoryCreated(answer, kind = 'person') {
+  const words = kind === 'place' ? { write: 'attr.help.placesRefused', failed: 'attr.help.placesNotCreated' } : { write: 'attr.help.writeRefused', failed: 'attr.help.notCreated' };
   const reason = answer?.raison;
   if (answer?.cree === true || reason === 'existe') return { refresh: true, say: null };
   if (reason === 'annule') return { refresh: false, say: null };
   if (reason === 'acces') return { refresh: false, say: 'status.access' };
-  if (reason === 'ecriture') return { refresh: false, say: 'attr.help.writeRefused' };
-  return { refresh: false, say: 'attr.help.notCreated' };
+  if (reason === 'ecriture') return { refresh: false, say: words.write };
+  return { refresh: false, say: words.failed };
 }

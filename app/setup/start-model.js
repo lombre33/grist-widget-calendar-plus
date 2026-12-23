@@ -18,6 +18,9 @@ export function tableReason(columns = []) {
   return null;
 }
 
+// Une table qui a un titre et à qui il ne manque qu'une date : la fenêtre propose d'y ajouter la colonne « Début ».
+export const canAddStart = (columns = []) => tableReason(columns) === 'start.table.noDate' && columns.some(column => accepts('title', column));
+
 // Les tables proposées : celles du document (hors tables de Calendrier+), la table de la vue d'abord, puis celles qui conviennent, puis celles qui ne conviennent pas (grisées, avec leur
 // raison : jamais masquées). tables : { [tableId]: { columns } } (model.js) ; view : la table de la vue (Grist).
 export function startTables(tables = {}, view = null) {

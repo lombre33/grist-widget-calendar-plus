@@ -59,8 +59,9 @@ export function nowIn(zone, date = new Date()) {
 }
 
 // L'avis que la personne lit sous le calendrier, selon l'état : { key, vars, action } ou null.
-export function noticeFor(state) {
-  if (!state || state.status === 'loading') return null;
+// `asking` : le démarrage (ou « Nouvel agenda ») est ouvert et pose déjà la question : l'avis ne la répète pas sous la fenêtre (audit de l'interface du 23/12/2026).
+export function noticeFor(state, { asking = false } = {}) {
+  if (!state || state.status === 'loading' || (asking && state.status === 'setup')) return null;
   if (state.status === 'access') return { key: 'status.access' };
   if (state.status === 'setup') return { key: 'status.columns', action: 'col.open' };
   if (state.status === 'agenda') return { key: state.agenda?.problem ?? 'agenda.missing' };
@@ -149,8 +150,14 @@ export function placesOf(GfsLink) {
       throw error;
     }
   }
+  // « Créer la table des lieux » (consigne 023, `GfsLink.createPlaces()`, kit 0.49.0) : la fenêtre de GFS s'ouvre par-dessus l'app, rien n'est écrit avant son bouton ; même réponse que
+  // « Créer un annuaire ». L'app n'écrit ni la table ni une ligne.
+  async function create() {
+    if (!hosted() || typeof GfsLink.createPlaces !== 'function') throw new Error('GFS absent');
+    return GfsLink.createPlaces();
+  }
   if (hosted()) list().catch(() => {});
-  return { list, known: () => known };
+  return { list, create, known: () => known };
 }
 
 // La couleur des tables superposées : le fond creusé et le texte gris de la charte (jetons du kit), jamais une couleur écrite ici.
@@ -211,11 +218,11 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
   // Grist garde les réglages posés par le widget en attente, avec son propre bouton « Enregistrer » sur la vue (mesuré dans Grist 1.7.19) : on le dit.
   // La fenêtre unique de l'agenda (retours d'Antoine du 03/12) : elle remplace « Table et colonnes ».
   const directory = directoryOf(GfsLink);
-  const columns = createSetupWindow({ I18n, source, directories: () => directory.list(), createDirectory: () => directory.create(), places: () => places.list(), images,
+  const columns = createSetupWindow({ I18n, source, directories: () => directory.list(), createDirectory: () => directory.create(), places: () => places.list(), createPlaces: () => places.create(), images,
     onSaved: made => shell.record({ key: 'setup.saved', vars: {}, undo: made.undo, redo: made.redo, hint: source.keptInView() ? null : 'done.keepHint' }) });
   // Le démarrage d'un calendrier sur une table (retour d'Antoine du 10/12) : tant que la table et ses colonnes ne sont pas retenues, c'est lui qui s'ouvre, pas la fenêtre des attributs.
   // « Partir d'un modèle d'agenda » ouvre « Nouvel agenda » ; annulé, le démarrage revient.
-  const start = createStartWindow({ I18n, source, onTemplate: () => agendaFiles.window.open(),
+  const start = createStartWindow({ I18n, source, onToggle: () => render(), onTemplate: () => { const asked = agendaFiles.window.open(); render(); return asked; },
     onSaved: (made, { table }) => shell.record({ key: 'start.saved', vars: { table }, undo: made.undo, redo: made.redo, hint: source.keptInView() ? null : 'done.keepHint' }) });
   // Seule une ligne de la table lue se sélectionne ; une ligne superposée (« Table:id ») n'est pas dans la vue de Grist.
   const select = id => { const rowId = seriesIdOf(id); if (typeof rowId !== 'number') return; try { grist.setCursorPos?.({ rowId }); } catch (error) { /* une autre table que celle de la vue : rien à montrer */ } };
@@ -381,7 +388,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
     moderation.window.refresh();
     admins.window.refresh();
     exportWindow.refresh();
-    notice.show(flasher.current ?? noticeFor(state) ?? (state?.status === 'ready' ? feedNotice(linked.feeds.results()) : null));
+    notice.show(flasher.current ?? noticeFor(state, { asking: start.isOpen() || agendaFiles.window.isOpen() }) ?? (state?.status === 'ready' ? feedNotice(linked.feeds.results()) : null));
     shell.onState();
     const opening = agendaFiles.openingView(state);
     if (opening) shell.openView(opening);

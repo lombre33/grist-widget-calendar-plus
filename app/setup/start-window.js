@@ -7,15 +7,16 @@ import { h } from '../../kit/js/dom.js';
 import { createFrame } from '../ui/frame.js';
 import { icon } from '../bar/bar.js';
 import { browserZone } from '../bar/zone.js';
-import { newTableOffer } from '../grist/new-table.js';
+import { newTableOffer, startColumn } from '../grist/new-table.js';
 import { reasonLine } from '../reason.js';
 import { failureIssue, initialDraft, issueText } from './setup-model.js';
-import { OPTIONAL_ROLES, REQUIRED, assign, firstTable, severalFit, startIssue, startMapping, startPreview, startTables } from './start-model.js';
+import { OPTIONAL_ROLES, REQUIRED, assign, canAddStart, firstTable, severalFit, startIssue, startMapping, startPreview, startTables } from './start-model.js';
 import { fieldRow, previewBlock, startButton, stepsBlock, tableList } from './start-parts.js';
 
-// source : la source de Grist (state, tables(), columnsOf(), attributeOrder(), tableRows(), saveSetup(brouillon), createTable(), undoTable()) ; onSaved(fait, { table }) : { undo, redo }
-// pour la pile de la coquille ; onTemplate() : ouvre « Nouvel agenda » (promesse : vrai quand un agenda est créé, faux sinon), ou null.
-export function createStartWindow({ I18n, source, onSaved = () => {}, onTemplate = null }) {
+// source : la source de Grist (state, tables(), columnsOf(), attributeOrder(), tableRows(), saveSetup(brouillon), createTable(), undoTable(), createStart(), undoStart()) ; onSaved(fait, { table }) : { undo, redo }
+// pour la pile de la coquille ; onTemplate() : ouvre « Nouvel agenda » (promesse : vrai quand un agenda est créé, faux sinon), ou null ;
+// onToggle() : la fenêtre vient de s'ouvrir ou de se fermer (l'avis du bas ne repose pas la même question pendant qu'elle est là).
+export function createStartWindow({ I18n, source, onSaved = () => {}, onTemplate = null, onToggle = () => {} }) {
   const t = (key, vars) => I18n.t(key, vars);
   const lang = () => (I18n.language === 'en' ? 'en' : 'fr');
   let step = 0;
@@ -33,10 +34,22 @@ export function createStartWindow({ I18n, source, onSaved = () => {}, onTemplate
   let busy = false;
   const win = createFrame({ id: 'app-start-window', titleId: 'app-start-title', size: 'lg', boxClass: 'app-start-box' });
   const { cancel, ok } = win.addButtons();
+  const hide = win.hide;
+  win.hide = () => { hide(); onToggle(); };
   const back = h('button', { type: 'button', id: 'start-back' });
   ok.id = 'start-ok';
   ok.before(back);
   const reason = reasonLine('attr-note start-reason');
+  // Sous la raison d'une table sans date : le geste qui la répare, « Ajouter une colonne « Début » » (audit de l'interface du 23/12/2026 : la phrase renvoyait dans Grist).
+  const repair = h('button', { type: 'button', class: 'gf-btn', id: 'start-add-start', hidden: true, on: { click: () => createStart(repair.dataset.table) } });
+  function refuseTable(text, id) {
+    const fixable = canAddStart(source.columnsOf(id));
+    reason.show(fixable ? t('start.table.noDateIn', { table: id }) : text);
+    repair.hidden = !fixable;
+    repair.dataset.table = id;
+    repair.textContent = t('start.addStart', { column: startColumn(lang()).label });
+  }
+  const explain = text => { reason.show(text); repair.hidden = true; };
   const columns = () => (tableId ? source.columnsOf(tableId) : []);
   const tables = () => source.state.model?.tables ?? {};
   const choices = () => startTables(tables(), source.state.sectionTable);
@@ -64,7 +77,7 @@ export function createStartWindow({ I18n, source, onSaved = () => {}, onTemplate
   }
   const pickTable = (id, { focus = false } = {}) => {
     selectTable(id);
-    reason.show('');
+    explain('');
     fill();
     if (focus) win.body.querySelector(`[data-table="${CSS.escape(id)}"]`)?.focus();
   };
@@ -86,22 +99,41 @@ export function createStartWindow({ I18n, source, onSaved = () => {}, onTemplate
     } catch (failure) {
       note = { key: failureIssue(failure).key };
     }
-    reason.show('');
+    explain('');
     fill();
     focusFirst();
   }
-  async function undoTable() {
-    const vars = { table: created.tableId };
+  async function createStart(id) {
     try {
-      await source.undoTable(created.tableId);
+      const { colId } = await source.createStart(id, lang(), browserZone());
+      created = { tableId: id, colId, before: tableId };
+      note = null;
+      selectTable(id);
+      picked = { ...picked, mapping: assign(picked.mapping, 'start', colId) };
+      step = 1;
+    } catch (failure) {
+      note = { key: failureIssue(failure).key };
+    }
+    explain('');
+    fill();
+    focusFirst();
+  }
+  // Ce que dit « Annuler la création » : la table ou la colonne retirée, ou pourquoi elle reste (elle a reçu des lignes, des dates).
+  const undoneKey = () => (created.colId ? 'start.addStart.undone' : 'col.new.undone');
+  const keptKey = failure => (/table remplie/.test(String(failure?.message)) ? 'col.new.filled' : /colonne remplie/.test(String(failure?.message)) ? 'start.addStart.filled' : failureIssue(failure).key);
+  async function undoCreated() {
+    const vars = { table: created.tableId, column: startColumn(lang()).label };
+    const said = undoneKey();
+    try {
+      await (created.colId ? source.undoStart(created.tableId, created.colId) : source.undoTable(created.tableId));
       const before = created.before && source.columnsOf(created.before).length ? created.before : null;
       created = null;
-      note = { key: 'col.new.undone', vars };
+      note = { key: said, vars };
       const next = firstTable(choices(), before);
       if (next) selectTable(next); else { tableId = null; picked = null; }
       step = 0;
     } catch (failure) {
-      note = { key: /table remplie/.test(String(failure?.message)) ? 'col.new.filled' : failureIssue(failure).key, vars };
+      note = { key: keptKey(failure), vars };
     }
     fill();
   }
@@ -116,17 +148,17 @@ export function createStartWindow({ I18n, source, onSaved = () => {}, onTemplate
     const noAccess = source.state.status === 'access';
     const list = choices();
     const create = startButton({ id: 'start-create', label: t('col.new.button'), tip: t('col.new.tip', { table: offer.table }), iconName: 'plus',
-      reason: noAccess ? t('status.access') : offer.reason ? t(offer.reason, { table: offer.table }) : null, onRun: createTable, onRefused: reason.show });
+      reason: noAccess ? t('status.access') : offer.reason ? t(offer.reason, { table: offer.table }) : null, onRun: createTable, onRefused: explain });
     const template = startButton({ id: 'start-template', label: t('start.template'), tip: t('start.templateTip'), iconName: 'table',
-      reason: noAccess ? t('start.templateAccess') : onTemplate ? null : t('menu.gristOnly'), onRun: templates, onRefused: reason.show });
+      reason: noAccess ? t('start.templateAccess') : onTemplate ? null : t('menu.gristOnly'), onRun: templates, onRefused: explain });
     return h('div', { class: 'start-body', dataset: { step: 'table' } },
       h('h3', { class: 'start-heading' }, t('start.table.heading')),
       h('p', { class: 'attr-note start-lead' }, t('start.table.lead')),
       offer.needed ? h('p', { class: 'attr-note start-none' }, t('col.new.none')) : null,
-      list.length ? tableList({ t, choices: list, chosen: tableId, onPick: pickTable, onRefused: reason.show }) : h('p', { class: 'attr-note start-none' }, t('start.table.none')),
+      list.length ? tableList({ t, choices: list, chosen: tableId, onPick: pickTable, onRefused: refuseTable }) : h('p', { class: 'attr-note start-none' }, t('start.table.none')),
       note ? h('p', { class: 'attr-note start-note', role: 'status' }, t(note.key, note.vars)) : null,
       h('div', { class: 'start-or' }, h('span', { class: 'start-or-label' }, t('start.or')), create, template),
-      reason.element);
+      h('div', { class: 'start-refused' }, reason.element, repair));
   }
 
   // L'étape 2 : Titre et Début, puis les colonnes facultatives (repliées), et l'aperçu des premières lignes.
@@ -149,15 +181,15 @@ export function createStartWindow({ I18n, source, onSaved = () => {}, onTemplate
         previewBlock({ t, preview, ready })));
   }
 
-  const createdLine = () => h('p', { class: 'start-created', role: 'status' }, t('start.newDone', { table: created.tableId }),
-    h('button', { type: 'button', class: 'gf-btn gf-btn-sm gf-btn-quiet app-link-button', id: 'start-new-undo', on: { click: () => undoTable() } }, t('col.new.undo')));
+  const createdLine = () => h('p', { class: 'start-created', role: 'status' }, t(created.colId ? 'start.addStart.done' : 'start.newDone', { table: created.tableId, column: startColumn(lang()).label }),
+    h('button', { type: 'button', class: 'gf-btn gf-btn-sm gf-btn-quiet app-link-button', id: 'start-new-undo', on: { click: () => undoCreated() } }, t('col.new.undo')));
   // Le refus d'« Annuler la création » (la table a reçu des lignes) se dit là où la personne a cliqué : l'étape des colonnes n'a pas la place de la table, la phrase vient sous la ligne de la table créée.
   const undoNote = () => (step === 1 && created && note ? h('p', { class: 'attr-note start-note', role: 'status' }, t(note.key, note.vars)) : null);
 
   // Le pied : ce que le bouton du bas fera, ou la raison d'un geste refusé ; les boutons suivent l'étape.
   function footText(issue) {
     if (foot) return foot.text;
-    if (step === 0) return t(created ? 'start.note.created' : 'start.note.table', { table: created?.tableId ?? '' });
+    if (step === 0) return t(created?.colId ? 'start.addStart.note' : created ? 'start.note.created' : 'start.note.table', { table: created?.tableId ?? '', column: startColumn(lang()).label });
     if (issue) return issue.key === 'col.error.missing' ? t('start.note.todo') : issueText(t, issue);
     const label = colId => columns().find(column => column.id === colId)?.label ?? colId;
     return t('start.note.ready', { table: tableId, title: label(picked.mapping.title), start: label(picked.mapping.start) });
@@ -191,10 +223,10 @@ export function createStartWindow({ I18n, source, onSaved = () => {}, onTemplate
   }
 
   function toColumns() {
-    if (!tableId) { foot = { text: t('start.pickTable'), error: true }; reason.show(t('start.pickTable')); refreshFoot(); return; }
+    if (!tableId) { foot = { text: t('start.pickTable'), error: true }; explain(t('start.pickTable')); refreshFoot(); return; }
     step = 1;
     foot = null;
-    reason.show('');
+    explain('');
     fill();
     focusFirst();
   }
@@ -247,9 +279,10 @@ export function createStartWindow({ I18n, source, onSaved = () => {}, onTemplate
     more = false;
     const first = firstTable(choices(), source.state.tableId);
     if (first) selectTable(first); else { tableId = null; picked = null; rows = null; rowsFor = null; }
-    reason.show('');
+    explain('');
     fill();
     win.show(() => win.body.querySelector('.start-table[tabindex="0"]') ?? ok);
+    onToggle();
   }
 
   return {

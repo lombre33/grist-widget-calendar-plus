@@ -38,7 +38,7 @@ test('« Lieu » : une AddColumn Ref vers la table des lieux avec visibleCol, pu
 test('« Lieu » grisé : la phrase commune pour l\'app seule, un GFS d\'avant ou sans table (consigne 017, point 6) ; l\'accès refusé a le sien ; le mot de la carte', () => {
   const err = (code, message = 'x') => Object.assign(new Error(message), { code });
   assert.deepEqual([new Error('GFS absent'), err('GFS_INCONNU'), err('GFS_REFUSE'), err('GFS_ACCES'), undefined].map(placesRefusal),
-    ['attr.reason.placesNone', 'attr.reason.placesNone', 'attr.reason.placesNone', 'status.access', 'attr.reason.placesNone']);
+    ['attr.reason.placesOff', 'attr.reason.placesOff', 'attr.reason.placesOff', 'status.access', 'attr.reason.placesOff']);
   assert.equal(badgeOf('attr.reason.placesNone'), 'attr.badge.places');
   assert.equal(badgeOf('attr.reason.placesWait'), 'attr.badge.wait');
   assert.equal(badgeOf('attr.reason.directoryNone'), 'attr.badge.directory');

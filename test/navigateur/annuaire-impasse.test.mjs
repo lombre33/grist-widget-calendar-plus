@@ -15,7 +15,7 @@ const TABLES = { Notes: { columns: [colonne('Titre', 'Text', 10), colonne('Debut
 
 // La fenêtre « Colonnes et attributs » sur une source d'essai et un « GFS » d'essai, gardé dans globalThis.gfs : `annuaires` (ce que `directories()` rend), `erreurs` (les rejets de
 // `directories()`, un par appel, null pour répondre), `creations` (les réponses de `createDirectory()`, une par appel : un objet, ou une Error qu'il lève), `appels` (le journal).
-async function fenetre(page, { annuaires = [], erreurs = [], creations = [], absent = false } = {}) {
+async function fenetre(page, { annuaires = [], erreurs = [], creations = [], absent = false, lieux = [] } = {}) {
   await page.evaluate(async ([tables, depart]) => {
     const { createSetupWindow } = await import('/app/setup/setup-window.js');
     const { I18n } = await import('/kit/js/i18n.js');
@@ -32,6 +32,7 @@ async function fenetre(page, { annuaires = [], erreurs = [], creations = [], abs
       columnsOf: id => modele.tables[id]?.columns ?? [],
       propose: id => recognize(modele.tables[id]?.columns ?? []),
       save: async () => ({ ok: true }),
+      reload: async () => { globalThis.gfs.appels.push('reload'); },
     };
     const directories = async () => {
       globalThis.gfs.appels.push('directories');
@@ -48,8 +49,16 @@ async function fenetre(page, { annuaires = [], erreurs = [], creations = [], abs
       if (reponse?.cree) globalThis.gfs.annuaires = [{ nom: 'Annuaire', table: 'Notes', colonneNom: 'Titre' }];
       return reponse ?? { cree: false, raison: 'inconnue' };
     };
-    createSetupWindow({ I18n, source, directories, createDirectory, places: async () => { throw new Error('GFS absent'); } }).open();
-  }, [TABLES, { annuaires, erreurs, creations, absent }]);
+    createSetupWindow({ I18n, source, directories, createDirectory,
+      places: async () => { if (globalThis.gfs.absent) throw new Error('GFS absent'); return globalThis.gfs.lieux; },
+      createPlaces: async () => {
+        globalThis.gfs.appels.push('createPlaces');
+        const reponse = globalThis.gfs.creations.shift();
+        if (reponse?.leve) throw Object.assign(new Error('GFS'), { code: reponse.leve });
+        if (reponse?.cree) globalThis.gfs.lieux = [{ nom: 'Lieux', table: 'Notes', colonneNom: 'Titre' }];
+        return reponse ?? { cree: false, raison: 'inconnue' };
+      } }).open();
+  }, [TABLES, { annuaires, erreurs, creations, absent, lieux }]);
   const win = page.locator('#app-setup-window');
   await win.locator('[data-card="new"]').click();
   await page.waitForFunction(() => globalThis.gfs.appels.includes('directories'));
@@ -89,12 +98,10 @@ test('GFS sans annuaire : « Créer un annuaire » appelle createDirectory, reli
     assert.match(await phrase(win).innerText(), /aucun annuaire de GFS que vous lisez/);
     assert.equal(await bouton(win).getAttribute('aria-disabled'), 'false', 'actif');
     await bouton(win).click();
-    await page.waitForFunction(() => !document.querySelector('#app-setup-window .attr-card[data-kind="person"]').hasAttribute('aria-disabled'));
-    assert.deepEqual(await appels(page), ['directories', 'createDirectory', 'directories'], 'créer, puis relire');
+    await win.locator('#setup-name').waitFor();
+    assert.deepEqual(await appels(page), ['directories', 'createDirectory', 'reload', 'directories'], 'créer, relire le document, puis les annuaires');
+    assert.equal(await win.locator('#setup-name').inputValue(), 'Personnes', 'la personne reprend là où elle en était : la sorte qu\'elle voulait est choisie');
     assert.equal(await bouton(win).isHidden(), true, 'le bouton part avec l\'impasse');
-    assert.equal(await phrase(win).isHidden(), true);
-    await personne(win).click();
-    assert.equal(await win.locator('#setup-name').inputValue(), 'Personnes', 'la carte se choisit maintenant');
     assert.deepEqual(page.erreurs, []);
   } finally {
     await page.contexte.close();
@@ -122,7 +129,7 @@ test('« Créer un annuaire » : annulé = rien de plus ; déjà là = relu et d
     const avantRelecture = (await appels(page)).filter(appel => appel === 'directories').length;
     await page.evaluate(() => { globalThis.gfs.annuaires = [{ nom: 'Annuaire', table: 'Notes', colonneNom: 'Titre' }]; });
     await bouton(win).click();
-    await page.waitForFunction(() => !document.querySelector('#app-setup-window .attr-card[data-kind="person"]').hasAttribute('aria-disabled'));
+    await win.locator('#setup-name').waitFor();
     assert.equal((await appels(page)).filter(appel => appel === 'directories').length, avantRelecture + 1);
     assert.deepEqual(page.erreurs, []);
   } finally {
@@ -141,7 +148,7 @@ test('GFS n\'a pas répondu : « Réessayer » rappelle directories() sans ferme
     await phrase(win).filter({ hasText: 'ne répond toujours pas' }).waitFor();
     assert.equal(await win.locator('.pp-modal-box').count(), 1, 'la fenêtre reste ouverte');
     await bouton(win).click();
-    await page.waitForFunction(() => !document.querySelector('#app-setup-window .attr-card[data-kind="person"]').hasAttribute('aria-disabled'));
+    await win.locator('#setup-name').waitFor();
     assert.deepEqual(await appels(page), ['directories', 'directories', 'directories']);
     assert.equal(await bouton(win).isHidden(), true);
     assert.deepEqual(page.erreurs, []);
@@ -177,6 +184,50 @@ test('en anglais : « Create a directory » et « Try again »', async () => {
     win = await fenetre(page, { erreurs: [{ code: 'GFS_ECHEC' }] });
     await personne(win).click({ force: true });
     assert.equal(await bouton(win).innerText(), 'Try again');
+    assert.deepEqual(page.erreurs, []);
+  } finally {
+    await page.contexte.close();
+  }
+});
+
+// Consigne 023 de GFS : le même geste pour « Lieu » (`GfsLink.createPlaces()`, kit 0.49.0).
+const lieu = win => win.locator('.setup-detail .attr-card[data-kind="place"]');
+test('« Lieu » sans table des lieux : « Créer la table des lieux » ouvre celle de GFS, puis « Lieu » est choisi avec la table qui vient de naître ; annulée, rien de plus ; un refus se dit', async () => {
+  const page = await banc.ouvrir({ largeur: 700, hauteur: 400 });
+  try {
+    const win = await fenetre(page, { creations: [{ cree: false, raison: 'annule' }, { cree: false, raison: 'ecriture' }, { leve: 'GFS_INCONNU' }, { cree: true }] });
+    await lieu(win).click({ force: true });
+    const avant = await phrase(win).innerText();
+    assert.equal(avant, 'Le document n\'a pas encore de table des lieux : créez-la pour choisir une salle ou un bureau.');
+    assert.equal(await bouton(win).innerText(), 'Créer la table des lieux');
+    assert.equal(await bouton(win).getAttribute('aria-disabled'), 'false');
+    await bouton(win).click();
+    await page.waitForFunction(() => globalThis.gfs.appels.includes('createPlaces'));
+    assert.equal(await phrase(win).innerText(), avant, 'annulée : la phrase d\'avant');
+    await bouton(win).click();
+    await phrase(win).filter({ hasText: 'n\'a pas pu écrire la table des lieux' }).waitFor();
+    await bouton(win).click();
+    await phrase(win).filter({ hasText: 'il en faut une plus récente' }).waitFor();
+    await bouton(win).click();
+    await win.locator('#setup-name').waitFor();
+    assert.equal(await win.locator('#setup-name').inputValue(), 'Lieu');
+    assert.deepEqual((await appels(page)).filter(appel => appel === 'createDirectory'), [], 'jamais l\'annuaire des personnes');
+    assert.deepEqual(page.erreurs, []);
+  } finally {
+    await page.contexte.close();
+  }
+});
+
+test('hors de GFS : « Créer la table des lieux » est grisé, jamais masqué ; un clic dit comment faire, sans rien appeler', async () => {
+  const page = await banc.ouvrir({ largeur: 700, hauteur: 400 });
+  try {
+    const win = await fenetre(page, { absent: true });
+    await lieu(win).click({ force: true });
+    assert.equal(await bouton(win).getAttribute('aria-disabled'), 'true');
+    await bouton(win).click({ force: true });
+    assert.match(await phrase(win).innerText(), /^La table des lieux se crée dans Grist Factory Suite/);
+    assert.equal(await bouton(win).innerText(), 'Créer la table des lieux', 'le geste reste celui des lieux');
+    assert.ok(!(await appels(page)).includes('createPlaces'));
     assert.deepEqual(page.erreurs, []);
   } finally {
     await page.contexte.close();

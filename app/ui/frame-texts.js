@@ -19,6 +19,8 @@ export const FRAME_TEXTS = {
   'admins.sub': { fr: 'Qui peut régler les attributs, l\'affichage et la modération de cet agenda.', en: 'Who can set this calendar\'s attributes, display and moderation.' },
   'trash.sub': { fr: 'Les événements mis à la corbeille : restaurez-les, ou supprimez-les pour de bon.', en: 'Events moved to the trash: restore them, or delete them for good.' },
   'agenda.sub': { fr: 'Choisissez un modèle et nommez l\'agenda.', en: 'Choose a template and name the calendar.' },
+  'agenda.subSettled': { fr: 'Nommez l\'agenda, puis créez-le.', en: 'Name the calendar, then create it.' },
+  'agenda.change': { fr: 'Changer de modèle', en: 'Change template' },
   'agenda.note': { fr: 'Rien n\'est écrit avant « Créer l\'agenda ».', en: 'Nothing is written before "Create the calendar".' },
   'agenda.askClose': { fr: 'Fermer sans créer l\'agenda ?', en: 'Close without creating the calendar?' },
   'agenda.askDiscard': { fr: 'Fermer sans créer', en: 'Close without creating' },

@@ -400,3 +400,38 @@ test('une ligne sans nom : « Sans nom (ligne 12) », « Untitled (row 12) » en
     assert.deepEqual([...labelsOf([{ id: 12, Nom: '' }], 'Nom')], [[12, 'Sans nom (ligne 12)']]);
   } finally { setUnnamedLanguage(() => 'fr'); }
 });
+
+// Mesuré dans un vrai Grist 1.7.19 le 23/12/2026 : sans aucun accès, `getSelectedTableId` ne répond jamais et `fetchTable` refuse (« Access not granted. Current access level none »).
+test('sans aucun accès au document, Grist ne dit jamais la table de la vue : l\'état devient « access » au lieu de rester « loading »', async () => {
+  const port = fakePort({ metaError: new Error('Access not granted. Current access level none') });
+  port.sectionTable = () => new Promise(() => {});
+  const source = createSource(port, { wait: () => Promise.resolve() });
+  await Promise.race([source.start(), new Promise((_, reject) => setTimeout(() => reject(new Error('le démarrage attend sans fin')), 1000))]);
+  assert.equal(source.state.status, 'access');
+  assert.deepEqual(port.applied, []);
+});
+
+test('un Grist seulement lent à dire la table de la vue : l\'app l\'attend, elle ne conclut pas à un refus', async () => {
+  const port = fakePort({ options: null });
+  port.sectionTable = () => new Promise(resolve => setTimeout(() => resolve('Evenements'), 60));
+  const source = await start(port);
+  assert.equal(source.state.sectionTable, 'Evenements');
+  assert.equal(source.state.status, 'setup');
+});
+
+test('« Ajouter une colonne « Début » » à une table sans date : une colonne de date et heure, vide ; « Annuler » la retire tant qu\'aucune ligne n\'a de date', async () => {
+  const port = withAnswer(fakePort({ options: null }), [{ colRef: 99, colId: 'Debut2' }]);
+  const source = await start(port);
+  assert.deepEqual(await source.createStart('Gens', 'fr', 'Europe/Paris'), { colId: 'Debut2' }, 'le nom que Grist a donné');
+  assert.deepEqual(port.applied, [['AddColumn', 'Gens', 'Debut', { type: 'DateTime:Europe/Paris', label: 'Début', isFormula: false }]]);
+  assert.deepEqual(port.saved, [], 'les réglages de la vue attendent « Afficher le calendrier »');
+  port.applied.length = 0;
+  port.data.Gens = { id: [1], Nom: ['Ada'], Debut2: [utc(2026, 12, 1)] };
+  await assert.rejects(source.undoStart('Gens', 'Debut2'), /colonne remplie/);
+  assert.deepEqual(port.applied, [], 'une date écrite ne se perd jamais');
+  port.data.Gens = { id: [1], Nom: ['Ada'], Debut2: [null] };
+  await source.undoStart('Gens', 'Debut2');
+  assert.deepEqual(port.applied, [['RemoveColumn', 'Gens', 'Debut2']]);
+  const closed = await start(fakePort({ metaError: new Error('access denied') }));
+  await assert.rejects(closed.createStart('Gens', 'fr', 'UTC'), /pas prête/);
+});

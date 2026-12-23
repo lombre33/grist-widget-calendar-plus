@@ -17,26 +17,27 @@ export function stepsBlock(t, step) {
 export function tableList({ t, choices, chosen, onPick, onRefused }) {
   const why = choice => t(choice.reason === 'start.table.noDate' ? 'start.table.whyDate' : 'start.table.whyText', { table: choice.id });
   // Une seule ligne reçoit Tab : celle qui est choisie, sinon la première qui peut l'être.
-  const stop = chosen ?? choices.find(choice => !choice.reason)?.id ?? null;
+  const stop = chosen ?? (choices.find(choice => !choice.reason) ?? choices[0])?.id ?? null;
   const rows = choices.map(choice => {
     const off = Boolean(choice.reason);
     const on = choice.id === chosen;
     return h('button', { type: 'button', class: 'start-table', role: 'radio', 'aria-checked': String(on), 'aria-disabled': off ? 'true' : undefined, tabindex: choice.id === stop ? '0' : '-1',
-      dataset: { table: choice.id }, title: off ? why(choice) : '', on: { click: () => (off ? onRefused(why(choice)) : onPick(choice.id)) } },
+      dataset: { table: choice.id }, title: off ? why(choice) : '', on: { click: () => (off ? onRefused(why(choice), choice.id) : onPick(choice.id)) } },
     h('span', { class: 'start-table-name' }, choice.id),
     choice.isView ? h('span', { class: 'setup-badge' }, t('start.table.view')) : null,
     h('small', { class: 'start-table-hint' }, t(off ? choice.reason : 'start.table.ok')));
   });
   const group = h('div', { class: 'start-tables', role: 'radiogroup', 'aria-label': t('start.table.list') }, ...rows);
-  // Les flèches passent d'une table à l'autre (celles qu'on peut choisir) et la choisissent, comme les modèles de « Nouvel agenda ».
+  // Les flèches passent d'une table à l'autre et la choisissent, comme les modèles de « Nouvel agenda » ; sur une table grisée, elles disent sa raison (et le geste qui la répare).
   group.addEventListener('keydown', event => {
     const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
     if (!step) return;
     event.preventDefault();
-    const usable = choices.filter(choice => !choice.reason);
-    const at = usable.findIndex(choice => choice.id === chosen);
-    const next = usable[(at + step + usable.length) % usable.length];
-    if (next) onPick(next.id, { focus: true });
+    const at = rows.indexOf(event.target.closest('.start-table'));
+    const to = (at + step + rows.length) % rows.length;
+    if (!choices[to].reason) { onPick(choices[to].id, { focus: true }); return; }
+    rows[to].focus();
+    onRefused(why(choices[to]), choices[to].id);
   });
   return group;
 }

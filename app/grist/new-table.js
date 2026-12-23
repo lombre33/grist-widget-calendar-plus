@@ -24,6 +24,17 @@ export function newTableOffer(tables = {}, language = 'fr') {
   return { table, needed, reason: taken ? 'col.new.exists' : null };
 }
 
+// « Ajouter une colonne « Début » » à une table qui a un titre et pas de date (audit de l'interface du 23/12/2026 : la fenêtre renvoyait la personne dans Grist) : la même colonne que
+// celle de la table Événements, vide ; les lignes attendent alors dans « Sans date », d'où elles se glissent sur un jour.
+export function startColumn(language = 'fr') {
+  const [id, label] = plan(language).columns.find(([, , type]) => type === 'DateTime');
+  return { id, label };
+}
+export function startColumnAction(tableId, language = 'fr', zone = 'UTC') {
+  const { id, label } = startColumn(language);
+  return ['AddColumn', tableId, id, { type: `DateTime:${zone}`, label, isFormula: false }];
+}
+
 // L'action de Grist : `AddTable` (la table et sa page, comme le bouton « Ajouter une table » de Grist). Début et Fin gardent l'heure, dans le fuseau donné (celui du navigateur).
 export function newTableAction(language = 'fr', zone = 'UTC') {
   const { table, columns } = plan(language);

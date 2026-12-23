@@ -160,6 +160,14 @@ test('« Nouvel agenda » : une galerie de modèles comme celle de GFS (vierge d
     assert.deepEqual(await page.evaluate(() => globalThis.choix), { template: 'conges-absences', examples: true });
     // Depuis un modèle de GFS : la fenêtre s'ouvre sur lui, avec ses exemples cochés et son nom.
     win = await fenetre(page, { modele: 'evenements-innovation' });
+    // Le modèle est déjà choisi dans la galerie de GFS : la fenêtre ne repose pas la question (audit de l'interface du 23/12/2026), « Changer de modèle » montre la galerie.
+    assert.equal(await win.locator('.agenda-gallery').count(), 0, 'pas de seconde galerie');
+    assert.equal(await win.locator('.agenda-detail-title').innerText(), 'Agenda d\'événements innovation');
+    assert.equal(await win.locator('.app-win-sub').textContent(), 'Nommez l\'agenda, puis créez-le.');
+    if (process.env.CAL_CAPTURES) await page.screenshot({ path: `${process.env.CAL_CAPTURES}/nouvel-agenda-choisi.png` });
+    await win.locator('#agenda-change').click();
+    assert.equal(await win.locator('#agenda-change').count(), 0);
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.template), 'evenements-innovation', 'le clavier est sur le modèle choisi');
     assert.equal(await win.locator('[data-template="evenements-innovation"]').getAttribute('aria-checked'), 'true');
     assert.equal(await win.locator('#agenda-name').inputValue(), 'Agenda d\'événements innovation');
     assert.equal(await win.locator('#agenda-examples').isChecked(), true);

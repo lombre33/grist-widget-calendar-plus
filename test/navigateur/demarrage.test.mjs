@@ -18,6 +18,7 @@ const TABLES = { Notes_GFS: NOTES, Contacts: [['Nom', 'Text'], ['Courriel', 'Tex
 // enregistré), refus (le message d'un « Enregistrer » refusé), modele (ce que « Partir d'un modèle d'agenda » rend : true, false, ou absent), undoRefuse (le message d'« Annuler la création » refusée).
 async function ouvrir(page, { tables = TABLES, vue = 'Notes_GFS', lignes = { Notes_GFS: LIGNES_NOTES }, enregistre = null, refus = null, modele = false, acces = false, undoRefuse = null } = {}) {
   await page.evaluate(async ([tables, vue, lignes, enregistre, refus, modele, acces, undoRefuse]) => {
+    globalThis.bascules = [];
     // Une page peut ouvrir plusieurs essais de suite : la fenêtre d'avant est fermée et retirée.
     globalThis.fenetre?.close();
     document.getElementById('app-start-window')?.remove();
@@ -45,8 +46,19 @@ async function ouvrir(page, { tables = TABLES, vue = 'Notes_GFS', lignes = { Not
       },
       async undoTable(id) { globalThis.appels.push(['undoTable', id]); if (undoRefuse) throw new Error(undoRefuse); delete model.tables[id]; },
     };
+    source.createStart = async (id, langue, fuseau) => {
+      globalThis.appels.push(['createStart', id, langue, typeof fuseau]);
+      if (refus) throw new Error(refus);
+      model.tables[id].columns.push(...colonnes([['Debut', 'DateTime:UTC']]));
+      return { colId: 'Debut' };
+    };
+    source.undoStart = async (id, colId) => {
+      globalThis.appels.push(['undoStart', id, colId]);
+      if (undoRefuse) throw new Error(undoRefuse);
+      model.tables[id].columns = model.tables[id].columns.filter(c => c.id !== colId);
+    };
     const onTemplate = modele === 'absent' ? null : async () => { globalThis.appels.push(['modele']); return modele; };
-    globalThis.fenetre = createStartWindow({ I18n, source, onTemplate, onSaved: (fait, infos) => globalThis.appels.push(['onSaved', typeof fait.undo, infos.table]) });
+    globalThis.fenetre = createStartWindow({ I18n, source, onTemplate, onToggle: () => globalThis.bascules.push(globalThis.fenetre.isOpen()), onSaved: (fait, infos) => globalThis.appels.push(['onSaved', typeof fait.undo, infos.table]) });
     globalThis.fenetre.open();
   }, [tables, vue, lignes, enregistre, refus, modele, acces, undoRefuse]);
   const fenetre = page.locator('#app-start-window');
@@ -263,7 +275,7 @@ test('un réglage enregistré dont la colonne a disparu : la colonne est dite pe
   } finally { await page.contexte.close(); }
 });
 
-test('au clavier : les flèches changent de table en sautant les grisées ; Échap ferme sans rien écrire', async () => {
+test('au clavier : les flèches changent de table ; une grisée dit sa raison sans être choisie ; Échap ferme sans rien écrire', async () => {
   const page = await banc.ouvrir({ largeur: 1100, hauteur: 700 });
   try {
     const win = await ouvrir(page);
@@ -271,7 +283,10 @@ test('au clavier : les flèches changent de table en sautant les grisées ; Éch
     await page.keyboard.press('ArrowDown');
     assert.equal(await win.locator('.start-table[aria-checked="true"]').getAttribute('data-table'), 'Reunions');
     await page.keyboard.press('ArrowDown');
-    assert.equal(await win.locator('.start-table[aria-checked="true"]').getAttribute('data-table'), 'Notes_GFS', 'Contacts est grisée : on revient à la première');
+    assert.equal(await win.locator('.start-table[aria-checked="true"]').getAttribute('data-table'), 'Reunions', 'Contacts est grisée : elle ne se choisit pas');
+    assert.match(await win.locator('.start-reason').innerText(), /« Contacts » n'a aucune colonne de date/);
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await win.locator('.start-table[aria-checked="true"]').getAttribute('data-table'), 'Notes_GFS', 'puis on revient à la première');
     await page.keyboard.press('Escape');
     assert.equal(await page.evaluate(() => globalThis.fenetre.isOpen()), false);
     assert.deepEqual((await appels(page)).filter(([nom]) => ['saveSetup', 'createTable'].includes(nom)), []);
@@ -313,6 +328,71 @@ test('700 × 400 : tout tient dans le cadre, boutons compris, sans défilement d
     assert.equal(corps.defile, true, 'les colonnes facultatives dépliées défilent dans la fenêtre');
     await win.locator('#start-col-end').scrollIntoViewIfNeeded();
     assert.ok(await dedans('#start-col-end'), 'un champ facultatif se rejoint en défilant');
+    assert.deepEqual(page.erreurs, []);
+  } finally { await page.contexte.close(); }
+});
+
+// Audit de l'interface du 23/12/2026 : « ajoutez-en une dans Grist » laissait la personne sans geste.
+test('une table sans date : sa raison et « Y ajouter une colonne « Début » » ; le clic mène à l\'étape 2, Début choisi ; « Annuler la création » la retire', async () => {
+  const page = await banc.ouvrir({ largeur: 700, hauteur: 400 });
+  try {
+    const win = await ouvrir(page, { lignes: { Notes_GFS: LIGNES_NOTES, Contacts: [{ id: 1, Nom: 'Ada', Courriel: '' }] } });
+    const geste = win.locator('#start-add-start');
+    assert.equal(await geste.isVisible(), false, 'rien avant le clic sur la table grisée');
+    await win.locator('.start-table[data-table="Contacts"]').click({ force: true });
+    assert.equal(await win.locator('.start-reason').innerText(), 'La table « Contacts » n\'a aucune colonne de date.');
+    assert.equal(await geste.innerText(), 'Y ajouter une colonne « Début »');
+    await win.locator('.start-table[data-table="Reunions"]').click();
+    assert.equal(await geste.isVisible(), false, 'une autre table choisie : la proposition part');
+    await win.locator('.start-table[data-table="Contacts"]').click({ force: true });
+    await geste.click();
+    await win.locator('#start-col-start').waitFor();
+    assert.equal(await win.locator('#start-col-start').inputValue(), 'Debut');
+    assert.equal(await win.locator('#start-col-title').inputValue(), 'Nom');
+    assert.match(await win.locator('.start-created').innerText(), /^Colonne « Début » ajoutée à la table « Contacts »\./);
+    assert.match(await win.locator('.start-preview').innerText(), /elles attendront dans « Sans date »/);
+    assert.equal(await win.locator('#start-ok').getAttribute('aria-disabled'), 'false', 'le calendrier peut s\'afficher');
+    sansAccolades(await win.innerText());
+    await win.locator('#start-new-undo').click();
+    await win.locator('.start-tables').waitFor();
+    assert.match(await win.locator('.start-note').innerText(), /^Colonne « Début » retirée de la table « Contacts »\.$/);
+    assert.deepEqual((await appels(page)).filter(([nom]) => /Start$/.test(nom)), [['createStart', 'Contacts', 'fr', 'string'], ['undoStart', 'Contacts', 'Debut']]);
+    assert.deepEqual(page.erreurs, []);
+  } finally { await page.contexte.close(); }
+});
+
+test('une colonne « Début » qui a reçu des dates ne se retire pas ; un refus de Grist se dit ; en anglais aussi ; au clavier, une table grisée s\'atteint et dit sa raison', async () => {
+  const page = await banc.ouvrir({ largeur: 700, hauteur: 400 });
+  try {
+    let win = await ouvrir(page, { undoRefuse: 'écriture refusée : colonne remplie' });
+    await win.locator('.start-table[aria-checked="true"]').focus();
+    await page.keyboard.press('ArrowUp');
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.table), 'Contacts', 'les flèches passent aussi par la table grisée');
+    assert.equal(await win.locator('.start-table[aria-checked="true"]').getAttribute('data-table'), 'Notes_GFS', 'sans la choisir');
+    await page.keyboard.press('Tab');
+    await win.locator('#start-add-start').click();
+    await win.locator('#start-new-undo').click();
+    await win.locator('.start-note').waitFor();
+    assert.equal(await win.locator('.start-note').innerText(), 'Des lignes ont déjà une date dans « Début » : Calendrier+ ne retire pas la colonne.');
+    win = await ouvrir(page, { refus: 'Blocked by table update access rules' });
+    await win.locator('.start-table[data-table="Contacts"]').click({ force: true });
+    await win.locator('#start-add-start').click();
+    await win.locator('.start-note').waitFor();
+    assert.match(await win.locator('.start-note').innerText(), /droits sur ce document/);
+    assert.deepEqual(page.erreurs, []);
+  } finally { await page.contexte.close(); }
+});
+
+test('un document dont aucune table n\'a de date : la première s\'atteint au clavier et propose sa colonne ; la fenêtre prévient quand elle s\'ouvre et se ferme', async () => {
+  const page = await banc.ouvrir({ largeur: 700, hauteur: 400 });
+  try {
+    const win = await ouvrir(page, { tables: { Contacts: [['Nom', 'Text']] }, vue: 'Contacts', lignes: {} });
+    assert.equal(await win.locator('.start-table[data-table="Contacts"]').getAttribute('tabindex'), '0');
+    await win.locator('.start-table[data-table="Contacts"]').focus();
+    await page.keyboard.press('Enter');
+    assert.equal(await win.locator('#start-add-start').isVisible(), true);
+    await page.keyboard.press('Escape');
+    assert.deepEqual(await page.evaluate(() => globalThis.bascules), [true, false], 'ouverte, puis fermée');
     assert.deepEqual(page.erreurs, []);
   } finally { await page.contexte.close(); }
 });

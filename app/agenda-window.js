@@ -75,6 +75,9 @@ export function createAgendaWindow({ I18n, context, onCreate, refusal, detail = 
   let settle = null;
   let chosenId = CALENDAR_TEMPLATES[0].id;
   let picker = null;
+  // Le modèle vient de la galerie de GFS : la personne l'a déjà choisi, la fenêtre ne repose pas la question (audit de l'interface du 23/12/2026) ; « Changer de modèle » montre la galerie.
+  let settled = false;
+  const change = h('button', { type: 'button', class: 'gf-btn gf-btn-sm', id: 'agenda-change', on: { click: () => { settled = false; fill(); picker.querySelector('[aria-checked="true"]')?.focus(); } } });
 
   const say = (key, raw = null) => {
     errorLine.replaceChildren(...(key ? [t(key)] : []), ...(key && raw ? [h('small', { class: 'agenda-error-detail' }, raw)] : []));
@@ -113,16 +116,17 @@ export function createAgendaWindow({ I18n, context, onCreate, refusal, detail = 
     if (focus) picker.querySelector(`[data-template="${id}"]`)?.focus();
   }
   function fill() {
-    win.setTexts({ title: t('agenda.title'), sub: t('agenda.sub'), note: t('agenda.note'), close: t('app.cancel') });
+    win.setTexts({ title: t('agenda.title'), sub: t(settled ? 'agenda.subSettled' : 'agenda.sub'), note: t('agenda.note'), close: t('app.cancel') });
     cancel.textContent = t('app.cancel');
     ok.textContent = t('agenda.create');
     name.placeholder = t('agenda.namePlaceholder');
     examplesLabel.textContent = t('agenda.examples');
     picker = gallery({ I18n, chosen: chosenId, onPick: pick });
-    const detail = h('div', { class: 'agenda-detail' }, heading, about, tags,
+    change.textContent = t('agenda.change');
+    const detail = h('div', { class: 'agenda-detail' }, h('div', { class: 'agenda-detail-head' }, heading, settled ? change : null), about, tags,
       h('label', { class: 'agenda-field', for: 'agenda-name' }, h('span', null, t('agenda.name')), name),
       h('label', { class: 'agenda-check', for: 'agenda-examples' }, examples, examplesLabel), summary, errorLine);
-    win.body.replaceChildren(h('div', { class: 'agenda-layout' }, picker, detail));
+    win.body.replaceChildren(h('div', { class: `agenda-layout${settled ? ' is-settled' : ''}` }, settled ? h('div', { class: 'agenda-settled' }, thumb(template())) : picker, detail));
     refresh();
   }
   function close(created) {
@@ -156,11 +160,12 @@ export function createAgendaWindow({ I18n, context, onCreate, refusal, detail = 
   ok.addEventListener('click', create);
 
   return {
-    // Ouvre la fenêtre (`templateId` : le modèle choisi d'avance, celui que GFS demande) ; la promesse rend vrai quand l'agenda est créé, faux quand la personne annule.
+    // Ouvre la fenêtre (`templateId` : le modèle choisi d'avance dans la galerie de GFS, montré sans la galerie) ; la promesse rend vrai quand l'agenda est créé, faux quand la personne annule.
     open(templateId = null) {
       settle?.(false);
       const preset = templateById(templateId);
       chosenId = preset?.id ?? CALENDAR_TEMPLATES[0].id;
+      settled = Boolean(preset);
       examples.checked = !examplesProblem(template());
       name.value = defaultName(template());
       say(null);

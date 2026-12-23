@@ -1,6 +1,9 @@
 // Le démarrage d'un calendrier sur une table (retour d'Antoine du 10/12/2026) : la logique des deux étapes, sans écran. Quelles tables se proposent, lesquelles sont grisées et pourquoi, quelle
 // colonne est proposée pour le Titre et le Début, ce que prend un champ requis à un champ facultatif, ce que l'aperçu montre des premières lignes. Pur, sous Node.
 import { test } from 'node:test';
+import { canAddStart } from '../app/setup/start-model.js';
+import { startColumnAction } from '../app/grist/new-table.js';
+import { noticeFor } from '../app/grist-host.js';
 import assert from 'node:assert/strict';
 import { OPTIONAL_ROLES, assign, columnOptions, firstTable, isOwnTable, severalFit, startIssue, startMapping, startPreview, startTables, tableReason, whenText } from '../app/setup/start-model.js';
 import { failureIssue } from '../app/setup/setup-model.js';
@@ -115,4 +118,18 @@ test('un refus de la source garde le champ en cause (« col.error.missing (title
   assert.deepEqual(failureIssue(new Error('écriture refusée : col.error.same (end)')), { key: 'col.error.same', role: 'end' });
   assert.deepEqual(failureIssue(new Error('écriture refusée : setup.specialTable')), { key: 'setup.specialTable', role: null });
   assert.deepEqual(failureIssue(new Error('blocked by access rules')), { key: 'refusal.rights', role: null });
+});
+
+test('« Ajouter une colonne Début » se propose à une table qui a un titre et pas de date, jamais à une autre', () => {
+  const col = (id, type) => ({ id, label: id, type, isFormula: false, choices: [] });
+  assert.equal(canAddStart([col('Nom', 'Text')]), true);
+  assert.equal(canAddStart([col('Nom', 'Text'), col('Jour', 'Date')]), false, 'elle a déjà une date');
+  assert.equal(canAddStart([col('Total', 'Numeric')]), false, 'sans titre, la date ne suffirait pas');
+  assert.deepEqual(startColumnAction('Notes', 'en', 'Europe/London'), ['AddColumn', 'Notes', 'Start', { type: 'DateTime:Europe/London', label: 'Start', isFormula: false }]);
+});
+
+test('l\'avis du bas ne repose pas la question que le démarrage pose déjà ; fermé, il la reprend ; un refus d\'accès se dit toujours', () => {
+  assert.equal(noticeFor({ status: 'setup' }, { asking: true }), null);
+  assert.deepEqual(noticeFor({ status: 'setup' }), { key: 'status.columns', action: 'col.open' });
+  assert.deepEqual(noticeFor({ status: 'access' }, { asking: true }), { key: 'status.access' });
 });
