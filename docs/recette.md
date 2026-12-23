@@ -804,6 +804,8 @@ Les quatre lots de l'audit (« ok pour tout » d'Antoine le 23/12) et les consig
   - vrai Grist 1.7.19, anglais : **0 constat**, 35 zones, 6 820 textes lus ;
   - labo de GFS, français : **0 constat**, 35 zones, 495 boutons relevés, 450 cliqués, 0 sans effet visible ;
   - labo de GFS, anglais : **0 constat**, 35 zones, 6 810 textes lus.
+  - labo de GFS, français, la barre de GFS en haut, à droite et en bas (sans les clics) : **0 constat**, 35 zones chacune ;
+  - aucun bouton relevé n'est absent de ce document (`recette-couverture.cjs`).
 - Vrai Grist 1.7.19 : `test/grist/essai-impasses.cjs` 4 sur 4 (accès « Aucun » puis « Lire la table » : la page dit pourquoi, au lieu d'attendre sans fin ; accès donné ensuite : le calendrier s'ouvre sans recharger ; table sans date : « Y ajouter une colonne « Début » », puis « Annuler » la retire) ; aussi `essai-demarrage` 9/9, `essais-0312` 15/15, `essais-attributs` 7/7, `essai-nouvel-attribut` 5/5, `essais-ui` 7/7, `essai-lieux` 4/4, `essai-emplacements` 7/7, `essais-modeles` 13/13, `essais-idees` 9/9, `essais-corbeille` 8/8, `essai-filtres-agendas` 11/11, `essai-agendas-affiches` 8/8, `essai-gantt` 7/7, `essai-tuesday` 6/6 ; à plusieurs personnes : `essai-provenance` 4/4, `essai-admins` 6/6, `essai-droits` 3/3, `essai-circuit` 7/7.
 - Labo de GFS (`c29ded6a`, kit 0.52.0), fr et en : « Créer la table des lieux » 10 sur 10 (`run-calendrier-lieux.mjs`), « Créer un annuaire » 11 sur 11 (`run-calendrier-annuaire.mjs`), « Réserver » 14 sur 14 (`run-calendrier-reserver.mjs` : le cadre n'est plus inerte, consigne 022) ; en français, démarrage 17/17, agendas 13/13, agendas affichés 19/19, filtres 13/13, corbeille 10/10, circuit 15/15, Gantt 11/11, tâches de Tuesday 8/8.
 
