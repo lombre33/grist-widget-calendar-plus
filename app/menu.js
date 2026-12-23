@@ -1,10 +1,9 @@
 // Un petit menu flottant de l'app (la roue des Réglages, une rubrique du volet) : ancré sous son bouton, au-dessus des autres couches (Layers du kit), fermé à Échap (le clavier revient
 // au bouton), d'un clic à côté, à Tab ou au choix d'une ligne. Les flèches vont d'une ligne à l'autre. Une ligne indisponible reste visible et atteignable, grisée : la choisir montre
 // sa raison au pied du menu (charte : grisé jamais masqué, raison en infobulle et après un clic). Un seul menu ouvert à la fois.
-// items : { label, sub, key, current, disabled, reason, onPick } · { radios: { label, value, options: [{ value, label, title }], disabled, reason, onPick, multi } } (multi : plusieurs cochées,
-//   `value` est une liste ; la dernière cochée ne se décoche pas)
-//   · { content: élément } (un contenu tout fait : la palette de couleurs du kit) · { check: { label, sub, on, disabled, reason, onPick } } (la case suit, le menu reste ouvert) · { stepper: { label, steps: [{ joiner, value, dec, inc }] } } (dec et inc :
-//   { label, disabled, onPick }, onPick rend { value, decDisabled, incDisabled }) · { separator: true } · { note } (un lien d'une note est une ligne du menu : role="menuitem")
+// items : { label, sub, key, current, disabled, reason, onPick } · { radios: { label, value, options: [{ value, label, title }], disabled, reason, onPick } }
+//   · { content: élément } (un contenu tout fait : la palette de couleurs du kit) · { check: { label, sub, on, disabled, reason, onPick } } (la case suit, le menu reste ouvert)
+//   · { separator: true } · { note } (un lien d'une note est une ligne du menu : role="menuitem")
 import { h } from '../kit/js/dom.js';
 import { Layers } from '../kit/js/layers.js';
 import { reasonLine } from './reason.js';
@@ -33,7 +32,7 @@ function actionRow(item, showReason) {
   return h('button', {
     type: 'button', class: `app-menu-item${item.key ? ' app-menu-keyed' : ''}`, role: 'menuitem', 'aria-disabled': item.disabled ? 'true' : undefined, 'aria-current': item.current ? 'true' : undefined,
     'aria-keyshortcuts': item.key || undefined, title: item.disabled ? item.reason : item.title, dataset: { id: item.id ?? '' },
-    on: { click: () => { if (item.disabled) { showReason(item.reason); return; } closeMenu(); item.onPick?.(); } },
+    on: { click: () => { if (item.disabled) { showReason(item.reason); return; } closeMenu({ focusAnchor: true }); item.onPick?.(); } },
   }, text, item.key ? h('kbd', { class: 'app-menu-key' }, item.key) : null);
 }
 
@@ -50,47 +49,15 @@ function checkRow({ label, sub, on, disabled, reason, onPick, id }, showReason) 
   return row;
 }
 
-// « Journée » : deux réglettes − valeur + (le début et la fin de la journée, par exemple), qui se mettent à jour sans fermer le menu.
-function stepperRow({ label, sub, steps }) {
-  const parts = steps.map(step => {
-    const value = h('span', { class: 'app-menu-step-value', 'aria-live': 'polite' }, step.value);
-    const button = (side, sign) => h('button', {
-      type: 'button', class: 'app-menu-step-button', role: 'menuitem', 'aria-label': step[side].label, title: step[side].label, 'aria-disabled': step[side].disabled ? 'true' : undefined, dataset: { id: step[side].id ?? '' },
-      on: { click: () => {
-        if (step[side].disabled) return;
-        const next = step[side].onPick();
-        value.textContent = next.value;
-        dec.setAttribute('aria-disabled', next.decDisabled ? 'true' : 'false');
-        inc.setAttribute('aria-disabled', next.incDisabled ? 'true' : 'false');
-        Object.assign(step.dec, { disabled: next.decDisabled });
-        Object.assign(step.inc, { disabled: next.incDisabled });
-      } },
-    }, sign);
-    const dec = button('dec', '\u2212');
-    const inc = button('inc', '+');
-    return h('span', { class: 'app-menu-stepper' }, dec, value, inc);
-  });
-  const joined = parts.flatMap((part, i) => (i ? [h('span', { class: 'app-menu-step-join' }, steps[i].joiner ?? ''), part] : [part]));
-  return h('div', { class: 'app-menu-steps', role: 'group', 'aria-label': label }, h('span', { class: 'app-menu-text' }, h('span', { class: 'app-menu-label' }, label), sub ? h('small', { class: 'app-menu-sub' }, sub) : null), joined);
-}
-
 // Un choix parmi quelques-uns (la langue, le thème) : le menu reste ouvert, la case cochée suit.
-function radiosRow({ label, value, options, disabled, reason, onPick, multi = false }, showReason) {
-  const checked = option => (multi ? (value ?? []).includes(option.value) : option.value === value);
+function radiosRow({ label, value, options, disabled, reason, onPick }, showReason) {
   const pick = (event, option) => {
     if (disabled) { showReason(reason); return; }
-    const target = event.currentTarget;
-    if (multi) {
-      const on = target.getAttribute('aria-checked') === 'true';
-      if (on && buttons.filter(item => item.getAttribute('aria-checked') === 'true').length === 1) return;
-      target.setAttribute('aria-checked', String(!on));
-    } else {
-      for (const item of buttons) item.setAttribute('aria-checked', String(item === target));
-    }
+    for (const item of buttons) item.setAttribute('aria-checked', String(item === event.currentTarget));
     onPick(option.value);
   };
   const buttons = options.map(option => h('button', {
-    type: 'button', class: 'app-seg-item app-menu-radio', role: multi ? 'menuitemcheckbox' : 'menuitemradio', 'aria-checked': String(checked(option)), 'aria-disabled': disabled ? 'true' : undefined, title: disabled ? reason : option.title,
+    type: 'button', class: 'app-seg-item app-menu-radio', role: 'menuitemradio', 'aria-checked': String(option.value === value), 'aria-disabled': disabled ? 'true' : undefined, title: disabled ? reason : option.title,
     on: { click: event => pick(event, option) },
   }, option.label));
   return h('div', { class: 'app-menu-group', role: 'group', 'aria-label': label },
@@ -103,7 +70,6 @@ function row(item, showReason) {
   if (item.note) return h('div', { class: 'app-menu-note' }, item.note);
   if (item.radios) return radiosRow(item.radios, showReason);
   if (item.check) return checkRow(item.check, showReason);
-  if (item.stepper) return stepperRow(item.stepper);
   return actionRow(item, showReason);
 }
 

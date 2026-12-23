@@ -6,8 +6,8 @@ import { openMenu } from './menu.js';
 export function overlayItems(choices, t, toggle, feeds = null) {
   const tail = feeds ? [{ separator: true }, { id: 'feeds', label: t('menu.feeds'), sub: t('menu.feedsSub'), onPick: () => feeds() }] : [];
   if (!choices.length) return [{ note: t('overlay.none') }, ...tail];
-  return [...choices.map(({ tableId, on, problem, label = null, tuesday = false }) => ({
-    check: { id: `overlay-${tableId}`, label: label ?? tableId, sub: tuesday ? t('overlay.tuesdaySub') : on ? t('overlay.onSub') : '', on, disabled: Boolean(problem), reason: problem ? t(problem) : '', onPick: () => toggle(tableId, !on) },
+  return [...choices.map(({ tableId, on, problem, label = null, tuesday = false, common = false }) => ({
+    check: { id: `overlay-${tableId}`, label: common ? t('overlay.common') : label ?? tableId, sub: tuesday ? t('overlay.tuesdaySub') : on ? t('overlay.onSub') : '', on, disabled: Boolean(problem), reason: problem ? t(problem) : '', onPick: () => toggle(tableId, !on) },
   })), ...tail];
 }
 

@@ -203,5 +203,8 @@ test('setColor (retours du 03/12) : un geste écrit le seul réglage cal_colors,
 
 test('recette du 04/12 : « Depuis une autre table » ne propose ni Calendrier_Agendas ni Calendrier_Macros', () => {
   const model = { tables: { Calendrier_Agendas: { columns: [] }, Calendrier_Macros: { columns: [] }, Calendrier_Events: { columns: [] }, Taches: { columns: [] } } };
-  assert.deepEqual(overlayChoices(model, 'Calendrier_Events', []).map(c => c.tableId), ['Calendrier_Events', 'Taches']);
+  assert.deepEqual(overlayChoices(model, 'Calendrier_Events', []).map(c => c.tableId), ['Taches'], 'dans un agenda : pas de ligne grisée au nom technique de la table commune');
+  const ailleurs = overlayChoices(model, 'Taches', []);
+  assert.deepEqual(ailleurs.map(c => [c.tableId, Boolean(c.common)]), [['Taches', false], ['Calendrier_Events', true]], 'hors d\'un agenda, les événements des agendas se superposent encore');
+  assert.equal(overlayItems(ailleurs, key => key, () => {})[1].check.label, 'overlay.common', 'sans nom technique à l\'écran');
 });

@@ -2,7 +2,9 @@
 // se montre par-dessus celle qu'on lit, d'une seule couleur. Deux lectures : par les noms de colonnes (Titre, Début…), en lecture seule ; ou, quand Tuesday a un projet pour cette table
 // (registre `Tuesday_Projects`, tuesday.js), par la correspondance de Tuesday, et ses tâches se déplacent (leurs dates, jamais une date inventée). Le choix est un réglage de la vue
 // (`cal_overlays`), écrit au seul geste de la personne. Pur : aucun Grist, aucun DOM.
+import { EVENTS_TABLE } from './agenda-files.js';
 import { recognize, verify } from './mapping.js';
+import { isOwnTable } from './model.js';
 import { toLines } from './entries.js';
 import { TUESDAY_TABLE, readTuesday, usableProject } from './tuesday.js';
 
@@ -51,7 +53,9 @@ export function overlayProblem(model, mainTable, tableId, chosen = [], projects 
   return null;
 }
 
-const NOT_EVENTS = ['Calendrier_Agendas', 'Calendrier_Macros', TUESDAY_TABLE];
+// Ce qui n'est pas une table d'événements à superposer : les tables que Calendrier+ et GFS tiennent, et les projets de Tuesday (recette du 04/12). La table commune des agendas en est une,
+// sauf depuis un agenda : elle est alors celle qu'on lit (`common` : le menu dit « Les événements des agendas », jamais son nom technique ; audit du 23/12/2026).
+const proposed = (tableId, mainTable) => (tableId === EVENTS_TABLE ? tableId !== mainTable : tableId !== TUESDAY_TABLE && !isOwnTable(tableId));
 
 // Les lignes du menu « Superposer une table » : chaque table du document, cochée si elle est superposée, grisée avec sa raison sinon. La table lue vient en tête, grisée ; les
 // tâches de Tuesday (`tuesday: true`, `label` : le nom de leur projet) viennent juste après.
@@ -59,13 +63,12 @@ export function overlayChoices(model, mainTable, chosen, projects = []) {
   const list = cleanOverlays(chosen);
   const projectOf = tableId => usableProject(projects, tableId, model?.tables?.[tableId]?.columns ?? []);
   const rank = tableId => (tableId === mainTable ? 0 : projectOf(tableId) ? 1 : 2);
-  // Les tables des agendas, des macro-événements et des projets de Tuesday ne sont pas des tables d'événements à superposer (recette du 04/12) : elles ne sont pas proposées.
-  return Object.keys(model?.tables ?? {}).filter(tableId => !NOT_EVENTS.includes(tableId))
+  return Object.keys(model?.tables ?? {}).filter(tableId => proposed(tableId, mainTable) || list.includes(tableId))
     .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))
     .map(tableId => {
       const project = projectOf(tableId);
       return { tableId, on: list.includes(tableId), problem: list.includes(tableId) ? null : overlayProblem(model, mainTable, tableId, list, projects),
-        ...(project && tableId !== mainTable ? { label: project.name || tableId, tuesday: true } : {}) };
+        ...(project && tableId !== mainTable ? { label: project.name || tableId, tuesday: true } : {}), ...(tableId === EVENTS_TABLE ? { common: true } : {}) };
     });
 }
 

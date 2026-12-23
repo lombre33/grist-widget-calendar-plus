@@ -134,9 +134,10 @@ test('« Masquer ce qui est passé » : une icône à bascule dans la barre, plu
   await page.setViewportSize({ width: 900, height: 800 });
   assert.equal(await bascule.isVisible(), false, 'sous 940 px, la barre n\'a plus la place');
   await page.locator('#app-views').click();
-  const dansMenu = page.locator('#app-views-menu [role="menuitemcheckbox"]', { hasText: 'Masquer ce qui est passé' });
-  assert.equal(await dansMenu.getAttribute('aria-checked'), 'true', 'le menu des vues la garde');
-  await dansMenu.click();
+  await page.locator('#app-views-menu [data-id="display"]').click();
+  const dansOptions = page.locator('#app-display-window').getByLabel('Masquer ce qui est passé');
+  assert.equal(await dansOptions.isChecked(), true, '« Options d\'affichage » la garde');
+  await dansOptions.click();
   assert.equal(await bascule.getAttribute('aria-pressed'), 'false');
   assert.equal(await page.locator('.cal-evt').count(), avant);
   await page.contexte.close();

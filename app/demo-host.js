@@ -85,7 +85,7 @@ export function startDemo({ root, main, slot, I18n, storage, creerCalendrier }) 
   // Le profil d'interface : « Pour tous » en mémoire (rien n'est enregistré), « Pour moi » dans le navigateur, comme dans Grist.
   const ui = createUiProfile({ root, storage });
   const shell = createShell({
-    root, I18n, storage, side, flash: flasher.flash, redraw: () => draw(), ui,
+    root, I18n, storage, side, flash: flasher.flash, redraw: () => draw(), ui, simplify: () => uiWindow.open(),
     adapter: {
       demo: true,
       readOnly: () => null,

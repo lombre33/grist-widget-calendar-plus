@@ -34,7 +34,8 @@ const evenements = {
     await vue('Mois');
     await shot('mois-grille');
     await cadre.click('#app-views');
-    await cadre.click('#app-views-menu [data-id="hours"]');
+    await cadre.click('#app-views-menu [data-id="display"]');
+    await cadre.click('#app-display-window [data-seg="events"]');
     await labo.page.keyboard.press('Escape');
     await cadre.locator('.cal-cartes-grille').waitFor();
     await shot('mois');

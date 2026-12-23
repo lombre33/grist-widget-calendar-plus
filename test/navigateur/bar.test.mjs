@@ -129,7 +129,7 @@ test('naviguer : ‹ › et Aujourd\'hui ; les touches T, ← →, J, S, M, A et
   });
 });
 
-test('le menu des vues : la vue courante en tête du clavier, les cinq vues ouvertes ; Week-ends donne 5 jours, gardé à la visite suivante ; Journée se règle', async () => {
+test('le menu des vues : la vue courante en tête du clavier, les sept vues ouvertes ; « Options d\'affichage » : Week-ends donne 5 jours, gardé à la visite suivante ; Journée se règle', async () => {
   const contexte = await banc.nouveauContexte({ viewport: { width: 1440, height: 850 }, locale: 'fr' });
   await avecLaBarre({ contexte }, async page => {
     await page.keyboard.press('s');
@@ -142,13 +142,16 @@ test('le menu des vues : la vue courante en tête du clavier, les cinq vues ouve
     const annee = menu.locator('[role="menuitem"]', { hasText: 'Année' });
     assert.notEqual(await annee.getAttribute('aria-disabled'), 'true');
     assert.deepEqual(await menu.locator('[role="menuitem"][aria-disabled="true"]').allInnerTexts(), [], 'avec le kit 0.39.0 (correctif 0006), le Gantt aussi s\'ouvre : aucune vue grisée');
-    assert.match(await menu.innerText(), /Ces choix d'affichage restent dans votre navigateur/);
-    await menu.locator('[role="menuitemcheckbox"]', { hasText: 'Week-ends' }).click();
+    await menu.locator('[data-id="display"]').click();
+    const options = page.locator('#app-display-window');
+    await options.locator('.app-win-q').click();
+    assert.match(await options.locator('.app-win-help').innerText(), /Vos choix « Pour moi » restent dans ce navigateur/);
+    await options.getByLabel('Week-ends dans la Semaine').click();
     assert.equal(await page.locator('.cal-colonne').count(), 5);
-    assert.equal(await menu.isVisible(), true, 'une case cochée laisse le menu ouvert');
-    const valeurs = () => menu.locator('.app-menu-step-value').allInnerTexts();
+    assert.equal(await options.isVisible(), true, 'un choix laisse la fenêtre ouverte');
+    const valeurs = () => options.locator('.display-hour').allInnerTexts();
     assert.deepEqual(await valeurs(), ['8 h', '20 h']);
-    await menu.getByRole('menuitem', { name: 'Commencer plus tard' }).click();
+    await options.getByRole('button', { name: 'Commencer plus tard' }).click();
     assert.deepEqual(await valeurs(), ['9 h', '20 h']);
     assert.equal(await page.locator('.cal-etiquette').count(), 11, 'la grille va de 9 h à 20 h');
     await page.keyboard.press('Escape');
@@ -349,7 +352,7 @@ test('en anglais : la barre, le menu des vues et la bulle de création parlent a
     assert.equal(await page.locator('#app-undo').getAttribute('aria-label'), 'Undo');
     await page.locator('#app-views').click();
     assert.deepEqual(await page.locator('#app-views-menu .app-menu-key').allInnerTexts(), ['D', 'W', 'M', 'Y', 'L', 'G']);
-    assert.match(await page.locator('#app-views-menu').innerText(), /Weekends/);
+    assert.match(await page.locator('#app-views-menu').innerText(), /Display options…/);
     await page.keyboard.press('Escape');
     await page.locator('#app-create').click();
     const bulle = page.locator('.app-create');

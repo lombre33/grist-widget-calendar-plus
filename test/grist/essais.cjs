@@ -421,10 +421,10 @@ const agenda = {
     assert.equal(await choisi(cadre, 'place'), 'Lieu', 'une colonne « Lieu » est reconnue par son nom, même en Référence');
     await enregistrer(cadre);
     await vueSemaine(cadre);
-    const ecart = decalageParis(lundi + JOUR) / 3600;
-    assert.equal(await cadre.locator('.cal-coin').innerText(), `UTC+${ecart}`, 'le fuseau de la colonne Début (Europe/Paris)');
+    assert.equal(await cadre.locator('.cal-coin').innerText(), 'Paris', 'le fuseau de la colonne Début (Europe/Paris)');
     await cadre.click('#app-views');
-    await cadre.locator('#app-views-menu [role="menuitemcheckbox"]', { hasText: /^Grille/ }).click();
+    await cadre.click('#app-views-menu [data-id="display"]');
+    await cadre.click('#app-display-window [data-seg="events"]');
     await page.keyboard.press('Escape');
     // Le cadre est étroit : les cartes montrent un jour à la fois, avec ses onglets ; « Point » est le mardi (l'essai ne passait que ce jour-là, vu le mercredi 02/12).
     const mardi = cadre.locator(`.cal-onglet[data-jour="${iso(lundi + JOUR)}"]`);

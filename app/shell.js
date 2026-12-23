@@ -7,6 +7,7 @@ import { moduleOptions, readDisplay, setHours, writeDisplay } from './bar/displa
 import { fitHours } from './bar/fit-hours.js';
 import { periodTitle } from './bar/period-title.js';
 import { shortcutOf } from './bar/shortcuts.js';
+import { createDisplayWindow } from './bar/display-window.js';
 import { createKeysWindow } from './bar/keys-window.js';
 import { cardsReady, hasCardMode, isTimeView, readyViews, viewMenuItems } from './bar/view-menu.js';
 import { openCreateBubble } from './bubble/create-bubble.js';
@@ -19,7 +20,7 @@ import { closeBubble, isBubbleOpen } from './bubble/popover.js';
 import { createHistory } from './history.js';
 import { isMenuOpen, openMenu } from './menu.js';
 import { WIDE_PX } from './side/frame.js';
-import { browserZone, utcLabel } from './bar/zone.js';
+import { browserZone, zoneLabel } from './bar/zone.js';
 import { jumpOf } from './grist/macros.js';
 import { allowedView, viewKey } from './ui/profile.js';
 
@@ -141,13 +142,8 @@ function setDisplay(ctx, next) {
 }
 
 function openViews(ctx, anchor) {
-  const { state, display, t } = ctx;
-  openMenu({
-    anchor, id: 'app-views-menu', label: t('bar.views'), align: 'end',
-    items: viewMenuItems({ t, language: ctx.I18n.language, view: state?.vue, display, ready: readyViews(state), cards: cardsReady(state),
-      onView: view => show(ctx, ctx.calendar.changerVue(view)), onDisplay: next => setDisplay(ctx, next), past: { hidden: ctx.side.panel.filters.upcoming, onToggle: barActions(ctx).past } })
-      .filter(item => !hides(ctx, item.id ?? item.check?.id)),
-  });
+  const items = viewMenuItems({ t: ctx.t, language: ctx.I18n.language, view: ctx.state?.vue, ready: readyViews(ctx.state), onView: view => show(ctx, ctx.calendar.changerVue(view)), onOptions: () => ctx.options.open() });
+  openMenu({ anchor, id: 'app-views-menu', label: ctx.t('bar.views'), align: 'end', items: items.filter(item => !hides(ctx, item.id)) });
 }
 
 // L'avis d'un événement créé, avec Annuler. Dans un agenda modéré, l'événement naît « Proposé » : l'avis le dit (app/moderation/). La première fois dans un agenda d'avant la
@@ -545,11 +541,13 @@ function recordMove(ctx, line, { debut, fin }, steps) {
 //   taskRefusal(ligne) → la raison de griser les tâches, ou null ; toggleTask(id, { line, done }) → promesse de { undo, redo } ou null ; moveRefusal(ligne) → la raison de griser
 //   « Reporter », ou null ; move(id, { debut, fin }) → promesse de { undo, redo }.
 // flash(clé, { vars, action, text }) : l'avis passager de l'hôte ; redraw() : redessiner le module avec les options neuves.
-// ui : le profil d'interface (app/ui/apply.js), ou null.
-export function createShell({ root, I18n, storage, side, flash, adapter, redraw, ui = null }) {
+// ui : le profil d'interface (app/ui/apply.js), ou null ; simplify() ouvre « Simplifier l'affichage », et mineKey() dit où vont les choix « Pour moi » (display-window.js).
+export function createShell({ root, I18n, storage, side, flash, adapter, redraw, ui = null, simplify = () => {}, mineKey }) {
   const ctx = { root, I18n, storage, side, flash, adapter, redraw, ui, t: (key, vars) => I18n.t(key, vars), calendar: null, bar: null, state: null, display: readDisplay(storage), sideCreate: '' };
   ctx.history = createHistory({ onChange: () => update(ctx) });
   ctx.keys = createKeysWindow({ I18n });
+  ctx.options = createDisplayWindow({ I18n, simplify, mineKey, onDisplay: next => setDisplay(ctx, next), onPast: () => barActions(ctx).past(),
+    state: () => ({ view: ctx.state?.vue, display: ctx.display, past: ctx.side.panel.filters.upcoming, hides: key => hides(ctx, key) }) });
   // Le mini-mois du volet commence la semaine au même jour que le calendrier.
   side?.panel?.update?.({ firstDay: ctx.display.firstDay });
   // Les parties épinglées ouvertes de la fiche (fold.js) : le temps de la page, en attendant les préférences dans Grist.
@@ -565,7 +563,7 @@ export function createShell({ root, I18n, storage, side, flash, adapter, redraw,
     shown: () => ({ jourCourant: ctx.state?.jourCourant, debut: ctx.state?.debut, fin: ctx.state?.fin, firstDay: ctx.display.firstDay }),
     attach: created => attach(ctx, created),
     // Les options du module qui viennent de la coquille : les choix d'affichage, la barre et la création laissées à l'hôte, le fuseau du coin de l'en-tête des jours.
-    options: () => ({ ...moduleOptions(ctx.display), barre: false, saisie: 'hote', fuseau: utcLabel(adapter.timeZone?.() ?? browserZone()) }),
+    options: () => ({ ...moduleOptions(ctx.display), barre: false, saisie: 'hote', fuseau: zoneLabel(adapter.timeZone?.() ?? browserZone()) }),
     // Après un geste du module, son état neuf ; après un nouveau dessin (des lignes filtrées, ajoutées), l'état relu : le nombre « Sans date » en dépend.
     onState: next => show(ctx, next ?? ctx.calendar?.etat()),
     openEvent: (id, anchor) => openEvent(ctx, id, anchor),
@@ -573,7 +571,7 @@ export function createShell({ root, I18n, storage, side, flash, adapter, redraw,
     create: ({ debut, fin, ancre }) => create(ctx, { debut, fin }, ancre),
     // « Réserver » de GFS : la bulle de création préparée (consigne 020).
     reserve: reservation => reserve(ctx, reservation),
-    refresh() { closeBubble(); update(ctx); ctx.keys.retranslate(); },
+    refresh() { closeBubble(); update(ctx); ctx.keys.retranslate(); ctx.options.retranslate(); },
     // « Raccourcis clavier… » (roue) : la même fenêtre que la touche « ? ».
     openKeys: () => ctx.keys.open(),
     goToMacro: item => macroJump(ctx, item),

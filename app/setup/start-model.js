@@ -3,14 +3,13 @@
 // Description) est facultatif et reconnu seul ; les attributs et la fiche se règlent plus tard, dans « Colonnes et attributs ». Pur : aucun Grist, aucun DOM.
 import { ROLES, REQUIRED, accepts, choicesFor, recognize, verify } from '../grist/mapping.js';
 import { fromGrist, isDateType } from '../grist/dates.js';
+import { isOwnTable } from '../grist/model.js';
 
 // Les colonnes facultatives, dans l'ordre où le démarrage les propose ; la Catégorie (le type) est un attribut : elle se règle dans « Colonnes et attributs ».
 export const OPTIONAL_ROLES = Object.freeze(ROLES.filter(role => !REQUIRED.includes(role) && role !== 'color'));
 export { REQUIRED };
 
-// Les tables que Calendrier+ garde pour ses agendas (Calendrier_Agendas, Calendrier_Events…) et celles que GFS tient pour lui (GFS_Filing, GFS_Directories…) ne se proposent pas : un agenda
-// se crée par « Partir d'un modèle d'agenda », et leur nom n'est pas à l'écran. « Notes_GFS » (une table de la personne) se propose.
-export const isOwnTable = tableId => /^(Calendrier|GFS)_/.test(String(tableId));
+export { isOwnTable };
 
 // Pourquoi une table ne peut pas être lue (une clé de texte), ou null : il lui faut une colonne de texte pour le Titre et une colonne de date pour le Début.
 export function tableReason(columns = []) {

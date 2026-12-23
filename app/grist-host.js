@@ -241,7 +241,7 @@ export function startGrist({ grist, root, main, slot, I18n, GfsLink, storage, cr
     images, agendaColor: id => agendas.colorOf(id) });
   // Le profil d'interface : « Pour tous » est le réglage `cal_ui` de la vue, « Pour moi » reste dans le navigateur (app/ui/).
   const ui = createUiProfile({ root, storage });
-  const shell = createShell({ root, I18n, storage, side, flash, redraw: () => drawCalendar(), adapter, ui });
+  const shell = createShell({ root, I18n, storage, side, flash, redraw: () => drawCalendar(), adapter, ui, simplify: () => uiWindow.open(), mineKey: () => uiPage.mineKey() });
   // La corbeille (roue › Corbeille…) : restaurer, supprimer définitivement, vider ; chaque geste entre dans la pile Annuler / Rétablir.
   const trash = createTrashHost({ I18n, source, getState: () => state, record: entry => shell.record(entry), flash, refusal: refusalReason, tableName: () => adapter.tableName(),
     rightsFor: (id, cell) => rights.forAgenda(id, cell) });

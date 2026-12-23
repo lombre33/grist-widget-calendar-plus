@@ -91,11 +91,12 @@ const taches = { id: 'Taches', colonnes: [{ id: 'Tache', type: 'Text' }, { id: '
     const [passe, avenir] = [await fond('Hier passé'), await fond('Revue')];
     assert.ok(passe && avenir && passe !== avenir, `${passe} / ${avenir}`);
     await shot('mois-passe-estompe');
-    // La bascule de la barre, ou, quand le cadre de Grist est trop étroit pour elle (sous 940 px), sa case dans le menu des vues.
+    // La bascule de la barre, ou, quand le cadre de Grist est trop étroit pour elle (sous 940 px), sa case dans « Options d'affichage ».
     const basculer = async () => {
       if (await cadre.locator('#app-past').isVisible()) return cadre.click('#app-past');
       await cadre.click('#app-views');
-      await cadre.locator('#app-views-menu [role="menuitemcheckbox"]', { hasText: 'Masquer ce qui est passé' }).click();
+      await cadre.click('#app-views-menu [data-id="display"]');
+      await cadre.click('#app-display-window [data-focus="past"]');
       return page.keyboard.press('Escape');
     };
     await basculer();

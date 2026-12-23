@@ -5,7 +5,6 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { demarrer } from './banc.mjs';
-import { utcLabel } from '../../app/bar/zone.js';
 
 let banc;
 before(async () => {
@@ -31,7 +30,10 @@ const periode = page => page.locator('#app-period').innerText();
 const net = texte => texte.replace(/\s+/g, ' ').trim();
 const choixGardes = page => page.evaluate(() => JSON.parse(Object.entries(localStorage).find(([key]) => key.endsWith('cal_display'))?.[1] ?? 'null'));
 
-test('Heures | Événements : les cartes à la place de la grille, la même case que « Grille des heures », gardée à la visite suivante ; au Mois aussi (kit 0.41.0), caché en Liste', async () => {
+// « Options d'affichage… » du menu des vues : la fenêtre, puis un de ses réglages.
+const options = async page => { await page.locator('#app-views').click(); await page.locator('#app-views-menu [data-id="display"]').click(); await page.locator('#app-display-window .pp-modal-box').waitFor(); return page.locator('#app-display-window'); };
+
+test('Heures | Événements : les cartes à la place de la grille, le même choix que dans « Options d\'affichage », gardée à la visite suivante ; au Mois aussi (kit 0.41.0), caché en Liste', async () => {
   await essai({}, async (page, contexte) => {
     await page.keyboard.press('s');
     const titre = await periode(page);
@@ -41,17 +43,14 @@ test('Heures | Événements : les cartes à la place de la grille, la même case
     assert.equal(await page.locator('#app-mode-events').getAttribute('aria-pressed'), 'true');
     assert.equal(await page.locator('#app-mode-hours').getAttribute('aria-pressed'), 'false');
     assert.equal(await periode(page), titre, 'la période ne change pas');
-    await page.locator('#app-views').click();
-    const grille = page.locator('#app-views-menu [role="menuitemcheckbox"]', { hasText: /^Grille/ });
-    assert.equal(await grille.getAttribute('aria-checked'), 'false');
+    assert.equal(await (await options(page)).locator('[data-seg="events"]').getAttribute('aria-checked'), 'true');
     await page.keyboard.press('Escape');
     assert.equal((await choixGardes(page)).hours, false);
     await page.close();
     const encore = await banc.ouvrir({ contexte });
     await encore.keyboard.press('s');
     assert.equal(await encore.locator('.cal-cartes-col').count(), 7, 'gardé dans le navigateur');
-    await encore.locator('#app-views').click();
-    await encore.locator('#app-views-menu [role="menuitemcheckbox"]', { hasText: /^Grille/ }).click();
+    await (await options(encore)).locator('[data-seg="hours"]').click();
     assert.equal(await encore.locator('.cal-heures').count(), 1);
     assert.equal(await encore.locator('#app-mode-hours').getAttribute('aria-pressed'), 'true');
     await encore.keyboard.press('Escape');
@@ -80,10 +79,10 @@ test('les cartes disent l\'heure, la catégorie (la colonne des couleurs), le ti
   });
 });
 
-test('le coin de l\'en-tête des jours dit le fuseau (« UTC+1 ») ; le numéro de semaine est dans le titre de la barre', async () => {
+test('le coin de l\'en-tête des jours dit la ville du fuseau (« Paris ») ; le numéro de semaine est dans le titre de la barre', async () => {
   await essai({}, async page => {
     await page.keyboard.press('s');
-    assert.equal(await page.locator('.cal-coin').innerText(), utcLabel('Europe/Paris'));
+    assert.equal(await page.locator('.cal-coin').innerText(), 'Paris');
     assert.match(await periode(page), / · S\d+$/);
     assert.equal(await page.locator('.cal-tete-jour').count(), 7);
   });
@@ -131,9 +130,8 @@ test('le cadre devient étroit : le Mois passe en Liste ; la Semaine en cartes m
     await page.keyboard.press('m');
     assert.equal(await page.locator('#app-views').innerText(), 'Mois', 'déjà étroit : le Mois choisi reste');
     await page.keyboard.press('s');
-    assert.equal(await page.locator('.app-bar-mode').isVisible(), false, 'en panneau, Heures | Événements laisse sa place (maquette) : le menu des vues le garde');
-    await page.locator('#app-views').click();
-    await page.locator('#app-views-menu [role="menuitemcheckbox"]', { hasText: /^Grille/ }).click();
+    assert.equal(await page.locator('.app-bar-mode').isVisible(), false, 'en panneau, Heures | Événements laisse sa place (maquette) : « Options d\'affichage » le garde');
+    await (await options(page)).locator('[data-seg="events"]').click();
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('.cal-onglet').count(), 7);
     assert.equal(await page.locator('.cal-cartes-col:visible').count(), 1, 'la seule colonne du jour courant');
@@ -182,8 +180,7 @@ for (const barres of [false, true]) {
 test('« La semaine commence le » Dimanche : le Mois et le mini-mois partent du dimanche', async () => {
   const page = await banc.ouvrir({ largeur: 1100, hauteur: 700 });
   try {
-    await page.locator('#app-views').click();
-    await page.locator('#app-views-menu [role="menuitemradio"]', { hasText: 'Dimanche' }).click();
+    await (await options(page)).locator('[data-seg="0"]').click();
     await page.keyboard.press('Escape');
     const entete = await page.locator('#calendar').evaluate(el => el.textContent);
     assert.match(entete, /DIM\.?\s*LUN|dim\.?\s*lun/i, entete.slice(0, 200));
@@ -196,21 +193,21 @@ test('« La semaine commence le » Dimanche : le Mois et le mini-mois partent du
   }
 });
 
-test('la vue « Personnalisée » (kit 0.40.0) : au menu des vues ; « Jours montrés » ôte le dimanche, la semaine n\'a plus que six jours, gardé à la visite suivante ; le dernier jour reste', async () => {
+test('la vue « Personnalisée » (kit 0.40.0) : au menu des vues ; « Options d\'affichage » en ôte le dimanche, la semaine n\'a plus que six jours, gardé à la visite suivante ; le dernier jour reste', async () => {
   await essai({}, async page => {
     await page.locator('#app-views').click();
     await page.locator('#app-views-menu [role="menuitem"]', { hasText: 'Personnalisée' }).click();
     assert.equal(await page.locator('.cal-tete-jour').count(), 7);
-    await page.locator('#app-views').click();
-    const jours = page.locator('#app-views-menu [role="group"][aria-label="Jours montrés"] [role="menuitemcheckbox"]');
+    const jours = (await options(page)).locator('[role="group"][aria-label="Vue Personnalisée"] button');
     assert.deepEqual(await jours.allInnerTexts(), ['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim']);
     await jours.nth(6).click();
     await page.waitForFunction(() => document.querySelectorAll('.cal-tete-jour').length === 6);
-    assert.equal(await jours.nth(6).getAttribute('aria-checked'), 'false');
+    assert.equal(await jours.nth(6).getAttribute('aria-pressed'), 'false');
     assert.deepEqual((await choixGardes(page)).customDays, [1, 2, 3, 4, 5, 6]);
     for (const n of [0, 1, 2, 3, 4]) await jours.nth(n).click();
     await jours.nth(5).click();
-    assert.equal(await jours.nth(5).getAttribute('aria-checked'), 'true', 'le samedi, seul coché, reste');
+    assert.equal(await jours.nth(5).getAttribute('aria-pressed'), 'true', 'le samedi, seul coché, reste');
+    assert.equal(await page.locator('.display-why').innerText(), 'Un jour au moins reste montré.');
     await page.waitForFunction(() => document.querySelectorAll('.cal-tete-jour').length === 1);
   });
 });

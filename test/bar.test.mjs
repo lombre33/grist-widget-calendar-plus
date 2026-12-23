@@ -4,8 +4,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_DISPLAY, DISPLAY_KEY, canStep, cleanDisplay, moduleOptions, readDisplay, setHours, stepDay, toggleFlag, writeDisplay } from '../app/bar/display.js';
 import { listStart, periodTitle, weekRange } from '../app/bar/period-title.js';
+import { weekDays } from '../app/bar/display-window.js';
 import { LEGACY_VIEWS, VIEWS, cardsReady, isTimeView, readyViews, viewMenuItems } from '../app/bar/view-menu.js';
-import { utcLabel } from '../app/bar/zone.js';
+import { zoneLabel } from '../app/bar/zone.js';
 
 const memory = (initial = {}) => {
   const data = { ...initial };
@@ -61,7 +62,7 @@ test('display : les options du module suivent les choix, et les heures sont écr
   assert.equal(moduleOptions({ ...DEFAULT_DISPLAY, hours: false }).modeMoisAnnee, 'evenements', 'Événements vaut aussi pour le Mois et l\'Année (correctif 0012)');
 });
 
-test('display : Heures | Événements et « Grille des heures » sont un seul choix, retenu comme les autres', () => {
+test('display : Heures | Événements et la fenêtre « Options d\'affichage » règlent un seul choix, retenu comme les autres', () => {
   assert.deepEqual(setHours(DEFAULT_DISPLAY, false), { ...DEFAULT_DISPLAY, hours: false });
   assert.deepEqual(toggleFlag(DEFAULT_DISPLAY, 'hours'), { ...DEFAULT_DISPLAY, hours: false });
   const storage = memory();
@@ -70,37 +71,23 @@ test('display : Heures | Événements et « Grille des heures » sont un seul ch
   assert.equal(cleanDisplay({ hours: 'non' }).hours, true, 'une valeur qui n\'est pas un booléen reprend la grille');
 });
 
-test('menu des vues : un module qui dit ses vues (correctif 0003) les ouvre toutes ; un module d\'avant grise Année, Liste et les cartes', () => {
+test('menu des vues : un module qui dit ses vues (correctif 0003) les ouvre toutes ; un module d\'avant grise Année et Liste ; puis « Options d\'affichage… », huit lignes en tout', () => {
   const t = key => key;
-  const items = (state, display = DEFAULT_DISPLAY, onDisplay = () => {}) => viewMenuItems({ t, language: 'fr', view: state?.vue, display, ready: readyViews(state), cards: cardsReady(state), onView: () => {}, onDisplay });
+  const items = (state, onOptions = () => {}) => viewMenuItems({ t, language: 'fr', view: state?.vue, ready: readyViews(state), onView: () => {}, onOptions });
   const neuf = { vue: 'semaine', vues: ['mois', 'semaine', 'jour', 'annee', 'liste', 'gantt', 'personnalisee'] };
   assert.deepEqual(readyViews(neuf), VIEWS);
   assert.deepEqual(readyViews({ vue: 'mois' }), [...LEGACY_VIEWS]);
   assert.deepEqual(readyViews(null), [...LEGACY_VIEWS]);
   assert.deepEqual(readyViews({ vues: ['mois', 'inconnue', 'liste'] }), ['mois', 'liste'], 'dans l\'ordre du menu, rien d\'inconnu');
   assert.deepEqual(items(neuf).filter(i => i.id?.startsWith('view-')).map(i => [i.id, i.disabled]), VIEWS.map(v => [`view-${v}`, false]));
+  assert.deepEqual(items(neuf).filter(i => i.id).map(i => i.id), [...VIEWS.map(v => `view-${v}`), 'display'], 'sept vues et une ligne pour le reste');
   const vieux = items({ vue: 'semaine' });
   assert.deepEqual(vieux.filter(i => i.disabled).map(i => [i.id, i.reason]), [['view-personnalisee', 'bar.soon'], ['view-annee', 'bar.soon'], ['view-liste', 'bar.soon'], ['view-gantt', 'views.ganttSoon']]);
   const sansGantt = items({ vue: 'mois', vues: ['mois', 'semaine', 'jour', 'annee', 'liste'] });
   assert.deepEqual(sansGantt.filter(i => i.disabled).map(i => [i.id, i.reason]), [['view-personnalisee', 'bar.soon'], ['view-gantt', 'views.ganttSoon']], 'le kit 0.37.0 (avant le correctif 0006) : le Gantt grisé, jamais masqué');
-  assert.deepEqual([vieux.find(i => i.check?.id === 'hours').check.disabled, vieux.find(i => i.check?.id === 'hours').check.reason], [true, 'bar.soon']);
-  let choisi = null;
-  const grille = items(neuf, DEFAULT_DISPLAY, next => { choisi = next; }).find(i => i.check?.id === 'hours').check;
-  assert.deepEqual([grille.on, grille.disabled], [true, undefined]);
-  grille.onPick();
-  assert.equal(choisi.hours, false, 'décocher « Grille des heures » passe aux cartes');
-});
-
-test('menu des vues : « Masquer ce qui est passé » y a sa case quand l\'hôte la donne (la barre la perd sous 940 px), cochée selon la bascule ; sans elle, rien', () => {
-  const t = key => key;
-  const base = { t, language: 'fr', view: 'mois', display: DEFAULT_DISPLAY, onView: () => {}, onDisplay: () => {} };
-  assert.equal(viewMenuItems(base).some(i => i.check?.id === 'past'), false);
-  let bascules = 0;
-  const caseCochee = viewMenuItems({ ...base, past: { hidden: true, onToggle: () => { bascules += 1; } } }).find(i => i.check?.id === 'past').check;
-  assert.deepEqual([caseCochee.label, caseCochee.sub, caseCochee.on], ['side.upcoming', 'views.pastSub', true]);
-  caseCochee.onPick();
-  assert.equal(bascules, 1);
-  assert.equal(viewMenuItems({ ...base, past: { hidden: false, onToggle: () => {} } }).find(i => i.check?.id === 'past').check.on, false);
+  let ouvertes = 0;
+  items(neuf, () => { ouvertes += 1; }).find(i => i.id === 'display').onPick();
+  assert.equal(ouvertes, 1);
 });
 
 test('titre : la Liste part du premier jour de la semaine, sans l\'année quand c\'est celle d\'aujourd\'hui (maquette)', () => {
@@ -112,15 +99,8 @@ test('titre : la Liste part du premier jour de la semaine, sans l\'année quand 
   assert.equal(periodTitle({ vue: 'annee', titre: '2026', debut: '2026-01-01', fin: '2026-12-31' }, { language: 'fr' }), '2026', 'l\'Année garde le titre du module');
 });
 
-test('fuseau : « UTC+1 » l\'hiver à Paris, « UTC+2 » l\'été ; demi-heures, ouest, UTC, nom inconnu', () => {
-  const hiver = new Date('2026-01-15T12:00:00Z');
-  const ete = new Date('2026-07-15T12:00:00Z');
-  assert.deepEqual([utcLabel('Europe/Paris', hiver), utcLabel('Europe/Paris', ete)], ['UTC+1', 'UTC+2']);
-  assert.equal(utcLabel('America/New_York', hiver), 'UTC\u22125');
-  assert.equal(utcLabel('Asia/Kolkata', hiver), 'UTC+5:30');
-  assert.equal(utcLabel('UTC', hiver), 'UTC');
-  assert.equal(utcLabel('Nulle/Part', hiver), 'UTC', 'un fuseau inconnu du navigateur : l\'UTC, jamais une erreur');
-  assert.equal(utcLabel(null, hiver), 'UTC');
+test('fuseau : sa ville en toutes lettres, sans « UTC+1 » (audit du 23/12/2026) ; un fuseau sans ville garde son nom, rien sans fuseau', () => {
+  assert.deepEqual(['Europe/Paris', 'America/New_York', 'America/Argentina/Buenos_Aires', 'UTC', '', null].map(zoneLabel), ['Paris', 'New York', 'Buenos Aires', 'UTC', '', '']);
 });
 
 test('cadre étroit : le Mois et l\'Année passent en Liste au seul passage de large à étroit, quand le module sait la Liste', async () => {
@@ -276,7 +256,7 @@ test('Heures | Événements : seulement dans les vues que le module dit (vuesEnC
   assert.equal(hasCardMode({ vue: 'liste', vuesEnCartes: ['semaine', 'jour', 'mois', 'annee'] }), false);
 });
 
-test('la vue « Personnalisée » (kit 0.40.0, consigne 009 de GFS) : ses jours, gardés propres, jamais vides, passés au module ; la rangée des jours seulement dans cette vue', async () => {
+test('la vue « Personnalisée » (kit 0.40.0, consigne 009 de GFS) : ses jours, gardés propres, jamais vides, passés au module ; leurs noms dans la langue de l\'interface', async () => {
   const { toggleCustomDay } = await import('../app/bar/display.js');
   assert.deepEqual(cleanDisplay({ customDays: [7, 6, 6, 9, 'x', 2] }).customDays, [2, 6, 7]);
   assert.deepEqual(cleanDisplay({ customDays: [] }).customDays, [1, 2, 3, 4, 5, 6, 7], 'vide : tous les jours');
@@ -287,9 +267,6 @@ test('la vue « Personnalisée » (kit 0.40.0, consigne 009 de GFS) : ses jours,
   assert.equal(toggleCustomDay(seul, 3), seul, 'le dernier jour reste');
   assert.deepEqual(moduleOptions(sansDimanche).joursVisibles, [1, 2, 3, 4, 5, 6]);
   assert.equal(isTimeView('personnalisee'), true, 'Heures | Événements et la journée s\'y règlent comme en Semaine');
-  const t = key => key;
-  const menu = view => viewMenuItems({ t, language: 'fr', view, display: sansDimanche, ready: VIEWS, cards: true, onView: () => {}, onDisplay: () => {} });
-  const rangee = menu('personnalisee').find(i => i.radios?.multi);
-  assert.deepEqual([rangee.radios.label, rangee.radios.value, rangee.radios.options.map(o => o.label)], ['views.customDays', [1, 2, 3, 4, 5, 6], ['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim']]);
-  assert.equal(menu('semaine').some(i => i.radios?.multi), false);
+  assert.deepEqual(weekDays('fr').map(d => [d.day, d.short]), [[1, 'lun'], [2, 'mar'], [3, 'mer'], [4, 'jeu'], [5, 'ven'], [6, 'sam'], [7, 'dim']]);
+  assert.deepEqual(weekDays('en').slice(5).map(d => d.long), ['Saturday', 'Sunday']);
 });

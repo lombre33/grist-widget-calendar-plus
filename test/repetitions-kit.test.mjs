@@ -8,7 +8,6 @@ import { parseIcs } from '../app/feeds/ics-read.js';
 import { feedLines } from '../app/feeds/feed-lines.js';
 import { expandLine, seriesOf } from '../app/repeat/repeat-model.js';
 import { fromGrist, toGrist } from '../app/grist/dates.js';
-import { utcLabel } from '../app/bar/zone.js';
 
 const sources = dossier => readdirSync(dossier).flatMap(nom => {
   const chemin = join(dossier, nom);
@@ -47,6 +46,4 @@ test('les dates de Grist passent par les fuseaux du kit : aller-retour à traver
   assert.equal(fromGrist(Date.UTC(2026, 6, 15, 22, 0) / 1000, type), '2026-07-16T00:00');
   assert.equal(fromGrist(Date.UTC(2026, 6, 15, 22, 0) / 1000, 'DateTime:Fuseau/Inconnu'), '2026-07-15T22:00', 'un fuseau inconnu : l\'UTC plutôt qu\'une page cassée');
   assert.equal(toGrist('2026-12-05', 'DateTime:Europe/Paris', Date.UTC(2026, 10, 1, 16, 30) / 1000), Date.UTC(2026, 11, 5, 16, 30) / 1000, 'un jour sans heure garde l\'heure d\'avant');
-  assert.equal(utcLabel('Europe/Paris', new Date(Date.UTC(2026, 6, 1))), 'UTC+2');
-  assert.equal(utcLabel('Europe/Paris', new Date(Date.UTC(2026, 11, 1))), 'UTC+1');
 });
