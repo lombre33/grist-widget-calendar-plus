@@ -77,7 +77,8 @@ test('« Lieu » sans table de lieux, seule ou dans un GFS d\'avant : grisé ave
       assert.equal(await carte.getAttribute('aria-disabled'), 'true', String(lieux));
       assert.equal(await carte.locator('.attr-card-badge').textContent(), 'Sans lieux');
       await carte.click({ force: true });
-      assert.equal(await win.locator('.attr-reason').innerText(), 'Le document n\'a pas encore de lieux : créez un annuaire des lieux ou réglez le plan dans GFS.');
+      assert.equal(await win.locator('.attr-reason').innerText(), Array.isArray(lieux) ? 'Le document n\'a pas encore de table des lieux : créez-la pour choisir une salle ou un bureau.'
+        : 'Le document n\'a pas encore de lieux : créez un annuaire des lieux ou réglez le plan dans GFS.');
       assert.equal(await win.locator('#attr-name').count(), 0, 'rien n\'est choisi');
       assert.equal(await win.locator('.attr-card[data-kind="person"] .attr-card-badge').textContent(), 'Sans annuaire');
     });

@@ -14,7 +14,7 @@ import { macrosInfo } from '../grist/macros.js';
 import { isSpecial } from '../grist/setup-source.js';
 import { WAITING, createPlacesRefusal, directoryCreated, directoryHelp, kindReason, listRow, readList } from '../kind-lists.js';
 import { linkTargets, linkedRow } from './linked-values.js';
-import { FILTER_KINDS, addCreated, attributeCards, draftIssue, editAttribute, freeColumns, failureIssue, initialDraft, issueText, kindOf, moveAttribute, removeAttribute, roleCards, selectCard, setAttributeVisibility, setPresentation, setRole, setValueLogo, useColumns } from './setup-model.js';
+import { FILTER_KINDS, addCreated, attributeCards, draftIssue, editAttribute, freeColumns, freeName, failureIssue, initialDraft, issueText, kindOf, moveAttribute, removeAttribute, roleCards, selectCard, setAttributeVisibility, setPresentation, setRole, setValueLogo, useColumns } from './setup-model.js';
 import { withDisplay, withFilter, withPlace, withValueLogos } from '../grist/presentation.js';
 import { typedLogosRow } from './value-logos-row.js';
 import { hiddenFor } from '../rights/visibility.js';
@@ -151,7 +151,7 @@ export function createSetupWindow({ I18n, source, onSaved = () => {}, directorie
   const filterable = cards => cards.filter(card => FILTER_KINDS.includes(card.kind)).map(card => card.colId ?? card.key);
   const isFiltered = (card, cards) => FILTER_KINDS.includes(card.kind) && (Array.isArray(draft.presentation.side) ? draft.presentation.side : filterable(cards)).includes(card.colId ?? card.key);
 
-  const chooseKind = tpl => update(addCreated(draft, tpl, { name: t(`attr.tpl.${tpl.id}.name`), values: tpl.withValues ? t(`attr.tpl.${tpl.id}.values`) : '', directory: tpl.directory ? lists[tpl.directory].list[0] ?? null : null }));
+  const chooseKind = tpl => update(addCreated(draft, tpl, { name: freeName([t(`attr.tpl.${tpl.id}.name`), ...(tpl.id === 'place' ? [t('attr.tpl.place.other')] : [])], columns(), draft.created), values: tpl.withValues ? t(`attr.tpl.${tpl.id}.values`) : '', directory: tpl.directory ? lists[tpl.directory].list[0] ?? null : null }));
   function newEditor() {
     const free = freeColumns(draft, columns()).map(c => ({ ...c, kind: kindOf(c) }));
     return newDetail({ t, tab, free, picked, reasonOf: kindProblem, onRefused: refuse, onTab: next => { tab = next; fill(); },

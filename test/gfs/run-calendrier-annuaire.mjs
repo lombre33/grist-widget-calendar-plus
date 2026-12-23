@@ -2,7 +2,7 @@
 // À copier dans `prototype/labo/` d'une copie de GFS où `apps/calendrier` est un lien vers ce dépôt.
 //   1. Un document sans annuaire : « Colonnes et attributs › Nouvel attribut », la carte « Personne » grisée, sa phrase, et le bouton « Créer un annuaire » dessous.
 //   2. Le bouton : la fenêtre « Nouvel annuaire » de GFS s'ouvre par-dessus l'app ; « Annuler » : rien n'est écrit, la carte reste grisée, l'app ne dit rien de plus.
-//   3. Le bouton, la fenêtre remplie, la table acceptée : l'annuaire naît, la carte se dégrise, le bouton s'en va, la liste des annuaires le dit.
+//   3. Le bouton, la fenêtre remplie, la table acceptée : l'annuaire naît, l'attribut « Personne » est choisi, son réglage propose l'annuaire neuf.
 import { startLab } from './lab-setup.mjs';
 import { say, check } from './lab-common.mjs';
 import { closeModules, installApp } from './lab-gestes.mjs';
@@ -101,12 +101,13 @@ await setup.waitFor({ state: 'hidden', timeout: 15000 }).catch(() => {});
 await settle();
 await settle();
 check('l\'annuaire est né : une ligne dans GFS_Directories', (await annuaires()) === 1, await annuaires());
-check('la carte « Personne » se dégrise sans rouvrir la fenêtre', (await carte.getAttribute('aria-disabled')) !== 'true', await carte.getAttribute('aria-disabled'));
-check('le bouton « Créer un annuaire » s\'en va', !(await action.isVisible()), await action.isVisible());
-await lab.shotPanel(run, '3-carte-degrisee', app);
-await carte.click();
-await settle();
-check('un clic sur la carte dégrisée ouvre son réglage, qui propose l\'annuaire que GFS vient de dire', (await fenetre.locator('.setup-detail').innerText()).includes(NAME) || (await fenetre.locator('.setup-detail').innerText()).includes('Personnes'), (await fenetre.locator('.setup-detail').innerText()).slice(0, 200));
+// Depuis la 0.91.0, la personne reprend ce qu'elle voulait : l'attribut « Personne » est choisi, son réglage s'ouvre, sans un second clic sur la carte.
+const detail = fenetre.locator('.setup-detail');
+await detail.locator('.attr-card').first().waitFor({ state: 'detached', timeout: 10000 }).catch(() => {});
+const reglage = (await detail.count()) ? await detail.innerText() : '';
+check('l\'attribut voulu est choisi : son réglage est ouvert, sans rouvrir la fenêtre ni recliquer la carte', !(await detail.locator('.attr-card').count()) && reglage.length > 0, reglage.slice(0, 200));
+check('le réglage propose l\'annuaire que GFS vient de dire', reglage.includes(NAME) || reglage.includes('Personnes'), reglage.slice(0, 200));
+await lab.shotPanel(run, '3-attribut-choisi', app);
 check('aucune ligne n\'a été écrite dans `Personnes` par Calendrier+', (await rowsOf('Personnes')).length === 3, (await rowsOf('Personnes')).length);
 check('aucune erreur dans la console', errors.length === 0, errors.slice(0, 4));
 await lab.close?.();

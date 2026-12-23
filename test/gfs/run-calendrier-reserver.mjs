@@ -79,7 +79,7 @@ let usable = null;
 async function reserveAtlas(day, fromTime, toTime) {
   if (!(await win.count())) {
     if (await frame.locator('#floater-files').count()) await frame.locator('#floater-files').click().catch(() => {});
-    await frame.locator('.ex-title-row button', { has: frame.locator('use[href="#i-annuaire"]') }).click();
+    await frame.locator('.ex-rail button', { has: frame.locator('use[href="#i-annuaire"]') }).click();
     await win.waitFor({ state: 'visible' });
     await frame.locator('.an-person').first().waitFor({ timeout: 25000 });
     await settle();

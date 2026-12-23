@@ -21,11 +21,11 @@ export function tableReason(columns = []) {
 // Une table qui a un titre et à qui il ne manque qu'une date : la fenêtre propose d'y ajouter la colonne « Début ».
 export const canAddStart = (columns = []) => tableReason(columns) === 'start.table.noDate' && columns.some(column => accepts('title', column));
 
-// Les tables proposées : celles du document (hors tables de Calendrier+), la table de la vue d'abord, puis celles qui conviennent, puis celles qui ne conviennent pas (grisées, avec leur
-// raison : jamais masquées). tables : { [tableId]: { columns } } (model.js) ; view : la table de la vue (Grist).
+// Les tables proposées : celles du document (hors tables de Calendrier+), celles qui conviennent, puis celles qui ne conviennent pas (grisées, avec leur raison : jamais masquées) ; de
+// chaque côté, la table de la vue d'abord. tables : { [tableId]: { columns } } (model.js) ; view : la table de la vue (Grist).
 export function startTables(tables = {}, view = null) {
   const list = Object.keys(tables).filter(id => !isOwnTable(id)).map(id => ({ id, isView: id === view, reason: tableReason(tables[id].columns), columns: tables[id].columns.length }));
-  const rank = item => (item.reason ? 2 : item.isView ? 0 : 1);
+  const rank = item => (item.reason ? 2 : 0) + (item.isView ? 0 : 1);
   return list.map((item, at) => ({ item, at })).sort((a, b) => rank(a.item) - rank(b.item) || a.at - b.at).map(({ item }) => item);
 }
 

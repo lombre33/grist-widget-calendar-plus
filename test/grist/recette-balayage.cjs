@@ -32,7 +32,7 @@ const RAISON_ECRITE = [/^Filtre dans la colonne de gauche|^Filter in the left co
 const BOUTONS = 'button, [role^="menuitem"], [role="button"], [role="tab"], a[href], input[type="checkbox"], input[type="radio"], input[aria-disabled="true"]';
 // Un choix déjà fait (la vue en cours, la langue choisie) n'a rien à changer quand on le reclique : il n'est pas compté.
 // La période choisie de « Exporter » (un groupe de boutons, un seul enfoncé) aussi.
-const DEJA_CHOISI = '[aria-current="true"], [role="menuitemradio"][aria-checked="true"], [role="tab"][aria-selected="true"], .export-periods [aria-pressed="true"], .setup-chips .setup-chip[aria-pressed="true"], .mod-circuit [aria-pressed="true"]';
+const DEJA_CHOISI = '[aria-current="true"], [role="radio"][aria-checked="true"], [role="menuitemradio"][aria-checked="true"], [role="tab"][aria-selected="true"], .export-periods [aria-pressed="true"], .setup-chips .setup-chip[aria-pressed="true"], .mod-circuit [aria-pressed="true"]';
 const PERMIS = ['Français', 'English', 'Grist Factory', 'Grist'];
 const nomDeFichier = nom => nom.replace(/[^\p{L}\p{N}]+/gu, '-');
 
@@ -78,6 +78,7 @@ function zonesDe(cadre, page, a, env) {
     { nom: 'volet', ouvrir: a.volet, portee: '#side' },
     { nom: 'roue', ouvrir: async () => cadre.click('#app-settings'), portee: '#app-settings-menu' },
     { nom: 'menu des vues', ouvrir: async () => cadre.click('#app-views'), portee: '.app-menu' },
+    { nom: 'Options d\'affichage', ouvrir: async () => { await cadre.click('#app-views'); await cadre.click('#app-views-menu [data-id="display"]'); }, portee: fenetre('#app-display-window') },
     { nom: 'Ajouter un agenda', ouvrir: async () => { await a.agendas(); await cadre.click('.side-add-agenda'); }, portee: '#side-add-agenda-menu' },
     { nom: 'fiche d\'un événement', ouvrir: premierEvenement, portee: '.app-bubble[role="dialog"]' },
     { nom: 'bulle de création', ouvrir: async () => cadre.click('#app-create'), portee: '.app-create' },

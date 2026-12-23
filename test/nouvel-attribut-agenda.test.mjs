@@ -3,7 +3,7 @@
 // gardent leurs gestes (source.js : addSpecial), appelés par « Enregistrer », défaits par « Annuler ». Ce que Grist en fait se mesure dans test/grist/essai-nouvel-attribut.cjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addCreated, editAttribute, draftProblem, initialDraft, FILTER_KINDS } from '../app/setup/setup-model.js';
+import { addCreated, editAttribute, draftProblem, freeName, initialDraft, FILTER_KINDS } from '../app/setup/setup-model.js';
 import { isSpecial, setupGestures, setupPlan } from '../app/grist/setup-source.js';
 import { TEMPLATES, templateOf } from '../app/grist/attribute-actions.js';
 import { WAITING, kindReason } from '../app/kind-lists.js';
@@ -99,4 +99,13 @@ test('Annuler un Lieu créé : une Référence vide vaut 0 dans Grist et ne bloq
   assert.deepEqual(vide.lots.at(-1), [['RemoveColumn', 'Rdv', 'Salle']], 'avant : « attribut rempli » pour une colonne de 0');
   const rempli = banc({ salle: 5 });
   await assert.rejects((await rempli.gestes.saveSetup(draft)).undo(), /attribut rempli/);
+});
+
+test('le nom proposé à un attribut neuf n\'est jamais déjà pris : « Lieu » d\'un agenda qui a sa colonne Lieu devient « Salle », sinon un numéro', () => {
+  const place = [{ id: 'Place', label: 'Lieu' }];
+  assert.equal(freeName(['Lieu', 'Salle'], []), 'Lieu');
+  assert.equal(freeName(['Lieu', 'Salle'], place), 'Salle');
+  assert.equal(freeName(['Lieu', 'Salle'], [...place, { id: 'Salle', label: 'Salle' }]), 'Lieu 2');
+  assert.equal(freeName(['Étape'], [{ id: 'Etape', label: 'Phase' }]), 'Étape 2', 'l\'identifiant que Grist donnerait compte aussi');
+  assert.equal(freeName(['Statut'], [], [{ name: 'Statut' }, { name: 'Statut 2' }]), 'Statut 3', 'ceux du brouillon comptent');
 });

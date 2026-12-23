@@ -128,6 +128,18 @@ export function removeAttribute(draft, cardKey) {
   return { ...draft, deleted: [...draft.deleted, key], attributes: draft.attributes.filter(k => k !== key), selected: null };
 }
 
+// Le nom proposé à un attribut neuf : jamais un nom déjà pris, qui griserait « Enregistrer » d'emblée (mesuré dans le labo de GFS le 23/12/2026 : « Lieu » d'un agenda, dont la table a
+// déjà sa colonne Lieu). `names` : les noms voulus, dans l'ordre ; à défaut le premier, avec un numéro. `columns` : celles de la table ; `created` : les attributs du brouillon.
+export function freeName(names, columns = [], created = []) {
+  const same = (a, b) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
+  const taken = name => columns.some(c => same(c.id, columnIdFor(name)) || same(c.label, name)) || created.some(c => same(c.name, name));
+  const wanted = names.find(name => !taken(name));
+  if (wanted) return wanted;
+  let n = 2;
+  while (taken(`${names[0]} ${n}`)) n += 1;
+  return `${names[0]} ${n}`;
+}
+
 let made = 0;
 // Ajouter une colonne à créer (« Nouvel attribut › Créer une colonne ») : elle a une clé à elle jusqu'à « Enregistrer ».
 // Un attribut à créer qui peut être un filtre y entre (quand la liste des filtres est enregistrée, sinon il y est déjà).

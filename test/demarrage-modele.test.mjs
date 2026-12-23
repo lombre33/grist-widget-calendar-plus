@@ -133,3 +133,10 @@ test('l\'avis du bas ne repose pas la question que le démarrage pose déjà ; f
   assert.deepEqual(noticeFor({ status: 'setup' }), { key: 'status.columns', action: 'col.open' });
   assert.deepEqual(noticeFor({ status: 'access' }, { asking: true }), { key: 'status.access' });
 });
+
+test('la table de la vue vient la première des siennes : parmi celles qui conviennent, sinon parmi les grisées (vu dans un vrai Grist, « Table1 » passait devant)', () => {
+  const text = [{ id: 'Nom', label: 'Nom', type: 'Text', isFormula: false }];
+  const dated = [...text, { id: 'Jour', label: 'Jour', type: 'Date', isFormula: false }];
+  assert.deepEqual(startTables({ Table1: { columns: text }, Contacts: { columns: text } }, 'Contacts').map(c => c.id), ['Contacts', 'Table1']);
+  assert.deepEqual(startTables({ Table1: { columns: text }, Contacts: { columns: text }, Reunions: { columns: dated } }, 'Contacts').map(c => c.id), ['Reunions', 'Contacts', 'Table1']);
+});

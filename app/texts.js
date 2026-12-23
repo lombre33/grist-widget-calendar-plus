@@ -104,6 +104,7 @@ export const TEXTS = {
   'attr.tpl.place': { fr: 'Lieu', en: 'Place' },
   'attr.tpl.place.desc': { fr: 'Une salle ou un bureau de la table des lieux du document, choisi depuis la fiche. Devient une rubrique de filtres à gauche.', en: 'A room or an office from the document\'s places table, chosen from the event card. Becomes a filter section on the left.' },
   'attr.tpl.place.name': { fr: 'Lieu', en: 'Place' },
+  'attr.tpl.place.other': { fr: 'Salle', en: 'Room' },
   'attr.reason.placesWait': { fr: 'Calendrier+ demande à {nom.gfs} les lieux du document…', en: 'Calendar+ is asking {nom.gfs} for the document\'s places…' },
   'attr.reason.placesNone': { fr: 'Le document n\'a pas encore de table des lieux : créez-la pour choisir une salle ou un bureau.',
     en: 'The document has no places table yet: create it to choose a room or an office.' },
