@@ -4,7 +4,7 @@
 // Lancer Grist (`sh test/grist/lancer-grist.sh`), puis `node test/grist/essai-tuesday.cjs` (`CAL_EGAL=1` : le kit de ce dépôt tel quel).
 const path = require('node:path');
 const assert = require('node:assert/strict');
-const { demarrer, creerDocument, ouvrir, menuDesTables } = require('./labo.cjs');
+const { demarrer, creerDocument, ouvrir, menuDesTables, passerDemarrage } = require('./labo.cjs');
 
 const sortie = process.env.CAL_CAPTURES || path.join(__dirname, 'captures');
 const resultats = [];
@@ -48,9 +48,7 @@ const autres = { id: 'Autres', colonnes: [{ id: 'Tache', type: 'Text' }, { id: '
   async function ouvrirGantt({ superposer = ['Taches'], tables = [rdv, taches, projets, autres] } = {}) {
     const doc = await creerDocument(labo, { tables, tableWidget: 'Rdv' });
     const cadre = await ouvrir(labo, doc);
-    await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'visible' });
-    await cadre.click('#app-setup-window .pp-modal-primary');
-    await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'hidden' });
+    await passerDemarrage(cadre);
     await cadre.click('#app-views');
     await cadre.locator('#app-views-menu [role="menuitem"]', { hasText: 'Gantt' }).click();
     await cadre.locator('.cal-gantt').waitFor();
@@ -66,9 +64,7 @@ const autres = { id: 'Autres', colonnes: [{ id: 'Tache', type: 'Text' }, { id: '
   await essai('le menu « Depuis une autre table » nomme les tâches de Tuesday par leur projet ; Tuesday_Projects n\'y est pas ; une table sans projet est proposée comme avant', async () => {
     const doc = await creerDocument(labo, { tables: [rdv, taches, projets, autres], tableWidget: 'Rdv' });
     const cadre = await ouvrir(labo, doc);
-    await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'visible' });
-    await cadre.click('#app-setup-window .pp-modal-primary');
-    await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'hidden' });
+    await passerDemarrage(cadre);
     const menu = await menuDesTables(cadre);
     await menu.locator('[data-id="overlay-Taches"]').waitFor();
     assert.match(await menu.locator('[data-id="overlay-Taches"]').innerText(), /Site web/);
@@ -86,7 +82,12 @@ const autres = { id: 'Autres', colonnes: [{ id: 'Tache', type: 'Text' }, { id: '
     await cadre.locator('.cal-gantt-barre', { hasText: 'Livraison' }).waitFor();
     await shot('gantt');
     const cible = cadre.locator('.cal-gantt-ligne', { hasText: 'Maquette' }).locator(`.cal-gantt-case[data-jour="${iso(dix + 3 * JOUR)}"]`);
-    await barre.dragTo(cible, { sourcePosition: { x: 4, y: 6 } });
+    // À la vraie souris, prise entre les deux poignées (kit 0.51.0 : un bord tiré change le début ou la fin, pas la barre), sur le premier jour.
+    const [b, c] = [await barre.boundingBox(), await cible.boundingBox()];
+    await page.mouse.move(b.x + 14, b.y + b.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(c.x + c.width / 2, c.y + c.height / 2, { steps: 6 });
+    await page.mouse.up();
     const fait = await attendre(async () => { const f = await tache(doc, 1); return f.Debut !== dix ? f : null; });
     assert.deepEqual([fait.Debut, fait.Echeance], [dix + 3 * JOUR, dix + 5 * JOUR], 'Début et Échéance du même écart');
     assert.deepEqual([fait.Titre, fait.Statut, fait.Responsable], ['Maquette', 'En cours', 'Équipe A'], 'rien d\'autre n\'est écrit');

@@ -1,8 +1,8 @@
 // Plusieurs agendas affichés (lot 1 des agendas multiples, 0.82.0 ; consigne 008 de GFS, point 2) DANS GFS, mesurés dans la copie de GFS (consignes/TESTER-AVEC-GFS.md) : la vraie
 // app, dans un vrai Grist (grist-static), à 700 × 400, à la vraie souris. À copier dans `prototype/labo/` d'une copie de GFS où `prototype/apps/calendrier` est un lien vers ce dépôt.
-//   1. Deux agendas, « PUI » puis « Équipe », un événement dans chacun ; le volet de « Équipe » a une case par agenda, rangées en un seul groupe, sans titre : le kit de l'app
-//      n'a pas encore `GfsLink.origins` (correctif 0009, demandé à GFS), et GFS répondrait de toute façon `partage: false` ici (grist-static, une seule personne) ; « Équipe »
-//      coché et ouvert, « PUI » non. Les groupes « Partagés avec moi » et « De l'Espace … » se mesureront quand le kit aura `origins()`, dans un vrai serveur à plusieurs.
+//   1. Deux agendas, « PUI » puis « Équipe », un événement dans chacun ; le volet de « Équipe » a une case par agenda, rangées en un seul groupe, sans titre : GFS répond
+//      `partage: false` à `GfsLink.origins()` ici (grist-static, une seule personne) ; « Équipe » coché et ouvert, « PUI » non. Les groupes « Partagés avec moi » et
+//      « De l'Espace … » demandent un vrai serveur à plusieurs : ils sont essayés dans `test/navigateur/agendas-affiches.test.mjs`.
 //   2. Cocher « PUI » : son événement s'ajoute, d'une autre couleur ; le courtier ne refuse rien ; rien n'est écrit.
 //   3. La fiche de chaque événement dit son agenda ; la bulle propose les deux, « PUI » choisi : l'événement s'y écrit, le courtier laisse faire.
 //   4. Le « ⋯ » de « PUI » › « Colonnes et attributs… » : « PUI » passe en tête, sa fenêtre s'ouvre.
@@ -115,7 +115,8 @@ await side();
 const lines = await app.locator('.side-agenda-line[data-agenda]').evaluateAll(items => items.map(item => [Number(item.dataset.agenda), item.querySelector('[role="checkbox"]').getAttribute('aria-checked'), item.dataset.open ?? null]));
 check('le volet : une case par agenda ; « Équipe » coché et ouvert, « PUI » non', JSON.stringify(lines) === JSON.stringify([[pui, 'false', null], [equipe, 'true', 'true']]), lines);
 const groups = await app.locator('.side-agenda-group').count();
-check('sans origines de GFS (kit sans `GfsLink.origins`, une personne, pas de partage) : un seul groupe, sans titre', groups === 0, groups);
+const origines = await app.locator('body').evaluate(async () => { const { GfsLink } = await import(new URL('./kit/js/gfs-link.js', document.baseURI).href); return GfsLink.origins(); }).catch(error => ({ erreur: String(error) }));
+check('GFS répond à `GfsLink.origins()` (kit 0.51.0) ; un document sans partage : un seul groupe, sans titre', origines?.partage === false && groups === 0, { origines, groups });
 check('« Salon » (« PUI ») ne se voit pas encore', !(await visible('Salon')) && (await visible('Réunion')));
 await lab.shotPanel(run, '1-volet', frame);
 

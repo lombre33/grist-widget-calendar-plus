@@ -65,3 +65,20 @@ test('une case de « Simplifier l\'affichage » se coche en cliquant à côté d
     assert.equal(await page.locator('[data-focus="me:search"]').isChecked(), !avant);
   } finally { await page.context().close(); }
 });
+
+test('sur le bandeau de la fiche, un outil grisé prend l\'encre du bandeau, pas le gris de la page : lisible en clair comme en sombre (2,2:1 mesuré en sombre le 23/12/2026)', async () => {
+  const page = await banc.ouvrir();
+  try {
+    await page.locator('.cal-evt, .cal-bloc, .cal-carte').first().click();
+    await page.locator('.app-bubble-band').waitFor();
+    const vu = await page.evaluate(() => {
+      const bandeau = document.querySelector('.app-bubble-band');
+      const outil = bandeau.querySelector('button');
+      outil.setAttribute('aria-disabled', 'true');
+      return { encre: getComputedStyle(bandeau).color, outil: getComputedStyle(outil).color, bord: getComputedStyle(outil).borderTopColor, trait: getComputedStyle(outil).borderTopStyle };
+    });
+    assert.equal(vu.outil, vu.encre);
+    assert.equal(vu.bord, vu.encre);
+    assert.equal(vu.trait, 'dashed');
+  } finally { await page.context().close(); }
+});

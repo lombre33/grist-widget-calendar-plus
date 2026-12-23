@@ -115,6 +115,8 @@ const taches = {
   await essai('« Reporter » : « +1 semaine » écrit Début et Fin sept jours plus tard, heure gardée au fuseau de la colonne ; Annuler les rend', async () => {
     const { doc, cadre } = await ouvrirRdv();
     const fiche = await ficheDe(cadre, 'Bilan');
+    // « Reporter » est replié au bas de la fiche : on l'ouvre, comme une personne.
+    if (!(await fiche.locator('[data-postpone="week"]').isVisible())) await fiche.locator('.app-bubble-postpone [aria-expanded="false"]').click();
     await fiche.locator('[data-postpone="week"]').click();
     let ligne = await attendreLigne(doc, r => r.id === 2, r => r.fields.Debut !== paris(lundi + 2 * JOUR, 15));
     assert.deepEqual([ligne.fields.Debut, ligne.fields.Fin], [paris(lundi + 9 * JOUR, 15), paris(lundi + 9 * JOUR, 16)]);
@@ -219,7 +221,7 @@ const taches = {
     await cadre.click('#app-feeds-window .pp-modal-primary');
     await fenetre.locator('.feeds-status', { hasText: '2 événements lus' }).nth(1).waitFor();
     await shot('agendas-fenetre');
-    await cadre.click('#app-feeds-window .pp-modal-box button:not(.pp-modal-primary):not(.feeds-remove):not(.feeds-import)');
+    await cadre.click('#app-feeds-window [data-win-close]');
     const rdv = cadre.locator('.cal-bloc', { hasText: 'Dentiste' });
     await rdv.first().waitFor();
     assert.equal(await rdv.count(), 4, 'deux liens, la répétition dépliée dans chacun');
@@ -231,9 +233,8 @@ const taches = {
     assert.equal(await fiche.locator('.app-bubble-notes input').getAttribute('aria-disabled'), 'true');
     await page.keyboard.press('Escape');
     assert.deepEqual((await doc.api.table(doc.id, 'Rdv')).length, 2, 'rien n\'est écrit dans la table');
-    // Rouvrir le widget relit le lien (le réglage est gardé par Grist en attente de son « Enregistrer » : on l'enregistre d'abord).
+    // Rouvrir le widget relit le lien : l'app garde elle-même le réglage dans la vue, sans « Enregistrer » de Grist.
     const avant = lectures;
-    await page.locator('.test-section-menu-small-btn-save').click();
     await page.waitForTimeout(800);
     const cadre2 = await ouvrir(labo, doc);
     await cadre2.locator('.cal-evt, .cal-bloc', { hasText: 'Dentiste' }).first().waitFor({ timeout: 20000 });
@@ -256,7 +257,7 @@ const taches = {
     const neuve = lignes.find(r => r.fields.Titre === 'Importé');
     assert.equal(neuve.fields.Description, '- [ ] À voir');
     assert.equal(new Date(neuve.fields.Debut * 1000).toISOString().slice(11, 16), '13:00');
-    await cadre.click('#app-feeds-window .pp-modal-box button:not(.pp-modal-primary):not(.feeds-remove):not(.feeds-import)');
+    await cadre.click('#app-feeds-window [data-win-close]');
     await cadre.locator('.cal-bloc', { hasText: 'Importé' }).waitFor();
     await cadre.click('#app-undo');
     await cadre.locator('.cal-bloc', { hasText: 'Importé' }).waitFor({ state: 'detached' });

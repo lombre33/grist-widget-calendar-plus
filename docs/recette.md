@@ -791,3 +791,31 @@ Le démarrage d'un calendrier (W-102 à W-109) et le message « {role} » (W-06)
 - Le démarrage dans le GFS de la DINUM (la copie de GFS du labo n'est pas celui-là) ; l'ouverture automatique sur une vue Grist posée à la main sur une table sans date (mesurée dans le vrai Grist, pas dans GFS : GFS ouvre l'app par « Nouveau › Agenda »).
 - Une table qui n'a aucune colonne de date reste grisée avec sa raison : il n'y a pas (encore) de « créer la colonne Début » ; « Créer la table Événements » ou une colonne ajoutée dans Grist.
 - La reconnaissance des colonnes est celle d'avant : sur « Notes_GFS » elle propose « Auteur » en Titre quand « Note » est prise par la Description (marqué « proposée » ; le choix de « Note » pour le Titre prend la colonne à la Description).
+
+## 18. Bilan du passage du 23/12/2026 (0.91.0, l'audit de l'interface)
+
+Les quatre lots de l'audit (« ok pour tout » d'Antoine le 23/12) et les consignes 022 à 027 de GFS : la place au contenu, un seul jeu de composants, des mots courts, des parcours sans impasse (M-11 à M-19, B-12, C-22, N-06, N-07, W-106, W-110 à W-113).
+
+### Ce qui a été testé, et passe
+
+- Essais Node : 853 sur 853 ; aussi à Paris, Los Angeles et Auckland (853 sur 853 chacun). Essais en navigateur (Chromium, 700 × 400) : la suite entière, 270 sur 271 ; le dernier attendait l'ancienne phrase de « Lieu », il est adapté ; les fichiers touchés ensuite (attributs, lieux, recette, composants, fiche) rejoués, tous passent.
+- Recette (balayage : zones, libellés, clics, géométrie) à 700 × 400 :
+  - vrai Grist 1.7.19, français : **0 constat**, 35 zones, 505 boutons relevés, 456 cliqués, 0 sans effet visible (les autres sont laissés aux essais dédiés) ;
+  - vrai Grist 1.7.19, anglais : **0 constat**, 35 zones, 6 820 textes lus ;
+  - labo de GFS, français : **0 constat**, 35 zones, 495 boutons relevés, 450 cliqués, 0 sans effet visible ;
+  - labo de GFS, anglais : **0 constat**, 35 zones, 6 810 textes lus.
+- Vrai Grist 1.7.19 : `test/grist/essai-impasses.cjs` 4 sur 4 (accès « Aucun » puis « Lire la table » : la page dit pourquoi, au lieu d'attendre sans fin ; accès donné ensuite : le calendrier s'ouvre sans recharger ; table sans date : « Y ajouter une colonne « Début » », puis « Annuler » la retire) ; aussi `essai-demarrage` 9/9, `essais-0312` 15/15, `essais-attributs` 7/7, `essai-nouvel-attribut` 5/5, `essais-ui` 7/7, `essai-lieux` 4/4, `essai-emplacements` 7/7, `essais-modeles` 13/13, `essais-idees` 9/9, `essais-corbeille` 8/8, `essai-filtres-agendas` 11/11, `essai-agendas-affiches` 8/8, `essai-gantt` 7/7, `essai-tuesday` 6/6 ; à plusieurs personnes : `essai-provenance` 4/4, `essai-admins` 6/6, `essai-droits` 3/3, `essai-circuit` 7/7.
+- Labo de GFS (`c29ded6a`, kit 0.52.0), fr et en : « Créer la table des lieux » 10 sur 10 (`run-calendrier-lieux.mjs`), « Créer un annuaire » 11 sur 11 (`run-calendrier-annuaire.mjs`), « Réserver » 14 sur 14 (`run-calendrier-reserver.mjs` : le cadre n'est plus inerte, consigne 022) ; en français, démarrage 17/17, agendas 13/13, agendas affichés 19/19, filtres 13/13, corbeille 10/10, circuit 15/15, Gantt 11/11, tâches de Tuesday 8/8.
+
+### Défauts trouvés pendant le passage
+
+1. **Un nom déjà pris proposé à l'attribut neuf** (labo de GFS) : « Lieu » dans un agenda qui a déjà sa colonne « Lieu », donc « Enregistrer » grisé dès l'ouverture. Corrigé : « Salle », sinon le nom suivi d'un numéro (`freeName`, `test/nouvel-attribut-agenda.test.mjs`).
+2. **Sans accès au document, la page attendait sans fin** : Grist ne répond pas à une question de table quand l'accès est « Aucun ». Corrigé : au bout d'une seconde l'app demande les tables, et le refus dit quoi faire.
+3. **Une icône grisée illisible sur le bandeau de la fiche en thème sombre** (gris clair sur le fond crème d'une valeur, 2,2:1) : elle prend l'encre du bandeau, 5,3:1 en clair comme en sombre (`composants.test.mjs`).
+4. Six essais du vrai Grist et trois de GFS étaient restés à l'écran d'avant (ouverture sur « Colonnes et attributs » d'avant la 0.88.0, « Reporter » replié, barre du Gantt prise par son bord, qui est maintenant une poignée, « Enregistrer » de Grist que l'app n'attend plus) : remis à jour, et verts. Les échecs « déjà rouges » de la partie 17 (`essais-idees`, `essais-modeles`) en étaient.
+
+### Ce qui reste à passer à la main
+
+- L'accueil en cartes, la Liste et l'Année plus serrés attendent que GFS monte le correctif 0012 dans le kit : mesurés avec le kit corrigé (`CAL_KIT`), pas encore dans la version en ligne.
+- T-07, le thème sombre : vu sur l'accueil, le volet, la fiche, la création, le menu des vues et les options ; pas sur les autres fenêtres.
+- Dans GFS, un agenda partagé entre plusieurs personnes (« Partagés avec moi », « De l'Espace X ») et le GFS de la DINUM.

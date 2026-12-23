@@ -115,7 +115,7 @@ async function personne(navigateur, widget, email) {
     await win.locator('.pp-modal-primary').click();
     const confirmer = cadre.locator('#pp-dialog-modal .pp-modal-box');
     await confirmer.waitFor();
-    assert.match(await confirmer.innerText(), /Poser les règles \?.*recharger la page de chaque personne.*Com administrera « PUI » avec les propriétaires/s);
+    assert.match(await confirmer.innerText(), /Poser les règles \?.*recharge la page de chaque personne.*Com administrera ensuite « PUI » avec les propriétaires/s);
     await proprio.page.screenshot({ path: path.join(sortie, 'grist-admins-confirmer.png') });
     await cadre.locator('#pp-dialog-modal .pp-modal-primary').click();
     const lignes = await attendre(proprio.page, async () => { const r = await regles(); return r.length === 3 ? r : null; });

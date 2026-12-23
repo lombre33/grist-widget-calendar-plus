@@ -263,7 +263,7 @@ const CATALOGUE = JSON.parse(fs.readFileSync(path.join(root, 'modeles/modeles.js
     await cadre.click('#app-settings');
     await cadre.locator('#app-settings-menu [data-id="simplify"]').click();
     await cadre.locator('#app-ui-window [data-focus="all"]').click();
-    assert.ok(await attendre(async () => JSON.parse((await doc.api.table(doc.id, 'Calendrier_Agendas'))[0].fields.Settings).ui.length === 0), 'Settings.ui vide');
+    assert.ok(await attendre(async () => !JSON.parse((await doc.api.table(doc.id, 'Calendrier_Agendas'))[0].fields.Settings).ui.includes('mode')), 'les outils de la page sont réaffichés (ceux de la fiche se règlent au « ⋯ » de l\'agenda, 0.79.0)');
     await page.keyboard.press('Escape');
     await volet(cadre);
     await cadre.locator('.side-agenda', { hasText: 'Événements PUI' }).waitFor({ timeout: 15000 });

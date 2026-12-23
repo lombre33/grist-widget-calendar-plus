@@ -3,7 +3,7 @@
 // Lancer Grist (`sh test/grist/lancer-grist.sh`), puis `node test/grist/essais-attributs.cjs` (CAL_ESSAIS= filtre par nom).
 const path = require('node:path');
 const assert = require('node:assert/strict');
-const { demarrer, creerDocument, ouvrir, menuAgenda } = require('./labo.cjs');
+const { demarrer, creerDocument, ouvrir, menuAgenda, passerDemarrage } = require('./labo.cjs');
 
 const sortie = process.env.CAL_CAPTURES || path.join(__dirname, 'captures');
 const filtre = (process.env.CAL_ESSAIS || '').split(',').map(x => x.trim()).filter(Boolean);
@@ -53,6 +53,9 @@ const etablissements = { id: 'Etablissements', colonnes: [{ id: 'Nom', type: 'Te
   await essai('« Colonnes et attributs » : Public en liste, Ville laissée en automatique (7 choix : liste), Public hors des filtres ; gardé sans « Enregistrer » de Grist', async () => {
     doc = await creerDocument(labo, { tables: [evenements, etablissements], tableWidget: 'Evenements' });
     cadre = await ouvrir(labo, doc);
+    // Depuis la 0.88.0, une vue sans réglage ouvre le démarrage ; « Colonnes et attributs » est au « ⋯ » de l'agenda.
+    await passerDemarrage(cadre);
+    await (await menuAgenda(cadre, 'columns')).click();
     const fenetre = cadre.locator('#app-setup-window');
     await fenetre.locator('.pp-modal-box').waitFor();
     await fenetre.locator('[data-card="col:Ville"]').click();

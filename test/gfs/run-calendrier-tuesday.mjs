@@ -127,7 +127,12 @@ await barre.waitFor({ timeout: 20000 });
 check(fr ? 'la tâche de Tuesday est dans le Gantt, non grisée' : 'the Tuesday task is in the Gantt, not greyed', !(await barre.evaluate(el => el.classList.contains('cal-grise'))));
 await lab.shotPanel(run, '2-gantt', frame);
 const before = refused().length;
-await barre.dragTo(app.locator('.cal-gantt-ligne', { hasText: 'Maquette' }).locator(`.cal-gantt-case[data-jour="${iso(dix + 3 * JOUR)}"]`), { sourcePosition: { x: 4, y: 6 } });
+// À la vraie souris, prise entre les deux poignées (kit 0.51.0 : un bord tiré change le début ou la fin, pas la barre), sur le premier jour.
+const [prise, arrivee] = [await barre.boundingBox(), await app.locator('.cal-gantt-ligne', { hasText: 'Maquette' }).locator(`.cal-gantt-case[data-jour="${iso(dix + 3 * JOUR)}"]`).boundingBox()];
+await page.mouse.move(prise.x + 14, prise.y + prise.height / 2);
+await page.mouse.down();
+await page.mouse.move(arrivee.x + arrivee.width / 2, arrivee.y + arrivee.height / 2, { steps: 6 });
+await page.mouse.up();
 const moved = await until(async () => { const r = await tache(1); return r.Debut !== dix ? r : null; });
 check(fr ? 'glisser la barre écrit Début et Échéance du même écart dans la table de Tuesday (le courtier laisse faire)' : 'dragging the bar writes Start and Due by the same offset in Tuesday\'s table (the broker allows it)',
   moved && moved.Debut === dix + 3 * JOUR && moved.Echeance === dix + 5 * JOUR && moved.Titre === 'Maquette' && moved.Statut === 'En cours' && refused().length === before, { moved, refus: refused().slice(before) });

@@ -61,4 +61,6 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent-s
 :is(.app-panel-value, .app-inplace-value)[aria-disabled="true"] { cursor: help; }
 :is(input, select, textarea, #app-grise)[aria-disabled="true"] { border-style: dashed; border-color: var(--text-muted); accent-color: var(--text-muted); color: var(--text-muted); cursor: help; }
 :is(input[type="checkbox"], input[type="radio"])[aria-disabled="true"]:not(:focus-visible) { outline: 1px dashed var(--text-muted); outline-offset: 1px; }
+/* Sur le bandeau de la fiche (le fond de la valeur, choisi dans Grist, clair même en thème sombre), le gris de la page ne se lirait pas (2,2:1 mesuré) : l'encre du bandeau, et les tirets. */
+:is(.app-bubble-band, #app-grise) :is(button, a, #app-grise)[aria-disabled="true"] { border-color: currentColor; color: inherit; }
 label:has(input[aria-disabled="true"]) { color: var(--text-muted); cursor: help; }

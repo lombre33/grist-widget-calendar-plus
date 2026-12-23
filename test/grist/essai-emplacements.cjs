@@ -5,7 +5,7 @@
 process.env.CAL_CSP_GRIST = '1';
 const path = require('node:path');
 const assert = require('node:assert/strict');
-const { demarrer, creerDocument, ouvrir, menuAgenda } = require('./labo.cjs');
+const { demarrer, creerDocument, ouvrir, menuAgenda, passerDemarrage } = require('./labo.cjs');
 
 const sortie = process.env.CAL_CAPTURES || path.join(__dirname, 'captures');
 const resultats = [];
@@ -75,6 +75,8 @@ const etablissements = { id: 'Etablissements', colonnes: [{ id: 'Nom', type: 'Te
 
   await essai('« Dans la fiche » : Ville en en-tête, Public en sous-titre, Affiche en logo ; gardés dans la vue sans « Enregistrer » de Grist', async () => {
     cadre = await ouvrir(labo, doc);
+    await passerDemarrage(cadre);
+    await (await menuAgenda(cadre, 'columns')).click();
     const fenetre = cadre.locator('#app-setup-window');
     await fenetre.locator('.pp-modal-box').waitFor();
     const placer = async (col, place) => {

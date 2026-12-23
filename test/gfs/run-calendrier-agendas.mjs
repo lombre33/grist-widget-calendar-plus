@@ -85,7 +85,7 @@ say('agendas :', agendas);
 check('« Créer l\'agenda » : la ligne de l\'agenda, Kind « agenda », ModifiedAt en secondes', agendas?.length === 1 && agendas[0].Name === 'Réunions PUI' && agendas[0].Kind === 'agenda' && Number.isInteger(agendas[0].ModifiedAt), agendas);
 const eventCols = await columnsOf('Calendrier_Events');
 check('Calendrier_Events naît avec la Référence Agenda vers Calendrier_Agendas', eventCols.some(([id, type]) => id === 'Agenda' && type === 'Ref:Calendrier_Agendas'), eventCols);
-const agendaName = () => app.evaluate(() => document.querySelector('#side .side-agenda, #side [data-key^="agendas"]')?.textContent ?? document.querySelector('#side')?.textContent ?? '');
+const agendaName = () => app.evaluate(() => document.querySelector('#side .side-agenda-line[data-open="true"]')?.textContent ?? document.querySelector('#side .side-agenda')?.textContent ?? ''); // depuis la 0.82.0, le volet liste tous les agendas : la ligne de l'agenda ouvert
 check('le volet des agendas dit le nom de l\'agenda (pas la table)', (await agendaName()).includes('Réunions PUI') && !(await agendaName()).includes('Calendrier_Events'), await agendaName());
 await lab.shot(run, '2-agenda-ouvert');
 

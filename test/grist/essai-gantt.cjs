@@ -4,7 +4,7 @@
 // `CAL_KIT=/chemin/du/kit-corrige node test/grist/essai-gantt.cjs` (CAL_CAPTURES : dossier des captures ; CAL_LARGEUR, CAL_HAUTEUR : la page de Grist).
 const path = require('node:path');
 const assert = require('node:assert/strict');
-const { demarrer, creerDocument, ouvrir } = require('./labo.cjs');
+const { demarrer, creerDocument, ouvrir, passerDemarrage } = require('./labo.cjs');
 
 const sortie = process.env.CAL_CAPTURES || path.join(__dirname, 'captures');
 const filtre = (process.env.CAL_ESSAIS || '').split(',').map(x => x.trim()).filter(Boolean);
@@ -33,9 +33,7 @@ const taches = {
   const shot = nom => page.screenshot({ path: path.join(sortie, `grist-${nom}.png`) });
   const doc = await creerDocument(labo, { tables: [taches], tableWidget: 'Taches' });
   const cadre = await ouvrir(labo, doc);
-  await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'visible' });
-  await cadre.click('#app-setup-window .pp-modal-primary');
-  await cadre.waitForSelector('#app-setup-window .pp-modal-box', { state: 'hidden' });
+  await passerDemarrage(cadre);
   await cadre.click('#app-views');
   await cadre.locator('#app-views-menu [role="menuitem"]', { hasText: 'Gantt' }).click();
   await cadre.locator('.cal-gantt-barre', { hasText: 'Rédaction' }).waitFor();
